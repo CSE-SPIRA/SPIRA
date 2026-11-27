@@ -70,6 +70,7 @@ class LineInput:
     actions: list[tuple[str, str]] = field(default_factory=list)       # expected (device, cmd)
     results: list[ActionResult] = field(default_factory=list)
     user_changed: bool = False                # a by:user change on a device after the first completed result
+    user_interrupted: bool = False            # a person stopped a verified cleaner run
 
 
 def _latest(results: list[ActionResult], device: str, cmd: str) -> ActionResult | None:
@@ -94,6 +95,8 @@ def line_state(x: LineInput) -> tuple[str, str | None]:
         return "failed", "rejected"
     if x.task_status in ("cancelled", "dropped", "held"):
         return x.task_status, None
+    if x.user_interrupted:
+        return "user_changed", None
     latest = [_latest(x.results, d, c) for d, c in x.actions]
     statuses = [r.status if r else None for r in latest]
     completed = [s == "completed" for s in statuses]

@@ -15,7 +15,7 @@ def test_normal_values():
 def test_demo_values_exact():
     n = load_config(demo=True).numbers
     assert n.quiet_s == 0                 # judge as soon as the capture is read
-    assert n.before_start_default_min == 3
+    assert n.before_start_default_min == 90      # the story clock jumps; the line's lead time stays true
     assert n.end_fallback_min == 10
     assert n.notice_after_door_min == 2
     assert n.guest_window_before_min == 1
@@ -35,6 +35,9 @@ def test_tables_present():
     assert len(cfg.product_groups) == 18
     assert cfg.command_policy["notice"] == ["show_notice"]
     assert [t["name"] for t in cfg.item_tasks["tasks"]] == ["fridge", "freeze", "styler", "shoes", "mattress"]
+    assert {k: cfg.device_names[k] for k in ("washer", "air_conditioner", "speaker")} == {
+        "washer": "세탁기", "air_conditioner": "에어컨", "speaker": "스피커",
+    }
 
 
 @pytest.mark.parametrize("minutes,text", [(120, "2h"), (720, "12h"), (2, "2m"), (90, "90m"), (60, "1h")])

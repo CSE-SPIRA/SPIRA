@@ -21,7 +21,7 @@ from ..db.models import Card, CardLine, Case, DeviceList, Episode, Event, Execut
 from ..kb.embedding import embed_basket
 from ..kb.lists import get_lists
 from .s4_tasks import action_key, catalog_from
-from .s6_hub import refresh_task_lines, started
+from .s6_hub import cleaner_interrupted, refresh_task_lines, started
 
 log = logging.getLogger(__name__)
 
@@ -127,13 +127,27 @@ def _feedback(s: Session, line: CardLine, task: Task, window: Window, catalog, e
     changes = []
     if task.started_at is not None:
         base = window.scheduled_start or window.start_at
+        cleaner_runs = None
         for ev in events:
-            if (ev.source in devices and ev.type.endswith(".changed") and (ev.payload or {}).get("by") == "user"
-                    and task.started_at < ev.at <= at):
-                dev = catalog.get(ev.source) if catalog else None
-                changes.append({"device_type": dev.type if dev else ev.source,
-                                "property": (ev.payload or {}).get("property"), "to": (ev.payload or {}).get("to"),
-                                "after_start_minutes": int((ev.at - base).total_seconds() // 60) if base else 0})
+            payload = ev.payload or {}
+            if ev.source not in devices or payload.get("by") != "user" or not task.started_at < ev.at <= at:
+                continue
+            if ev.type == "cleaner.stopped":
+                if cleaner_runs is None:
+                    cleaner_runs = s.execute(select(Execution).where(
+                        Execution.plan_id == task.episode_id, Execution.task_id == task.task_id,
+                        Execution.kind == "run", Execution.cmd == "clean",
+                    )).scalars().all()
+                if not cleaner_interrupted(ev, cleaner_runs):
+                    continue
+                prop, value = "job_status", "stopped"
+            elif ev.type.endswith(".changed"):
+                prop, value = payload.get("property"), payload.get("to")
+            else:
+                continue
+            dev = catalog.get(ev.source) if catalog else None
+            changes.append({"device_type": dev.type if dev else ev.source, "property": prop, "to": value,
+                            "after_start_minutes": int((ev.at - base).total_seconds() // 60) if base else 0})
     skipped = any(i.get("status") == "skipped_user_changed"
                   for r in s.execute(select(Execution).where(Execution.plan_id == task.episode_id,
                                                              Execution.task_id == task.task_id,
@@ -347,6 +361,8 @@ def _change_text(task_trigger: dict | None, change: dict) -> str:
         (task_trigger or {}).get("event") or "", "")
     to = change.get("to")
     prop = change.get("property")
+    if change.get("device_type") == "cleaner" and prop == "job_status" and to == "stopped":
+        return f"{prefix}청소를 정지함"
     if prop in ("color_temp", "color") and isinstance(to, dict) and "kelvin" in to:   # the Simulator reports color
         what = f"색온도 {to['kelvin']}K로"
     elif prop == "color":

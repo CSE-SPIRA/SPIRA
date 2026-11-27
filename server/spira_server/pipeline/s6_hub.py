@@ -13,7 +13,7 @@ import logging
 from datetime import datetime
 
 from spira_contracts.validate import errors
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
 from .. import clock
@@ -54,6 +54,14 @@ def _first_completed(results: list[Execution]) -> datetime | None:
     return min(done) if done else None
 
 
+def cleaner_interrupted(event: Event, runs: list[Execution]) -> bool:
+    """Recognize a person stopping an observed SPIRA cleaning job before completion."""
+    if event.type != "cleaner.stopped" or (event.payload or {}).get("by") != "user":
+        return False
+    earlier = [r for r in runs if r.device == event.source and r.cmd == "clean" and r.at < event.at]
+    return bool(earlier) and max(earlier, key=lambda r: (r.at, r.received_at)).status == "running"
+
+
 def refresh_task_lines(s: Session, task: Task, now: datetime) -> bool:
     """Recompute the line(s) of `task` from what the server saw (§11.5). Touches the card when anything changed.
     Returns True when a line changed."""
@@ -72,16 +80,22 @@ def refresh_task_lines(s: Session, task: Task, now: datetime) -> bool:
     first_done = _first_completed(runs)
     task_devices = {a["device"] for a in task.actions}
     changed_device = None
-    if first_done is not None:
+    interrupted = None
+    if task.started_at is not None:
         window = s.execute(select(Window).join(Card, Card.id == Window.card_id)
                            .where(Card.id == lines[0][1].id)).scalar_one_or_none()
         until = window.end_at if window is not None and window.status == "closed" else None
         q = select(Event).where(Event.household_id == ep.household_id, Event.source.in_(task_devices),
-                                Event.type.like("%.changed"), Event.at > first_done).order_by(Event.at)
+                                or_(Event.type.like("%.changed"), Event.type == "cleaner.stopped"),
+                                Event.at > task.started_at).order_by(Event.at)
         for ev in s.execute(q).scalars():
-            if (ev.payload or {}).get("by") == "user" and (until is None or ev.at <= until):
+            if (ev.payload or {}).get("by") != "user" or (until is not None and ev.at > until):
+                continue
+            if cleaner_interrupted(ev, runs):
+                interrupted = ev.source
+            elif (changed_device is None and ev.type.endswith(".changed")
+                  and first_done is not None and ev.at > first_done):
                 changed_device = ev.source
-                break
     per_device: dict[str, str] = {}                    # latest status per device over every restore result
     for r in restores:
         for i in r.body.get("items", []):
@@ -101,6 +115,7 @@ def refresh_task_lines(s: Session, task: Task, now: datetime) -> bool:
             results=[ActionResult(r.device, r.cmd, r.status, r.at, r.received_at, r.operation_id, r.reason)
                      for r in runs if r.device and r.cmd and r.status],
             user_changed=changed_device is not None,
+            user_interrupted=interrupted is not None,
         )
         state, reason = line_state(x)
         note = None
@@ -122,7 +137,7 @@ def refresh_task_lines(s: Session, task: Task, now: datetime) -> bool:
         if e_state == "withheld":
             note = templates["withheld_note"]
         if state == "user_changed" or e_state == "kept_user_change":
-            dev = devices.get(changed_device or "", {})
+            dev = devices.get(interrupted or changed_device or "", {})
             name = cfg.device_names.get(dev.get("type", ""), dev.get("type", "기기"))
             note = templates["user_changed_note"].replace("{device_name}", name).replace("{을/를}", _josa(name))
         if (line.state, line.end_state, line.note) != (state, e_state, note):
@@ -233,7 +248,8 @@ def apply_events(household_id: str, raw) -> dict:
             if ev["type"] == "package.brought_in":
                 plans_changed = _release_packages(s, household_id, ev, now) or plans_changed
             _note_end_event(s, household_id, ev)
-            if ev["type"].endswith(".changed") and (ev.get("payload") or {}).get("by") == "user":
+            if (ev["type"].endswith(".changed") or ev["type"] == "cleaner.stopped") \
+                    and (ev.get("payload") or {}).get("by") == "user":
                 for task in _tasks_on_device(s, household_id, ev["source"]):
                     refresh_task_lines(s, task, now)
             if ev["type"] == "event_end":
