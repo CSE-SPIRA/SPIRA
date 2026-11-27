@@ -8,6 +8,7 @@ from math import ceil
 from pydantic import HttpUrl, ValidationError
 
 from .design_vocabulary import DEVICE_NAMES, ROOM_NAMES, STATE_WORDS
+from .home_profile import scene_zone
 from .profile import Device
 from .world import PEOPLE, SEOUL, World
 
@@ -15,8 +16,10 @@ SCENES = {
     scene: STATE_WORDS[f"scene_{scene}"] for scene in ("kids_party", "party", "calm", "cinema")
 }
 PLAYLISTS = {"calm": "잔잔한 음악", "party": "파티 음악", "family": "가족 모임 음악"}
-PURIFIER_MODES = {"auto": "자동", "turbo": "터보", "sleep": "취침"}
-AIRCON_MODES = {"off": "꺼짐", "cool": "냉방", "heat": "난방", "auto": "자동"}
+PURIFIER_MODES = {"auto": "자동", "turbo": "터보", "sleep": "취침", "deodorize": "탈취"}
+AIRCON_MODES = {
+    "off": "꺼짐", "cool": "냉방", "dry": "제습", "heat": "난방", "auto": "자동", "air_clean": "공기청정",
+}
 STYLER_COURSES = {"standard": "표준", "wool_care": "울케어"}
 COMMAND_NAMES = {
     "clean": "청소",
@@ -173,7 +176,9 @@ def device_name(device: Device) -> str:
         return {"Kettle plug": "포트 플러그", "Virtual light panel": DEVICE_NAMES["light"]}.get(
             device.label, device.label
         )
-    return DEVICE_NAMES.get(device.device_type, "기기")
+    if device.device_type == "washer":
+        return "세탁기"
+    return DEVICE_NAMES.get(device.device_type, device.logical_id)
 
 
 def number_text(value: int | float) -> str:
@@ -238,18 +243,19 @@ def household_content(tile: dict, *, household_light: bool = False) -> str | Non
                 return f"{PLAYLISTS.get(play['playlist'], '음악 재생')} · 볼륨 {number_text(play['volume'])}"
             return "재생 안 함"
         case "purifier":
-            return PURIFIER_MODES.get(values.get("mode"))
+            if values.get("power") is False:
+                return STATE_WORDS["off"]
+            return PURIFIER_MODES.get(values.get("mode"), values.get("mode"))
         case "air_conditioner":
-            mode = AIRCON_MODES.get(values.get("mode"))
+            mode = AIRCON_MODES.get(values.get("mode"), values.get("mode"))
             if values.get("mode") in (None, "off"):
                 return mode
             temp = values.get("target_temp")
             return f"{mode} · {number_text(temp)}℃" if temp is not None else mode
-        case "styler":
-            preset = values.get("course_standby")
-            if preset:
-                course = STYLER_COURSES.get(preset.get("course"), "")
-                return f"{course} 코스 대기".strip()
+        case "styler" | "washer":
+            preset = values.get("course_standby") or {}
+            if course := values.get("course") or preset.get("course"):
+                return f"{STYLER_COURSES.get(course, course)} 코스 대기"
             return "대기 설정 없음"
     if "power" in values:
         return STATE_WORDS["on"] if values["power"] else STATE_WORDS["off"]
@@ -282,7 +288,10 @@ def tiles(
             {
                 "id": device.logical_id,
                 "name": device_name(device),
+                "type": device.device_type,
                 "room": device.room,
+                "room_label": device.room_label or ROOM_NAMES.get(device.room, device.room),
+                "scene_zone": scene_zone(device.room),
                 "content": household_content(report, household_light=household_light),
                 "observation": status,
                 "observation_label": OBSERVATION_NAMES.get(status),
@@ -436,11 +445,9 @@ def planned_action(command: str, value) -> tuple[str, str | None]:
                 return f"{playlist} · 볼륨 {number_text(volume)}", None
             return playlist, None
         case "mode", {"mode": str(mode)}:
-            if mode in PURIFIER_MODES:
-                return f"{PURIFIER_MODES[mode]} 모드", None
+            return f"{PURIFIER_MODES.get(mode) or AIRCON_MODES.get(mode, mode)} 모드", None
         case "set_course_standby", {"course": str(course)}:
-            if course in STYLER_COURSES:
-                return f"{STYLER_COURSES[course]} 코스 대기", None
+            return f"{STYLER_COURSES.get(course, course)} 코스 대기", None
     return COMMAND_NAMES.get(command, "기기 동작"), None
 
 
@@ -540,7 +547,7 @@ def device_controls(device: Device, *, appliance: bool) -> list[Control]:
                 Control(
                     "clean",
                     "청소 시작",
-                    {"clean": {"room": ROOM_NAMES.get(device.room, device.room)}},
+                    {"clean": {"room": device.room_label or ROOM_NAMES.get(device.room, device.room)}},
                 ),
                 Control("stop_clean", STATE_WORDS["cleaning_stopped"], {"clean": None}),
             )
@@ -561,12 +568,23 @@ def device_controls(device: Device, *, appliance: bool) -> list[Control]:
         )
     if device.device_type == "air_conditioner" and "mode" in commands:
         controls.extend(Control(mode, f"에어컨 {label}", {"mode": mode}) for mode, label in AIRCON_MODES.items())
-    if device.device_type == "styler" and "set_course_standby" in commands:
+    course_standby = device.properties.get("course_standby")
+    if "set_course_standby" in commands and course_standby:
+        course_schema = course_standby.schema_.get("properties", {}).get("course", {})
         controls.extend(
-            Control(course, f"{label} 코스 대기", {"course_standby": {"course": course}})
-            for course, label in STYLER_COURSES.items()
+            Control(
+                course if course in STYLER_COURSES else f"course_{index}",
+                f"{STYLER_COURSES.get(course, course)} 코스 대기",
+                {"course_standby": {"course": course}},
+            )
+            for index, course in enumerate(course_schema.get("enum", ()))
         )
         controls.append(Control("clear_course", "대기 설정 해제", {"course_standby": None}))
+    if device.device_type == "washer" and "set_course_standby" in commands and "course" in device.properties:
+        controls.extend(
+            Control(f"course_{index}", f"{course} 코스 대기", {"course": course})
+            for index, course in enumerate(device.properties["course"].schema_.get("enum", ()))
+        )
     if (
         device.device_type == "oven"
         and device.job

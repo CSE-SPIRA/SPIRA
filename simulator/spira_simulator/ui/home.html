@@ -14,7 +14,7 @@
 {% macro device_marker(device) %}
   {% set full = device.changed or device.planned %}
   {% set target, actions = person_controls.get(device.id, ('', [])) %}
-  <div class="viewer-marker" data-device="{{ device.id }}" data-device-name="{{ device.name }}" data-values="{{ device.visual_values | tojson | forceescape }}"{% if device.change_at %} data-change-at="{{ device.change_at }}"{% endif %}{% if device.person_action %} data-person-at="{{ device.person_action.at }}" data-person-figure="{{ device.person_action.figure }}"{% endif %}{% if device.changed %} data-changed=""{% endif %}{% if not full %} data-resting=""{% endif %}{% if full or device.observation_label or device.physical %} data-required=""{% endif %}{% if target %} data-person-target="{{ target }}" data-person-actions="{{ actions | tojson | forceescape }}"{% endif %}>
+  <div class="viewer-marker" data-device="{{ device.id }}" data-device-name="{{ device.name }}" data-device-type="{{ device.type }}" data-room-label="{{ device.room_label }}" data-scene-zone="{{ device.scene_zone }}" data-values="{{ device.visual_values | tojson | forceescape }}"{% if device.change_at %} data-change-at="{{ device.change_at }}"{% endif %}{% if device.person_action %} data-person-at="{{ device.person_action.at }}" data-person-figure="{{ device.person_action.figure }}"{% endif %}{% if device.changed %} data-changed=""{% endif %}{% if not full %} data-resting=""{% endif %}{% if full or device.observation_label or device.physical %} data-required=""{% endif %}{% if target %} data-person-target="{{ target }}" data-person-actions="{{ actions | tojson | forceescape }}"{% endif %}>
     <article class="home-device" data-observation="{{ device.observation }}"{% if device.change %} data-change="{{ device.change[0] }}"{% endif %}>
       <h3{% if not full and device.content is not none %} title="{{ device.content }}"{% endif %}>{{ device.name }}
         {% if device.change and device.change[0] == "spira" %}<span class="spira-dot" role="img" aria-label="SPIRA가 설정했어요"></span>{% endif %}
@@ -59,7 +59,7 @@
       <div class="room-key">
         {% for room in ["entrance", "living_room", "kitchen"] %}
         <span>{{ room_names[room] }}</span>
-        {% if room == "entrance" or room in rooms %}<a href="#viewer-room-{{ room }}">{{ room_names[room] }}</a>{% endif %}
+        {% if room in room_links %}<a href="#viewer-room-{{ room_links[room] }}">{{ room_names[room] }}</a>{% endif %}
         {% endfor %}
       </div>
       <figcaption class="label-legend">
@@ -70,15 +70,15 @@
     <p id="world-unavailable" class="observation-warning" role="status" hidden="">이 화면에서 입체 집을 열 수 없어요.</p>
     {% endif %}
     <div id="viewer-markers" class="viewer-markers" data-live="" data-world-epoch="{{ world_epoch }}" data-world-revision="{{ world_revision }}"{% if person_names %} data-person-names="{{ person_names | tojson | forceescape }}"{% endif %}{% if person_endpoint %} data-person-endpoint="{{ person_endpoint }}" data-person-shell-origin="{{ person_shell_origin }}"{% endif %}>
-      {% for room, devices in rooms.items() if room != "entrance" %}
-      <section id="viewer-room-{{ room }}" class="viewer-room" data-room="{{ room }}">
-        <h2>{{ room_names.get(room, room) }}</h2>
+      {% for section, room, label, zone, devices in rooms %}
+      <section id="viewer-room-{{ section }}" class="viewer-room" data-room="{{ room }}" data-scene-zone="{{ zone }}">
+        <h2>{{ label }}</h2>
         <div class="room-devices">
           {% for device in devices %}{{ device_marker(device) }}{% endfor %}
         </div>
       </section>
       {% endfor %}
-      <section id="viewer-room-entrance" class="viewer-room entrance" data-room="entrance">
+      <section id="viewer-room-entrance" class="viewer-room entrance" data-room="entrance" data-scene-zone="entrance">
         <h2>{{ room_names["entrance"] }}</h2>
         <div class="room-devices">
           <div id="entrance-observations" class="viewer-marker"{% if guests %} data-guest-arrival="{{ guests.at }}" data-guest-count="{{ guests.count }}"{% endif %} {% if entrance %}data-required=""{% else %}data-resting=""{% endif %}>
@@ -94,7 +94,7 @@
               {% endif %}
             </div>
           </div>
-          {% for device in rooms.get("entrance", []) %}{{ device_marker(device) }}{% endfor %}
+          {% for device in entrance_devices %}{{ device_marker(device) }}{% endfor %}
         </div>
       </section>
     </div>

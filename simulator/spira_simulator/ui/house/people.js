@@ -15,8 +15,6 @@ const actionPlaces = {
   fridge_01: [6.02, .075, -1.96, Math.PI],
   plug_kettle: [5.25, .075, -2.10, Math.PI],
 };
-const livingDevices = new Set(["light_01", "display_01", "cleaner_01", "purifier_01", "speaker_01", "aircon_01"]);
-
 export const PERSON_ACTION_MS = 6000;
 
 export function createHousePeople(invalidate) {
@@ -42,16 +40,16 @@ export function createHousePeople(invalidate) {
     });
   }
 
-  function dressAction(stand, kind, device) {
-    dress(stand, kind, {}, livingDevices.has(device) &&
-      looks.find(({ slot, anchor }) => slot === kind && anchor === "living_room"));
+  function dressAction(stand, kind, zone) {
+    dress(stand, kind, {}, zone === "living_room" &&
+      looks.find(({ slot, anchor }) => slot === kind && anchor === zone));
   }
 
   function setLooks(next) {
     if (JSON.stringify(looks) === JSON.stringify(next)) return;
     looks = next;
     dressGuests(tracks.length > 0);
-    for (const [device, { stand, kind }] of actions) dressAction(stand, kind, device);
+    for (const { stand, kind, place } of actions.values()) dressAction(stand, kind, place.zone);
     invalidate();
   }
 
@@ -83,28 +81,33 @@ export function createHousePeople(invalidate) {
   function setActions(observed) {
     for (const [id, action] of actions) {
       const change = observed.get(id);
-      if (change?.at === action.at && (change.kind === "child") === (action.kind === "child")) continue;
+      if (change?.at === action.at && change.place === action.place &&
+          (change.kind === "child") === (action.kind === "child")) continue;
       clearTimeout(action.timer);
       disposeSlot(action.stand.children[0]);
       action.stand.removeFromParent();
       actions.delete(id);
       invalidate();
     }
-    for (const [id, { at, kind: figure }] of observed) {
-      if (actions.has(id) || !Object.hasOwn(actionPlaces, id)) continue;
+    for (const [id, { at, kind: figure, place }] of observed) {
+      if (actions.has(id) || !place) continue;
       const kind = figure === "child" ? "child" : "adult";
       const stand = new THREE.Group();
       stand.name = `house_person_${id}`;
-      const [x, y, z, yaw] = actionPlaces[id];
-      stand.position.set(x, y, z);
+      const [x, , z] = place.anchor;
+      const reference = actionPlaces[place.referenceId];
+      const [px, y, pz, yaw] = reference
+        ? [reference[0] + place.offset[0], reference[1], reference[2] + place.offset[2], reference[3]]
+        : [x + .26, .075, z + .38, Math.PI];
+      stand.position.set(px, y, pz);
       stand.rotation.y = yaw;
-      dressAction(stand, kind, id);
+      dressAction(stand, kind, place.zone);
       layer.add(stand);
       const timer = setTimeout(() => {
         stand.visible = false;
         invalidate();
       }, PERSON_ACTION_MS);
-      actions.set(id, { stand, kind, at, timer });
+      actions.set(id, { stand, kind, at, place, timer });
       invalidate();
     }
   }

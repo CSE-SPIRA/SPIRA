@@ -111,6 +111,11 @@ Tests use in-process protocol fakes, HTTP stubs for both evidence sources, and a
 The viewer uses the shared 3D module in [`spira_simulator/ui/house/`](spira_simulator/ui/house).
 The household inventories live in
 [`spira_simulator/profiles/`](spira_simulator/profiles).
+The live demo builds its profile from the home inventory through
+[`home_profile.py`](spira_simulator/home_profile.py).
+The builder combines the base house's properties with the Hub's command
+bindings and the inventory's value schemas. The viewer uses each profile
+device's room to position it.
 
 ## Contract boundaries
 

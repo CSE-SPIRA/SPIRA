@@ -12,7 +12,7 @@ function selectRoom() {
   for (const room of document.querySelectorAll(".viewer-room")) {
     const current = location.hash === `#${room.id}`;
     room.toggleAttribute("data-selected", current);
-    if (current) selected = room.dataset.room;
+    if (current) selected = room.dataset.sceneZone || room.dataset.room;
   }
   for (const link of document.querySelectorAll(".room-key a")) {
     if (link.hash === location.hash) link.setAttribute("aria-current", "location");

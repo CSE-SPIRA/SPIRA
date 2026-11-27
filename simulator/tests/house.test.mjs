@@ -138,6 +138,42 @@ test("a house device opens its person controls and confirms or reverts the optim
   assert.equal(select.value, "지아");
 });
 
+test("live device types select models and additional devices get their own labelled markers", (t) => {
+  const view = houseHarness(t, { viewer: true });
+  const inventory = {
+    light_kitchen: { deviceType: "light", sceneZone: "kitchen", deviceName: "식탁 조명" },
+    light_01: { deviceType: "light", sceneZone: "living_room" },
+    styler_guest: { deviceType: "styler", sceneZone: "entrance", roomLabel: "드레스룸", deviceName: "스타일러" },
+    washer_new: { deviceType: "washer", sceneZone: "entrance" },
+    aircon_extra: { deviceType: "air_conditioner", sceneZone: "kitchen" },
+    sensor_01: { deviceType: "sensor", sceneZone: "kitchen", deviceName: "온도 센서" },
+  };
+  const values = Object.fromEntries(Object.keys(inventory).map(id => [id, {}]));
+  const person = { light_kitchen: { personAt: "now", personFigure: "adult" } };
+  view.markers(values, { inventory, person });
+  view.house.showChangeMarkers(["styler_guest"]);
+  view.draw(100);
+  const model = id => view.scene.getObjectByName(id);
+  const isMarker = id => model(id).children.some(child => child.isSprite);
+  assert.deepEqual(model("light_01").position.toArray(), [-1.42, 2.73, -.23]);
+  assert.ok(isMarker("light_kitchen") && isMarker("sensor_01"));
+  assert.ok(model("house_person_light_kitchen").position.x > 1.5);
+  assert.deepEqual(model("styler_guest").position.toArray(), [-6.14, .075, .58]);
+  assert.ok(model("washer_new").visible && !isMarker("washer_new"));
+  assert.ok(model("aircon_extra").visible && model("aircon_extra").position.x > 1.5);
+  const buttons = view.stage.children.find(({ className }) => className === "house-change-markers");
+  buttons.children.find(button => button.getAttribute("aria-label").startsWith("스타일러")).onclick();
+  const detail = view.stage.children.find(({ className }) => className === "house-change-detail");
+  assert.match(detail.textContent, /^드레스룸 스타일러/);
+
+  delete values.light_01;
+  delete values.aircon_extra;
+  view.markers(values, { inventory });
+  view.draw(2100);
+  assert.equal(model("aircon_extra"), undefined);
+  assert.ok(!isMarker("light_kitchen") && model("light_kitchen").position.x > 1.5);
+});
+
 test("observed light values drive the pendant, point light, and room glow", () => {
   const lamp = new PointLight("#ffffff", 0);
   const material = new MeshStandardMaterial();

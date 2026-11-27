@@ -61,6 +61,7 @@ class Device(ProfileModel):
     logical_id: str = Field(pattern=r"^[a-z][a-z0-9_]*$")
     device_type: str = Field(pattern=r"^[a-z][a-z0-9_]*$")
     room: str = Field(min_length=1)
+    room_label: str | None = None
     label: str | None = None
     substrate: Literal["virtual", "physical"]
     available: bool
