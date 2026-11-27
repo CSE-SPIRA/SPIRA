@@ -87,6 +87,20 @@ class World:
     def epoch(self) -> str:
         return self.store.control("world_epoch")
 
+    def reset(self) -> str:
+        with self.store.lock:
+            with self.store.transaction():
+                self.store.reset_rehearsal(self.clock())
+                self._seed()
+            self.command_faults.clear()
+            self.read_faults.clear()
+            return self.epoch
+
+    def rehearsal_reset(self) -> dict | None:
+        with self.store.lock:
+            boundary = self.store.control("rehearsal_reset")
+            return json.loads(boundary) if boundary else None
+
     def _device(self, target: str) -> Device:
         device = self.devices.get(target)
         if device is None:

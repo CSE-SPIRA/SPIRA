@@ -55,6 +55,7 @@ class RunEvidence(BaseModel):
     device: str
     at: AwareDatetime
     substrate: Substrate
+    before_world_revision: int | None = None
 
 
 received_events = TypeAdapter(list[Event])
@@ -120,6 +121,7 @@ async def stage_overlay(
     *,
     now: datetime,
     from_hub: bool = False,
+    rehearsal_reset: dict | None = None,
 ) -> dict:
     errors = []
     stage_plans = []
@@ -193,9 +195,18 @@ async def stage_overlay(
                     )
 
     restores = []
+    reset_at = datetime.fromisoformat(rehearsal_reset["at"]) if rehearsal_reset else None
     for record, delivered in restore_evidence:
+        if reset_at and not from_hub and datetime.fromisoformat(record.at) < reset_at:
+            continue
         for item in record.items:
             run = runs.get((record.plan_id, record.task_id, item.device))
+            # The live Server can rewind story time between runs. The World revision stays monotonic.
+            if rehearsal_reset and from_hub and (
+                run is None or run.before_world_revision is None
+                or run.before_world_revision < rehearsal_reset["world_revision"]
+            ):
+                continue
             substrate = run.substrate.value if run else None
             qualification = {"virtual": "virtual_only", "physical": "unqualified"}.get(
                 substrate
