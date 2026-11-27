@@ -273,6 +273,13 @@ class Runtime:
                 or not job_guard_available(capability, before, expected)):
             return self.block(current, key, action, active, None)
         attempt = self.attempt(current, key, action, active, before=before, desired=desired)
+        if "in_use" not in capability.properties and same_values(before, desired):
+            # Already in the requested state: the fresh read is the read-back, nothing is sent or claimed (H3-R2).
+            attempt["read_back"] = before
+            with self.store.db:
+                self.store.reserve(attempt)
+                self.run_result(attempt, "completed")
+            return
         with self.store.db:
             self.store.reserve(attempt)
         await self.apply(attempt, expected, generation)

@@ -84,6 +84,24 @@ def test_hub_at01_plan_floor_and_unchanged_actions(tmp_path):
     run(exercise)
 
 
+def test_hub_already_in_requested_state_completes_without_command(tmp_path):
+    async def exercise():
+        clock = Clock()
+        stub = Stub(clock, task(clock))
+        hub = Scenario(tmp_path, clock, stub=stub)
+        device, binding, native = light_config()
+        target, kind, _, commands = native
+        hub.world.add(target, kind, {"color": action()["value"]}, commands, local=True)
+        hub.write([device], {device["id"]: binding})
+        hub.boot()
+        await hub.reconcile()
+        await hub.cycle()
+        assert hub.world.commands == []
+        assert [item["status"] for item in stub.executions] == ["completed"]
+        await hub.close()
+    run(exercise)
+
+
 def test_hub_at02_partial_admission_open_type_and_offline(tmp_path):
     async def exercise():
         clock = Clock()
