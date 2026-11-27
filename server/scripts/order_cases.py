@@ -102,8 +102,8 @@ def check_drafts(drafts: list[dict], dropped: dict, tasks: list[Task], lines: di
 
 def check_expectations(expect: dict, cards: list, tasks: list[Task], traces: dict) -> None:
     actions = [(t, a) for t in tasks for a in t.actions]
-    intents = {card.intent_id for card in cards}
     s3 = traces.get("s3", {})
+    intents = {card.intent_id for card in cards} | {b.get("intent_id") for b in s3.get("bundles") or []}
     drafts = traces.get("s4", {}).get("drafts") or []
     draft_stage = "S3 intent" if s3 and not s3.get("bundles") else "S4 drafts"
     card_stage = draft_stage

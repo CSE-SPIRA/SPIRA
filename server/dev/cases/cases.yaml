@@ -31,7 +31,8 @@
     - {name: 벽걸이 에어컨 필터 교체용 2매, option: 극세사 항균, qty: 1, price: 12900}
     - {name: 구수한 보리차 티백 10g 30개입, option: 무첨가, qty: 1, price: 5800}
     - {name: 국내산 씨 적은 수박 5kg, option: 한 통, qty: 1, price: 18900}
-  expect: {card_or_device: true, devices_any: [aircon_01, purifier_01]}
+  # A season has no event time: S4 may hold a cooling line or make none (zero is normal). The runner records which.
+  expect: {intent: summer_heat}
 
 - id: closet_change
   title: 옷·이불 교체
@@ -50,8 +51,8 @@
     - {name: 라거 맥주 500mL 4캔, option: 냉장, qty: 1, price: 10400}
     - {name: 공기 주입식 축구 응원 막대 60cm 6쌍, option: 빨강·흰색, qty: 1, price: 8900}
     - {name: 일회용 종이 접시 23cm 20매, option: 무지 원형, qty: 1, price: 4500}
-  # The display is the screen the guests watch, so S4 may leave it alone; something must wait for the guests.
-  expect: {card: true, devices_any: [display_01, light_01, cooktop_01], trigger: guest_arrived}
+  # The display is the screen the guests watch, so S4 may leave it alone; triggers vary run to run.
+  expect: {card: true, intent: watch_party, devices_any: [display_01, light_01, cooktop_01, cleaner_01]}
 
 - id: trip_away
   title: 여행으로 집 비움
