@@ -28,6 +28,7 @@
     - {name: 여름 냉감 쿨매트 100×150cm, option: 싱글 블루, qty: 1, price: 25900}
     - {name: 재사용 젤 아이스팩 500g 4개입, option: 사각형, qty: 1, price: 7900}
     - {name: 양면 냉감 이불 150×200cm, option: 여름용 민트, qty: 1, price: 39900}
+    - {name: 벽걸이 에어컨 필터 교체용 2매, option: 극세사 항균, qty: 1, price: 12900}
     - {name: 구수한 보리차 티백 10g 30개입, option: 무첨가, qty: 1, price: 5800}
     - {name: 국내산 씨 적은 수박 5kg, option: 한 통, qty: 1, price: 18900}
   expect: {card_or_device: true, devices_any: [aircon_01, purifier_01]}
