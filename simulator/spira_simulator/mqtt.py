@@ -38,6 +38,23 @@ class DeviceProtocol:
                 self.send("events", signal)
             return signals
 
+    def availability(self, status: str) -> dict:
+        return {"schema": DEVICE_SCHEMA, "status": status, "world_epoch": self.world.epoch}
+
+    def publish_state(self):
+        availability = self.availability("online")
+        self.send("availability", availability, retain=True)
+        for device in self.world.devices.values():
+            snapshot = self.world.read(device.target)
+            self.send(f"state/{device.logical_id}", {**snapshot, "world_epoch": availability["world_epoch"]},
+                      retain=True)
+
+    def reset(self) -> str:
+        with self.lock:
+            epoch = self.world.reset()
+            self.publish_state()
+            return epoch
+
     def _reply_suffix(self, request_id, reply_to) -> str | None:
         if not isinstance(request_id, str) or not TOPIC_COMPONENT.fullmatch(request_id):
             return None
@@ -126,22 +143,18 @@ class Broker:
         if username:
             self.client.username_pw_set(username, password)
         self.protocol = DeviceProtocol(world, prefix, self._publish)
-        self.epoch = world.epoch
         self.connected = False
         self.ever_connected = False
         self.last_gap_at: str | None = None
         self.client.will_set(
             f"{prefix}/availability",
-            encode(self._availability("offline")),
+            encode(self.protocol.availability("offline")),
             qos=1,
             retain=True,
         )
         self.client.on_connect = self._connected
         self.client.on_disconnect = self._disconnected
         self.client.on_message = self._receive
-
-    def _availability(self, status: str) -> dict:
-        return {"schema": DEVICE_SCHEMA, "status": status, "world_epoch": self.epoch}
 
     def _publish(self, topic, payload, *, qos, retain):
         if self.connected:
@@ -176,9 +189,7 @@ class Broker:
                 f"{self.protocol.prefix}/clock", SubscribeOptions(qos=1, retainAsPublished=True),
             ))
             client.subscribe(subscriptions)
-            self.protocol.send(
-                "availability", self._availability("online"), retain=True
-            )
+            self.protocol.publish_state()
 
     def _disconnected(self, _client, _userdata, _flags, _reason, _properties):
         with self.protocol.lock:
@@ -203,7 +214,7 @@ class Broker:
         with self.protocol.lock:
             pending = (
                 self.protocol.send(
-                    "availability", self._availability("offline"), retain=True
+                    "availability", self.protocol.availability("offline"), retain=True
                 )
                 if self.connected
                 else None

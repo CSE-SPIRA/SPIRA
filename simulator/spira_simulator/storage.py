@@ -140,6 +140,16 @@ class WorldStorage:
     def revision(self) -> int:
         return int(self.control("world_revision"))
 
+    def reset_rehearsal(self, at: datetime):
+        # Keep command receipts so an old QoS duplicate cannot apply an effect again.
+        self.db.execute("DELETE FROM devices")
+        self.db.execute("DELETE FROM truth_journal")
+        self.db.execute("DELETE FROM control WHERE key='legacy_light'")
+        revision = self.revision + 1
+        self.save_control("world_revision", str(revision))
+        self.save_control("world_epoch", identity("we"))
+        self.save_control("rehearsal_reset", encode({"world_revision": revision, "at": at.isoformat()}))
+
     def state(self, target: str) -> dict | None:
         row = self.db.execute(
             "SELECT body FROM devices WHERE target=?", (target,)

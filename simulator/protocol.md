@@ -272,6 +272,7 @@ World process availability is a retained last-will message:
 `status` is `online` or `offline`. Per-device unavailability appears in discovery
 and state reports. Receiving `online` MUST NOT close a prior event gap or make an
 old read fresh.
+On reset the World MUST announce the new `world_epoch` on `P/availability` and publish retained QoS 1 baseline state reports with that epoch to `P/state/{logical_id}`. A new epoch marks an observation gap. The baseline reports are neither events nor fresh read-backs.
 
 ## 9. Hub attribution semantics
 

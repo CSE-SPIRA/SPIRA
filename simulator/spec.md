@@ -113,6 +113,11 @@ judge to evaluate the corresponding received C-3 event.
 accepted-but-unchanged effect, and unavailable readback without manufacturing a
 Hub completion or changing Server result state.
 
+**E4-R4.** `POST /operator/reset` MUST restore all devices to their profile
+initial state, clear jobs, operator faults, and the viewer's truth and restore
+history, and return a new `world_epoch`. It MUST republish retained device state
+without emitting device or home events.
+
 **SM-3.** A person MUST be able to switch off a running cleaner at the house.
 World MUST stop the cleaner and expose the device change for Hub observation.
 The Hub reports a user-attributed stop and an `unknown` result for the
