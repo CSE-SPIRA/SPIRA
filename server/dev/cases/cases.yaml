@@ -49,7 +49,8 @@
     - {name: 라거 맥주 500mL 4캔, option: 냉장, qty: 1, price: 10400}
     - {name: 공기 주입식 축구 응원 막대 60cm 6쌍, option: 빨강·흰색, qty: 1, price: 8900}
     - {name: 일회용 종이 접시 23cm 20매, option: 무지 원형, qty: 1, price: 4500}
-  expect: {card: true, devices_any: [display_01, light_01], trigger: guest_arrived}
+  # The display is the screen the guests watch, so S4 may leave it alone; something must wait for the guests.
+  expect: {card: true, devices_any: [display_01, light_01, cooktop_01], trigger: guest_arrived}
 
 - id: trip_away
   title: 여행으로 집 비움
