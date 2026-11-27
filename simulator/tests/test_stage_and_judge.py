@@ -1,5 +1,5 @@
 import json
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from html.parser import HTMLParser
 from pathlib import Path
 from uuid import uuid4
@@ -7,7 +7,7 @@ from xml.etree import ElementTree
 
 import httpx
 import pytest
-from conftest import LIGHT, OVEN, PLUG, Wire, fixture_json
+from conftest import CLEANER, LIGHT, OVEN, PLUG, Wire, fixture_json
 from fastapi.testclient import TestClient
 from spira_contracts.plan import Plan
 from spira_simulator.api import create_app
@@ -65,6 +65,79 @@ def mock_http_source(monkeypatch, handle):
             **kwargs,
         ),
     )
+
+
+def test_operator_reset_reseeds_world_and_clears_viewer_history(tmp_path, monkeypatch, clock):
+    monkeypatch.setenv("WORLD_HUB_STATE_URL", "http://hub.invalid/state")
+    reports = fixture_json("ep_9031/executions.json")
+    restore = next(row for row in reports if row["kind"] == "restore" and row["task_id"] == "t_mood#3")
+    restore = {**restore, "items": [{"device": "light_01", "status": "restored"}]}
+    restore_at = (clock() + timedelta(hours=1)).isoformat()
+    restore["at"] = restore_at
+    step = {
+        "kind": "command", "phase": "run", "status": "completed", "device": "light_01",
+        "at": restore_at, "substrate": "virtual", "before_world_revision": 0,
+    }
+    story = {"plan_id": restore["plan_id"], "task_id": restore["task_id"], "steps": [step]}
+    receipt = {"delivered": True, "delivery_error": None, "packet": restore}
+    state = {"restoration": [receipt], "task_stories": [story]}
+    mock_http_source(monkeypatch, lambda _: httpx.Response(200, json=state))
+
+    with TestClient(operator_app(tmp_path, bind_host="0.0.0.0")) as client:
+        world = client.app.state.world
+        world._wall_time = clock
+        wire = Wire(world)
+        client.app.state.protocol = wire.protocol
+        initial = client.get("/operator/snapshot", auth=AUTH).raise_for_status().json()
+        assert client.get("/sim/overlay").json()["restores"]
+        wire.command(LIGHT, {"power": True})
+        wire.command(CLEANER, {"clean": {"room": "거실"}})
+        client.post("/operator/person", params={"target": CLEANER}, auth=AUTH,
+                    headers={"Accept": "application/json"},
+                    data={"person": "엄마", "control": "stop_clean"}).raise_for_status()
+        assert "엄마 · 기기 패널" in client.get("/sim/viewer").text
+        assert world.store.truth()[-1]["actor"] == "resident"
+        wire.command(CLEANER, {"clean": {"room": "거실"}})
+        assert world.read(CLEANER)["job_id"]
+        old_witnesses = world.read(LIGHT)["revisions"]
+        before = world.store.revision
+        wire.frames.clear()
+        assert client.post("/operator/reset").status_code == 401
+        response = client.post("/operator/reset", auth=AUTH).raise_for_status()
+        reset = client.get("/operator/snapshot", auth=AUTH).raise_for_status().json()
+        epoch = reset["world_epoch"]
+        assert epoch == response.json()["world_epoch"] != initial["world_epoch"]
+        assert reset["world_revision"] == before + 1
+        initial_values = {device["target"]: device["values"] for device in initial["devices"]}
+        assert {device["target"]: device["values"] for device in reset["devices"]} == initial_values
+        assert all(device["job_id"] is None and device["last_operator_action"] is None
+                   for device in reset["devices"])
+        assert reset["devices"][0]["revisions"] != initial["devices"][0]["revisions"]
+        assert client.get("/operator/truth", auth=AUTH).json() == []
+        assert client.get("/sim/overlay").json()["restores"] == []
+        page = client.get("/sim/viewer").text
+        assert "엄마 · 기기 패널" not in page and "되돌림 기록" not in page
+        routes = {topic for topic, _, _, _ in wire.frames}
+        assert routes == {f"{wire.protocol.prefix}/availability"} | {
+            f"{wire.protocol.prefix}/state/{device['logical_id']}" for device in reset["devices"]
+        }
+        for _, payload, qos, retain in wire.frames:
+            assert (qos, retain, payload["world_epoch"]) == (1, True, epoch)
+            if "target" in payload:
+                assert payload["values"] == initial_values[payload["target"]]
+                assert payload["event_type"] is payload["job_id"] is None
+
+        rejected, signals = wire.command(LIGHT, {"power": True}, expected=old_witnesses)
+        assert rejected["status"] == "CONFLICT" and not signals
+        clock.advance(seconds=60)
+        assert world.complete_due() == []
+        assert world.store.truth() == []
+        fresh_restore = {**restore, "plan_id": "ep_fresh", "result_id": "rs_fresh", "at": clock().isoformat()}
+        fresh_step = {**step, "before_world_revision": reset["world_revision"], "at": clock().isoformat()}
+        state["restoration"].append({**receipt, "packet": fresh_restore})
+        state["task_stories"].append({**story, "plan_id": "ep_fresh", "steps": [fresh_step]})
+        row, = client.get("/sim/overlay").json()["restores"]
+        assert row["plan_id"] == "ep_fresh"
 
 
 @pytest.fixture

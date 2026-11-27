@@ -231,6 +231,7 @@ def create_app(
             state.executions,
             now=state.world.clock(),
             from_hub=state.evidence_from_hub,
+            rehearsal_reset=state.world.rehearsal_reset(),
         )
 
     @application.get("/sim/viewer")
@@ -448,6 +449,10 @@ def create_app(
                 if device.substrate == "virtual"
             ],
         }
+
+    @application.post("/operator/reset", dependencies=[Depends(require_operator)])
+    def reset(request: Request):
+        return {"world_epoch": request.app.state.protocol.reset()}
 
     @application.post("/operator/home", dependencies=[Depends(require_operator)])
     def home(body: HomeAction, request: Request):
