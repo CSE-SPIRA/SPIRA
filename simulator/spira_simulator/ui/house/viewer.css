@@ -342,7 +342,7 @@ body:not(.test-home) .theme .home-device {
     display: flex;
     flex-direction: column;
     box-sizing: border-box;
-    height: 100svh;
+    min-height: 100svh;
   }
   .test-home main:has(.house-view.ready):has(.home-restore) #home-state {
     display: flex;
@@ -359,7 +359,7 @@ body:not(.test-home) .theme .home-device {
   .test-home main:has(.house-view.ready):has(.home-restore) .house-view {
     box-sizing: border-box;
     flex: 1;
-    min-height: 0;
+    min-height: min(34rem, 62svh);    /* the house never gives its room to a long device list */
     max-height: none;
     aspect-ratio: auto;
   }
