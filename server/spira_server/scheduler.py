@@ -12,6 +12,7 @@ from datetime import datetime
 
 from apscheduler.schedulers.background import BackgroundScheduler
 
+from . import clock
 from .clock import KST
 
 log = logging.getLogger(__name__)
@@ -52,7 +53,9 @@ def _add(job_id: str, at: datetime) -> None:
     if kind == "quiet":
         from .pipeline.s1_extract import on_quiet
 
-        _scheduler.add_job(on_quiet, "date", run_date=at, args=[arg], id=job_id, replace_existing=True)
+        # APScheduler waits on the wall clock; `at` is server time, which follows the story clock in DEMO_MODE (§12.6).
+        run_date = datetime.now(KST) + (at - clock.now())
+        _scheduler.add_job(on_quiet, "date", run_date=run_date, args=[arg], id=job_id, replace_existing=True)
     else:  # pragma: no cover
         raise ValueError(job_id)
 

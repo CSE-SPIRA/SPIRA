@@ -309,3 +309,21 @@ def test_same_order_number_goes_to_its_episode(mock_llm, app_headers):
     run_quiet(ep_b, THU_2100 + timedelta(hours=9, minutes=11))
     assert [i.type for i in _items(ep_a)] == ["우유", "식빵"]
     assert _items(ep_b) == []
+
+
+def test_quiet_timer_waits_story_time_on_the_wall_clock(monkeypatch):
+    """APScheduler runs on the wall clock; a story clock days ahead (DEMO_MODE) must not delay S1 by those days."""
+    from datetime import datetime
+
+    added = {}
+
+    class Recorder:
+        def add_job(self, func, trigger, run_date, **kwargs):
+            added["run_date"] = run_date
+
+    monkeypatch.setattr(scheduler, "_scheduler", Recorder())
+    story_now = datetime.now(clock.KST) + timedelta(days=2)
+    with clock.frozen(story_now):
+        scheduler.schedule_quiet("ep_x", story_now + timedelta(seconds=30))
+    wall_due = datetime.now(clock.KST) + timedelta(seconds=30)
+    assert abs((added["run_date"] - wall_due).total_seconds()) < 5
