@@ -70,7 +70,7 @@ export function createEpisodeReader(context, ui) {
       state.facts.clear();
       state.pendingClockLines.clear();
       state.playedMotion.clear();
-      state.appliedScene = state.cameraMoment = state.roomCameraMoment = state.displayReadings = null;
+      state.appliedScene = state.displayReadings = null;
       state.homeBusy = false;
       state.house?.clearScene();
       ui.surface.revealHouseState();

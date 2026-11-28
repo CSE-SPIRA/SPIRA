@@ -204,8 +204,20 @@ function applyHouseMarkers(markup) {
     ({ dataset }) => [dataset.device, JSON.parse(dataset.values)]));
   if (state.houseModule) state.houseModule.replaceHouseMarkers(current, markers);
   else current.replaceWith(markers);
-  state.house?.setMarkers(markers);
+  presentWorldMarkers(markers);
   revealHouseState();
+}
+
+function presentWorldMarkers(markers) {
+  if (!state.house) return;
+  const { personEndpoint, personShellOrigin } = markers.dataset;
+  const endpoint = !RECORDING && personShellOrigin === location.origin ? personEndpoint : undefined;
+  if (endpoint !== state.personEndpoint) {
+    state.personEndpoint = endpoint;
+    state.house.setPersonActionClient(endpoint ? state.houseModule.personActionClient(endpoint,
+      () => api("/demo/api/sim/snapshot", { signal: AbortSignal.timeout(8000) })) : null);
+  }
+  state.house.setMarkers(markers);
 }
 
 function revealHouseState() {
@@ -242,7 +254,7 @@ async function loadHouse() {
     // An empty sample map keeps the renderer's TV party atmosphere out of the shell.
     // All device readings still come from the Simulator's observed markers.
     state.house = state.houseModule.createHouse($("world"), { decorateLabel: decorateHouseLabel, sampleReadings: {} });
-    state.house.setMarkers($("viewer-markers"));
+    presentWorldMarkers($("viewer-markers"));
   } catch (error) {
     const message = document.createElement("p");
     message.className = "error";
@@ -252,7 +264,7 @@ async function loadHouse() {
   }
   ui.reasoning.refreshChain();
   ui.recording.flushReplayScenes();
-  ui.house.renderTimeline({ instant: true });
+  ui.house.renderTimeline();
   revealHouseState();
 }
 
@@ -276,11 +288,6 @@ async function boot() {
   ui.presenter.bindControls();
 
   $("frame").toggleAttribute("data-owners", query.get("owners") === "1");
-  // Rehearsal aid: ?camera=<name> holds a named camera (for framing close-ups).
-  if (query.get("camera")) setTimeout(() => {
-    $("view").setAttribute("data-closeup", "");
-    state.house?.focus(ui.house.roomCamera(query.get("camera")), { instant: true });
-  }, 1500);
   if (RECORDING) {
     state.episodeId = source.episode_id;
     state.replay = replayFrames(source.entries, state.scenes.house);
@@ -331,5 +338,3 @@ boot().catch((error) => {
   notice("시연 화면을 불러오지 못했어요.");
   console.error(error);
 });
-
-ui.house.bindRoomControls();

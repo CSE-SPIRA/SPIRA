@@ -77,7 +77,7 @@ export function replayFrames(entries, wording) {
       judgment ??= { ...current };
       const legacyKind = ["plan", "delivery", "guests", "end"].includes(data.scene) ? data.scene : "line";
       const moment = data.moment ?? {
-        id: data.scene, kind: legacyKind, room: "overview", story: "", focusDevices: [], ...wording?.[legacyKind],
+        id: data.scene, kind: legacyKind, story: "", focusDevices: [], ...wording?.[legacyKind],
       };
       visit = { moment: { ...moment, ready: true }, scenes: [], frame: current };
       house.push(visit);

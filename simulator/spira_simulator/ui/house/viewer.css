@@ -6,9 +6,9 @@ body.test-home {
   word-break: keep-all;
 }
 .test-home main {
-  width: min(96%, 92rem);
+  width: calc(100% - clamp(24px, 4vw, 64px));
   margin: auto;
-  padding-block: var(--space-24) var(--space-16);
+  padding-block: var(--space-12) var(--space-16);
 }
 .test-home :is(h1,h2,h3,p,figure,ul) { margin: 0; }
 .test-home ul { padding: 0; list-style: none; }
@@ -16,21 +16,21 @@ body.test-home {
 .home-heading, .home-meta {
   display: flex;
   align-items: baseline;
-  justify-content: space-between;
+  justify-content: flex-start;
   flex-wrap: wrap;
   gap: var(--space-8) var(--space-24);
 }
 .home-heading {
-  padding-bottom: var(--space-16);
-  border-bottom: 1px solid var(--line);
+  align-items: center;
+  padding-bottom: var(--space-12);
 }
 .home-heading h1 {
-  font-size: clamp(1.65rem, 4.1vw, var(--size-60));
+  font-size: clamp(1.5rem, 2.3vw, 2.25rem);
   line-height: 1.11;
   letter-spacing: -.065em;
   font-weight: 600;
 }
-.home-heading nav { display: flex; gap: var(--space-8); flex-wrap: wrap; }
+.home-heading nav { display: flex; gap: var(--space-8); flex-wrap: wrap; margin-inline-start: auto; }
 .home-heading a {
   border: 1px solid var(--line);
   border-radius: var(--radius-pill);
@@ -44,7 +44,6 @@ body.test-home {
 .home-heading a:hover { background: var(--green-soft); }
 .home-heading a:focus-visible { outline: 2px solid var(--green); outline-offset: 3px; }
 .home-meta {
-  margin-block: var(--space-8) var(--space-16);
   color: var(--muted);
   font-size: .9rem;
 }
@@ -56,26 +55,11 @@ body.test-home {
 }
 .house-layout { position: relative; container-type: inline-size; }
 .test-home .house-view {
-  height: auto;
-  aspect-ratio: 1.78;
-  max-height: calc(100svh - 8.5rem);
+  box-sizing: border-box;
+  height: 84svh;
 }
 .house-view.ready { animation: settle-in var(--settle) var(--ease) both; }
 @keyframes settle-in { from { opacity: 0; } }
-.test-home .room-key a { display: none; }
-.test-home .house-view.ready .room-key { pointer-events: auto; }
-.test-home .house-view.ready .room-key span:has(+ a) { display: none; }
-.test-home .house-view.ready .room-key a {
-  display: inline-block;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-pill);
-  padding: 4px 9px;
-  background: #fffcf5ed;
-  color: var(--ink);
-  font-size: .875rem;
-  text-decoration: none;
-}
-.test-home .house-view.ready .room-key a[aria-current] { border-color: var(--green); color: var(--green-deep); }
 .label-legend {
   position: absolute;
   top: 17px;
@@ -337,44 +321,13 @@ body:not(.test-home) .theme .home-device {
   overflow: auto;
 }
 
-@media (min-width: 49rem) and (min-height: 48rem) {
-  .test-home main:has(.house-view.ready):has(.home-restore) {
-    display: flex;
-    flex-direction: column;
-    box-sizing: border-box;
-    min-height: 100svh;
-  }
-  .test-home main:has(.house-view.ready):has(.home-restore) #home-state {
-    display: flex;
-    flex-direction: column;
-    flex: 1;
-    min-height: 0;
-  }
-  .test-home main:has(.house-view.ready):has(.home-restore) .house-layout {
-    display: flex;
-    flex-direction: column;
-    flex: 1;
-    min-height: 0;
-  }
-  .test-home main:has(.house-view.ready):has(.home-restore) .house-view {
-    box-sizing: border-box;
-    flex: 1;
-    min-height: min(34rem, 62svh);    /* the house never gives its room to a long device list */
-    max-height: none;
-    aspect-ratio: auto;
-  }
-  .viewer-reports { flex-shrink: 0; }
-}
-
 @media (max-width: 48rem) {
   .test-home main { padding-block: var(--space-16); }
+  .test-home .house-view { height: auto; aspect-ratio: 1.42; }
 }
 @container (width < 722px) {
-  .test-home .house-view { aspect-ratio: 1.42; max-height: none; }
-  .test-home .house-view.ready .room-key { top: 10px; left: 10px; }
-  .test-home .house-view.ready .room-key span { display: none; }
+  .test-home .room-key { top: 10px; left: 10px; right: 10px; }
   .label-legend { inset: auto 10px 7px auto; }
-  .test-home .house-layout:has(> .ready) .viewer-room:not([data-selected]) { display: none; }
 }
 @media (prefers-reduced-motion: reduce) {
   .house-view.ready { animation: none; }

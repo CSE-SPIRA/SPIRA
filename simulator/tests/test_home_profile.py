@@ -8,8 +8,9 @@ from fastapi.testclient import TestClient
 
 from hub.spira_hub.installation_build import build_installation
 from spira_simulator.api import create_app
-from spira_simulator.home_profile import build_profile
+from spira_simulator.home_profile import build_profile, scene_zone
 from spira_simulator.profile import Profile
+from spira_simulator.surfaces import viewer_world
 from spira_simulator.world import World
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -104,11 +105,39 @@ def test_new_property_seeds_when_a_demo_home_reuses_world_state(demo_devices, tm
     finally:
         world.store.close()
 
+
     world = World(path, Profile.model_validate(profile_for({"devices": [purifier]})))
     try:
         after = world.read(target)
         assert after["values"] == {"mode": "sleep", "level": "auto", "power": True}
         assert after["revisions"]["mode"] == before["revisions"]["mode"]
         assert "power" in after["revisions"]
+    finally:
+        world.store.close()
+
+
+def test_home_rooms_keep_distinct_zones_in_world_projection(demo_devices, tmp_path):
+    washer = next(device for device in demo_devices["devices"] if device["type"] == "washer")
+    expected = {
+        "거실": "living_room",
+        "주방": "kitchen",
+        "다용도실": "utility",
+        "드레스룸": "dressing_room",
+        "침실": "bedroom",
+        "작은방": "room_" + "작은방".encode().hex(),
+    }
+    devices = [
+        {**washer, "id": f"washer_{i}", "room": room}
+        for i, room in enumerate(expected, start=2)
+    ]
+    profile = Profile.model_validate(profile_for({"devices": devices}))
+    world = World(tmp_path / "zones.db", profile)
+    try:
+        added_ids = {device["id"] for device in devices}
+        tiles = viewer_world(world)["tiles"]
+        rooms = {tile["room_label"]: tile["scene_zone"] for tile in tiles if tile["id"] in added_ids}
+        assert rooms == expected
+        for room, zone in expected.items():
+            assert scene_zone(room) == scene_zone(zone) == zone
     finally:
         world.store.close()

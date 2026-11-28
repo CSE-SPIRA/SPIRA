@@ -14,7 +14,7 @@ export function projectedMeshes(model, camera) {
   return bounds;
 }
 
-export function houseHarness(t, { width = 680, height = 450, ...options } = {}) {
+export function houseHarness(t, { width = 680, height = 450, reducedMotion = false, ...options } = {}) {
   let now = 1, nextTimer = 0, frame, scene, camera;
   const canvases = [], images = [], timers = new Map();
   const noop = () => {};
@@ -58,7 +58,7 @@ export function houseHarness(t, { width = 680, height = 450, ...options } = {}) 
     },
     Image: class { set src(source) { this.source = source; images.push(this); } get src() { return this.source; } },
     ResizeObserver: class { observe() {} },
-    matchMedia: () => ({ matches: false }),
+    matchMedia: () => ({ matches: reducedMotion }),
     devicePixelRatio: 1,
     requestAnimationFrame(callback) { frame = callback; return 1; },
     setTimeout(callback, delay) { timers.set(++nextTimer, { at: now + delay, callback }); return nextTimer; },
@@ -72,7 +72,7 @@ export function houseHarness(t, { width = 680, height = 450, ...options } = {}) 
   }
   const rect = () => ({ left: 0, top: 0, width, height });
   const canvas = { ...element(), getBoundingClientRect: rect };
-  const stage = { ...element(), ownerDocument: document, clientWidth: width, clientHeight: height, getBoundingClientRect: rect };
+  const stage = { ...element(), ownerDocument: document, clientWidth: width, clientHeight: height, getBoundingClientRect: () => ({ ...rect(), width: stage.clientWidth, height: stage.clientHeight }) };
   const house = createHouse(stage, {
     createRenderer: () => ({
       domElement: canvas, shadowMap: {}, capabilities: { getMaxAnisotropy: () => 1 }, getPixelRatio: () => 1,
@@ -101,7 +101,7 @@ export function houseHarness(t, { width = 680, height = 450, ...options } = {}) 
       frame = undefined;
       next?.(at);
     },
-    markers(values, { guests, person, planned = false, dataset, controls, inventory } = {}) {
+    markers(values, { guests, person, planned = false, dataset, controls, inventory, signals = [], entrance = true } = {}) {
       const nodes = Object.entries(values).map(([device, reading]) => ({
         ...element(), dataset: {
           device, values: JSON.stringify(reading), ...inventory?.[device], ...person?.[device], ...controls?.[device],
@@ -113,7 +113,11 @@ export function houseHarness(t, { width = 680, height = 450, ...options } = {}) 
       house.setMarkers({
         dataset,
         querySelectorAll: () => nodes,
-        querySelector: () => ({ ...element(), dataset: { ...guests } }),
+        querySelector: () => entrance || signals.length || guests ? {
+          ...element(), dataset: { ...guests },
+          querySelectorAll: () => signals.map(signal => ({ dataset: { signal } })),
+          querySelector: () => ({ textContent: "현관 소식" }),
+        } : null,
       });
     },
   };

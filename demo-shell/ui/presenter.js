@@ -394,7 +394,7 @@ export function createPresenter(context, ui) {
     if (cue.id === "record") return ui.house.openRecord();
     if (!cue.kind) return;
     const observed = cueMomentIndex(cue, moments);
-    if (observed >= 0) return ui.house.goHouse(observed);
+    if (observed >= 0) return ui.house.goHouse(observed, { byPerson: true });
     const { reader } = state;
     const waiting = cue.target > (clockNow() ?? Date.now()) ? "시각" : "결과";
     const pending = pendingCue = { reader, cue, running: true, wait: `${cue.label} ${waiting}` };
@@ -540,7 +540,7 @@ export function createPresenter(context, ui) {
       const index = RECORDING ? state.replayStep : moments.indexOf(ui.house.currentMoment(moments));
       const next = delta < 0 ? moments.findLastIndex(({ ready }, i) => ready && i < index)
         : moments.findIndex(({ ready }, i) => ready && i > index);
-      if (next >= 0) ui.house.goHouse(next);
+      if (next >= 0) ui.house.goHouse(next, { byPerson: true });
       else if (delta > 0 && ui.house.houseEnded(moments)) {
         if (RECORDING) ui.recording.applyReplayFrame(state.replay.house.at(-1).frame);
         ui.house.openRecord();
@@ -598,7 +598,7 @@ export function createPresenter(context, ui) {
     });
     $("timeline").addEventListener("click", (event) => {
       const button = event.target.closest("[data-step]");
-      if (button) ui.house.goHouse(Number(button.dataset.step));
+      if (button) ui.house.goHouse(Number(button.dataset.step), { byPerson: true });
     });
     $("presenter-controls").addEventListener("click", (event) => {
       const button = event.target.closest("[data-presenter]");
