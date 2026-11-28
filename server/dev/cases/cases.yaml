@@ -10,7 +10,7 @@
     - {name: 동물 모양 종이컵 180mL 20개입, option: 혼합 색상, qty: 1, price: 4900}
   expect: &birthday_expect
     card: true
-    devices_any: [cleaner_01, light_01, display_01, cooktop_01]
+    situation_action: true
 
 - id: groceries
   title: 주간 장보기
@@ -41,7 +41,8 @@
     - {name: 이불 압축팩 80×100cm 3매, option: 밸브형 대형, qty: 1, price: 12900}
     - {name: 무향 섬유유연제 1L, option: 리필, qty: 1, price: 7900}
     - {name: 접이식 니트 정리함 40×30×25cm, option: 그레이, qty: 2, price: 8900}
-  expect: {devices_any: [washer_01, styler_01], way: standby}
+  # A time-free seasonal intent can have a package standby, a held line, or no preparation.
+  expect: {intent: closet_change}
 
 - id: watch_party
   title: 경기 함께 보기
@@ -51,8 +52,8 @@
     - {name: 라거 맥주 500mL 4캔, option: 냉장, qty: 1, price: 10400}
     - {name: 공기 주입식 축구 응원 막대 60cm 6쌍, option: 빨강·흰색, qty: 1, price: 8900}
     - {name: 일회용 종이 접시 23cm 20매, option: 무지 원형, qty: 1, price: 4500}
-  # The display is the screen the guests watch, so S4 may leave it alone; triggers vary run to run.
-  expect: {card: true, intent: watch_party, devices_any: [display_01, light_01, cooktop_01, cleaner_01]}
+  # The display is the screen the guests watch; other delegated actions and triggers can vary.
+  expect: {card: true, intent: watch_party, situation_action: true}
 
 - id: trip_away
   title: 여행으로 집 비움
@@ -79,4 +80,4 @@
     - {name: 버섯 잡채 밀키트 480g, option: 3인분, qty: 1, price: 10900}
     - {name: 사과·배 과일 바구니 2.5kg, option: 손잡이 바구니, qty: 1, price: 34900}
     - {name: 한과 선물세트 360g, option: 약과·유과 혼합, qty: 1, price: 19800}
-  expect: {card: true, devices_any: [cleaner_01, speaker_01, oven_01], intent: family_gathering}
+  expect: {card: true, intent: family_gathering, situation_action: true}

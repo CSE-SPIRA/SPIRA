@@ -34,8 +34,9 @@ sys.path.insert(0, str(SERVER))
 from spira_server.config import load_yaml  # noqa: E402
 
 CASES = SERVER / "dev" / "cases"
-BINDINGS = SERVER.parent / "hub" / "spira_hub" / "device_bindings.json"
-SMALL_DEVICES = {"cleaner_01", "speaker_01", "oven_01", "fridge_01"}
+DEMO_HOME = SERVER / "dev" / "home.demo.yaml"
+SMALL_HOME = CASES / "home-small.yaml"
+INSTALLATION = SERVER / "out" / "peers" / "installation.json"
 JUDGED = {"notified", "closed", "read_failed", "held", "judged", "paused_skip"}
 RAMP_SECONDS = 6
 NEXT_LEAD_SECONDS = 20  # server/spec.md §12.6 and demo_clock_routes.LEAD_S
@@ -85,12 +86,15 @@ def action_signature(action: Action) -> tuple:
     return action.device, action.cmd, json.dumps(action.value, sort_keys=True)
 
 
-def check_drafts(drafts: list[dict], dropped: dict, tasks: list[Task], lines: dict) -> None:
+def check_drafts(drafts: list[dict], dropped: dict, tasks: list[Task], lines: dict,
+                 rooms: dict[str, str] | None = None) -> None:
     planned = {t.task_id: t for t in tasks}
     for draft in drafts:
         task_id = draft["task_id"]
         if task_id in planned:
-            before = Counter(action_signature(Action.model_validate(a)) for a in draft["actions"])
+            room = draft.get("target_room")
+            before = Counter(action_signature(Action.model_validate(a)) for a in draft["actions"]
+                             if room is None or (rooms or {}).get(a["device"]) == room)
             after = Counter(action_signature(a) for a in planned[task_id].actions)
             if before != after:
                 raise CaseFailure("S5 plan", f"{task_id} changed or lost actions between S4 and S5: "
@@ -115,6 +119,9 @@ def check_expectations(expect: dict, cards: list, tasks: list[Task], traces: dic
     if expect.get("intent") and expect["intent"] not in intents:
         actual = ", ".join(sorted(intents)) or "no card intent"
         raise CaseFailure("S3 intent", f"expected {expect['intent']}, saw {actual}")
+    if expect.get("situation_action") and not any(t.source == "situation" for t, _ in actions):
+        stage = "S5 plan" if any(d["source"] == "situation" for d in drafts) else draft_stage
+        raise CaseFailure(stage, "expected a published situation action")
     wanted = set(expect.get("devices_any", []))
     way, trigger = expect.get("way"), expect.get("trigger")
     matches = any(a.device in wanted and (not way or t.way == way)
@@ -142,8 +149,8 @@ def contains(values: dict, desired: dict) -> bool:
     return all(key in values and values[key] == value for key, value in desired.items())
 
 
-def properties(bindings: dict, device_type: str, action: Action) -> dict:
-    mapping = bindings.get(device_type, {}).get(action.cmd)
+def properties(bindings: dict, action: Action) -> dict:
+    mapping = bindings.get(action.device, {}).get("commands", {}).get(action.cmd)
     if isinstance(mapping, str):
         return {mapping: action.value}
     if mapping and "fixed" in mapping:
@@ -328,7 +335,7 @@ class ExecutionCheck:
             for event in self.truth:
                 if (event["target"] == row["target"] and event["actor"] == "spira"
                         and lower <= parse_at(event["occurred_at"]) <= parse_at(read_at)
-                        and contains(event["after"], desired)):
+                        and contains(event["after"], desired) and not contains(event["before"], desired)):
                     return event
         if (device.get("observation") == "current" and device.get("available") and desired.keys() <= revisions.keys()
                 and contains(device["revisions"], {k: revisions[k] for k in desired})
@@ -352,7 +359,7 @@ class ExecutionCheck:
                 label = f"{task.task_id} {action.device}.{action.cmd}"
                 if action.device not in self.devices:
                     raise CaseFailure("Simulator state", f"device absent: {action.device}")
-                desired = properties(self.bindings, self.devices[action.device]["device_type"], action)
+                desired = properties(self.bindings, action)
                 steps = self.story(state, task)
                 if not any(s["kind"] == "admitted" for s in steps):
                     stage, reason = "S6 Hub ack", f"{label} absent from Hub admission records"
@@ -385,11 +392,18 @@ class ExecutionCheck:
                 if not contains(run.get("read_back") or {}, desired):
                     raise CaseFailure(stage, f"{label}: delivered result lacks the expected read-back {desired!r}")
                 stage, reason = "Simulator state", f"{label}: no fresh observation of {desired!r}"
-                effect = self.effect(row, desired, snapshot, run)
+                if row["acknowledgement"] is None:
+                    # The Hub completes already-matched actions with its fresh pre-dispatch observation.
+                    read_back = row.get("read_back") or {}
+                    if not read_back.get("available") or not contains(read_back.get("values", {}), desired):
+                        continue
+                    effect = None
+                else:
+                    effect = self.effect(row, desired, snapshot, run)
                 if effect is False:
                     continue
                 if task.way == "standby":
-                    values = effect["after"] if effect else snapshot[action.device]["values"]
+                    values = effect["after"] if effect else row["read_back"]["values"]
                     if values.get("in_use") or values.get("job_status") == "running":
                         raise CaseFailure(stage, f"{label}: standby started a job")
                 self.runs[key] = (row, desired, effect)
@@ -514,10 +528,12 @@ class ExecutionCheck:
             self.read_truth()
             for index, action in enumerate(task.actions):
                 label = f"{task.task_id} {action.device}"
-                _, desired, effect = self.runs[task.task_id, index]
+                command, desired, effect = self.runs[task.task_id, index]
+                status = statuses.get(action.device)
+                if status == "not_needed" and command["acknowledgement"] is None:
+                    continue
                 old = effect["before"] if effect else self.devices[action.device]["values"]
                 expected = {k: old[k] for k in desired}
-                status = statuses.get(action.device)
                 if status == "not_needed" and expected == desired:
                     continue
                 if (status == "skipped_user_changed" and task.task_id in self.stopped and action.cmd == "clean"
@@ -556,7 +572,7 @@ class ExecutionCheck:
         self.live.wait("S7 memory", "cleaner stop missing from persisted card or memory after end", changed)
 
 
-def check_inventory(live: Live, snapshot: dict, small: bool):
+def check_inventory(live: Live, snapshot: dict, expected: set[str], *, small: bool):
     state = live.hub()
     if state.get("server_peer"):
         raise CaseFailure("Setup", "Hub is connected to a fixture Server")
@@ -564,12 +580,12 @@ def check_inventory(live: Live, snapshot: dict, small: bool):
         raise CaseFailure("Setup", "demo.env, Hub, and Simulator household IDs differ")
     world = {d["logical_id"] for d in snapshot["devices"]}
     hub = {d["device"] for d in state["devices"]}
-    if world != hub:
-        raise CaseFailure("Setup", f"Hub and Simulator inventories differ: {sorted(world ^ hub)}")
-    if small and world != SMALL_DEVICES:
-        raise CaseFailure("Setup", f"expected the four small-home devices, saw {sorted(world)}")
-    if not small and not {"washer_01", "aircon_01"} <= world:
-        raise CaseFailure("Setup", "start the full home with washer_01 and aircon_01")
+    if hub != expected:
+        raise CaseFailure("Setup", f"Hub inventory differs from the selected home: {sorted(hub ^ expected)}")
+    # The small installation delegates only its four devices; the Simulator keeps the base house.
+    unexpected = (expected - world) if small else (expected ^ world)
+    if unexpected:
+        raise CaseFailure("Setup", f"Simulator inventory differs from the selected home: {sorted(unexpected)}")
 
 
 def run_case(live: Live, case: dict, reset: bool, bindings: dict) -> Result:
@@ -578,12 +594,16 @@ def run_case(live: Live, case: dict, reset: bool, bindings: dict) -> Result:
         image = CASES / "out" / f"{case['id']}.png"
         if not image.is_file():
             raise CaseFailure("Setup", "generate PNGs with python server/dev/cases/make_orders.py")
-        snapshot = live.simulator()
-        check_inventory(live, snapshot, case["id"] == "small_home")
+        small = case["id"] == "small_home"
+        profile = SMALL_HOME if small else DEMO_HOME
+        devices = load_yaml(profile.read_text(encoding="utf-8"))["extra_devices"]
+        rooms = {d["id"]: d["room"] for d in devices}
+        check_inventory(live, live.simulator(), set(rooms), small=small)
         if reset:
             home = live.app("Setup", f"/v1/demo/households/{live.home}/reset", "POST", timeout=live.timeout)
-            if home["devices"] != len(snapshot["devices"]):
+            if home["devices"] != len(rooms):
                 raise CaseFailure("Setup", "DEMO_HOME reset inventory differs from the running peers")
+            live.operate("/operator/reset")
         if calendar := case.get("calendar"):
             live.seed_calendar(calendar)
         since = (parse_at(live.clock()["now"]) - timedelta(seconds=1)).isoformat()
@@ -648,19 +668,26 @@ def run_case(live: Live, case: dict, reset: bool, bindings: dict) -> Result:
         result.actions = [f"{a.device}.{a.cmd}" for t in tasks for a in t.actions]
         if case["id"] == "summer_heat":
             matched = sorted({a.device for task in tasks for a in task.actions
-                              if a.device in case["expect"]["devices_any"]})
+                              if a.device in {"aircon_01", "purifier_01"}})
             result.notes.append(f"Cooling devices in plan: {', '.join(matched) or 'none'}")
         lines = {line.task_id: line for card in cards for line in card.lines}
         held = sorted(tid for tid, line in lines.items() if line.state == "held")
         if held:
             result.notes.append("Held lines: " + ", ".join(held))
-        check_drafts(s4.get("drafts", []), dropped, tasks, lines)
+        check_drafts(s4.get("drafts", []), dropped, tasks, lines, rooms)
         if s5.get("plan_version") and plan is None:
             raise CaseFailure("S5 plan", "trace shows a published plan missing from the Hub pull")
         check_expectations(case["expect"], cards, tasks, traces)
         if plan:
             live.acknowledged(plan)
-            ExecutionCheck(live, plan, snapshot, bindings, since, case["expect"].get("stop_cleaner", False)).play()
+            execution = ExecutionCheck(live, plan, snapshot, bindings, since, case["expect"].get("stop_cleaner", False))
+            execution.play()
+            changes = [f"{row['device']}.{row['cmd']}" for row, _, effect in execution.runs.values() if effect]
+            matched = [f"{row['device']}.{row['cmd']}" for row, _, _ in execution.runs.values()
+                       if row["acknowledgement"] is None]
+            result.notes.append("Simulator journal changes: " + (", ".join(changes) or "none"))
+            if matched:
+                result.notes.append("Already in requested state: " + ", ".join(matched))
         result.reason = f"Verified {len(result.actions)} plan action(s)"
     except (CaseFailure, OSError, ValidationError) as error:
         result.outcome = "FAIL"
@@ -694,7 +721,7 @@ def main(argv=None) -> int:
     cases = {c["id"]: c for c in load_yaml((CASES / "cases.yaml").read_text(encoding="utf-8"))}
     parser = argparse.ArgumentParser(description=__doc__, epilog="Use a dedicated live demo home and --reset.")
     parser.add_argument("--case", choices=["all", *cases], default="all")
-    parser.add_argument("--reset", action="store_true", help="reset Server demo home before each selected case")
+    parser.add_argument("--reset", action="store_true", help="reset the Server and Simulator before each selected case")
     parser.add_argument("--report", type=Path, help="write the Markdown report here as well as stdout")
     parser.add_argument("--home-small", action="store_true", help="the running stack uses home-small.yaml")
     parser.add_argument("--timeout", type=float, default=240, help="seconds to wait for Server judgement (default 240)")
@@ -707,7 +734,6 @@ def main(argv=None) -> int:
 
     results = []
     selected = cases.values() if args.case == "all" else [cases[args.case]]
-    bindings = json.loads(BINDINGS.read_text(encoding="utf-8"))
     live = None
     with httpx.Client(timeout=15, trust_env=False) as client:
         for case in selected:
@@ -720,6 +746,7 @@ def main(argv=None) -> int:
                 continue
             if live is None:
                 try:
+                    bindings = json.loads(INSTALLATION.read_text(encoding="utf-8"))["bindings"]
                     env = env_file(SERVER / "out" / "demo.env")
                     token = (SERVER / "out" / "operator.token").read_text(encoding="utf-8").strip()
                     live = Live(client, env, token, args.timeout, args.peer_timeout)

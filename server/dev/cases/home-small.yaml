@@ -1,6 +1,11 @@
-# Alternate live demo input. Inventory is owned by the ep_9120 contract fixture.
+# Alternate demo using four of the devices in ../home.demo.yaml.
 household_id: h_051
 household_types: [2인, 부부·커플]
-devices_from: ../../../contracts/fixtures/ep_9120/devices.json
+devices_revision: 5
+extra_devices:
+  - {"id": "cleaner_01", "type": "cleaner", "room": "거실", "substrate": "virtual", "commands": [{"cmd": "clean", "value_schema": {"room": {"enum": ["거실", "주방"], "default": "거실"}, "mode": {"enum": ["일반", "집중"], "default": "일반"}}}], "events": ["started", "completed"], "never": [], "noisy": true}
+  - {"id": "speaker_01", "type": "speaker", "room": "거실", "label": "ThinQ ON 스피커", "substrate": "virtual", "commands": [{"cmd": "play_music", "value_schema": "text"}, {"cmd": "volume", "value_schema": {"percent": {"range": [0, 100], "default": 40}}}, {"cmd": "off"}], "events": ["changed"], "never": ["purchase"], "noisy": true}
+  - {"id": "oven_01", "type": "oven", "room": "주방", "substrate": "virtual", "commands": [{"cmd": "set_cook_standby", "value_schema": {"temp_c": {"range": [40, 250], "default": 180}, "minutes": {"range": [1, 180], "default": 20}, "cook_mode": {"enum": ["convection", "air_fry", "grill", "bake"], "default": "convection"}}}], "events": ["started", "stopped"], "never": ["start"], "noisy": false}
+  - {"id": "fridge_01", "type": "fridge", "room": "주방", "substrate": "virtual", "commands": [{"cmd": "show_notice", "value_schema": "text"}, {"cmd": "super_freeze"}], "events": ["door_opened"], "never": [], "noisy": false}
 calendar:
   - {id: g7, title: "부모님 우리 집 방문, 가족 모임 저녁 식사", start: "+2d 18:00", end: "+2d 21:00"}

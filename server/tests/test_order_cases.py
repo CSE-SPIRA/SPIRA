@@ -37,6 +37,10 @@ CASE = {
     "id": "watch_party", "title": "경기 함께 보기", "items": ITEMS,
     "expect": {"card": True, "devices_any": ["light_01"], "trigger": "guest_arrived"},
 }
+BINDINGS = {
+    "light_01": {"commands": {"color_temp": "color"}},
+    "fridge_01": {"commands": {"show_notice": "show_notice"}},
+}
 
 
 class Peers:
@@ -45,15 +49,18 @@ class Peers:
         self.now = T0
         self.version = 1
         self.reset = False
+        self.sim_reset = False
         self.upload = False
         self.last_calendar = None
-        self.kelvin = 3000
+        self.kelvin = 4000 if broken == "matched" else 3000
         self.notice = None
         self.events = []
         self.commands = []
         self.ledger = []
         self.restoration = []
         self.moments = MOMENTS.copy()
+        self.truth = []
+        self.inventory = runner.load_yaml(runner.DEMO_HOME.read_text(encoding="utf-8"))["extra_devices"]
 
     def response(self, request):
         path = request.url.path
@@ -69,6 +76,10 @@ class Peers:
         return httpx.Response(202 if path == "/v1/orders" else 200, json=data)
 
     def route(self, request, path):
+        if path == "/operator/reset":
+            assert self.reset and request.method == "POST"
+            self.sim_reset = True
+            return {"world_epoch": "reset-world"}
         if path.endswith("/reset"):
             assert request.method == "POST"
             self.reset = True
@@ -88,8 +99,8 @@ class Peers:
         if path == "/v1/demo/moments":
             return self.moments
         if path == "/v1/orders":
-            assert request.method == "POST" and self.reset
-            assert b'name="images"; filename="watch_party.png"' in request.content
+            assert request.method == "POST" and self.reset and self.sim_reset
+            assert b'name="images"; filename=' in request.content
             assert b"order-matrix-" in request.content
             self.upload = True
             return {"episode_id": EID, "status": "received"}
@@ -139,7 +150,7 @@ class Peers:
         if path == "/sim/snapshot":
             return {"household_id": HOME, "now": self.now, "devices": self.devices()}
         if path == "/operator/truth":
-            return []
+            return [r for r in self.truth if r["sequence"] > int(request.url.params["after"])]
         if path == "/operator/home":
             action = json.loads(request.content)["action"]
             if action == "delivery":
@@ -149,41 +160,50 @@ class Peers:
                 self.command(NOTICE, {"show_notice": self.notice}, "run", "notice-1")
             elif action == "guests_arrive":
                 event = "guest_arrived"
+                if self.broken is None:
+                    self.truth.append({"sequence": 1, "target": "mqtt:light_01", "actor": "spira",
+                                       "occurred_at": self.now, "before": {"color": {"kelvin": 3000}},
+                                       "after": {"color": {"kelvin": 4000}}})
                 self.kelvin = 3500 if self.broken == "state" else 4000
-                self.command(TASK, {"color": {"kelvin": 4000}}, "run", "light-1")
+                self.command(TASK, {"color": {"kelvin": 4000}}, "run", "light-1",
+                             already_matched=self.broken == "matched")
             else:
                 assert action == "event_end"
                 event = "event_end"
-                self.kelvin = 3000
-                self.command(TASK, {"color": {"kelvin": 3000}}, "restore", "light-2")
+                if self.broken != "matched":
+                    self.kelvin = 3000
+                    self.command(TASK, {"color": {"kelvin": 3000}}, "restore", "light-2")
+                status = {"restore": "failed", "matched": "not_needed"}.get(self.broken, "restored")
                 self.restoration.append({"delivered": True, "packet": {
                     "plan_id": EID, "task_id": TASK["task_id"], "at": self.now,
-                    "items": [{"device": "light_01", "status": "failed" if self.broken == "restore" else "restored"}],
+                    "items": [{"device": "light_01", "status": status}],
                 }})
             self.events.append({"delivered": True, "packet": [{"type": event, "at": self.now}]})
             return {"applied": True, "occurred_at": self.now}
         raise AssertionError(request.url)
 
     def devices(self):
-        return [
-            {"logical_id": light, "target": f"mqtt:{light}", "device_type": device_type,
-             "available": True, "observation": "current", "values": values,
-             "revisions": {k: version for k in values}}
-            for light, device_type, values, version in [
-                ("light_01", "light", {"color": {"kelvin": self.kelvin}},
-                 "light-2" if self.now == END else "light-1"),
-                ("fridge_01", "fridge", {"show_notice": self.notice}, "notice-1"),
-                ("washer_01", "washer", {}, ""), ("aircon_01", "air_conditioner", {}, ""),
-            ]
-        ]
+        states = {"light_01": ({"color": {"kelvin": self.kelvin}}, "light-2" if self.now == END else "light-1"),
+                  "fridge_01": ({"show_notice": self.notice}, "notice-1")}
+        devices = []
+        for device in self.inventory:
+            device_id = device["id"]
+            values, revision = states.get(device_id, ({}, ""))
+            devices.append({
+                "logical_id": device_id, "target": f"mqtt:{device_id}", "available": True,
+                "observation": "current", "values": values, "revisions": dict.fromkeys(values, revision),
+            })
+        return devices
 
-    def command(self, task, desired, phase, revision):
+    def command(self, task, desired, phase, revision, *, already_matched=False):
         action, = task["actions"]
         self.commands.append({
             "kind": "command", "phase": phase, "status": "completed", "cmd": action["cmd"],
             "task": task["task_id"], "device": action["device"], "target": f"mqtt:{action['device']}",
             "desired": desired, "at": self.now, "operation_id": revision,
-            "read_back": {"observed_at": self.now, "revisions": {k: revision for k in desired}},
+            "acknowledgement": None if already_matched else {"status": "ACCEPTED"},
+            "read_back": {"observed_at": self.now, "values": desired, "available": True,
+                          "revisions": dict.fromkeys(desired, revision)},
         })
         if phase == "run":
             self.ledger.append({"kind": "run", "status": "completed", "operation_id": revision,
@@ -192,7 +212,7 @@ class Peers:
 
 @pytest.mark.parametrize(("broken", "stage"), [
     (None, "—"), ("draft", "S5 plan"), ("ack", "S6 Hub ack"),
-    ("state", "Simulator state"), ("restore", "S6 restore"),
+    ("state", "Simulator state"), ("restore", "S6 restore"), ("matched", "—"),
 ])
 def test_live_case_pipeline(monkeypatch, tmp_path, broken, stage):
     out = tmp_path / "out"
@@ -206,25 +226,62 @@ def test_live_case_pipeline(monkeypatch, tmp_path, broken, stage):
     with httpx.Client(transport=httpx.MockTransport(peers.response)) as client:
         live = runner.Live(client, {"SPIRA_HOUSEHOLD_ID": HOME, "SPIRA_APP_TOKEN": "app-token",
                                     "SPIRA_HUB_KEY": "hub-token"}, "operator-token", 0.02, 0.02)
-        result = runner.run_case(live, case, True, {"light": {"color_temp": "color"},
-                                                   "fridge": {"show_notice": "show_notice"}})
-    assert result.outcome == ("FAIL" if broken else "PASS"), result.reason
+        result = runner.run_case(live, case, True, BINDINGS)
+    assert result.outcome == ("PASS" if stage == "—" else "FAIL"), result.reason
     assert result.stage == stage
     if not broken:
         assert result.actions == ["light_01.color_temp", "fridge_01.show_notice"]
         assert peers.kelvin == 3000 and peers.now == END and peers.restoration
+        assert "Simulator journal changes: light_01.color_temp" in result.notes
+    if broken == "matched":
+        assert peers.kelvin == 4000
+        assert "Simulator journal changes: none" in result.notes
+        assert "Already in requested state: light_01.color_temp" in result.notes
 
 
 def test_optional_cooling_and_no_card_expectations():
     task = Task.model_validate(TASK)
     card = SimpleNamespace(intent_id="summer_heat")
     runner.check_expectations({"card_or_device": True, "devices_any": ["aircon_01"]}, [card], [], {})
+    runner.check_expectations({"intent": "summer_heat"}, [], [], {"s3": {"bundles": [{"intent_id": "summer_heat"}]}})
     runner.check_expectations({"card": False, "allowed_commands": ["show_notice"]},
                               [], [Task.model_validate(NOTICE)], {})
     with pytest.raises(runner.CaseFailure, match="unexpected actions"):
         runner.check_expectations({"card": False, "allowed_commands": ["show_notice"]}, [], [task], {})
     with pytest.raises(runner.CaseFailure, match="event_end"):
         runner.check_expectations({"devices_any": ["light_01"], "trigger": "event_end"}, [], [task], {})
+
+
+def test_situation_action_excludes_item_notices():
+    card = SimpleNamespace(intent_id="watch_party")
+    expect = {"card": True, "situation_action": True}
+    runner.check_expectations(expect, [card], [Task.model_validate(TASK)], {})
+    with pytest.raises(runner.CaseFailure, match="published situation action"):
+        runner.check_expectations(expect, [card], [Task.model_validate(NOTICE)], {})
+
+
+def test_draft_can_drop_only_other_room_actions():
+    cooktop = {"device": "cooktop_01", "cmd": "child_lock"}
+    draft = {**TASK, "target_room": "거실", "actions": [*TASK["actions"], cooktop]}
+    rooms = {"light_01": "거실", "cooktop_01": "주방"}
+    runner.check_drafts([draft], {}, [Task.model_validate(TASK)], {}, rooms)
+    with pytest.raises(runner.CaseFailure, match="changed or lost actions"):
+        runner.check_drafts([draft], {}, [Task.model_validate(TASK)], {}, {**rooms, "cooktop_01": "거실"})
+
+
+def test_small_home_is_a_subset_of_the_demo_home():
+    full = runner.load_yaml(runner.DEMO_HOME.read_text(encoding="utf-8"))
+    small = runner.load_yaml(runner.SMALL_HOME.read_text(encoding="utf-8"))
+    by_id = {device["id"]: device for device in full["extra_devices"]}
+    assert len(by_id) == 14
+    assert len(small["extra_devices"]) == 4
+    assert small["extra_devices"] == [by_id[device["id"]] for device in small["extra_devices"]]
+    small_ids = {device["id"] for device in small["extra_devices"]}
+    live = SimpleNamespace(home=HOME, hub=lambda: {"household": HOME, "devices": [{"device": d} for d in small_ids]})
+    snapshot = {"household_id": HOME, "devices": [{"logical_id": d} for d in by_id]}
+    runner.check_inventory(live, snapshot, small_ids, small=True)
+    with pytest.raises(runner.CaseFailure, match="Simulator inventory differs"):
+        runner.check_inventory(live, snapshot, small_ids, small=False)
 
 
 def test_report_format():
