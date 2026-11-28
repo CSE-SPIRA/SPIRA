@@ -15,6 +15,7 @@ export { personActionClient } from "./person-actions.js";
 
 export const TV_SCENES = { kids_party: "어린이 파티", party: "파티", calm: "차분한 분위기", cinema: "영화" };
 const OVERVIEW = { eye: [8.5, 10.6, 17.4], aim: [1.50, 0.76, 0], zoom: 1 };
+const INSET_CAPTION_HEIGHT = 54;
 export const HOUSE_ROOM_VIEWS = {
   entrance: { eye: [-0.72, 6.48, 10.68], aim: [-5.72, 1.08, -1.32], zoom: 2.1 },
   living_room: { eye: [1.1, 7.70, 11.8], aim: [-1.55, 1.32, -1.2], zoom: 1.85 },
@@ -1571,7 +1572,7 @@ export function createHouse(stage, {
     insetQueue.retain(new Set(labels.keys()));
     insetQueue.add(observation.changes.map(change => {
       const { name, observed, person } = describeDevice(change.id);
-      return { id: change.id, name, caption: [observed || "상태가 바뀌었어요", person].filter(Boolean).join(" · ") };
+      return { id: change.id, name, value: observed || "상태가 바뀌었어요", person };
     }));
     syncInsets();
     personNames = JSON.parse(root.dataset?.personNames ?? "[]");
@@ -1783,40 +1784,74 @@ export function createHouse(stage, {
       insetButtons.delete(id);
     }
     const occupied = new Set([...insetButtons.values()].map(({ slot }) => slot));
-    for (const { id, name, caption } of entries) {
+    for (const { id, name, value, person } of entries) {
       if (!insetButtons.has(id)) {
         const button = document.createElement("button");
-        const line = document.createElement("span");
+        const caption = document.createElement("span");
+        const valueLine = document.createElement("span");
+        const personLine = document.createElement("span");
         const slot = [0, 1, 2].find(index => !occupied.has(index));
         occupied.add(slot);
         button.className = "house-inset";
         button.type = "button";
-        button.append(line);
+        caption.className = "house-inset-caption";
+        valueLine.className = "house-inset-value";
+        personLine.className = "house-inset-person";
+        caption.append(valueLine, personLine);
+        button.append(caption);
         button.addEventListener("keydown", keepSpaceForButton);
         button.addEventListener("click", () => selectChange(id, button));
         insetLayer.append(button);
-        insetButtons.set(id, { button, line, slot });
+        insetButtons.set(id, { button, valueLine, personLine, slot });
       }
-      const { button, line } = insetButtons.get(id);
-      line.textContent = caption;
-      button.title = caption;
-      button.setAttribute("aria-label", `${name} · ${caption} · 자세히 보기`);
+      const { button, valueLine, personLine } = insetButtons.get(id);
+      if (valueLine.textContent !== value) valueLine.textContent = value;
+      if (personLine.textContent !== (person ?? "")) personLine.textContent = person ?? "";
+      personLine.hidden = !person;
+      button.title = [value, person].filter(Boolean).join("\n");
+      button.setAttribute("aria-label", [name, value, person, "자세히 보기"].filter(Boolean).join(" · "));
     }
+  }
+
+  document.fonts?.addEventListener?.("loadingdone", () => {
+    for (const inset of insetButtons.values()) inset.captionWidth = undefined;
+    queue();
+  });
+
+  function fitInsetLine(line, pixels, height) {
+    line.style.fontSize = "";
+    if (line.scrollHeight <= height || !line.scrollHeight) return;
+    // Free-form values must fit without discarding characters.
+    let fits = 0, exceeds = pixels;
+    while (exceeds - fits > .125) {
+      const size = (fits + exceeds) / 2;
+      line.style.fontSize = `${size}px`;
+      if (line.scrollHeight > height) exceeds = size;
+      else fits = size;
+    }
+    line.style.fontSize = `${fits}px`;
   }
 
   function drawInsets() {
     if (!insetButtons.size || manualView) return;
     renderer.setScissorTest(true);
     renderer.setClearColor("#ece6d9", 1);
-    for (const [id, { button, slot }] of insetButtons) {
+    for (const [id, inset] of insetButtons) {
+      const { button, slot, valueLine, personLine } = inset;
       const area = slots[slot];
       const view = closeView(id, describeDevice(id).room);
       button.hidden = !area || !view;
       if (button.hidden) continue;
       const { left, top, width, height } = area;
       Object.assign(button.style, { left: `${left}px`, top: `${top}px`, width: `${width}px`, height: `${height}px` });
+      if (width !== inset.captionWidth || button.title !== inset.captionText) {
+        fitInsetLine(valueLine, 14, 34);
+        if (!personLine.hidden) fitInsetLine(personLine, 11, 14);
+        inset.captionWidth = width;
+        inset.captionText = button.title;
+      }
       // Viewport coordinates use stage pixels and WebGL's bottom-left origin.
-      const imageWidth = width - 12, imageHeight = height - 30;
+      const imageWidth = width - 12, imageHeight = height - 7 - INSET_CAPTION_HEIGHT;
       const viewport = [left + 6, viewHeight - top - 6 - imageHeight, imageWidth, imageHeight];
       const tallView = id === "entrance" || placements.get(id)?.type === "fridge";
       orientHouseCamera(insetCamera, new THREE.Vector3(...view.eye), new THREE.Vector3(...view.aim),

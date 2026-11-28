@@ -180,12 +180,14 @@ lets a person change their values. A change from it MUST travel the
 
 **E5-R10.** Each device's body MUST show only what the real appliance can show
 (its own display or screen, light, motion). Values the appliance cannot show
-appear only in the inset line and the device tile.
+appear only in the inset caption and the device tile.
 
 **SM-1.** The default camera MUST fit the space to the view and MUST stay
 there. Each observed device change or home event MUST open a close-up inset
-of that device or the entrance: a second view of the same scene with one line
-of the observed value. One inset per device, updated in place; at most three,
+of that device or the entrance: a second view of the same scene with a caption.
+The observed value MUST appear in full across at most two lines, followed by
+the known actor and path in smaller type when available. One inset per device,
+updated in place; at most three,
 the oldest leaves when a fourth arrives; insets stay until replaced. A person's
 selection takes precedence. The demo shell house MUST use the same behaviour.
 
@@ -314,7 +316,7 @@ passing claim until an implementation change supplies bounded evidence.
 | SIM-AT-19 | Open both households' viewers during the birthday scene | Each shows one open 3D space with devices on their profile's floor zones and home events at the entrance. Tiles show household wording, the weekday and wall-clock time are visible, and a link reaches the other home | E5-R4, E5-R5, E5-R7 | PC-4 | Required |
 | SIM-AT-20 | Inspect the viewer page and its data during an active plan | Order details, intent, rationale, card text, Hub `by` and judge verdict stay private. Overlays show the planned action and trigger, including any guest window. Fridge notice labels come from observed device values. | E5-R6 | PC-4, PC-5 | Required |
 | SIM-AT-21 | Use a named person control, then change the same device from the appliance-app page | The control emits the panel path with the person's name; the appliance-app change uses `other_app` with `local_operation=false`; both are in the truth journal | E5-R8, E5-R9, E6-R2 | PC-5, PC-6 | **Provisional for the Class A panel signal, pending PQ-01** |
-| SM-AT-1 | Guests arrive and multiple device values change in World | The overview stays fitted. The same scene shows entrance and device close-up insets with the observed values | SM-1 | PC-4 | Required |
+| SM-AT-1 | Guests arrive and multiple device values change in World | The overview stays fitted. The same scene shows entrance and device close-up insets with complete observed values in at most two lines and available person attribution on a smaller line below | SM-1 | PC-4 | Required |
 | SM-AT-2 | Select an inset by mouse or keyboard, then press Escape | The close-up and applicable person-action panel open together. Escape restores the overview, closes the panel, and returns focus to the inset if it is still present | SM-2, D-5-R1 | PC-4 | Required |
 | SM-AT-3 | A person switches off the running cleaner | The cleaner stops in World, the Hub reports `cleaner.stopped` with `by: user`, and the interrupted run has an `unknown` result | SM-3 | PC-5 | **Provisional for the Class A panel signal, pending PQ-01** |
 | SM-AT-4 | Inspect Simulator screens and World state | Server judgment text is absent | E5-R6, SM-5 | PC-4, PC-5 | Required |

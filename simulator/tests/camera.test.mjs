@@ -80,12 +80,17 @@ for (const [viewer, reducedMotion] of [[true, false], [false, true]]) {
     observe(2, { ...before, light_01: { power: false } }, {
       signals: [{ signal: "package", changeOrder: "3" }],
       inventory: { light_01: { changeOrder: "2" } },
-      captions: { light_01: "꺼짐" }, namedChanges: { light_01: "엄마 · 가전 앱" },
+      captions: { light_01: "분홍 빛 · 밝기 80%" }, namedChanges: { light_01: "엄마 · 가전 앱" },
     });
     view.draw(500);
     const [light, entrance] = layer.children;
     assert.equal(light.type, "button");
-    assert.equal(light.children[0].textContent, "꺼짐 · 엄마 · 가전 앱");
+    const [value, person] = light.children[0].children;
+    assert.equal(value.className, "house-inset-value");
+    assert.equal(value.textContent, "분홍 빛 · 밝기 80%");
+    assert.equal(person.className, "house-inset-person");
+    assert.equal(person.textContent, "엄마 · 가전 앱");
+    assert.equal(person.hidden, false);
     assert.match(light.getAttribute("aria-label"), /^거실 조명/);
     assert.match(entrance.getAttribute("aria-label"), /^현관 · 현관 소식/);
     assert.equal(view.renders.length, 3);
@@ -106,7 +111,8 @@ for (const [viewer, reducedMotion] of [[true, false], [false, true]]) {
     view.draw(1800);
     assert.equal(layer.children[0], light);
     assert.deepEqual([light.style.left, light.style.top], position);
-    assert.equal(light.children[0].textContent, "켜짐");
+    assert.equal(value.textContent, "켜짐");
+    assert.equal(person.hidden, true);
 
     light.onclick();
     view.draw(2400);
