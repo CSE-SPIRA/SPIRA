@@ -73,17 +73,7 @@ ENTRANCE_EVENTS = {
     "presence.room_occupied": ("presence", "손님 있음"),
     "presence.room_empty": ("empty", "손님 나감"),
 }
-HOUSE_VISUAL_PROPERTIES = {
-    "cleaner": ("job_status", "in_use"),
-    "light": ("power", "color"),
-    "display": ("play_mood",),
-    "cooktop": ("child_lock", "in_use"),
-    "oven": ("preset", "in_use", "job_status"),
-    "fridge": ("show_notice",),
-    "smart_plug": ("power",),
-    "speaker": ("play",),
-    "air_conditioner": ("mode", "target_temp"),
-}
+
 
 def peer_viewers(setting: str) -> list[tuple[str, str]]:
     peers = []
@@ -346,11 +336,9 @@ def viewer_world(world: World) -> dict:
         now = world.clock()
         snapshot = world.snapshot(for_display=True)
         changes = {}
-        change_times = {}
         person_actions = {}
         for fact in world.store.latest_truth():
             target = fact["target"]
-            change_times[target] = fact["occurred_at"]
             if fact["actor"] == "device_self" and fact["event_type"].endswith(".completed"):
                 fact = world.store.job_start(target, fact["job_id"]) or fact
             change = changes[target] = latest_change(fact)
@@ -386,13 +374,9 @@ def viewer_world(world: World) -> dict:
             key in report["values"] and report["values"][key] != prop.initial
             for key, prop in configured.properties.items()
         )
-        device["visual_values"] = {
-            key: report["values"][key]
-            for key in HOUSE_VISUAL_PROPERTIES.get(report["device_type"], ())
-            if key in report["values"]
-        }
+        device["observed_values"] = report["values"]
         if report["observation"] == "current":
-            device["change_at"] = change_times.get(report["target"])
+            device["job_id"] = report["job_id"]
             device["person_action"] = person_actions.get(report["target"])
         notice = report["values"].get("show_notice")
         if notice:
@@ -404,6 +388,9 @@ def viewer_world(world: World) -> dict:
         "clock_at": now.isoformat(),
         "tiles": devices,
         "entrance": entrance,
+        "has_entrance": bool(entrance) or any(
+            fact.event_type in home_types for facts in home_signals.values() for fact in facts
+        ),
         "guests": guest_presence(home_truth, arrivals, departures),
     }
 

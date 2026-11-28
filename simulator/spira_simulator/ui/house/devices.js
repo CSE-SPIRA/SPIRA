@@ -51,6 +51,11 @@ const markerColumns = {
   kitchen: [1.85, 2.65, 5.73, 6.40],
 };
 
+const secondaryPositions = {
+  washer: [.78, .97], styler: [.70, .85], purifier: [.73, 1.13],
+  light: [1.65, 1.2], air_conditioner: [1.65, .29],
+};
+
 export function deviceFromMarker({ device: id, deviceType, deviceName, sceneZone, roomLabel }) {
   const type = deviceType || legacyTypes.get(id);
   const model = Object.hasOwn(DEVICE_MODELS, type) ? DEVICE_MODELS[type] : undefined;
@@ -58,11 +63,11 @@ export function deviceFromMarker({ device: id, deviceType, deviceName, sceneZone
   return {
     id, type, roomLabel,
     name: deviceName || HOUSE_DEVICES[id]?.label || typeName || (type === "washer" ? "세탁기" : id),
-    zone: Object.hasOwn(markerColumns, sceneZone) ? sceneZone : model?.zone ?? "living_room",
+    zone: sceneZone || model?.zone || "living_room",
   };
 }
 
-export function placeDevices(inventory) {
+export function placeDevices(inventory, rooms) {
   const primary = new Map();
   for (const device of inventory) {
     if (!Object.hasOwn(DEVICE_MODELS, device.type)) continue;
@@ -71,19 +76,22 @@ export function placeDevices(inventory) {
       primary.set(device.type, device);
     }
   }
-  const markerCounts = {};
+  const markerCounts = new Map();
   return inventory.map(device => {
     const { id, type, zone } = device;
+    const room = rooms.get(zone);
     if (primary.get(type) === device) {
       const model = DEVICE_MODELS[type];
-      const anchor = id === model.id && zone === model.zone
-        ? LEGACY_ANCHORS[id] : model[zone] ?? model.anchor;
+      const [x, z] = Object.hasOwn(secondaryPositions, type) ? secondaryPositions[type] : [1.65, .88];
+      const anchor = room.secondary
+        ? [room.x[0] + x, model.anchor[1], room.z[0] + z]
+        : model[zone] ?? model.anchor;
       return { ...device, anchor, referenceId: model.id, offset: anchor.map((value, i) => value - model.anchor[i]) };
     }
-    const columns = markerColumns[zone];
-    const index = markerCounts[zone] ?? 0;
-    markerCounts[zone] = index + 1;
+    const columns = room.secondary ? room.x.map((x, i) => x + (i ? -.55 : .55)) : markerColumns[zone];
+    const index = markerCounts.get(zone) ?? 0;
+    markerCounts.set(zone, index + 1);
     const row = Math.floor(index / columns.length);
-    return { ...device, anchor: [columns[index % columns.length], .66, 3.10 - 2.4 * row / (row + 2)] };
+    return { ...device, anchor: [columns[index % columns.length], .66, room.z[1] - .65 - (room.secondary ? 1.5 : 2.4) * row / (row + 2)] };
   });
 }

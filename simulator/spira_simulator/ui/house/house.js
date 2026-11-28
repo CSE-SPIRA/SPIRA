@@ -1,4 +1,7 @@
 import * as THREE from "./vendor/three.module.min.js";
+import { cameraEase, compareObservations, createCameraQueue, deviceView, HOUSE_CAMERA_TIMING, secondaryRoomView } from "./camera.js";
+import { layoutRooms, MAIN_ROOMS, roomCenter } from "./rooms.js";
+import { ROOM_NAMES } from "./vocabulary.js";
 import { createCeilingCove } from "./ceiling-cove.js";
 import { DEVICE_MODELS, LEGACY_ANCHORS, deviceFromMarker, placeDevices } from "./devices.js";
 import { createCleanerBody, roundedGeometry } from "./geometry.js";
@@ -13,8 +16,10 @@ export const TV_SCENES = { kids_party: "어린이 파티", party: "파티", calm
 const OVERVIEW = { eye: [8.5, 10.6, 17.4], aim: [-0.10, 0.76, 0], zoom: 1 };
 export const HOUSE_ROOM_VIEWS = {
   entrance: { eye: [-0.72, 6.48, 10.68], aim: [-5.72, 1.08, -1.32], zoom: 2.1 },
-  living_room: { eye: [-8.55, 9.12, 11.8], aim: [-1.55, 1.32, -1.2], zoom: 1.85 },
+  living_room: { eye: [1.1, 7.70, 11.8], aim: [-1.55, 1.32, -1.2], zoom: 1.85 },
   kitchen: { eye: [3.48, 7.52, 11.25], aim: [4.08, 1.12, -1.75], zoom: 2.17 },
+  ...Object.fromEntries([...layoutRooms(["utility", "dressing_room", "bedroom", "laundry", "main_bedroom"]
+    .map(zone => ({ zone })))].map(([zone, room]) => [zone, secondaryRoomView(room)])),
 };
 const WARM_WHITE = new THREE.Color("#ffa85f");
 const NEUTRAL_WHITE = new THREE.Color("#ffd8b7");
@@ -111,30 +116,23 @@ export function orientHouseCamera(camera, eye, aim, zoom, viewport) {
   camera.updateMatrixWorld();
 }
 
-// The foundation and the top of the cutaway walls define the visible silhouette.
-const HOUSE_OUTLINE = [
-  ...[-6.8, 6.8].flatMap(x => [-.43, .03].flatMap(y => [-3.975, 3.975].map(z => [x, y, z]))),
-  [-6.72, 2.73, -3.96], [6.72, 2.73, -3.96], [-6.72, 2.73, -1.63],
-].map(position => new THREE.Vector3(...position));
-
-export function fitViewerCamera(camera, width, height, amount = 1) {
-  const compact = width < 720;
-  const sides = compact ? 10 : width * .025;
-  const top = compact ? 42 : 48;
-  const bottom = compact ? 36 : 24;
+// Fit the silhouette in camera space. A symmetric margin reserves room around the model.
+export function fitViewerCamera(camera, width, height, outline) {
+  if (!outline.length) return;
   const bounds = new THREE.Box3().setFromPoints(
-    HOUSE_OUTLINE.map(point => point.clone().applyMatrix4(camera.matrixWorldInverse)));
-  const scale = Math.min((width - 2 * sides) / (bounds.max.x - bounds.min.x),
-    (height - top - bottom) / (bounds.max.y - bounds.min.y));
-  if (scale <= 0) return;
+    outline.map(point => point.clone().applyMatrix4(camera.matrixWorldInverse)));
+  const size = bounds.getSize(new THREE.Vector3());
+  const scale = Math.min(width * .94 / size.x, height * .88 / size.y);
   const center = bounds.getCenter(new THREE.Vector3());
-  center.y += (top - bottom) / (2 * scale);
-  const lerp = THREE.MathUtils.lerp;
-  camera.left = lerp(camera.left, center.x - width / (2 * scale), amount);
-  camera.right = lerp(camera.right, center.x + width / (2 * scale), amount);
-  camera.top = lerp(camera.top, center.y + height / (2 * scale), amount);
-  camera.bottom = lerp(camera.bottom, center.y - height / (2 * scale), amount);
+  Object.assign(camera, {
+    left: center.x - width / (2 * scale), right: center.x + width / (2 * scale),
+    top: center.y + height / (2 * scale), bottom: center.y - height / (2 * scale),
+  });
   camera.updateProjectionMatrix();
+}
+
+function boxCorners(x, y, z) {
+  return x.flatMap(a => y.flatMap(b => z.map(c => new THREE.Vector3(a, b, c))));
 }
 
 export function projectHouseLabels(camera, width, height, cleanerPosition, viewer = false, positions = LABEL_ANCHORS) {
@@ -430,30 +428,31 @@ export function createHouse(stage, {
   const brass=material("#ad7544",{metalness:.5,roughness:.31}), linen=material("#b18b72"), ivory=material("#eee0c5");
   const steel=material("#c4a99f",{metalness:.31}), tile=material("#c4b49e");
   const foliage=["#65744e","#88946a","#a3a67a"].map(color=>material(color));
-  function mesh(geometry, surface, x,y,z,parent=scene) {
+  let furnishings = scene;
+  function mesh(geometry, surface, x,y,z,parent=furnishings) {
     const object = new THREE.Mesh(geometry,surface);
     object.position.set(x,y,z); object.castShadow=true;object.receiveShadow=true;parent.add(object);return object;
   }
-  function box(w,h,d,s,x,y,z,r=.035,parent=scene) {
+  function box(w,h,d,s,x,y,z,r=.035,parent=furnishings) {
     return mesh(roundedGeometry(w,h,d,r),s,x,y,z,parent);
   }
-  function disk(r,h,s,x,y,z,parent=scene,bottom=r) {
+  function disk(r,h,s,x,y,z,parent=furnishings,bottom=r) {
     return mesh(new THREE.CylinderGeometry(r,bottom,h,48),s,x,y,z,parent);
   }
-  function sphere(w,h,d,s,x,y,z,parent=scene) {
+  function sphere(w,h,d,s,x,y,z,parent=furnishings) {
     const object=mesh(new THREE.SphereGeometry(1,24,14),s,x,y,z,parent);
     object.scale.set(w,h,d);return object;
   }
-  function tube(points,r,s,parent=scene) {
+  function tube(points,r,s,parent=furnishings) {
     const path=new THREE.CatmullRomCurve3(points.map(point=>new THREE.Vector3(...point)));
     return mesh(new THREE.TubeGeometry(path,24,r,8,false),s,0,0,0,parent);
   }
-  function plane(w,h,s,x,y,z,parent=scene) {
+  function plane(w,h,s,x,y,z,parent=furnishings) {
     const object=mesh(new THREE.PlaneGeometry(w,h),s,x,y,z,parent);
     object.castShadow=false;return object;
   }
-  function group(x,y,z) {
-    const object=new THREE.Group();object.position.set(x,y,z);scene.add(object);return object;
+  function group(x,y,z,parent=furnishings) {
+    const object=new THREE.Group();object.position.set(x,y,z);parent.add(object);return object;
   }
   function canvasTexture(width,height,draw) {
     const canvas=document.createElement("canvas");canvas.width=width;canvas.height=height;
@@ -476,8 +475,43 @@ export function createHouse(stage, {
 
   const backing = new THREE.Mesh(new THREE.PlaneGeometry(120,120),new THREE.ShadowMaterial({opacity:.16}));
   backing.rotation.x=-Math.PI/2;backing.position.y=-.48;backing.receiveShadow=true;scene.add(backing);
-  box(13.6,.42,7.95,material("#d6b498"),0,-.22,0,.12);
-  box(13.35,.12,7.73,stone,0,-.026,0,.08);
+  const foundation = material("#d6b498");
+  const mainRooms = new Map();
+  function roomShell(zone, room) {
+    const parent = group(0, 0, 0, scene);
+    parent.name = `house_room_${zone}`;
+    const [x, , z] = roomCenter(room, 0);
+    const width = room.x[1] - room.x[0], depth = room.z[1] - room.z[0];
+    box(width, .42, depth, foundation, x, -.22, z, .05, parent);
+    const bedroom = zone === "bedroom" || zone === "main_bedroom";
+    box(width, .12, depth, bedroom ? oak : stone, x, -.026, z, .018, parent);
+    const high = room.secondary ? .8 : 2.7;
+    box(width, high, .22, wall, x, high / 2 + .02, room.z[0] + .125, .05, parent);
+    if (!room.secondary) {
+      box(width, .15, .076, ivory, x, .15, -3.705, .012, parent);
+      return parent;
+    }
+    box(.14, .61, depth, wall, room.x[0] + .07, .33, z, .035, parent);
+    const left = room.x[0], back = room.z[0];
+    if (bedroom) {
+      box(1.34, .38, 1.85, oak, left + 2.37, .24, back + 1.38, .05, parent);
+      box(1.29, .22, 1.76, linen, left + 2.37, .48, back + 1.38, .08, parent);
+      box(1.34, .62, .10, oak, left + 2.37, .37, back + .46, .04, parent);
+      box(.80, .12, .34, cream, left + 2.37, .61, back + .78, .05, parent);
+    }
+    if (zone === "dressing_room") {
+      for (const end of [1.76, 2.96]) box(.075, 1.18, .075, wood, left + end, .65, back + .56, .015, parent);
+      box(1.27, .07, .07, brass, left + 2.36, 1.21, back + .56, .016, parent);
+    }
+    if (zone === "utility" || zone === "laundry") {
+      box(1.14, .075, .48, oak, left + 2.39, .91, back + .50, .016, parent);
+      box(1.14, .075, .48, oak, left + 2.39, .38, back + .50, .016, parent);
+      for (const end of [1.86, 2.92]) box(.08, .9, .48, wood, left + end, .49, back + .50, .016, parent);
+    }
+    return parent;
+  }
+  for (const [zone, room] of Object.entries(MAIN_ROOMS)) mainRooms.set(zone, roomShell(zone, room));
+  furnishings = mainRooms.get("living_room");
   const planks=["#c48e61","#c5956b","#c99768","#d0a276","#d2a576","#c99265"].map(color=>material(color));
   for(let row=0;row<19;row++){
     const z=-3.54+row*.393;
@@ -488,15 +522,15 @@ export function createHouse(stage, {
       x+=width;n++;
     }
   }
+  furnishings = mainRooms.get("kitchen");
   for(let row=0;row<10;row++) for(let col=0;col<7;col++){
     box(.724,.028,.735,(row+col)%4===0?stone:tile,1.852+col*.74,.052,-3.38+row*.75,.006);
   }
+  furnishings = mainRooms.get("entrance");
   for(let row=0;row<10;row++) for(let col=0;col<3;col++){
     box(.52,.025,.737,(row+col)%2===0?tile:stone,-6.35+col*.535,.052,-3.38+row*.75,.006);
   }
 
-  box(13.38,2.70,.22,wall,0,1.37,-3.85,.05);
-  box(13.35,.15,.076,ivory,0,.15,-3.705,.012);
   box(.22,2.7,2.3,wall,-6.61,1.37,-2.78,.035);
   box(1.43,2.36,.10,oak,-5.73,1.23,-3.685,.048).name = "entrance_door";
   box(1.16,2.13,.06,wood,-5.73,1.23,-3.61,.045);
@@ -512,7 +546,7 @@ export function createHouse(stage, {
   box(.089,.427,.474,cream,0,.23,0,.006,parcel);
   box(.20,.012,.12,ivory,.12,.449,.055,.003,parcel);
 
-  const styler=group(-6.14,.075,.58);
+  const styler=group(-6.14,.075,.58,scene);
   box(.65,1.96,.57,material("#baa391"),0,.98,0,.062,styler);
   box(.58,1.85,.063,ivory,0,1.02,.307,.046,styler);
   box(.041,.43,.047,brass,.207,1.05,.35,.013,styler);
@@ -520,7 +554,7 @@ export function createHouse(stage, {
   box(.49,.055,.45,dark,0,.042,0,.013,styler);
   wordmark("LG", .09, .04, "#8a8378", 0, 1.80, .341, styler);
 
-  const washer = group(-6.17, .075, -.70);
+  const washer = group(-6.17, .075, -.70,scene);
   box(.78, 1.08, .72, steel, 0, .56, 0, .066, washer);
   box(.72, 1.00, .055, ivory, 0, .56, .37, .049, washer);
   disk(.30, .06, brass, 0, .45, .416, washer).rotation.x = Math.PI / 2;
@@ -530,6 +564,7 @@ export function createHouse(stage, {
   wordmark("LG", .09, .04, "#8a8378", -.23, .91, .406, washer);
   washer.visible = false;
 
+  furnishings = mainRooms.get("living_room");
   const windowGlass=material("#d6e5de",{emissive:"#d7e5e3",emissiveIntensity:.35});
   box(2.03,1.49,.05,wood,-3.85,1.68,-3.697,.035);
   box(1.84,1.31,.06,windowGlass,-3.85,1.68,-3.657,.03);
@@ -563,10 +598,10 @@ export function createHouse(stage, {
   const throwFold=box(.52,.052,.53,textile("#e9d2a8","#aa8669"),-.62,.835,2.50,.019);
   throwFold.rotation.z=-.08;
   const coffee=disk(.76,.09,oak,-1.69,.57,.54);coffee.scale.set(1.25,1,.71);
-  for(const [x,z] of [[-2.06,.38],[-1.26,.37],[-1.69,.78]]) disk(.055,.45,wood,x,.31,z,scene,.068);
+  for(const [x,z] of [[-2.06,.38],[-1.26,.37],[-1.69,.78]]) disk(.055,.45,wood,x,.31,z,furnishings,.068);
   box(.37,.047,.26,cream,-1.93,.64,.54,.01).rotation.y=.16;
   box(.31,.033,.22,sage,-1.94,.68,.54,.01).rotation.y=.10;
-  disk(.115,.078,ivory,-1.36,.66,.45,scene,.075);
+  disk(.115,.078,ivory,-1.36,.66,.45,furnishings,.075);
   disk(.082,.005,wood,-1.36,.702,.45);
   function plant(x,y,z,scale){
     const plantGroup=group(x,y,z);plantGroup.scale.setScalar(scale);
@@ -579,14 +614,14 @@ export function createHouse(stage, {
   }
   plant(1.00,.075,-1.96,1.35);plant(-4.45,.075,2.90,.79);
 
-  const purifier=group(-3.95,.075,-2.16);
+  const purifier=group(-3.95,.075,-2.16,scene);
   disk(.228,.055,dark,0,.028,0,purifier);
   disk(.236,.66,ivory,0,.365,0,purifier,.218);
   for(let i=0;i<5;i++) disk(.238-i*.001,.012,steel,0,.137+i*.046,0,purifier);
   disk(.191,.025,dark,0,.704,0,purifier);
   for(let i=-2;i<=2;i++) box(.24,.011,.015,steel,0,.721,i*.052,.004,purifier);
 
-  const speaker=group(-2.46,.08,-3.19);
+  const speaker=group(-2.46,.08,-3.19,scene);
   speaker.visible = false;
   box(.38,.72,.35,dark,0,.36,0,.06,speaker);
   box(.32,.62,.055,textile("#514a47","#a99989"),0,.36,.18,.035,speaker);
@@ -616,7 +651,7 @@ export function createHouse(stage, {
   }
 
   // Wall air conditioner above the TV console's right end.
-  const aircon = group(.90, 2.40, -3.62);
+  const aircon = group(.90, 2.40, -3.62,scene);
   box(.96, .30, .22, ivory, 0, 0, 0, .06, aircon);
   box(.90, .045, .03, steel, 0, -.11, .11, .01, aircon);
   const airconLed = new THREE.MeshBasicMaterial({ color: "#c9c3b7", toneMapped: false });
@@ -632,7 +667,7 @@ export function createHouse(stage, {
   wordmark("LG ThinQ", .17, .05, "#5d5850", .025, .065, .0605, thinq, 600);
 
   const tvTexture=canvasTexture(1024,576);
-  const display=group(0,0,0);
+  const display=group(0,0,0,scene);
   box(2.25,1.28,.10,dark,-.70,1.52,-3.48,.057,display);
   const tvScreen = emissiveScreen(TV_SCREEN.width, TV_SCREEN.height, tvTexture.texture, TV_SCREEN.center, display);
   tvScreen.name = "tv_screen";
@@ -646,7 +681,7 @@ export function createHouse(stage, {
   musicCue.append(document.createElement("i"), document.createElement("i"), document.createElement("i"));
   stage.append(musicCue);
 
-  const pendant = group(...PENDANT);
+  const pendant = group(...PENDANT,scene);
   mesh(new THREE.LatheGeometry([
     new THREE.Vector2(.10,.16),new THREE.Vector2(.16,.16),new THREE.Vector2(.19,.09),
     new THREE.Vector2(.49,-.17),new THREE.Vector2(.49,-.22),new THREE.Vector2(.46,-.23),
@@ -659,10 +694,10 @@ export function createHouse(stage, {
   // The returns mark the recessed perimeter without closing the cutaway.
   const cove = createCeilingCove({ width: 6.35, height: 2.64, returnDepth: 1.15 });
   cove.group.position.set(-1.77, .075, -3.722);
-  scene.add(cove.group);
+  furnishings.add(cove.group);
   const livingLight = createLivingLight(lamp, lampSource, roomLighting.livingLevel, cove);
 
-  const cleanerModel=group(0,0,0);
+  const cleanerModel=group(0,0,0,scene);
   box(.53,.19,.30,dark,.82,.16,-2.82,.055,cleanerModel);
   const vacuumLed=material("#778875",{emissive:"#85bfb6",emissiveIntensity:.3});
   const cleaner = createCleanerBody(dark, ivory, steel, vacuumLed);
@@ -673,12 +708,14 @@ export function createHouse(stage, {
   const trailMaterial = new THREE.MeshBasicMaterial({color:"#66715f",transparent:true,opacity:.62});
   const cleaningTrail = [];
   const route = [[.61,-2.27],[.42,-1.73],[.53,-.70],[.94,.38],[.71,1.21],[.44,1.88],[.61,2.80]];
-  const routeCurve=new THREE.CatmullRomCurve3(route.map(([x,z])=>new THREE.Vector3(x,.078,z)));
+  const defaultRoute = new THREE.CatmullRomCurve3(route.map(([x,z])=>new THREE.Vector3(x,.078,z)));
+  let routeCurve = defaultRoute;
   for(let i=0;i<=22;i++){
     const point=routeCurve.getPoint(i/22);
     const dot=disk(.020,.009,trailMaterial,point.x,point.y,point.z,cleanerModel);dot.castShadow=false;cleaningTrail.push(dot);
   }
 
+  furnishings = mainRooms.get("kitchen");
   const cabinet=material("#aba68b");
   box(4.31,.87,.98,cabinet,3.72,.52,-3.10,.047);
   box(4.43,.105,1.09,ivory,3.72,1.015,-3.08,.047);
@@ -691,7 +728,7 @@ export function createHouse(stage, {
     box(.17,.022,.049,brass,x,.795,-2.505,.008);
   }
 
-  const cooktop=group(0,0,0);
+  const cooktop=group(0,0,0,scene);
   box(1.18,.063,.65,glass,2.24,1.088,-3.03,.034,cooktop);
   function ring(radius,stroke,s,x,y,z,parent) {
     const object=mesh(new THREE.TorusGeometry(radius,stroke,8,42),s,x,y,z,parent);
@@ -712,7 +749,7 @@ export function createHouse(stage, {
   const lockIcon=box(.12,.012,.096,lockMaterial,2.25,1.128,-2.755,.010,cooktop);
   const lockShackle=ring(.039,.011,lockMaterial,2.25,1.13,-2.807,cooktop);
 
-  const oven=group(0,0,0);
+  const oven=group(0,0,0,scene);
   box(1.05,.73,.14,dark,3.73,.59,-2.569,.052,oven);
   box(.93,.47,.053,glass,3.73,.49,-2.477,.036,oven);
   box(.82,.35,.015,dark,3.73,.49,-2.447,.048,oven);
@@ -739,7 +776,7 @@ export function createHouse(stage, {
   const ovenScreen = plane(.77,.17,ovenScreenMaterial,3.73,.846,-2.488,oven);
   ovenScreen.name = "oven_screen";
 
-  const kettle=group(0,0,0);
+  const kettle=group(0,0,0,scene);
   box(.21,.27,.12,ivory,5.14,1.27,-3.53,.027,kettle);
   const plugLed=material("#778875",{emissive:"#78d6ae",emissiveIntensity:0});
   disk(.025,.012,plugLed,5.14,1.29,-3.452,kettle).rotation.x=Math.PI/2;
@@ -750,7 +787,7 @@ export function createHouse(stage, {
   tube([[5.55,1.44,-3.16],[5.67,1.43,-3.16],[5.67,1.22,-3.16],[5.55,1.22,-3.16]],.033,dark,kettle);
   tube([[5.30,1.31,-3.13],[5.22,1.39,-3.12],[5.20,1.47,-3.11]],.041,brass,kettle);
 
-  const fridge=group(0,0,0);
+  const fridge=group(0,0,0,scene);
   box(.95,2.20,1.04,steel,6.12,1.17,-3.23,.08,fridge);
   box(.91,1.57,.075,ivory,6.12,1.48,-2.665,.046,fridge).name = "fridge_door";
   box(.91,.55,.075,ivory,6.12,.382,-2.665,.046,fridge).name = "freezer_door";
@@ -764,8 +801,8 @@ export function createHouse(stage, {
   wordmark("LG", .10, .042, "#7d7a74", 6.18, 2.08, -2.596, fridge);
 
   const tableTop=disk(.82,.094,oak,4.15,.86,1.50);tableTop.scale.x=1.23;
-  disk(.18,.74,wood,4.15,.44,1.50,scene,.25);disk(.36,.08,wood,4.15,.13,1.50);
-  disk(.22,.065,ivory,4.15,.938,1.53,scene,.14);
+  disk(.18,.74,wood,4.15,.44,1.50,furnishings,.25);disk(.36,.08,wood,4.15,.13,1.50);
+  disk(.22,.065,ivory,4.15,.938,1.53,furnishings,.14);
   for(const [x,z,rotation] of [[4.03,2.69,0],[2.87,1.27,Math.PI/2],[5.43,1.55,-Math.PI/2]]){
     const chair=group(x,.08,z);chair.rotation.y=rotation;
     box(.61,.09,.58,oak,0,.49,0,.047,chair);
@@ -773,12 +810,17 @@ export function createHouse(stage, {
     for(const a of [-.23,.23])for(const b of [-.21,.21])disk(.038,b > 0 ? .76 : .45,wood,a,b > 0 ? .38 : .23,b,chair,.031);
   }
 
+  furnishings = scene;
+
   const projected = new THREE.Vector3();
   const cleanPosition = new THREE.Vector3();
-  const goalCamera = new THREE.Vector3();
-  const goalTarget = new THREE.Vector3();
+  const fitCamera = new THREE.OrthographicCamera();
   const currentCamera = new THREE.Vector3();
   const currentTarget = new THREE.Vector3();
+  let cameraSetting = OVERVIEW, transition, zoom = 1, overviewFit = 1;
+  let fitDirty = true;
+  const cameraQueue = createCameraQueue();
+  let previousObservation, automaticShot, manualView, selectedRoom;
   const modelsByType = {
     cleaner: cleanerModel, light: pendant, display, cooktop, oven, fridge, smart_plug: kettle,
     purifier, styler, speaker, air_conditioner: aircon, washer,
@@ -796,7 +838,16 @@ export function createHouse(stage, {
   const lampOrigin = lamp.position.clone();
   const extraMarkers = new Map();
   let placements = new Map();
-  let inventoryKey;
+  let inventoryKey, roomKeySignature;
+  let rooms = layoutRooms(Object.entries(DEVICE_MODELS).filter(([type]) => modelsByType[type].visible)
+    .map(([, { zone }]) => ({ zone })), ROOM_NAMES.entrance);
+  const secondaryGeometry = new Map();
+  const roomKey = document.createElement("div");
+  roomKey.className = "room-key";
+  roomKey.setAttribute("role", "group");
+  roomKey.setAttribute("aria-label", "집의 방");
+  stage.append(roomKey);
+  const roomButtons = new Map();
   const normalMaterials = new Map();
   const restingMaterials = new Map();
   const observedSurfaces = new Set([lampFace, tvScreen, ovenDoor, ovenScreen, noticeScreen, safetyGlow]);
@@ -820,7 +871,6 @@ export function createHouse(stage, {
   let sceneTvImage, sceneTvMood;
   let activeScene, sceneArtwork, sceneStartedAt;
   let entranceSignal;
-  let zoom = 1, targetZoom = 1, hasDirection = false, overviewFit = 1, targetFit = 1;
   let viewWidth = 0, viewHeight = 0, request = 0, readyAt = 0;
 
   parcel.visible = false;
@@ -1144,10 +1194,48 @@ export function createHouse(stage, {
     });
   }
 
-  function setInventory(inventory) {
-    const key = JSON.stringify(inventory);
+  function updateRoomKey() {
+    const signature = JSON.stringify([...rooms].map(([zone, { name }]) => [zone, name]));
+    if (signature === roomKeySignature) return;
+    roomKeySignature = signature;
+    roomButtons.clear();
+    for (const [zone, { name }] of rooms) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.setAttribute("data-room", zone);
+      button.textContent = name;
+      button.addEventListener("keydown", keepSpaceForButton);
+      button.addEventListener("click", () => selectRoom(zone));
+      roomButtons.set(zone, button);
+    }
+    roomKey.replaceChildren(...roomButtons.values());
+    syncRoomButtons();
+  }
+
+  function syncRoomButtons() {
+    for (const [zone, button] of roomButtons) {
+      button.setAttribute("aria-pressed", String(zone === selectedRoom || zone === automaticShot?.room));
+    }
+  }
+
+  function setInventory(inventory, entranceLabel) {
+    const key = JSON.stringify([inventory, entranceLabel]);
     if (key === inventoryKey) return;
     inventoryKey = key;
+    rooms = layoutRooms(inventory, entranceLabel);
+    for (const [zone, parent] of mainRooms) parent.visible = rooms.has(zone);
+    for (const parent of secondaryGeometry.values()) {
+      parent.removeFromParent();
+      parent.traverse(object => object.geometry?.dispose());
+    }
+    secondaryGeometry.clear();
+    for (const [zone, room] of rooms) {
+      if (room.secondary) secondaryGeometry.set(zone, roomShell(zone, room));
+    }
+    if (selectedRoom && !rooms.has(selectedRoom)) closeSelection();
+    else if (selectedRoom) moveCamera(roomView(selectedRoom), { duration: 0 });
+    updateRoomKey();
+    fitDirty = true;
     for (const remove of extraMarkers.values()) remove();
     extraMarkers.clear();
     models.clear();
@@ -1157,7 +1245,7 @@ export function createHouse(stage, {
       model.visible = false;
       model.name = "";
     }
-    placements = new Map(placeDevices(inventory).map(place => [place.id, place]));
+    placements = new Map(placeDevices(inventory, rooms).map(place => [place.id, place]));
     for (const place of placements.values()) {
       const { type, id, offset } = place;
       if (!offset) {
@@ -1173,8 +1261,30 @@ export function createHouse(stage, {
       primaryIds.set(type, id);
       setModelResting(id, presentation.get(id)?.resting);
     }
+    updateCleanerRoute();
+    lamp.visible = pendant.visible;
+    kitchenLight.visible = rooms.has("kitchen");
     lamp.position.copy(lampOrigin).add(pendant.position.clone().sub(modelOrigins.light));
     invalidateObjects();
+  }
+
+  function updateCleanerRoute() {
+    const place = placements.get(primaryIds.get("cleaner"));
+    if (!place) return;
+    const room = rooms.get(place.zone);
+    routeCurve = defaultRoute;
+    if (place.zone !== "living_room") {
+      const [x, , z] = place.anchor;
+      const clamp = THREE.MathUtils.clamp;
+      const targetZ = z < room.z[0] + (room.z[1] - room.z[0]) / 2 ? room.z[1] - .5 : room.z[0] + .5;
+      const local = (wx, wz) => new THREE.Vector3(wx - place.offset[0], .078, wz - place.offset[2]);
+      routeCurve = new THREE.CatmullRomCurve3([
+        local(x, z), local(clamp(x + .35, room.x[0] + .35, room.x[1] - .35), (z + targetZ) / 2), local(x, targetZ),
+      ]);
+    }
+    for (const [index, dot] of cleaningTrail.entries()) {
+      routeCurve.getPoint(index / (cleaningTrail.length - 1), dot.position);
+    }
   }
 
   function cleanerAnchor() {
@@ -1245,12 +1355,41 @@ export function createHouse(stage, {
     inlineDevices = placeDevices;
     const devices = [...root.querySelectorAll("[data-device][data-values]")];
     labels = new Map(devices.map((node) => [node.dataset.device, node]));
-    setInventory(devices.map(({ dataset }) => deviceFromMarker(dataset)));
+    const entrance = root.querySelector("#entrance-observations");
+    const facts = [...entrance?.querySelectorAll?.("[data-signal]") ?? []];
+    const signals = facts.map(({ dataset }) => dataset.signal);
+    setInventory(devices.map(({ dataset }) => deviceFromMarker(dataset)),
+      entrance ? ROOM_NAMES.entrance : undefined);
     const epoch = root.dataset?.worldEpoch;
-    if (epoch !== markerEpoch) actions.clear();
+    const revision = Number(root.dataset?.worldRevision);
+    if (epoch !== markerEpoch) {
+      actions.clear();
+      cameraQueue.reset();
+      if (automaticShot) {
+        showAutomaticShot(null);
+        moveCamera();
+      }
+      markedChanges.clear();
+      if (previousObservation) closeSelection();
+    }
     markerEpoch = epoch;
-    markerRevision = Number(root.dataset?.worldRevision);
+    markerRevision = revision;
     observedValues = new Map(devices.map(({ dataset }) => [dataset.device, JSON.parse(dataset.values)]));
+    const observation = compareObservations(previousObservation, {
+      epoch, revision, entrance: signals,
+      devices: devices.map(node => {
+        const { device: id, observation, jobId } = node.dataset;
+        const status = observation ?? node.querySelector(".home-device")?.dataset.observation ?? "current";
+        return { id, room: placements.get(id).zone, current: status === "current", jobId, values: observedValues.get(id) };
+      }),
+    });
+    previousObservation = observation.state;
+    cameraQueue.enqueue(observation.changes);
+    for (const node of devices) {
+      const id = node.dataset.device;
+      if (node.hasAttribute("data-changed") || observedValues.get(id).job_status === "running") markedChanges.add(id);
+    }
+    for (const { id, entrance } of observation.changes) if (!entrance) markedChanges.add(id);
     personNames = JSON.parse(root.dataset?.personNames ?? "[]");
     personControls = new Map(devices.filter(({ dataset }) => dataset.personActions)
       .map(({ dataset }) => [dataset.device, {
@@ -1259,10 +1398,12 @@ export function createHouse(stage, {
       }]));
     renderReadings();
     for (const id of labels.keys()) decorateDeviceLabel(id, presentation.get(id));
-    const entrance = root.querySelector("#entrance-observations");
-    if (entrance) labels.set("entrance", entrance);
+    if (entrance && rooms.has("entrance")) labels.set("entrance", entrance);
     const arrival = entrance?.dataset.guestArrival;
-    setEntrance({ guests: arrival ? { arrival, count: entrance.dataset.guestCount } : null });
+    setEntrance({
+      ...entrancePresentation(signals),
+      guests: arrival ? { arrival, count: entrance.dataset.guestCount } : null,
+    });
     people.setActions(new Map(devices.filter(({ dataset }) => dataset.personAt)
       .map(({ dataset }) => [dataset.device,
         { at: dataset.personAt, kind: dataset.personFigure, place: placements.get(dataset.device) }])));
@@ -1366,7 +1507,7 @@ export function createHouse(stage, {
   function syncDeviceButtons() {
     const next = new Set([...markedChanges, ...extraMarkers.keys(),
       ...(actAsPerson && personNames.length ? personControls.keys() : [])].filter(id => models.has(id)));
-    if (selectedChange && !next.has(selectedChange)) focus();
+    if (selectedChange && !next.has(selectedChange)) closeSelection();
     let layoutChanged = false;
     for (const [id, button] of changeButtons) {
       if (next.has(id)) continue;
@@ -1401,22 +1542,24 @@ export function createHouse(stage, {
     if (event.key !== "Escape" || event.defaultPrevented) return;
     event.preventDefault();
     const button = changeButtons.get(selectedChange);
-    focus();
+    closeSelection();
     button?.focus({ preventScroll: true });
   }
 
   function selectChange(id) {
     if (id === selectedChange) {
-      focus();
+      closeSelection();
       return;
     }
     const { view, room } = describeDevice(id);
+    startSelection();
+    selectedRoom = undefined;
     selectedChange = id;
+    syncRoomButtons();
     syncChangeMarkers();
     changeDetail.hidden = false;
     if (actAsPerson && personControls.has(id)) personPanel.focus();
-    stage.ownerDocument.addEventListener("keydown", escapeChange);
-    moveCamera(view ?? HOUSE_ROOM_VIEWS[room]);
+    moveCamera(view ?? roomView(room));
     markerListener?.(id);
   }
 
@@ -1438,14 +1581,17 @@ export function createHouse(stage, {
   function placeChangeMarkers() {
     const size = 26;
     if (selectedChange) {
-      const roomAnchor = HOUSE_ROOM_VIEWS[describeDevice(selectedChange).room]?.aim ?? OVERVIEW.aim;
+      const roomAnchor = roomView(describeDevice(selectedChange).room)?.aim ?? OVERVIEW.aim;
       personPanel?.place(project(selectedChange, roomAnchor), viewWidth, viewHeight);
     }
     const boxes = [...changeButtons].flatMap(([id, button]) => {
       if (button.hidden) return [];
       const roomAnchor = Object.hasOwn(LABEL_ANCHORS, id) ? undefined
-        : HOUSE_ROOM_VIEWS[describeDevice(id).room]?.aim ?? OVERVIEW.aim;
+        : roomView(describeDevice(id).room)?.aim ?? OVERVIEW.aim;
       const { x, y } = project(id, roomAnchor);
+      const outside = x < 0 || x > 1 || y < 0 || y > 1;
+      button.style.visibility = outside ? "hidden" : "";
+      if (outside) return [];
       // The layout function places labels just above an anchor.
       return [{ id, button, x: x * viewWidth, y: y * viewHeight + size, width: size, height: size, required: true }];
     });
@@ -1463,6 +1609,7 @@ export function createHouse(stage, {
     if (width === viewWidth && height === viewHeight && ratio === renderer.getPixelRatio()) return false;
     viewWidth = width;
     viewHeight = height;
+    fitDirty = true;
     renderer.setPixelRatio(ratio);
     renderer.setSize(width, height, false);
     return true;
@@ -1473,33 +1620,118 @@ export function createHouse(stage, {
     queue();
   }
 
-  function focus(setting, options) {
-    if (selectedChange) {
-      selectedChange = undefined;
-      personPanel?.close();
-      changeDetail.hidden = true;
-      changeDetail.textContent = "";
-      stage.ownerDocument.removeEventListener("keydown", escapeChange);
-      syncChangeMarkers();
-      markerListener?.(null);
-    }
-    moveCamera(setting, options);
+  function roomView(zone) {
+    const room = rooms.get(zone);
+    if (!room) return;
+    return room.secondary ? secondaryRoomView(room) : HOUSE_ROOM_VIEWS[zone];
   }
 
-  function moveCamera(setting = OVERVIEW, { instant = false } = {}) {
-    goalCamera.fromArray(setting.eye);
-    goalTarget.fromArray(setting.aim);
-    targetZoom = setting.zoom;
-    targetFit = Number(setting === OVERVIEW);
-    if (!hasDirection || instant || motion.matches) {
-      currentCamera.copy(goalCamera);
-      currentTarget.copy(goalTarget);
-      zoom = targetZoom;
-      overviewFit = targetFit;
-      orient();
+  function clearDeviceSelection() {
+    if (!selectedChange) return;
+    selectedChange = undefined;
+    personPanel?.close();
+    changeDetail.hidden = true;
+    changeDetail.textContent = "";
+    syncChangeMarkers();
+    markerListener?.(null);
+  }
+
+  function startSelection() {
+    cameraQueue.interrupt();
+    showAutomaticShot(null);
+    manualView = true;
+    stage.ownerDocument.addEventListener("keydown", escapeChange);
+  }
+
+  function closeSelection() {
+    if (!manualView) return;
+    clearDeviceSelection();
+    selectedRoom = undefined;
+    manualView = false;
+    stage.ownerDocument.removeEventListener("keydown", escapeChange);
+    syncRoomButtons();
+    moveCamera();
+  }
+
+  function selectRoom(zone) {
+    const view = roomView(zone);
+    if (!view || zone === selectedRoom) {
+      closeSelection();
+      return;
     }
-    hasDirection = true;
+    startSelection();
+    clearDeviceSelection();
+    selectedRoom = zone;
+    syncRoomButtons();
+    moveCamera(view);
+  }
+
+  function focus(setting, { instant = false } = {}) {
+    if (setting) startSelection();
+    else closeSelection();
+    clearDeviceSelection();
+    selectedRoom = undefined;
+    syncRoomButtons();
+    moveCamera(setting, { duration: instant ? 0 : HOUSE_CAMERA_TIMING.move });
+  }
+
+  function moveCamera(setting = OVERVIEW, { duration = HOUSE_CAMERA_TIMING.move, now = performance.now() } = {}) {
+    sampleCamera(now);
+    cameraSetting = setting;
+    transition = {
+      fromEye: currentCamera.toArray(), fromAim: currentTarget.toArray(),
+      fromZoom: zoom, fromFit: overviewFit, start: now, duration: motion.matches ? 0 : duration,
+    };
+    sampleCamera(now);
     queue();
+  }
+
+  function sampleCamera(now) {
+    const { eye, aim, zoom: targetZoom } = cameraSetting;
+    const fit = Number(cameraSetting === OVERVIEW);
+    const lerp = THREE.MathUtils.lerp;
+    const t = transition?.duration && !motion.matches ? cameraEase((now - transition.start) / transition.duration) : 1;
+    if (t === 1) {
+      currentCamera.fromArray(eye);
+      currentTarget.fromArray(aim);
+      zoom = targetZoom;
+      overviewFit = fit;
+      transition = undefined;
+    } else {
+      currentCamera.set(...eye.map((value, i) => lerp(transition.fromEye[i], value, t)));
+      currentTarget.set(...aim.map((value, i) => lerp(transition.fromAim[i], value, t)));
+      zoom = lerp(transition.fromZoom, targetZoom, t);
+      overviewFit = lerp(transition.fromFit, fit, t);
+    }
+  }
+
+  function showAutomaticShot(shot) {
+    if (shot === automaticShot) return;
+    automaticShot = shot;
+    stage.setAttribute("data-automatic-closeup", String(Boolean(shot)));
+    syncRoomButtons();
+    changeDetail.hidden = !shot;
+    if (shot?.device) {
+      const { name, observed } = describeDevice(shot.device);
+      changeDetail.textContent = observed ? `${name} · ${observed}` : name;
+    } else if (shot) {
+      const entrance = shot.entries.some(({ entrance }) => entrance);
+      const facts = shot.entries.filter(({ entrance }) => !entrance).map(({ id }) => describeDevice(id).name);
+      const lastEvent = entrance && labels.get("entrance")?.querySelector?.("#entrance-summary")?.textContent.trim();
+      changeDetail.textContent = [lastEvent || rooms.get(shot.room)?.name, ...facts].filter(Boolean).join(" · ");
+    } else changeDetail.textContent = "";
+  }
+
+  function updateAutomaticCamera(now) {
+    if (!cameraQueue.busy || manualView || (!cameraQueue.moving && transition)) return;
+    const direction = cameraQueue.tick(now, { reduced: motion.matches });
+    if (!direction) return;
+    const { shot, duration } = direction;
+    const room = rooms.get(shot?.room);
+    const view = roomView(shot?.room);
+    const device = placements.get(shot?.device);
+    showAutomaticShot(room ? shot : null);
+    moveCamera(device && room ? deviceView(device, room, view) : view, { duration, now });
   }
 
   function setEntrance(observation) {
@@ -1573,20 +1805,41 @@ export function createHouse(stage, {
     if (!request) request = requestAnimationFrame(frame);
   }
 
+  function fitOverview() {
+    const outline = [...rooms.values()].flatMap(room => [
+      ...boxCorners(room.x, [-.43, .075], room.z),
+      ...boxCorners(room.x, [room.secondary ? .82 : 2.72], [room.z[0] + .125]),
+    ]);
+    if (rooms.has("entrance")) outline.push(new THREE.Vector3(-6.72, 2.72, -1.63));
+    scene.updateMatrixWorld(true);
+    for (const model of models.values()) {
+      if (!model.visible) continue;
+      const { min, max } = new THREE.Box3().setFromObject(model);
+      if (min.x <= max.x) outline.push(...boxCorners([min.x, max.x], [min.y, max.y], [min.z, max.z]));
+    }
+    orientHouseCamera(fitCamera, new THREE.Vector3(...OVERVIEW.eye), new THREE.Vector3(...OVERVIEW.aim), 1,
+      viewWidth / viewHeight);
+    fitViewerCamera(fitCamera, viewWidth, viewHeight, outline);
+    fitDirty = false;
+  }
+
   function orient() {
     orientHouseCamera(camera, currentCamera, currentTarget, zoom, viewHeight ? viewWidth / viewHeight : 1);
-    if (overviewFit && viewWidth && viewHeight) fitViewerCamera(camera, viewWidth, viewHeight, overviewFit);
+    if (fitDirty && viewWidth && viewHeight) fitOverview();
+    if (overviewFit && viewWidth && viewHeight) {
+      for (const edge of ["left", "right", "top", "bottom"]) {
+        camera[edge] = THREE.MathUtils.lerp(camera[edge], fitCamera[edge], overviewFit);
+      }
+      camera.updateProjectionMatrix();
+    }
   }
 
   function frame(now) {
     request = 0;
-    if (!hasDirection || !stage.clientWidth) return;
+    if (!stage.clientWidth || !stage.clientHeight) return;
     syncViewport();
-    const amount = motion.matches || now > readyAt ? 1 : .093;
-    currentCamera.lerp(goalCamera, amount);
-    currentTarget.lerp(goalTarget, amount);
-    zoom = THREE.MathUtils.lerp(zoom, targetZoom, amount);
-    overviewFit = THREE.MathUtils.lerp(overviewFit, targetFit, amount);
+    sampleCamera(now);
+    updateAutomaticCamera(now);
     orient();
     livingLight.render(now, motion.matches);
     renderParty(now);
@@ -1617,15 +1870,18 @@ export function createHouse(stage, {
     if (labels.size) placeLabels();
     if (changeButtons.size) placeChangeMarkers();
     const partyMoving = party.level > .01 || party.level !== party.target;
-    if (sceneMoving || peopleMoving || (!motion.matches && (now < readyAt || jobRunning || partyMoving))) {
-      request = requestAnimationFrame(frame);
-    }
+    const moving = transition || (!manualView && cameraQueue.busy) || sceneMoving || peopleMoving ||
+      (!motion.matches && (now < readyAt || jobRunning || partyMoving));
+    if (!request && moving) request = requestAnimationFrame(frame);
   }
 
   for (const [id, values] of Object.entries(sampleReadings ?? {})) {
     setSampleReading(id, values);
   }
+  updateRoomKey();
+  motion.addEventListener?.("change", queue);
+  queue();
   new ResizeObserver(resize).observe(stage);
-  return { resize, setPresentation, setMarkers, focus, showChangeMarkers, clearChangeMarkers, onMarker,
-    setEntrance, setScene, clearScene, setSampleReading, setPersonActionClient, anchor: project };
+  return { resize, setPresentation, setMarkers, focus, selectRoom, closeSelection, showChangeMarkers, clearChangeMarkers, onMarker,
+    setScene, clearScene, setSampleReading, setPersonActionClient, anchor: project };
 }

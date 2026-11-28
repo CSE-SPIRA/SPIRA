@@ -235,10 +235,7 @@ h1{font-size:var(--size-60);line-height:1.11;letter-spacing:-.065em;font-weight:
 .house-head h1{font-size:var(--size-54)}
 .house-head .lead{max-width:666px;font-size:var(--size-24);text-align:right;line-height:1.42;margin:0 0 3px}
 #view{grid-area:2/1;position:relative}
-#view:not([data-observed]) :is(#world,#viewer-markers,.room-key){visibility:hidden}
-#view .room-key{pointer-events:auto}
-#view .room-key button{font:inherit;color:var(--ink);background:#fffcf5ed;border:1px solid var(--line);border-radius:var(--radius-pill);padding:4px 9px}
-#view .room-key button[aria-pressed="true"]{border-color:var(--green);color:var(--green-deep)}
+#view:not([data-observed]) :is(#world,#viewer-markers){visibility:hidden}
 #house-waiting{position:absolute;inset:0;display:grid;place-items:center;font-size:var(--size-24);color:var(--muted)}
 #view:has(#world>.error) #world{visibility:visible}
 #view:has(#world>.error) #house-waiting{display:none}
@@ -297,7 +294,7 @@ h1{font-size:var(--size-60);line-height:1.11;letter-spacing:-.065em;font-weight:
 .house-head .lead{font-size:var(--size-19);max-width:43%}
 /* House: only the moment's devices speak, as a callout that fades after about ten seconds. */
 #view .viewer-marker:not(.focused){opacity:0;visibility:hidden;transition:opacity .4s var(--ease),visibility 0s .4s}
-#view:not([data-closeup]) .viewer-marker.focused > .home-device{animation:callout 10s var(--ease) both;transform-origin:bottom left;box-shadow:0 10px 30px #24382b40}
+#view .viewer-marker.focused > .home-device{animation:callout 10s var(--ease) both;transform-origin:bottom left;box-shadow:0 10px 30px #24382b40}
 @keyframes callout{0%{opacity:0;transform:scale(.82)}4%{opacity:1;transform:scale(1.08)}8%{transform:scale(1)}88%{opacity:1}100%{opacity:0;transform:scale(.96)}}
 @media(prefers-reduced-motion:reduce){#view .viewer-marker.focused > .home-device{animation:none}}
 .mast-clock{font-size:var(--size-24);font-weight:600;color:var(--green-deep);font-variant-numeric:tabular-nums;min-width:7.5em;text-align:right}
@@ -310,7 +307,6 @@ h1{font-size:var(--size-60);line-height:1.11;letter-spacing:-.065em;font-weight:
 .memory-intent p{padding:10px 0;border-top:1px solid var(--soft);color:var(--muted)}
 .memory-intent p b{color:var(--ink)}
 .memory-intent small{display:block}
-#view[data-closeup] .viewer-marker{opacity:0;visibility:hidden}
 
 /* The phone's next action gets the same treatment in the order, card and tab bar. */
 .phone-share button,.phone-action{min-height:60px;align-items:center;font-size:var(--size-22)}

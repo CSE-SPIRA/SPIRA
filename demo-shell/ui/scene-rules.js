@@ -3,11 +3,7 @@ import { tvValues } from "./artwork/tv.js";
 import { displayTime } from "./story-time.js";
 
 const DELIVERED = "package.brought_in";
-const EVENTS = {
-  [DELIVERED]: { kind: "delivery", room: "entrance", signal: "package" },
-  guest_arrived: { kind: "guests", room: "entrance", signal: "door" },
-  event_end: { kind: "end", room: "living_room" },
-};
+const EVENTS = { [DELIVERED]: "delivery", guest_arrived: "guests", event_end: "end" };
 const WORLD_EVENTS = { package: DELIVERED, presence: "guest_arrived", empty: "event_end" };
 const MOTION_TYPES = { cleaner_sweep: "cleaner", light_spread: "light" };
 // The house paints these surfaces from their own device markers.
@@ -56,17 +52,16 @@ export function buildMoments({ chain, actions = {}, relations = {}, facts = [], 
     lines.set(id, { id, when, devices, focus, tag, observed, match: relation?.match, state: card?.state });
   }
 
-  const plan = { id: "plan", kind: "plan", at: chain.receipt.at, ready: true, room: "overview", focusDevices: [],
+  const plan = { id: "plan", kind: "plan", at: chain.receipt.at, ready: true, focusDevices: [],
     story: displayTime(chain.receipt.at), ...wording.plan };
   const moments = [];
   const events = new Map();
-  function addMoment({ id, kind, at, ready, room, signal, attached = [], focus = [], state, event,
+  function addMoment({ id, kind, at, ready, attached = [], focus = [], state, event,
     observedAt = at, arrival = Infinity, follows }) {
     const focusDevices = [...new Set([...focus, ...attached.flatMap((line) => line.focus)])];
-    const rooms = new Set(focusDevices.map((device) => inventory.get(device)?.room).filter(Boolean));
     const deviceNames = focusDevices.map((device) => inventory.get(device)?.label).filter(Boolean);
     moments.push({
-      id, kind, event, follows, at, ready, room: room ?? (rooms.size === 1 ? [...rooms][0] : "overview"), signal,
+      id, kind, event, follows, at, ready,
       lines: attached, focusDevices, story: displayTime(at), state, observedAt, arrival,
       ...wording[kind],
       ...(kind === "line" && deviceNames.length ? { title: deviceNames.join(" · ") } : {}),
@@ -94,7 +89,7 @@ export function buildMoments({ chain, actions = {}, relations = {}, facts = [], 
 
   const triggers = [...lines.values()].filter(({ when }) => !when.time);
   for (const event of new Set([...Object.keys(EVENTS), ...events.keys(), ...triggers.map((line) => line.when.event)])) {
-    const appearance = Object.hasOwn(EVENTS, event) ? EVENTS[event] : { kind: "line", room: "entrance" };
+    const kind = Object.hasOwn(EVENTS, event) ? EVENTS[event] : "line";
     const occurrences = events.get(event) ?? [];
     const waiting = triggers.filter((line) => line.when.event === event);
     const pending = new Set(waiting);
@@ -104,7 +99,7 @@ export function buildMoments({ chain, actions = {}, relations = {}, facts = [], 
       for (const line of attached) pending.delete(line);
       const id = `event:${event}:${time(at)}`;
       const guests = event === "guest_arrived";
-      addMoment({ id, event, at, ready: true, ...appearance, attached: guests ? [] : attached, arrival });
+      addMoment({ id, event, at, ready: true, kind, attached: guests ? [] : attached, arrival });
       if (!guests) continue;
       for (const line of attached) {
         const observed = line.observed.filter((reading) => time(reading.at) >= time(at));
@@ -114,7 +109,7 @@ export function buildMoments({ chain, actions = {}, relations = {}, facts = [], 
       }
     }
     if (!occurrences.length || pending.size) {
-      addMoment({ id: `waiting:${event}`, ready: false, ...appearance, attached: [...pending] });
+      addMoment({ id: `waiting:${event}`, ready: false, kind, attached: [...pending] });
     }
   }
 
@@ -235,32 +230,4 @@ export function sendScene(house, validateScene, scene, onApplied) {
   }
   onApplied?.(scene);
   return true;
-}
-
-// Close views use the built-in model's geometry, selected by inventory type.
-const CLOSE_VIEWS = {
-  cleaner: { aim: [.57, .32, .05], offset: [-7, 9, 13], zoom: 2.2 },
-  cooktop: { aim: [3.60, 1.14, -3.02], offset: [-.5, 6.5, 10], zoom: 3.8 },
-  display: { aim: [-.95, 1.95, -2.70], offset: [1.6, .75, 12], zoom: 3.6 },
-  oven: { aim: [3.73, .85, -2.488], offset: [-3, 3.2, 11], zoom: 6 },
-  fridge: { aim: [5.36, 1.26, -2.65], offset: [2, 2.8, 12], zoom: 4.2 },
-  light: { aim: [-1.42, 2.2, -.4], offset: [8.6, 9.84, 17.4], zoom: 2.8 },
-};
-const DELIVERY_FRIDGE_VIEW = { aim: [5.42, 1.24, -2.65], offset: [2.8, 6.4, 12], zoom: 4.35 };
-const MOOD_VIEW = { aim: [-1.08, 2.22, -1.66], offset: [2.8, 4.5, 12], zoom: 3.7 };
-
-export function closeView(moment, devices) {
-  const witnessed = new Set(moment.lines?.flatMap(({ observed }) => observed.map(({ device }) => device)));
-  const focus = moment.focusDevices.map((id) => devices.find((device) => device.logicalId === id)).filter(Boolean);
-  const model = focus.find(({ logicalId, type }) =>
-    (moment.kind === "person" || witnessed.has(logicalId)) && Object.hasOwn(CLOSE_VIEWS, type));
-  if (!model) return null;
-  let view = CLOSE_VIEWS[model.type];
-  if (moment.kind === "line" && focus.some(({ type }) => type === "display") && focus.some(({ type }) => type === "light")) {
-    view = MOOD_VIEW;
-  } else if (moment.kind === "delivery" && model.type === "fridge") {
-    view = DELIVERY_FRIDGE_VIEW;
-  }
-  const { aim, offset, zoom } = view;
-  return { aim, eye: aim.map((position, index) => position + offset[index]), zoom };
 }
