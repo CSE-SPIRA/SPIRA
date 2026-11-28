@@ -16,7 +16,7 @@ export function projectedMeshes(model, camera) {
 
 export function houseHarness(t, { width = 680, height = 450, reducedMotion = false, ...options } = {}) {
   let now = 1, nextTimer = 0, frame, scene, camera;
-  const canvases = [], images = [], timers = new Map();
+  const canvases = [], images = [], renders = [], timers = new Map();
   const noop = () => {};
   const gradient = () => ({ stops: [], addColorStop(at, color) { this.stops.push([at, color]); } });
   const element = () => {
@@ -49,6 +49,7 @@ export function houseHarness(t, { width = 680, height = 450, reducedMotion = fal
           createRadialGradient: gradient, createLinearGradient: gradient, fillRect() { calls.push(["fill", this.fillStyle]); },
           drawImage(image) { calls.push(["image", image.src]); },
           fillText(text) { calls.push(["text", text]); },
+          stroke() { calls.push(["stroke"]); },
           measureText(text) { return { width: text.length * 14 }; },
         }, { get: (target, key) => target[key] ?? noop });
         const canvas = { calls, getContext: () => ctx };
@@ -73,16 +74,27 @@ export function houseHarness(t, { width = 680, height = 450, reducedMotion = fal
   const rect = () => ({ left: 0, top: 0, width, height });
   const canvas = { ...element(), getBoundingClientRect: rect };
   const stage = { ...element(), ownerDocument: document, clientWidth: width, clientHeight: height, getBoundingClientRect: () => ({ ...rect(), width: stage.clientWidth, height: stage.clientHeight }) };
+  let viewport, scissor, scissorTest = false;
   const house = createHouse(stage, {
     createRenderer: () => ({
       domElement: canvas, shadowMap: {}, capabilities: { getMaxAnisotropy: () => 1 }, getPixelRatio: () => 1,
-      setPixelRatio: noop, setSize: noop, render(value, view) { scene = value; camera = view; },
+      setPixelRatio: noop, setSize: noop, setClearColor: noop,
+      setViewport(...rect) { viewport = rect; },
+      setScissor(...rect) { scissor = rect; },
+      setScissorTest(enabled) { scissorTest = enabled; },
+      render(value, view) {
+        value.updateMatrixWorld(true);
+        scene = value;
+        if (!scissorTest) camera = view;
+        renders.push({ scene: value, camera: view, eye: view.position.toArray(), viewport,
+          scissor: scissorTest ? scissor : null });
+      },
     }),
     ...options,
   });
   house.focus(undefined, { instant: true });
   return {
-    house, images, stage, rendererCanvas: canvas,
+    house, images, stage, renders, rendererCanvas: canvas,
     get scene() { return scene; },
     get camera() { return camera; },
     canvas: width => canvases.find(canvas => canvas.width === width).calls,
@@ -92,6 +104,7 @@ export function houseHarness(t, { width = 680, height = 450, reducedMotion = fal
     },
     draw(at) {
       now = at;
+      renders.length = 0;
       for (const [id, timer] of timers) {
         if (timer.at > now) continue;
         timers.delete(id);
@@ -101,13 +114,19 @@ export function houseHarness(t, { width = 680, height = 450, reducedMotion = fal
       frame = undefined;
       next?.(at);
     },
-    markers(values, { guests, person, planned = false, dataset, controls, inventory, signals = [], entrance = true } = {}) {
+    markers(values, {
+      guests, person, planned = false, dataset, controls, inventory, captions, namedChanges, signals = [], entrance = true,
+    } = {}) {
       const nodes = Object.entries(values).map(([device, reading]) => ({
         ...element(), dataset: {
-          device, values: JSON.stringify(reading), ...inventory?.[device], ...person?.[device], ...controls?.[device],
+          device, values: JSON.stringify(reading), observedContent: captions?.[device], insetPerson: namedChanges?.[device],
+          ...inventory?.[device], ...person?.[device], ...controls?.[device],
         },
         hasAttribute: name => planned && name === "data-planned",
-        querySelector: () => null,
+        querySelector: selector => selector === ".home-device" && namedChanges?.[device] ? {
+          dataset: { change: "person" },
+          querySelector: () => ({ textContent: namedChanges[device] }),
+        } : null,
         closest: () => null,
       }));
       house.setMarkers({
@@ -115,7 +134,7 @@ export function houseHarness(t, { width = 680, height = 450, reducedMotion = fal
         querySelectorAll: () => nodes,
         querySelector: () => entrance || signals.length || guests ? {
           ...element(), dataset: { ...guests },
-          querySelectorAll: () => signals.map(signal => ({ dataset: { signal } })),
+          querySelectorAll: () => signals.map(signal => ({ dataset: typeof signal === "string" ? { signal } : signal })),
           querySelector: () => ({ textContent: "현관 소식" }),
         } : null,
       });

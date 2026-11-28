@@ -2,7 +2,7 @@
 
 Owner: Yejoon Kim
 
-The Simulator runs one household per process, with its own SQLite state and an MQTT device interface. It provides a room viewer with person actions and a private operator for household occurrences, device actions, faults, and C-3 comparisons. [Specification](spec.md) · [Device protocol](protocol.md)
+The Simulator runs one household per process, with its own SQLite state and an MQTT device interface. It provides an open-space 3D viewer with person actions and a private operator for household occurrences, device actions, faults, and C-3 comparisons. [Specification](spec.md) · [Device protocol](protocol.md)
 [Screen reference](screens.md)
 
 ## Run locally
@@ -23,16 +23,17 @@ Set `WORLD_OPERATOR_TOKEN` in your local environment to enable the operator. Its
 | Simulator, `h_042` | `WORLD_DB=/private/tmp/spira-h_042.db WORLD_OPERATOR=1 WORLD_PLANS=../contracts/fixtures/ep_9031/plan.v3.json .venv/bin/uvicorn spira_simulator.api:app --host 127.0.0.1 --port 8730` |
 | Simulator, `h_051` | `WORLD_PROFILE=spira_simulator/profiles/ep_9120.json WORLD_DB=/private/tmp/spira-h_051.db MQTT_PREFIX=spira/h_051 WORLD_OPERATOR=1 WORLD_PLANS=../contracts/fixtures/ep_9120/plan.v2.json .venv/bin/uvicorn spira_simulator.api:app --host 127.0.0.1 --port 8731` |
 
-Open `/sim/viewer` on the household's port for the Korean test home. The 3D household shows the profile's rooms, observed device values, entrance events, and the Seoul wall clock. Shared house modules, design tokens, and IBM Plex Sans KR fonts are available at `/sim/assets/house/`. Set `WORLD_PEER_VIEWERS` to show links to the other homes. In the local environment for `h_042`, set it to `부모님 댁=http://127.0.0.1:8731/sim/viewer`. On `h_051`, point a `지아네` link to port 8730. Separate multiple label and URL pairs with commas. Use addresses reachable by the presenting device.
+Open `/sim/viewer` on the household's port for the Korean test home. The 3D household shows the profile's floor zones, observed device values, entrance events, and the Seoul wall clock. Shared house modules, design tokens, and IBM Plex Sans KR fonts are available at `/sim/assets/house/`. Set `WORLD_PEER_VIEWERS` to show links to the other homes. In the local environment for `h_042`, set it to `부모님 댁=http://127.0.0.1:8731/sim/viewer`. On `h_051`, point a `지아네` link to port 8730. Separate multiple label and URL pairs with commas. Use addresses reachable by the presenting device.
 
-The viewer opens on the whole house. Changed devices and jobs that start get
-markers together. Select a device or its marker for a close-up, a short
-explanation, and the available person actions. In the birthday home, the
-person selector starts at **엄마** and remembers the last choice. A person
-action changes the view immediately while World confirms the reading. If
-confirmation fails, the house restores the last observed value and shows
-the failure. Press Escape to close the actions and return to the overview.
-The room links frame the selected room and jump to its observations.
+The viewer opens on a fitted overview. Fresh World changes open close-up
+insets over the same scene. The latest value updates a device's inset in
+place. Up to three insets stay visible until replaced. Select a device or
+inset for a close-up, observed value, and available person actions. In the
+birthday home, the person selector starts at **엄마** and remembers the last
+choice. An action paints immediately while World confirms the reading. On
+failure the house restores the last observed value and shows the failure.
+Escape returns to the overview. The zone links frame a selected floor zone
+and jump to its observations.
 
 Open `/sim/library` for the active v0 look sample. It applies the birthday goods, garland, balloons, and castle artwork through the scene input, with separate sample readings and a sample guest arrival. The shelf shows isolated slot samples. The preview starts with the sample living-room light off. **무드등 빛 퍼짐** turns the sample light pink and plays the floor effect. **조명 끄기** turns the sample light off again. The preview is local to the browser.
 Select the light marker after either action to inspect the change.
@@ -75,11 +76,10 @@ to the Simulator origin reachable by that browser. The live shell house can
 then use the same named controls. The current `demo-up` launcher does not
 forward this setting.
 
-At guest arrival, wait for the Hub read-backs to see the TV and light markers
-together. Select either marker to inspect its observed value, or advance
-directly from the overview. A run-start marker appears as soon as World shows
-the run. Offline recordings offer the observed close-ups with current house
-assets.
+At guest arrival, the entrance inset appears on top of the fitted overview.
+The TV and light receive insets as their World changes arrive. The most recent
+entries remain visible through the end of the scene. Offline recordings can use
+the same house module and observation fragments.
 
 ## Tests
 
@@ -97,13 +97,13 @@ Tests use in-process protocol fakes, HTTP stubs for both evidence sources, and a
 | SIM-AT-02 | The actor matrix passes against a stub. The live Hub → fixture Server birthday scene matched resident light and oven actions against received C-3 events. Class A rows are provisional pending PQ-01. |
 | SIM-AT-16 | Stage labels and Class B behavior pass with configured targets. Class A comparisons are provisional. Physical Tapo and native Matter interoperability need integration. |
 | SIM-AT-18 | Simulator emits offset wall-clock observations. Full Server `DEMO_MODE=1` run needs integration. |
-| SIM-AT-19 | Both profiles render their rooms, device values, entrance, wall clock, and configured links in HTTP tests. |
+| SIM-AT-19 | Both profiles expose their device zones, values, entrance, wall clock, and configured links in HTTP tests. |
 | SIM-AT-20 | HTTP tests check World change labels, guest windows and action-only overlays. Order details, intents, rationale, card text, Hub attribution and judge output stay out of the viewer. |
 | SIM-AT-21 | HTTP tests submit the named panel and appliance-app forms and check the emitted signals and truth journal. The Class A panel signal is provisional pending PQ-01. |
-| SM-AT-1, SM-AT-2 | Node tests cover grouped markers, the overview, close-up selection, Escape, and advancing. |
+| SM-AT-1, SM-AT-2, SM-AT-8–10 | Node tests cover the fixed overview, inset rendering and replacement, selection, Escape, and reduced motion with the shared renderer. |
 | SM-AT-3 | The fixture receives `cleaner.stopped` with `by: user` and the interrupted run result is `unknown`. The older end-to-end assertion that expects `user_changed` remains an expected failure. |
 | SM-AT-4 | The viewer and World snapshot assertions check that Server judgment stays private. |
-| SM-AT-5 | The shell test observes a cleaner run in World while the Hub read-back is pending and checks for the marker. |
+| SM-AT-5–7, SIM-AT-24–25 | Node tests check zone placement, view fit, appliance models, motion and on-body displays. Python tests check the Hub bindings, World readbacks, local cycles and Korean captions. |
 | SIM-AT-22, SIM-AT-23 | Node tests cover selection, the named action, immediate rendering, confirmation, rollback and Escape. The fixture integration checks that changing the light from pink to yellow in the house yields a Hub event with `by: user`. |
 
 ## Where to change what

@@ -34,6 +34,7 @@ test("slot vocabulary matches the renderers and the h_042 profile", () => {
   assert.deepEqual(slots.filter(({ kind }) => kind === "motion").map(({ id }) => id).sort(),
     Object.keys(motionPresets).sort());
   const anchors = new Set(profile.devices.flatMap(device => [device.logical_id, device.room]));
+  if (Object.keys(profile.home_signals).length) anchors.add("entrance");
   for (const slot of slots) {
     assert.ok(slot.anchors.length > 0);
     for (const anchor of slot.anchors) assert.ok(anchors.has(anchor), `${slot.id}: ${anchor}`);

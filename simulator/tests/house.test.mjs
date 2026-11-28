@@ -3,9 +3,9 @@ import test from "node:test";
 import { setImmediate as settle } from "node:timers/promises";
 import { createFridgePanel, createLivingLight, entrancePresentation, hsvColor, layoutViewerLabels, personActionClient, projectHouseLabels } from "../spira_simulator/ui/house/house.js";
 import { MeshStandardMaterial, PointLight, SRGBColorSpace, Vector3 } from "../spira_simulator/ui/house/vendor/three.module.min.js";
-import { houseHarness } from "./house-fixture.mjs";
+import { houseHarness, projectedMeshes } from "./house-fixture.mjs";
 
-test("change markers stay together until selected and toggle the close-up by click or Escape", (t) => {
+test("existing appliance selection toggles its close-up by click or Escape", (t) => {
   const width = 920, height = 560;
   const view = houseHarness(t, { width, height });
   const { house, stage, rendererCanvas } = view;
@@ -18,7 +18,7 @@ test("change markers stay together until selected and toggle the close-up by cli
   const [display, light] = layer.children;
   assert.equal(layer.children.length, 2);
   assert.ok(layer.children.every(marker => marker.type === "button" && !marker.hidden));
-  assert.match(light.getAttribute("aria-label"), /거실 조명 · 변경 보기/);
+  assert.match(light.getAttribute("aria-label"), /거실 조명 · 조작 보기/);
   assert.notDeepEqual([display.style.left, display.style.top], [light.style.left, light.style.top]);
   assert.ok(detail.hidden);
 
@@ -91,7 +91,6 @@ test("a house device opens its person controls and confirms or reverts the optim
   const [who, actions, status] = panel.children;
   const [select] = who.children;
   assert.ok(panel.hidden);
-  assert.equal(light.getAttribute("data-changed"), "false");
   light.onclick();
   assert.equal(panel.hidden, false);
   assert.equal(detail.hidden, false);
@@ -138,7 +137,7 @@ test("a house device opens its person controls and confirms or reverts the optim
   assert.equal(select.value, "지아");
 });
 
-test("live device types select models and additional devices get their own labelled markers", (t) => {
+test("device types select detailed models or labelled appliance boxes", (t) => {
   const view = houseHarness(t, { viewer: true });
   const inventory = {
     light_kitchen: { deviceType: "light", sceneZone: "kitchen", deviceName: "식탁 조명" },
@@ -154,12 +153,15 @@ test("live device types select models and additional devices get their own label
   view.house.showChangeMarkers(["styler_guest"]);
   view.draw(100);
   const model = id => view.scene.getObjectByName(id);
-  const isMarker = id => model(id).children.some(child => child.isSprite);
+  const isGeneric = id => model(id).children.length === 2 &&
+    model(id).children.every(child => child.isMesh);
+  const label = id => model(id).children[1].material.map.image.calls.find(([kind]) => kind === "text")[1];
   assert.deepEqual(model("light_01").position.toArray(), [-1.42, 2.73, -.23]);
-  assert.ok(isMarker("light_kitchen") && isMarker("sensor_01"));
+  assert.ok(isGeneric("light_kitchen") && isGeneric("sensor_01"));
+  assert.equal(label("sensor_01"), "온도 센서");
   assert.ok(model("house_person_light_kitchen").position.x > 1.5);
   assert.deepEqual(model("styler_guest").position.toArray(), [-6.14, .075, .58]);
-  assert.ok(model("washer_new").visible && !isMarker("washer_new"));
+  assert.ok(model("washer_new").visible && !isGeneric("washer_new"));
   assert.ok(model("aircon_extra").visible && model("aircon_extra").position.x > 1.5);
   const buttons = view.stage.children.find(({ className }) => className === "house-change-markers");
   buttons.children.find(button => button.getAttribute("aria-label").startsWith("스타일러")).onclick();
@@ -171,7 +173,9 @@ test("live device types select models and additional devices get their own label
   view.markers(values, { inventory });
   view.draw(2100);
   assert.equal(model("aircon_extra"), undefined);
-  assert.ok(!isMarker("light_kitchen") && model("light_kitchen").position.x > 1.5);
+  assert.ok(!isGeneric("light_kitchen"));
+  const kitchen = view.scene.getObjectByName("house_room_kitchen");
+  assert.ok(model("light_kitchen").position.x > kitchen.position.x + 1.48);
 });
 
 test("observed light values drive the pendant, point light, and room glow", () => {
@@ -259,6 +263,29 @@ test("the TV paints the new scene as soon as an on reading arrives", (t) => {
   view.markers({ display_01: { play_mood: { scene: "party" } } });
   assert.ok(tv.slice(withArtwork).some(([kind, gradient]) => kind === "fill" && gradient.stops?.[0][1] === "#5a204b"));
   assert.ok(!tv.slice(withArtwork).some(([kind]) => kind === "image"));
+});
+
+test("selecting a fridge inset frames the notice and the shell's kitchen scene props", (t) => {
+  const view = houseHarness(t, { width: 1038, height: 550 });
+  const world = revision => ({ worldEpoch: "world", worldRevision: String(revision) });
+  assert.ok(view.house.setScene({ slots: [
+    { slot: "cream", anchor: "kitchen", params: { placement: "counter" } },
+  ] }).ok);
+  view.markers({ fridge_01: { show_notice: null } }, { dataset: world(1) });
+  view.draw(100);
+  view.markers({ fridge_01: { show_notice: "차갑게 두세요." } }, {
+    dataset: world(2), captions: { fridge_01: "차갑게 두세요." },
+  });
+  view.draw(600);
+  const insetLayer = view.stage.children.find(({ className }) => className === "house-insets");
+  insetLayer.children[0].onclick();
+  view.draw(1100);
+  for (const [name, minPixels] of [["fridge_notice", 80], ["cream", 28]]) {
+    const model = view.scene.getObjectByName(name);
+    const { min, max } = projectedMeshes(model, view.camera);
+    assert.ok(min.x > -1 && max.x < 1 && min.y > -1 && max.y < 1, name);
+    assert.ok((max.y - min.y) * 550 * .75 / 2 >= minPixels, name);
+  }
 });
 
 test("the TV and fridge panel bypass the active room wash and keep their canvas colors", (t) => {
@@ -353,7 +380,7 @@ test("the viewer fits the house at desktop and phone widths and keeps labels cle
     view.house.resize();
     view.draw(100);
     const { camera } = view;
-    const outline = [[-6.8, -.43, 3.975], [6.8, -.43, -3.975], [-6.72, 2.73, -3.96], [6.8, -.43, 3.975]]
+    const outline = [[-6.8, -.43, 3.975], [10.32, -.43, -3.975], [-6.72, 2.73, -3.96], [10.32, -.43, 3.975]]
       .map(point => new Vector3(...point).project(camera));
     assert.ok(outline.every(({ x, y }) => Math.abs(x) < 1 && Math.abs(y) < 1));
     assert.ok(outline[1].x - outline[0].x > 1.7);

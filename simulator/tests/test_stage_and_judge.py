@@ -1206,9 +1206,9 @@ def test_sim_at19_live_3d_households_and_household_content(tmp_path, monkeypatch
             for room in view.findall(".//section[@data-room]")
         }
         assert rooms == {
-            "거실": {"cleaner_01", "light_01", "display_01", "purifier_01", "aircon_01"},
+            "거실": {"cleaner_01", "light_01", "display_01", "purifier_01", "aircon_01", "styler_01"},
             "주방": {"cooktop_01", "oven_01", "fridge_01", "plug_kettle"},
-            "현관": {"styler_01"},
+            "현관": set(),
         }
         for device, content in {
             "oven_01": "170° · 19분 남음 · 굽는 중",

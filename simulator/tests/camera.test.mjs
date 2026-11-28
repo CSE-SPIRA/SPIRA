@@ -1,129 +1,142 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { cameraEase, compareObservations, createCameraQueue, groupShots } from "../spira_simulator/ui/house/camera.js";
+import { compareObservations, createInsetQueue, insetSlots } from "../spira_simulator/ui/house/camera.js";
 import { houseHarness } from "./house-fixture.mjs";
 
-const light = { id: "light_01", room: "living_room" };
-const cleaner = { id: "cleaner_01", room: "living_room" };
-const washer = { id: "washer_01", room: "utility" };
-const entrance = { id: "entrance", room: "entrance", entrance: true };
-
-test("only changed current World values, job transitions, and new entrance facts produce shots", () => {
+test("World comparisons use fresh values, new jobs, and entrance events in journal order", () => {
   let state;
-  function observe(revision, devices, events = [], epoch = "world") {
-    const result = compareObservations(state, { revision, devices, entrance: events, epoch });
+  function observe(revision, devices, options = {}) {
+    const result = compareObservations(state, { revision, devices, entrance: ["package"], epoch: "world", ...options });
     state = result.state;
-    return result.changes;
+    return result.changes.map(({ id }) => id);
   }
-  const reading = (device, values, current = true) => ({ ...device, values, current });
-  const idle = reading(cleaner, { job_status: "idle" });
-  const running = reading(cleaner, { job_status: "running" });
-  const color = reading(light, { color: { hue: 50, saturation: 90 } });
-  assert.deepEqual(observe(1, [color, idle], ["package"]), []);
-  assert.deepEqual(observe(2, [reading(light, { color: { saturation: 90, hue: 50 } }), idle], ["package"]), []);
-  assert.deepEqual(observe(3, [reading(light, {}, false), running], ["door", "package"]), [entrance, cleaner]);
-  assert.deepEqual(observe(2, [color, idle]), []);
-  assert.deepEqual(observe(4, [color, { ...running, jobId: "job_restart" }], ["door", "package"]), [cleaner]);
-  assert.deepEqual(observe(5, [color, reading(cleaner, { job_status: "stopped" })], ["door", "package"]), [cleaner]);
-  assert.deepEqual(observe(0, [color, idle], [], "new-world"), []);
+  const reading = (id, values, options) => ({ id, current: true, values, ...options });
+  const light = reading("light_01", { color: { hue: 50, saturation: 90 } });
+  const idle = reading("cleaner_01", { job_status: "idle" });
+  const running = reading("cleaner_01", { job_status: "running" }, { order: 3 });
+  assert.deepEqual(observe(1, [light, idle]), []);
+  assert.deepEqual(observe(2, [reading("light_01", { color: { saturation: 90, hue: 50 } }), idle]), []);
+  assert.deepEqual(observe(4, [reading("light_01", {}, { current: false }), running], {
+    entrance: ["door", "package"], entranceOrder: 4,
+  }), ["cleaner_01", "entrance"]);
+  assert.deepEqual(observe(2, [light, idle]), []);
+  assert.deepEqual(observe(5, [light, { ...running, jobId: "job_restart" }], { entrance: ["door", "package"] }), ["cleaner_01"]);
+  assert.deepEqual(observe(6, [light, reading("cleaner_01", { job_status: "stopped" })]), ["cleaner_01"]);
+  assert.deepEqual(observe(7, [{ ...light, order: 7 }]), ["light_01"]);
+  assert.deepEqual(observe(7, [{ ...light, order: 7 }]), []);
+  assert.deepEqual(observe(0, [light, idle], { epoch: "new-world" }), []);
 });
 
-test("a single changed device gets its own shot and simultaneous changes visit their rooms once", () => {
-  assert.equal(groupShots([light])[0].device, light.id);
-  assert.deepEqual(groupShots([light, cleaner]), [{ room: "living_room", entries: [light, cleaner], device: undefined }]);
-  assert.deepEqual(groupShots([entrance, cleaner, washer, light]).map(({ room, device }) => [room, device]),
-    [["entrance", undefined], ["living_room", undefined], ["utility", undefined]]);
+test("the oldest inset leaves when a fourth arrives, and a new reading updates the same entry", () => {
+  const queue = createInsetQueue();
+  const a = { id: "a", caption: "first" }, b = { id: "b" }, c = { id: "c" }, d = { id: "d" };
+  const updated = { ...a, caption: "again" };
+  queue.add([a, b, c, updated]);
+  assert.deepEqual([...queue.values()], [updated, b, c]);
+  queue.add([d]);
+  assert.deepEqual([...queue.values()], [b, c, d]);
+  queue.retain(new Set(["b", "d"]));
+  assert.deepEqual([...queue.values()], [b, d]);
+  queue.clear();
+  assert.deepEqual([...queue.values()], []);
 });
 
-test("the queue moves, holds each room, returns, then keeps the latest pending observation per device", () => {
-  const queue = createCameraQueue();
-  queue.enqueue([cleaner, washer]);
-  assert.deepEqual(queue.tick(0), { shot: groupShots([cleaner, washer])[0], duration: 400 });
-  assert.equal(queue.tick(200), undefined);
-  queue.enqueue([light, cleaner]);
-  queue.enqueue([light]);
-  assert.equal(queue.tick(400), undefined);
-  assert.equal(queue.tick(1599), undefined);
-  assert.equal(queue.tick(1600).shot.room, "utility");
-  assert.equal(queue.tick(2000), undefined);
-  assert.deepEqual(queue.tick(3200), { shot: null, duration: 400 });
-  assert.equal(queue.tick(3599), undefined);
-  assert.equal(queue.tick(3600).shot.device, cleaner.id);
-  assert.equal(queue.tick(4000), undefined);
-  assert.equal(queue.tick(5200).shot, null);
-  assert.equal(queue.tick(5600).shot.device, light.id);
-  assert.deepEqual([0, .25, .5, .75, 1].map(cameraEase), [0, .15625, .5, .84375, 1]);
+test("inset slots reserve the projected house and existing navigation", () => {
+  const points = [{ x: 105, y: 60 }, { x: 420, y: 150 }, { x: 310, y: 310 }, { x: 24, y: 220 }];
+  const legend = { left: 270, right: 405, top: 10, bottom: 42 };
+  const slots = insetSlots(440, 350, points, [legend]);
+  assert.equal(slots.length, 3);
+  for (const { left, top, width, height } of slots) {
+    assert.ok(left >= 0 && top >= 0 && left + width <= 440 && top + height <= 350);
+    assert.ok(top >= legend.bottom || left + width <= legend.left || left >= legend.right);
+    for (const other of slots.filter(other => other.left !== left || other.top !== top)) {
+      assert.ok(left + width <= other.left || other.left + other.width <= left ||
+        top + height <= other.top || other.top + other.height <= top);
+    }
+  }
 });
 
-test("a change replaces an older visit that has yet to start in the active sequence", () => {
-  const queue = createCameraQueue();
-  queue.enqueue([cleaner, washer]);
-  assert.equal(queue.tick(0, { reduced: true }).shot.room, cleaner.room);
-  queue.enqueue([washer]);
-  assert.equal(queue.tick(1200, { reduced: true }).shot, null);
-  assert.equal(queue.tick(1216, { reduced: true }).shot.device, washer.id);
-});
-
-test("selection holds the queue and reduced motion cuts with the same hold", () => {
-  const queue = createCameraQueue();
-  queue.enqueue([entrance, washer]);
-  assert.equal(queue.tick(0, { reduced: true }).duration, 0);
-  queue.interrupt();
-  queue.enqueue([washer]);
-  assert.equal(queue.tick(1000, { blocked: true }), undefined);
-  assert.equal(queue.tick(2000, { reduced: true }).shot.room, "entrance");
-  assert.equal(queue.tick(3199, { reduced: true }), undefined);
-  assert.deepEqual(queue.tick(3200, { reduced: true }), { shot: null, duration: 0 });
-  assert.equal(queue.tick(3216, { reduced: true }).shot.device, washer.id);
-});
-
-for (const reducedMotion of [false, true]) {
-  test(`the renderer holds a person's selection and then shows fresh World changes (reduced motion: ${reducedMotion})`, (t) => {
-    const view = houseHarness(t, { reducedMotion });
-    const detail = view.stage.children.find(node => node.className === "house-change-detail");
-    const marker = () => view.stage.children.find(node => node.className === "house-change-markers").children[0];
+for (const [viewer, reducedMotion] of [[true, false], [false, true]]) {
+  test(`World insets keep the overview fixed, share its renderer and retain manual selection (viewer: ${viewer})`, (t) => {
+    const view = houseHarness(t, { viewer, reducedMotion, width: 1040, height: 600 });
+    const layer = view.stage.children.find(node => node.className === "house-insets");
     const panel = () => view.stage.children.find(node => node.className === "house-person-panel");
-    const overview = [8.5, 10.6, 17.4];
     view.house.setPersonActionClient(async () => {});
-    function observe(revision, power, signals = []) {
-      view.markers({ light_01: { power } }, {
-        signals, dataset: { worldEpoch: "world", worldRevision: String(revision), personNames: '["엄마"]' },
+    const before = { light_01: { power: true }, cleaner_01: { job_status: "idle" }, oven_01: { preset: null } };
+    function observe(revision, values, options = {}) {
+      view.markers(values, {
+        dataset: { worldEpoch: "world", worldRevision: String(revision), personNames: '["엄마"]' },
         controls: { light_01: { personTarget: "mqtt:light_01", personActions: "[]" } },
+        ...options,
       });
     }
-    observe(1, true);
+    observe(1, before, { planned: true });
     view.draw(100);
-    marker().onclick();
-    assert.equal(panel().hidden, false);
-    observe(2, false, ["package"]);
-    view.draw(500);
-    const selected = view.camera.position.toArray();
-    view.draw(1500);
-    assert.deepEqual(view.camera.position.toArray(), selected);
-    assert.equal(view.stage.getAttribute("data-automatic-closeup"), "false");
+    const overview = view.camera.matrixWorld.toArray();
+    const fit = view.camera.projectionMatrix.toArray();
+    assert.deepEqual(layer.children, []);
+    assert.equal(view.renders.length, 1);
 
-    document.onkeydown({ key: "Escape", preventDefault() {} });
-    assert.equal(panel().hidden, true);
-    view.draw(1900);
-    assert.equal(detail.textContent, "현관 소식");
-    assert.equal(view.stage.getAttribute("data-automatic-closeup"), "true");
-    if (!reducedMotion) {
-      assert.deepEqual(view.camera.position.toArray(), overview);
-      view.draw(2100);
-      assert.notDeepEqual(view.camera.position.toArray(), selected);
+    observe(2, { ...before, light_01: { power: false } }, {
+      signals: [{ signal: "package", changeOrder: "3" }],
+      inventory: { light_01: { changeOrder: "2" } },
+      captions: { light_01: "꺼짐" }, namedChanges: { light_01: "엄마 · 가전 앱" },
+    });
+    view.draw(500);
+    const [light, entrance] = layer.children;
+    assert.equal(light.type, "button");
+    assert.equal(light.children[0].textContent, "꺼짐 · 엄마 · 가전 앱");
+    assert.match(light.getAttribute("aria-label"), /^거실 조명/);
+    assert.match(entrance.getAttribute("aria-label"), /^현관 · 현관 소식/);
+    assert.equal(view.renders.length, 3);
+    const [main, ...insets] = view.renders;
+    assert.deepEqual(main.camera.matrixWorld.toArray(), overview);
+    assert.deepEqual(main.camera.projectionMatrix.toArray(), fit);
+    assert.equal(main.scissor, null);
+    for (const pass of insets) {
+      assert.equal(pass.scene, main.scene);
+      assert.notEqual(pass.camera, main.camera);
+      assert.equal(pass.camera, insets[0].camera);
+      assert.deepEqual(pass.viewport, pass.scissor);
+      assert.notDeepEqual(pass.eye, main.eye);
     }
-    view.draw(2300);
-    const entranceShot = view.camera.position.toArray();
-    assert.notDeepEqual(entranceShot, overview);
-    view.draw(2500);
-    assert.deepEqual(view.camera.position.toArray(), entranceShot);
-    view.draw(reducedMotion ? 3100 : 3500);
-    assert.match(detail.textContent, /거실/);
-    view.draw(3900);
-    view.draw(5100);
-    view.draw(5500);
-    assert.equal(detail.hidden, true);
-    assert.deepEqual(view.camera.position.toArray(), overview);
-    assert.equal(marker().getAttribute("data-changed"), "true");
+    const position = [light.style.left, light.style.top];
+
+    observe(4, before, { signals: ["package"], captions: { light_01: "켜짐" } });
+    view.draw(1800);
+    assert.equal(layer.children[0], light);
+    assert.deepEqual([light.style.left, light.style.top], position);
+    assert.equal(light.children[0].textContent, "켜짐");
+
+    light.onclick();
+    view.draw(2400);
+    const selected = view.camera.position.toArray();
+    assert.equal(panel().hidden, false);
+    assert.equal(layer.hidden, true);
+    assert.equal(view.renders.length, 1);
+    assert.notDeepEqual(selected, main.eye);
+    observe(5, { ...before, cleaner_01: { job_status: "running" } }, { signals: ["package"] });
+    view.draw(3000);
+    assert.deepEqual(view.camera.position.toArray(), selected);
+    assert.equal(layer.children.length, 3);
+    document.onkeydown({ key: "Escape", preventDefault() {} });
+    view.draw(3500);
+    assert.equal(panel().hidden, true);
+    assert.equal(document.activeElement, light);
+    assert.deepEqual(view.camera.matrixWorld.toArray(), overview);
+    assert.deepEqual(view.camera.projectionMatrix.toArray(), fit);
+    assert.equal(layer.hidden, false);
+    assert.equal(view.renders.length, 4);
+
+    observe(6, { ...before, cleaner_01: { job_status: "running" }, oven_01: { preset: { temp_c: 180, minutes: 20 } } }, {
+      planned: true, signals: ["package"],
+    });
+    view.draw(4000);
+    assert.equal(layer.children.length, 3);
+    assert.equal(layer.children[0], entrance);
+    assert.ok(!layer.children.includes(light));
+    view.draw(30_000);
+    assert.equal(layer.children.length, 3);
+    assert.deepEqual(view.camera.matrixWorld.toArray(), overview);
   });
 }
