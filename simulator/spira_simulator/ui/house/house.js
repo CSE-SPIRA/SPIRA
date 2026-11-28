@@ -1,5 +1,5 @@
 import * as THREE from "./vendor/three.module.min.js";
-import { cameraEase, compareObservations, createCameraQueue, deviceView, HOUSE_CAMERA_TIMING, secondaryRoomView } from "./camera.js";
+import { cameraEase, compareObservations, createInsetQueue, deviceView, HOUSE_CAMERA_MOVE, insetSlots, secondaryRoomView } from "./camera.js";
 import { layoutRooms, MAIN_ROOMS, roomCenter } from "./rooms.js";
 import { ROOM_NAMES } from "./vocabulary.js";
 import { createCeilingCove } from "./ceiling-cove.js";
@@ -13,11 +13,11 @@ export { validateScene };
 export { personActionClient } from "./person-actions.js";
 
 export const TV_SCENES = { kids_party: "어린이 파티", party: "파티", calm: "차분한 분위기", cinema: "영화" };
-const OVERVIEW = { eye: [8.5, 10.6, 17.4], aim: [-0.10, 0.76, 0], zoom: 1 };
+const OVERVIEW = { eye: [8.5, 10.6, 17.4], aim: [1.50, 0.76, 0], zoom: 1 };
 export const HOUSE_ROOM_VIEWS = {
   entrance: { eye: [-0.72, 6.48, 10.68], aim: [-5.72, 1.08, -1.32], zoom: 2.1 },
   living_room: { eye: [1.1, 7.70, 11.8], aim: [-1.55, 1.32, -1.2], zoom: 1.85 },
-  kitchen: { eye: [3.48, 7.52, 11.25], aim: [4.08, 1.12, -1.75], zoom: 2.17 },
+  kitchen: { eye: [5.2, 7.52, 11.25], aim: [5.8, 1.12, -1.15], zoom: 1.55 },
   ...Object.fromEntries([...layoutRooms(["utility", "dressing_room", "bedroom", "laundry", "main_bedroom"]
     .map(zone => ({ zone })))].map(([zone, room]) => [zone, secondaryRoomView(room)])),
 };
@@ -202,12 +202,12 @@ export function layoutViewerLabels(markers, width, height, clearance) {
   return placed;
 }
 
-export function layoutHouseLabels(markers, viewWidth, viewHeight, { screen, pendant, floor } = {}) {
+export function layoutHouseLabels(markers, viewWidth, viewHeight, { screen, pendant, floor, ...otherClearance } = {}) {
   const gap = 8;
   const minTop = 46;
   const bottom = viewHeight - 44;
   const clamp = THREE.MathUtils.clamp;
-  const obstacles = [screen, pendant, floor].filter(Boolean);
+  const obstacles = [screen, pendant, floor, ...Object.values(otherClearance)].filter(Boolean);
   const priority = ({ focused, required }) => focused ? 2 : required ? 1 : 0;
   const boxes = markers.filter(({ width, height }) => width <= viewWidth - 2 * gap && height <= bottom - minTop)
     .sort((a, b) => priority(b) - priority(a) || a.y - b.y);
@@ -334,7 +334,7 @@ export function createFridgePanel(paint, invalidate, makeImage = () => new Image
   return { show, redraw };
 }
 
-// The fixed I1 cutaway. View direction and entrance cues are separate from device values.
+// The shared cutaway uses one scene for the overview, insets, and manual selection.
 export function createHouse(stage, {
   decorateLabel, viewer = false, sampleReadings,
   createRenderer = options => new THREE.WebGLRenderer(options),
@@ -485,13 +485,12 @@ export function createHouse(stage, {
     box(width, .42, depth, foundation, x, -.22, z, .05, parent);
     const bedroom = zone === "bedroom" || zone === "main_bedroom";
     box(width, .12, depth, bedroom ? oak : stone, x, -.026, z, .018, parent);
-    const high = room.secondary ? .8 : 2.7;
+    const high = 2.7;
     box(width, high, .22, wall, x, high / 2 + .02, room.z[0] + .125, .05, parent);
     if (!room.secondary) {
       box(width, .15, .076, ivory, x, .15, -3.705, .012, parent);
       return parent;
     }
-    box(.14, .61, depth, wall, room.x[0] + .07, .33, z, .035, parent);
     const left = room.x[0], back = room.z[0];
     if (bedroom) {
       box(1.34, .38, 1.85, oak, left + 2.37, .24, back + 1.38, .05, parent);
@@ -523,8 +522,8 @@ export function createHouse(stage, {
     }
   }
   furnishings = mainRooms.get("kitchen");
-  for(let row=0;row<10;row++) for(let col=0;col<7;col++){
-    box(.724,.028,.735,(row+col)%4===0?stone:tile,1.852+col*.74,.052,-3.38+row*.75,.006);
+  for(let row=0;row<10;row++) for(let col=0;col<12;col++){
+    box(.722,.028,.735,(row+col)%4===0?stone:tile,1.848+col*(8.84/12),.052,-3.38+row*.75,.006);
   }
   furnishings = mainRooms.get("entrance");
   for(let row=0;row<10;row++) for(let col=0;col<3;col++){
@@ -728,6 +727,9 @@ export function createHouse(stage, {
     box(.17,.022,.049,brass,x,.795,-2.505,.008);
   }
 
+  box(3.28,.105,1.09,ivory,7.58,1.249,-3.08,.047);
+  box(3.28,.28,.036,stone,7.58,1.419,-3.712,.010);
+
   const cooktop=group(0,0,0,scene);
   box(1.18,.063,.65,glass,2.24,1.088,-3.03,.034,cooktop);
   function ring(radius,stroke,s,x,y,z,parent) {
@@ -819,8 +821,14 @@ export function createHouse(stage, {
   const currentTarget = new THREE.Vector3();
   let cameraSetting = OVERVIEW, transition, zoom = 1, overviewFit = 1;
   let fitDirty = true;
-  const cameraQueue = createCameraQueue();
-  let previousObservation, automaticShot, manualView, selectedRoom;
+  const insetQueue = createInsetQueue();
+  const insetCamera = new THREE.OrthographicCamera();
+  const insetLayer = document.createElement("div");
+  insetLayer.className = "house-insets";
+  stage.append(insetLayer);
+  const insetButtons = new Map();
+  let slots = [];
+  let previousObservation, manualView, selectedRoom, selectionButton;
   const modelsByType = {
     cleaner: cleanerModel, light: pendant, display, cooktop, oven, fridge, smart_plug: kettle,
     purifier, styler, speaker, air_conditioner: aircon, washer,
@@ -845,7 +853,7 @@ export function createHouse(stage, {
   const roomKey = document.createElement("div");
   roomKey.className = "room-key";
   roomKey.setAttribute("role", "group");
-  roomKey.setAttribute("aria-label", "집의 방");
+  roomKey.setAttribute("aria-label", "집의 공간");
   stage.append(roomKey);
   const roomButtons = new Map();
   const normalMaterials = new Map();
@@ -861,11 +869,12 @@ export function createHouse(stage, {
   const changeDetail = document.createElement("p");
   changeDetail.className = "house-change-detail";
   changeDetail.setAttribute("role", "status");
+  changeDetail.tabIndex = -1;
   changeDetail.hidden = true;
   stage.append(changeLayer, changeDetail);
   let describeChange, markerListener, selectedChange, actAsPerson, markerEpoch, markerRevision;
   let personPanel, personNames = [], observedValues = new Map();
-  let personControls = new Map(), markedChanges = new Set();
+  let personControls = new Map(), sampleSelections = new Set();
   const actions = new Map();
   let jobRunning = false, cleanSince = 0, tvScene;
   let sceneTvImage, sceneTvMood;
@@ -1214,7 +1223,7 @@ export function createHouse(stage, {
 
   function syncRoomButtons() {
     for (const [zone, button] of roomButtons) {
-      button.setAttribute("aria-pressed", String(zone === selectedRoom || zone === automaticShot?.room));
+      button.setAttribute("aria-pressed", String(zone === selectedRoom));
     }
   }
 
@@ -1223,7 +1232,10 @@ export function createHouse(stage, {
     if (key === inventoryKey) return;
     inventoryKey = key;
     rooms = layoutRooms(inventory, entranceLabel);
-    for (const [zone, parent] of mainRooms) parent.visible = rooms.has(zone);
+    for (const [zone, parent] of mainRooms) {
+      parent.visible = rooms.has(zone);
+      parent.position.x = rooms.get(zone)?.shift ?? 0;
+    }
     for (const parent of secondaryGeometry.values()) {
       parent.removeFromParent();
       parent.traverse(object => object.geometry?.dispose());
@@ -1313,6 +1325,12 @@ export function createHouse(stage, {
       floor: roomLighting.livingLevel.value > 0 || roomLighting.tvLevel.value > 0 ? floor : null,
     };
     if (viewer) clearance.table = table;
+    if (!manualView) {
+      for (const [id, { slot }] of insetButtons) {
+        const area = slots[slot];
+        if (area) clearance[`inset:${id}`] = { ...area, right: area.left + area.width, bottom: area.top + area.height };
+      }
+    }
     for (const [id, label] of labels) {
       label.classList.toggle("anchored", inline && Object.hasOwn(anchors, id) && (inlineDevices || id === "entrance"));
     }
@@ -1352,6 +1370,9 @@ export function createHouse(stage, {
   }
 
   function setMarkers(root, { placeDevices = true } = {}) {
+    const epoch = root.dataset?.worldEpoch;
+    const revision = Number(root.dataset?.worldRevision);
+    if (epoch === markerEpoch && revision < markerRevision) return;
     inlineDevices = placeDevices;
     const devices = [...root.querySelectorAll("[data-device][data-values]")];
     labels = new Map(devices.map((node) => [node.dataset.device, node]));
@@ -1360,36 +1381,31 @@ export function createHouse(stage, {
     const signals = facts.map(({ dataset }) => dataset.signal);
     setInventory(devices.map(({ dataset }) => deviceFromMarker(dataset)),
       entrance ? ROOM_NAMES.entrance : undefined);
-    const epoch = root.dataset?.worldEpoch;
-    const revision = Number(root.dataset?.worldRevision);
     if (epoch !== markerEpoch) {
       actions.clear();
-      cameraQueue.reset();
-      if (automaticShot) {
-        showAutomaticShot(null);
-        moveCamera();
-      }
-      markedChanges.clear();
+      insetQueue.clear();
       if (previousObservation) closeSelection();
     }
     markerEpoch = epoch;
     markerRevision = revision;
     observedValues = new Map(devices.map(({ dataset }) => [dataset.device, JSON.parse(dataset.values)]));
+    if (entrance) labels.set("entrance", entrance);
     const observation = compareObservations(previousObservation, {
-      epoch, revision, entrance: signals,
+      epoch, revision, entrance: signals, entranceOrder: Number(facts[0]?.dataset.changeOrder) || undefined,
       devices: devices.map(node => {
-        const { device: id, observation, jobId } = node.dataset;
+        const { device: id, observation, jobId, changeOrder } = node.dataset;
         const status = observation ?? node.querySelector(".home-device")?.dataset.observation ?? "current";
-        return { id, room: placements.get(id).zone, current: status === "current", jobId, values: observedValues.get(id) };
+        return { id, room: placements.get(id).zone, current: status === "current", jobId,
+          order: Number(changeOrder) || undefined, values: observedValues.get(id) };
       }),
     });
     previousObservation = observation.state;
-    cameraQueue.enqueue(observation.changes);
-    for (const node of devices) {
-      const id = node.dataset.device;
-      if (node.hasAttribute("data-changed") || observedValues.get(id).job_status === "running") markedChanges.add(id);
-    }
-    for (const { id, entrance } of observation.changes) if (!entrance) markedChanges.add(id);
+    insetQueue.retain(new Set(labels.keys()));
+    insetQueue.add(observation.changes.map(change => {
+      const { name, observed, person } = describeDevice(change.id);
+      return { id: change.id, name, caption: [observed || "상태가 바뀌었어요", person].filter(Boolean).join(" · ") };
+    }));
+    syncInsets();
     personNames = JSON.parse(root.dataset?.personNames ?? "[]");
     personControls = new Map(devices.filter(({ dataset }) => dataset.personActions)
       .map(({ dataset }) => [dataset.device, {
@@ -1398,7 +1414,6 @@ export function createHouse(stage, {
       }]));
     renderReadings();
     for (const id of labels.keys()) decorateDeviceLabel(id, presentation.get(id));
-    if (entrance && rooms.has("entrance")) labels.set("entrance", entrance);
     const arrival = entrance?.dataset.guestArrival;
     setEntrance({
       ...entrancePresentation(signals),
@@ -1464,32 +1479,34 @@ export function createHouse(stage, {
 
   function describeDevice(id) {
     const label = labels.get(id);
+    if (id === "entrance") {
+      return { name: ROOM_NAMES.entrance, room: "entrance",
+        observed: label?.querySelector("#entrance-summary")?.textContent.trim() };
+    }
     const observed = label?.querySelector(".observation-warning")?.textContent.trim() ||
-      label?.querySelector(".device-value")?.textContent.trim();
+      label?.dataset.observedContent || label?.querySelector(".device-value")?.textContent.trim();
+    const tile = label?.querySelector(".home-device");
+    const person = tile?.dataset.change === "person" ? tile.querySelector(".change-marker")?.textContent.trim() : undefined;
     const { name, zone, roomLabel } = placements.get(id) ?? deviceFromMarker({ device: id });
-    return { name, observed, room: zone, roomLabel, ...describeChange?.(id) };
+    return { name, observed, person, room: zone, roomLabel, ...describeChange?.(id) };
   }
 
   function syncChangeMarkers() {
+    insetLayer.hidden = Boolean(manualView);
     for (const [id, button] of changeButtons) {
       const { name } = describeDevice(id);
-      if (!name || (selectedChange && selectedChange !== id)) {
-        button.hidden = true;
-        continue;
-      }
       const expanded = selectedChange === id;
-      const label = expanded ? "집 전체 보기" : markedChanges.has(id) ? "변경 보기" : "조작 보기";
+      const label = expanded ? "집 전체 보기" : "조작 보기";
       button.setAttribute("aria-label", `${name} · ${label}`);
-      button.setAttribute("data-changed", String(markedChanges.has(id)));
-      button.setAttribute("aria-expanded", String(selectedChange === id));
-      button.hidden = false;
+      button.setAttribute("aria-expanded", String(expanded));
+      button.hidden = Boolean(manualView && !expanded);
     }
     if (selectedChange) {
       const { name, observed, roomLabel } = describeDevice(selectedChange);
       const title = roomLabel ? `${roomLabel} ${name}` : name;
       const action = actions.get(selectedChange);
       const current = action?.pending || action?.revision > markerRevision ? action.label : observed;
-      changeDetail.textContent = `${title} · ${current || (markedChanges.has(selectedChange) ? "상태가 바뀌었어요" : "상태 보기")}`;
+      changeDetail.textContent = `${title} · ${current || "상태 보기"}`;
       const controls = personControls.get(selectedChange);
       if (actAsPerson && personNames.length && controls) {
         personPanel.open(selectedChange, title, personNames, controls.choices);
@@ -1500,14 +1517,15 @@ export function createHouse(stage, {
 
   function showChangeMarkers(ids, describe) {
     describeChange = describe;
-    markedChanges = new Set(ids);
+    sampleSelections = new Set(ids);
     syncDeviceButtons();
   }
 
   function syncDeviceButtons() {
-    const next = new Set([...markedChanges, ...extraMarkers.keys(),
+    const next = new Set([...sampleSelections,
       ...(actAsPerson && personNames.length ? personControls.keys() : [])].filter(id => models.has(id)));
-    if (selectedChange && !next.has(selectedChange)) closeSelection();
+    if (selectedChange && !models.has(selectedChange) && !labels.has(selectedChange)) closeSelection();
+
     let layoutChanged = false;
     for (const [id, button] of changeButtons) {
       if (next.has(id)) continue;
@@ -1521,7 +1539,7 @@ export function createHouse(stage, {
       button.type = "button";
       button.className = "house-change-marker";
       button.addEventListener("keydown", keepSpaceForButton);
-      button.addEventListener("click", () => selectChange(id));
+      button.addEventListener("click", () => selectChange(id, button));
       changeButtons.set(id, button);
       changeLayer.append(button);
       layoutChanged = true;
@@ -1531,6 +1549,7 @@ export function createHouse(stage, {
   }
 
   function clearChangeMarkers() {
+    closeSelection();
     showChangeMarkers([]);
   }
 
@@ -1541,41 +1560,116 @@ export function createHouse(stage, {
   function escapeChange(event) {
     if (event.key !== "Escape" || event.defaultPrevented) return;
     event.preventDefault();
-    const button = changeButtons.get(selectedChange);
+    const button = selectionButton;
     closeSelection();
     button?.focus({ preventScroll: true });
   }
 
-  function selectChange(id) {
+  function selectChange(id, button) {
     if (id === selectedChange) {
       closeSelection();
+      button?.focus({ preventScroll: true });
       return;
     }
     const { view, room } = describeDevice(id);
     startSelection();
     selectedRoom = undefined;
     selectedChange = id;
+    selectionButton = button;
     syncRoomButtons();
     syncChangeMarkers();
     changeDetail.hidden = false;
-    if (actAsPerson && personControls.has(id)) personPanel.focus();
-    moveCamera(view ?? roomView(room));
+    if (actAsPerson && personNames.length && personControls.has(id)) personPanel.focus();
+    else if (button?.className === "house-inset") changeDetail.focus({ preventScroll: true });
+    moveCamera(view ?? closeView(id, room));
     markerListener?.(id);
+  }
+
+  function closeView(id, zone) {
+    const device = placements.get(id);
+    const room = rooms.get(zone);
+    if (!room) return;
+    if (!device) {
+      const fallback = deviceFromMarker({ device: id });
+      const anchor = LABEL_ANCHORS[id];
+      return anchor ? deviceView({ ...fallback, anchor, offset: [0, 0, 0] }, room) : roomView(zone);
+    }
+    if (device.type === "cleaner" && jobRunning && primaryIds.get("cleaner") === id) {
+      const view = deviceView(device, room);
+      const offset = [cleaner.position.x - dock.x, 0, cleaner.position.z - dock.z];
+      return { ...view, aim: view.aim.map((v, i) => v + offset[i]),
+        eye: view.eye.map((v, i) => v + offset[i]) };
+    }
+    return deviceView(device, room);
+  }
+
+  function syncInsets() {
+    const entries = [...insetQueue.values()];
+    const ids = new Set(entries.map(({ id }) => id));
+    for (const [id, { button }] of insetButtons) {
+      if (ids.has(id)) continue;
+      button.remove();
+      insetButtons.delete(id);
+    }
+    const occupied = new Set([...insetButtons.values()].map(({ slot }) => slot));
+    for (const { id, name, caption } of entries) {
+      if (!insetButtons.has(id)) {
+        const button = document.createElement("button");
+        const line = document.createElement("span");
+        const slot = [0, 1, 2].find(index => !occupied.has(index));
+        occupied.add(slot);
+        button.className = "house-inset";
+        button.type = "button";
+        button.append(line);
+        button.addEventListener("keydown", keepSpaceForButton);
+        button.addEventListener("click", () => selectChange(id, button));
+        insetLayer.append(button);
+        insetButtons.set(id, { button, line, slot });
+      }
+      const { button, line } = insetButtons.get(id);
+      line.textContent = caption;
+      button.title = caption;
+      button.setAttribute("aria-label", `${name} · ${caption} · 자세히 보기`);
+    }
+  }
+
+  function drawInsets() {
+    if (!insetButtons.size || manualView) return;
+    renderer.setScissorTest(true);
+    renderer.setClearColor("#ece6d9", 1);
+    for (const [id, { button, slot }] of insetButtons) {
+      const area = slots[slot];
+      const view = closeView(id, describeDevice(id).room);
+      button.hidden = !area || !view;
+      if (button.hidden) continue;
+      const { left, top, width, height } = area;
+      Object.assign(button.style, { left: `${left}px`, top: `${top}px`, width: `${width}px`, height: `${height}px` });
+      // Viewport coordinates use stage pixels and WebGL's bottom-left origin.
+      const imageWidth = width - 12, imageHeight = height - 30;
+      const viewport = [left + 6, viewHeight - top - 6 - imageHeight, imageWidth, imageHeight];
+      orientHouseCamera(insetCamera, new THREE.Vector3(...view.eye), new THREE.Vector3(...view.aim),
+        view.zoom * (id === "entrance" ? 1.28 : 1.45), imageWidth / imageHeight);
+      renderer.setViewport(...viewport);
+      renderer.setScissor(...viewport);
+      renderer.render(scene, insetCamera);
+    }
+    renderer.setScissorTest(false);
+    renderer.setViewport(0, 0, viewWidth, viewHeight);
+    renderer.setClearColor(0, 0);
   }
 
   const ray = new THREE.Raycaster();
   const pointer = new THREE.Vector2();
   renderer.domElement?.addEventListener("click", event => {
-    if (!changeButtons.size) return;
     const { left, top, width, height } = renderer.domElement.getBoundingClientRect();
     pointer.set((event.clientX - left) * 2 / width - 1, 1 - (event.clientY - top) * 2 / height);
     ray.setFromCamera(pointer, camera);
-    const candidates = [...changeButtons].filter(([id, button]) => !button.hidden && models.get(id)?.visible);
-    const hit = ray.intersectObjects(candidates.map(([id]) => models.get(id)))[0];
+    const candidates = manualView ? [models.get(selectedChange)].filter(Boolean) : [...models.values()];
+    const hit = ray.intersectObjects(candidates.filter(model => model.visible))[0];
     if (!hit) return;
     let model = hit.object;
-    while (model && !changeButtons.has(model.name)) model = model.parent;
-    if (model) selectChange(model.name);
+    while (model && models.get(model.name) !== model) model = model.parent;
+    if (model) selectChange(model.name, changeButtons.get(model.name) ?? insetButtons.get(model.name)?.button);
   });
 
   function placeChangeMarkers() {
@@ -1623,7 +1717,9 @@ export function createHouse(stage, {
   function roomView(zone) {
     const room = rooms.get(zone);
     if (!room) return;
-    return room.secondary ? secondaryRoomView(room) : HOUSE_ROOM_VIEWS[zone];
+    if (room.secondary) return secondaryRoomView(room);
+    const { eye, aim, zoom } = HOUSE_ROOM_VIEWS[zone];
+    return { eye: [eye[0] + room.shift, ...eye.slice(1)], aim: [aim[0] + room.shift, ...aim.slice(1)], zoom };
   }
 
   function clearDeviceSelection() {
@@ -1637,9 +1733,8 @@ export function createHouse(stage, {
   }
 
   function startSelection() {
-    cameraQueue.interrupt();
-    showAutomaticShot(null);
     manualView = true;
+    syncChangeMarkers();
     stage.ownerDocument.addEventListener("keydown", escapeChange);
   }
 
@@ -1648,6 +1743,8 @@ export function createHouse(stage, {
     clearDeviceSelection();
     selectedRoom = undefined;
     manualView = false;
+    selectionButton = undefined;
+    syncChangeMarkers();
     stage.ownerDocument.removeEventListener("keydown", escapeChange);
     syncRoomButtons();
     moveCamera();
@@ -1672,10 +1769,10 @@ export function createHouse(stage, {
     clearDeviceSelection();
     selectedRoom = undefined;
     syncRoomButtons();
-    moveCamera(setting, { duration: instant ? 0 : HOUSE_CAMERA_TIMING.move });
+    moveCamera(setting, { duration: instant ? 0 : HOUSE_CAMERA_MOVE });
   }
 
-  function moveCamera(setting = OVERVIEW, { duration = HOUSE_CAMERA_TIMING.move, now = performance.now() } = {}) {
+  function moveCamera(setting = OVERVIEW, { duration = HOUSE_CAMERA_MOVE, now = performance.now() } = {}) {
     sampleCamera(now);
     cameraSetting = setting;
     transition = {
@@ -1703,35 +1800,6 @@ export function createHouse(stage, {
       zoom = lerp(transition.fromZoom, targetZoom, t);
       overviewFit = lerp(transition.fromFit, fit, t);
     }
-  }
-
-  function showAutomaticShot(shot) {
-    if (shot === automaticShot) return;
-    automaticShot = shot;
-    stage.setAttribute("data-automatic-closeup", String(Boolean(shot)));
-    syncRoomButtons();
-    changeDetail.hidden = !shot;
-    if (shot?.device) {
-      const { name, observed } = describeDevice(shot.device);
-      changeDetail.textContent = observed ? `${name} · ${observed}` : name;
-    } else if (shot) {
-      const entrance = shot.entries.some(({ entrance }) => entrance);
-      const facts = shot.entries.filter(({ entrance }) => !entrance).map(({ id }) => describeDevice(id).name);
-      const lastEvent = entrance && labels.get("entrance")?.querySelector?.("#entrance-summary")?.textContent.trim();
-      changeDetail.textContent = [lastEvent || rooms.get(shot.room)?.name, ...facts].filter(Boolean).join(" · ");
-    } else changeDetail.textContent = "";
-  }
-
-  function updateAutomaticCamera(now) {
-    if (!cameraQueue.busy || manualView || (!cameraQueue.moving && transition)) return;
-    const direction = cameraQueue.tick(now, { reduced: motion.matches });
-    if (!direction) return;
-    const { shot, duration } = direction;
-    const room = rooms.get(shot?.room);
-    const view = roomView(shot?.room);
-    const device = placements.get(shot?.device);
-    showAutomaticShot(room ? shot : null);
-    moveCamera(device && room ? deviceView(device, room, view) : view, { duration, now });
   }
 
   function setEntrance(observation) {
@@ -1808,7 +1876,7 @@ export function createHouse(stage, {
   function fitOverview() {
     const outline = [...rooms.values()].flatMap(room => [
       ...boxCorners(room.x, [-.43, .075], room.z),
-      ...boxCorners(room.x, [room.secondary ? .82 : 2.72], [room.z[0] + .125]),
+      ...boxCorners(room.x, [2.72], [room.z[0] + .125]),
     ]);
     if (rooms.has("entrance")) outline.push(new THREE.Vector3(-6.72, 2.72, -1.63));
     scene.updateMatrixWorld(true);
@@ -1820,6 +1888,10 @@ export function createHouse(stage, {
     orientHouseCamera(fitCamera, new THREE.Vector3(...OVERVIEW.eye), new THREE.Vector3(...OVERVIEW.aim), 1,
       viewWidth / viewHeight);
     fitViewerCamera(fitCamera, viewWidth, viewHeight, outline);
+    slots = insetSlots(viewWidth, viewHeight, outline.map(point => {
+      const { x, y } = point.clone().project(fitCamera);
+      return { x: (x + 1) * viewWidth / 2, y: (1 - y) * viewHeight / 2 };
+    }));
     fitDirty = false;
   }
 
@@ -1839,7 +1911,6 @@ export function createHouse(stage, {
     if (!stage.clientWidth || !stage.clientHeight) return;
     syncViewport();
     sampleCamera(now);
-    updateAutomaticCamera(now);
     orient();
     livingLight.render(now, motion.matches);
     renderParty(now);
@@ -1867,10 +1938,11 @@ export function createHouse(stage, {
     const sceneMoving = activeScene?.draw(Math.max(0, now - sceneStartedAt) / 1000, motion.matches);
     if (peopleMoving) renderer.shadowMap.needsUpdate = true;
     renderer.render(scene, camera);
+    drawInsets();
     if (labels.size) placeLabels();
-    if (changeButtons.size) placeChangeMarkers();
+    if (changeButtons.size || selectedChange) placeChangeMarkers();
     const partyMoving = party.level > .01 || party.level !== party.target;
-    const moving = transition || (!manualView && cameraQueue.busy) || sceneMoving || peopleMoving ||
+    const moving = transition || sceneMoving || peopleMoving ||
       (!motion.matches && (now < readyAt || jobRunning || partyMoving));
     if (!request && moving) request = requestAnimationFrame(frame);
   }

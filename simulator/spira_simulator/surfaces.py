@@ -336,9 +336,11 @@ def viewer_world(world: World) -> dict:
         now = world.clock()
         snapshot = world.snapshot(for_display=True)
         changes = {}
+        change_order = {}
         person_actions = {}
         for fact in world.store.latest_truth():
             target = fact["target"]
+            change_order[target] = fact["sequence"]
             if fact["actor"] == "device_self" and fact["event_type"].endswith(".completed"):
                 fact = world.store.job_start(target, fact["job_id"]) or fact
             change = changes[target] = latest_change(fact)
@@ -355,14 +357,21 @@ def viewer_world(world: World) -> dict:
         }
     entrance = []
     for fact in home_truth:
-        if fact["event_type"] not in ENTRANCE_EVENTS:
+        signal = (fact["target"], fact["event_type"])
+        if fact["event_type"] in ENTRANCE_EVENTS:
+            sensor, label = ENTRANCE_EVENTS[fact["event_type"]]
+        elif signal in arrivals:
+            sensor, label = "presence", "손님 도착"
+        elif signal in departures:
+            sensor, label = "empty", "손님 나감"
+        else:
             continue
-        sensor, label = ENTRANCE_EVENTS[fact["event_type"]]
         occurred_at = fact["occurred_at"]
         entrance.append(
             {
                 "signal": sensor,
                 "label": label,
+                "order": fact["sequence"],
                 "at": display_time(occurred_at),
                 "occurred_at": occurred_at,
             }
@@ -377,6 +386,7 @@ def viewer_world(world: World) -> dict:
         device["observed_values"] = report["values"]
         if report["observation"] == "current":
             device["job_id"] = report["job_id"]
+            device["change_order"] = change_order.get(report["target"])
             device["person_action"] = person_actions.get(report["target"])
         notice = report["values"].get("show_notice")
         if notice:

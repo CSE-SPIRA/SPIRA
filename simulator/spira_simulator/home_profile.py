@@ -65,23 +65,25 @@ def _properties(device: dict, bindings: dict) -> dict:
 
 def build_profile(devices: dict, household_id: str, bindings: dict) -> dict:
     """The Simulator's ep_9031 house with this household id. A device the house already has keeps its look and gets
-    the properties the demo home's commands need; a device it lacks is added (state and commands work; it has no
-    place in the 3D house until the Simulator draws one). Devices from the base profile without an inventory entry stay."""
+    the properties the demo home's commands need; a device it lacks is added (the viewer uses a generic appliance for unsupported types). Devices from the base profile without an inventory entry stay."""
     out = json.loads(_BASE_PROFILE.read_text(encoding="utf-8"))
     out["household_id"] = household_id
     by_id = {dev["logical_id"]: dev for dev in out["devices"]}
     for d in devices["devices"]:
         need = _properties(d, bindings[d["id"]]["commands"])
+        room = scene_zone(d["room"])
         dev = by_id.get(d["id"])
         if dev is None:
-            room = scene_zone(d["room"])
             dev = {"target": bindings[d["id"]]["target"], "logical_id": d["id"], "device_type": d["type"],
                    "room": room,
                    "label": d.get("label"), "substrate": "virtual", "available": True,
                    "local_operation_reporting": False, "commands": [], "properties": {}}
-            if d["room"] != ROOM_NAMES.get(room, room):
-                dev["room_label"] = d["room"]
             out["devices"].append(dev)
+        dev["room"] = room
+        if d["room"] != ROOM_NAMES.get(room, room):
+            dev["room_label"] = d["room"]
+        else:
+            dev.pop("room_label", None)
         for name, prop in need.items():
             old = dev["properties"].get(name)
             if old is None:

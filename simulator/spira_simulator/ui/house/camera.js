@@ -1,6 +1,6 @@
 import { roomCenter } from "./rooms.js";
 
-export const HOUSE_CAMERA_TIMING = { move: 400, hold: 1200 };
+export const HOUSE_CAMERA_MOVE = 400;
 
 const closeViews = {
   cleaner: { aim: [.57, .32, .05], offset: [-7, 9, 13], zoom: 2.2 },
@@ -25,7 +25,7 @@ export function secondaryRoomView(room) {
   return viewFromOffset(roomCenter(room, 1.08), [2.8, 6.6, 13], 2.75);
 }
 
-export function deviceView(device, room, roomView) {
+export function deviceView(device, room) {
   const view = Object.hasOwn(closeViews, device.type) && closeViews[device.type];
   if (view && device.offset && !room.secondary) {
     return viewFromOffset(view.aim.map((value, i) => value + device.offset[i]), view.offset, view.zoom);
@@ -36,7 +36,8 @@ export function deviceView(device, room, roomView) {
     const aim = [(x + cx) / 2, Math.max(.72, device.anchor[1] * .53), (z + cz) / 2];
     return viewFromOffset(aim, [2.8, 5.6, 13], Math.min(view?.zoom || 2.95, 3.4));
   }
-  return roomView;
+  const [x, y, z] = device.anchor;
+  return viewFromOffset([x, y * .6, z], [2.5, 4.6, 12], 3.25);
 }
 
 function sameValue(a, b) {
@@ -47,15 +48,15 @@ function sameValue(a, b) {
 }
 
 export function compareObservations(previous, observation) {
-  const { epoch, revision, devices, entrance } = observation;
+  const { epoch, revision, devices, entrance, entranceOrder } = observation;
   const sameWorld = previous !== undefined && previous.epoch === epoch;
   if (sameWorld && revision < previous.revision) return { state: previous, changes: [] };
   const readings = new Map();
   const changes = [];
   if (sameWorld && entrance.length > previous.entranceCount) {
-    changes.push({ id: "entrance", room: "entrance", entrance: true });
+    changes.push({ id: "entrance", room: "entrance", entrance: true, order: entranceOrder });
   }
-  for (const { id, room, current, jobId, values } of devices) {
+  for (const { id, room, current, jobId, values, order } of devices) {
     const before = sameWorld ? previous.readings.get(id) : undefined;
     if (!current) {
       if (before) readings.set(id, before);
@@ -65,22 +66,12 @@ export function compareObservations(previous, observation) {
       const restarted = values.job_status === "running" && jobId && before.jobId !== jobId;
       const changed = Object.keys(values).some(key =>
         Object.hasOwn(before.values, key) && !sameValue(before.values[key], values[key]));
-      if (restarted || changed) changes.push({ id, room });
+      if (restarted || changed) changes.push({ id, room, order });
     }
     readings.set(id, { jobId, values: { ...before?.values, ...values } });
   }
-  return { state: { epoch, revision, readings, entranceCount: entrance.length }, changes };
-}
-
-export function groupShots(changes) {
-  const rooms = new Map();
-  for (const change of changes) {
-    if (!rooms.has(change.room)) rooms.set(change.room, []);
-    rooms.get(change.room).push(change);
-  }
-  return [...rooms].map(([room, entries]) => ({
-    room, entries, device: rooms.size === 1 && entries.length === 1 && !entries[0].entrance ? entries[0].id : undefined,
-  }));
+  return { state: { epoch, revision, readings, entranceCount: entrance.length },
+    changes: changes.sort((a, b) => (a.order ?? 0) - (b.order ?? 0)) };
 }
 
 export function cameraEase(progress) {
@@ -88,64 +79,56 @@ export function cameraEase(progress) {
   return t * t * (3 - 2 * t);
 }
 
-// An observation keeps its room sequence. A later observation replaces older
-// queued entries for the same device, including entries deferred by selection.
-export function createCameraQueue() {
-  let pending = [], active, phase, until;
-  const valid = batches => batches.filter(batch => batch.length);
+// Map order is first arrival order. Replacing a reading keeps its position.
+export function createInsetQueue() {
+  const entries = new Map();
   return {
-    enqueue(changes) {
-      if (!changes.length) return;
-      const latest = new Set(changes.map(({ id }) => id));
-      pending = valid(pending.map(batch => batch.filter(({ id }) => !latest.has(id))));
-      pending.push(changes);
-      if (active) {
-        const [current, ...upcoming] = active;
-        active = [current, ...upcoming.flatMap(shot => {
-          const entries = shot.entries.filter(({ id }) => !latest.has(id));
-          return entries.length ? [{ ...shot, entries }] : [];
-        })];
+    add(changes) {
+      for (const change of changes) {
+        if (!entries.has(change.id) && entries.size === 3) entries.delete(entries.keys().next().value);
+        entries.set(change.id, change);
       }
     },
-    interrupt() {
-      if (active) {
-        const latest = new Set(pending.flat().map(({ id }) => id));
-        pending = valid([active.flatMap(({ entries }) => entries).filter(({ id }) => !latest.has(id)), ...pending]);
-      }
-      active = phase = undefined;
+    retain(ids) {
+      for (const id of entries.keys()) if (!ids.has(id)) entries.delete(id);
     },
-    reset() {
-      pending = [];
-      active = phase = undefined;
-    },
-    tick(now, { blocked = false, reduced = false } = {}) {
-      if (blocked) return;
-      const duration = reduced ? 0 : HOUSE_CAMERA_TIMING.move;
-      if (phase === "moving" && now >= until) {
-        phase = "hold";
-        until = now + HOUSE_CAMERA_TIMING.hold;
-      }
-      if (phase === "hold" && now >= until) {
-        active.shift();
-        phase = undefined;
-        if (!active.length) {
-          active = undefined;
-          phase = "return";
-          until = now + duration;
-          return { shot: null, duration };
-        }
-      }
-      if (phase === "return" && now >= until) phase = undefined;
-      if (!phase) {
-        active ??= pending.length ? groupShots(pending.shift()) : undefined;
-        if (active) {
-          phase = reduced ? "hold" : "moving";
-          until = now + (reduced ? HOUSE_CAMERA_TIMING.hold : duration);
-          return { shot: active[0], duration };
-        }
-      }
-    },
-    get busy() { return Boolean(phase || pending.length); },
-    get moving() { return Boolean(phase); },
+    clear() { entries.clear(); },
+    values() { return entries.values(); },
   };
+}
+
+function cross(a, b, c) {
+  return (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x);
+}
+
+function silhouette(points) {
+  const ordered = [...points].sort((a, b) => a.x - b.x || a.y - b.y);
+  const half = order => {
+    const chain = [];
+    for (const point of order) {
+      while (chain.length >= 2 && cross(chain.at(-2), chain.at(-1), point) <= 0) chain.pop();
+      chain.push(point);
+    }
+    return chain.slice(0, -1);
+  };
+  return [...half(ordered), ...half(ordered.reverse())];
+}
+
+export function insetSlots(width, height, points) {
+  const gap = 12, top = Math.min(56, height * .22);
+  const w = Math.floor(Math.min(196, width * .27, height * .52));
+  const h = Math.floor(w * .55) + 28;
+  const hull = silhouette(points);
+  function coverage(left, top) {
+    let hits = 0;
+    for (let row = 0; row < 5; row++) for (let col = 0; col < 8; col++) {
+      const point = { x: left + (col + .5) * w / 8, y: top + (row + .5) * h / 5 };
+      if (hull.every((edge, i) => cross(edge, hull[(i + 1) % hull.length], point) >= 0)) hits++;
+    }
+    return hits;
+  }
+  const rows = [top, height - h - gap].filter((y, i, all) => !i || y >= all[0] + h + gap);
+  return rows.flatMap(y => [gap, width - w - gap, Math.round((width - w) / 2)]
+    .map(left => ({ left, top: y, width: w, height: h, hits: coverage(left, y) })))
+    .sort((a, b) => a.hits - b.hits).slice(0, 3);
 }

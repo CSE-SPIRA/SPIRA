@@ -232,9 +232,9 @@ class WorldStorage:
     def latest_truth(self) -> list[dict]:
         """Latest actual value transition per device."""
         return [
-            json.loads(body)
-            for (body,) in self.db.execute(
-                """SELECT body FROM truth_journal
+            {"sequence": sequence, **json.loads(body)}
+            for sequence, body in self.db.execute(
+                """SELECT sequence, body FROM truth_journal
                    WHERE sequence IN (
                        SELECT MAX(sequence) FROM truth_journal
                        WHERE json_extract(body, '$.logical_id') IS NOT NULL
@@ -277,9 +277,9 @@ class WorldStorage:
     def home_truth(self, event_types: tuple[str, ...]) -> list[dict]:
         placeholders = ", ".join("?" for _ in event_types)
         return [
-            json.loads(body)
-            for (body,) in self.db.execute(
-                f"""SELECT body FROM truth_journal
+            {"sequence": sequence, **json.loads(body)}
+            for sequence, body in self.db.execute(
+                f"""SELECT sequence, body FROM truth_journal
                     WHERE json_extract(body, '$.logical_id') IS NULL
                       AND json_extract(body, '$.event_type') IN ({placeholders})
                     ORDER BY sequence""",
