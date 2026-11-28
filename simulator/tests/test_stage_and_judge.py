@@ -1343,7 +1343,7 @@ def test_sim_at20_viewer_projects_world_markers_and_no_reasoning(tmp_path, monke
         }
         assert visual_values["display_01"] == {"play_mood": {"scene": "kids_party"}}
         assert visual_values["light_01"] == {"power": True, "color": {"kelvin": 2700}}
-        assert visual_values["fridge_01"] == {"show_notice": None}
+        assert visual_values["fridge_01"] == {"show_notice": None, "door_open": False}
         for device, kind, expected in (
             ("light_01", "person", "아빠 · 가전 앱"),
             ("display_01", "spira", None),

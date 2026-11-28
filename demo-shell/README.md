@@ -216,8 +216,8 @@ The house timeline lists timed plan lines and World events. A timed line opens
 on verified device read-back. Trigger-only lines match the World event recorded
 by the Hub. A guest-arrival line gets its own device moment when its first
 verified read-back arrives. The timeline labels pending moments 대기.
-이전 and 다음 move between observed moments. 현관, 거실 and 주방 change the
-camera until the next moment.
+이전 and 다음 move between observed moments. The Simulator fits the house,
+provides a button for every drawn room and briefly frames fresh World changes.
 
 The 진행자 조작 drawer includes the household actions and the optional clock
 advance. The Simulator supplies the people.
@@ -253,8 +253,8 @@ Add `owners=1` to the query string to show the owner tags. They are hidden by de
 | Shared colours, spacing, type and motion | [`design/tokens.json`](design/tokens.json), then run `python3 demo-shell/design/build.py` | Generated stylesheets |
 | The stepper (stage readiness) | `ui/flow.js` | |
 | The architecture strip: parts, logos, links per stage | `ui/arch-strip.js`, `ui/arch/` | Server trace |
-| Stage wording and fallback cameras for cached renderers | `ui/scenes.json` | |
-| Shared room cameras | [`house.js`](../simulator/spira_simulator/ui/house/house.js) | |
+| Stage wording | `ui/scenes.json` | |
+| Shared room views | [`house.js`](../simulator/spira_simulator/ui/house/house.js) | |
 | House moments, props and display gating | `ui/scene-rules.js` | |
 | Display templates, palettes and motifs | `ui/artwork/` | |
 | Layout and component styles | `ui/index.html`, `ui/demo.css` | |
@@ -269,7 +269,7 @@ Add `owners=1` to the query string to show the owner tags. They are hidden by de
 | App contract polling and tag reads | `ui/episode.js` | |
 | Reasoning stages and pacing | `ui/reasoning.js` | |
 | Phone, sharing, reactions and final review | `ui/phone.js` | |
-| House timeline and cameras | `ui/house-timeline.js` | |
+| House timeline | `ui/house-timeline.js` | |
 | Presenter cues, navigation and rehearsal clock | `ui/presenter-cues.js`, `ui/presenter.js` | |
 | Recording timestamps and playback | `ui/recording.js`, `ui/run.js` | |
 | Shell setup and Simulator renderer loading | `ui/demo.js` | |

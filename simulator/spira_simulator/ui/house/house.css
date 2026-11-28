@@ -26,5 +26,7 @@
   .tv-music i:nth-child(3){animation-delay:-1.3s}
 }
 @keyframes tv-music{from{transform:scaleY(.35)}to{transform:scaleY(1)}}
-.room-key{position:absolute;top:17px;left:17px;display:flex;gap:8px;align-items:center;font-size:var(--size-16);color:var(--muted);pointer-events:none}
-.room-key span{border:1px solid #ded9ce;border-radius:var(--radius-pill);background:#fffcf5b8;padding:4px 9px}
+.room-key{position:absolute;top:17px;left:17px;right:17px;display:flex;flex-wrap:wrap;gap:6px;align-items:center;z-index:2;pointer-events:none}
+.room-key button{font:500 .85rem/1.35 var(--sans);color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:var(--radius-pill);padding:4px 9px;cursor:pointer;pointer-events:auto}
+.room-key button[aria-pressed="true"]{border-color:var(--green);color:var(--green-deep)}
+.house-world[data-automatic-closeup="true"] ~ #viewer-markers .viewer-marker.anchored{visibility:hidden}

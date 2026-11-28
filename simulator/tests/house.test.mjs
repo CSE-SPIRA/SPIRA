@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { setImmediate as settle } from "node:timers/promises";
-import { createFridgePanel, createLivingLight, entrancePresentation, fitViewerCamera, hsvColor, layoutViewerLabels, orientHouseCamera, personActionClient, projectHouseLabels } from "../spira_simulator/ui/house/house.js";
-import { MeshStandardMaterial, OrthographicCamera, PointLight, SRGBColorSpace, Vector3 } from "../spira_simulator/ui/house/vendor/three.module.min.js";
+import { createFridgePanel, createLivingLight, entrancePresentation, hsvColor, layoutViewerLabels, personActionClient, projectHouseLabels } from "../spira_simulator/ui/house/house.js";
+import { MeshStandardMaterial, PointLight, SRGBColorSpace, Vector3 } from "../spira_simulator/ui/house/vendor/three.module.min.js";
 import { houseHarness } from "./house-fixture.mjs";
 
 test("change markers stay together until selected and toggle the close-up by click or Escape", (t) => {
@@ -341,16 +341,18 @@ test("the fridge keeps the plain notice until corresponding artwork loads", () =
   assert.deepEqual(current().images, []);
 });
 
-test("the viewer fits the house at desktop and phone widths and keeps labels clear of the table", () => {
+test("the viewer fits the house at desktop and phone widths and keeps labels clear of the table", (t) => {
   const sizes = {
     entrance: [134, 28], display_01: [142, 73], light_01: [130, 73], cooktop_01: [110, 73],
     fridge_01: [168, 73], oven_01: [188, 73], plug_kettle: [116, 73], cleaner_01: [85, 45],
     purifier_01: [84, 45], styler_01: [110, 45],
   };
+  const view = houseHarness(t, { viewer: true });
   for (const [width, height] of [[1470, 824], [1226, 662], [372, 261]]) {
-    const camera = new OrthographicCamera();
-    orientHouseCamera(camera, new Vector3(8.5, 10.6, 17.4), new Vector3(-.10, .76, 0), 1, width / height);
-    fitViewerCamera(camera, width, height);
+    Object.assign(view.stage, { clientWidth: width, clientHeight: height });
+    view.house.resize();
+    view.draw(100);
+    const { camera } = view;
     const outline = [[-6.8, -.43, 3.975], [6.8, -.43, -3.975], [-6.72, 2.73, -3.96], [6.8, -.43, 3.975]]
       .map(point => new Vector3(...point).project(camera));
     assert.ok(outline.every(({ x, y }) => Math.abs(x) < 1 && Math.abs(y) < 1));

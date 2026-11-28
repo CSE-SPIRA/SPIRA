@@ -143,7 +143,8 @@ show no planned or applied household preparation. Viewer controls MUST NOT creat
 execution success. Faults and judge output MUST remain on the operator side.
 
 **E5-R4.** The household viewer MUST draw a 3D household with the
-profile's rooms, each device placed in its room, and the entrance as the place
+profile's rooms, with each device in its own room and rooms without devices
+omitted. Secondary rooms MUST be compact and plain. The entrance is the place
 of home events (package, doorbell, door). A viewer MUST be able to
 link to the viewers of the other configured households, so the presenter can
 switch homes.
@@ -174,16 +175,18 @@ openable on its own URL on another phone, that lists the household's devices and
 lets a person change their values. A change from it MUST travel the
 `other_app` path (no local-operation report), so it reads as Class B to the Hub.
 
-**SM-1.** The default camera MUST frame the entire house prominently. Devices
-changed in the same moment MUST receive simultaneously visible markers. A
-device starting a run MUST receive a marker. Off devices MUST remain free of
-device labels.
+**SM-1.** The default camera MUST fit the drawn house to the view. Changed
+devices MUST get markers. An observed change MUST move the camera quickly to
+the device with its room, to the room when several devices in that room change,
+or to the entrance for a home event. The camera MUST hold briefly and return
+to the overview. A person's selection takes precedence. The demo shell house
+MUST use the same behaviour.
 
 **SM-2.** Selecting a change marker or its device MUST open a room or device
 close-up with a short explanation of the observed change. Selecting it again,
-pressing Escape, or advancing to another moment MUST restore the overview and
-hide the explanation. Markers MUST be keyboard-focusable buttons with Korean
-labels. Advancing MUST work without selecting a marker.
+pressing Escape, or advancing to another moment, including the automatic
+return, MUST restore the overview and hide the explanation. Markers MUST
+be keyboard-focusable buttons with Korean labels. Advancing MUST work without selecting a marker.
 
 **D-5-R1.** In the Simulator viewer and demo shell house, selecting a device
 MUST open its SM-2 close-up and an adjacent person-action panel. The panel MUST
@@ -202,6 +205,9 @@ show the failure. The house MUST use actual data waits for action feedback.
 **SM-5.** The demo shell MUST keep the active card visible to the left of the
 house throughout the house stage. Server judgment text MUST stay out of
 Simulator screens and World state.
+
+**SM-6.** The viewer MUST give the house most of the first screen at common
+desktop sizes. The house MUST keep its height when lists below it grow.
 
 <a id="e6"></a>
 
@@ -300,11 +306,16 @@ passing claim until an implementation change supplies bounded evidence.
 | SIM-AT-19 | Open both households' viewers during the birthday scene | Each shows a 3D household with devices in their rooms and home events at the entrance; device labels read as content (oven temperature and time, light colour, display scene, fridge notice); weekday and wall-clock time are shown; a link reaches the other home | E5-R4, E5-R5, E5-R7 | PC-4 | Required |
 | SIM-AT-20 | Inspect the viewer page and its data during an active plan | Order details, intent, rationale, card text, Hub `by` and judge verdict stay private. Overlays show the planned action and trigger, including any guest window. Fridge notice labels come from observed device values. | E5-R6 | PC-4, PC-5 | Required |
 | SIM-AT-21 | Use a named person control, then change the same device from the appliance-app page | The control emits the panel path with the person's name; the appliance-app change uses `other_app` with `local_operation=false`; both are in the truth journal | E5-R8, E5-R9, E6-R2 | PC-5, PC-6 | **Provisional for the Class A panel signal, pending PQ-01** |
-| SM-AT-1 | Guests arrive and multiple devices change | The overview stays in place and all changed devices show markers together | SM-1 | PC-4 | Required |
+| SM-AT-1 | Guests arrive and multiple device values change in World | The camera briefly frames the entrance and changed rooms, then returns to the fitted overview with change markers | SM-1 | PC-4 | Required |
 | SM-AT-2 | Select a marker, then select it again | The camera closes in and an explanation appears. The camera returns to the overview and the explanation disappears | SM-2 | PC-4 | Required |
 | SM-AT-3 | A person switches off the running cleaner | The cleaner stops in World, the Hub reports `cleaner.stopped` with `by: user`, and the interrupted run has an `unknown` result | SM-3 | PC-5 | **Provisional for the Class A panel signal, pending PQ-01** |
 | SM-AT-4 | Inspect Simulator screens and World state | Server judgment text is absent | E5-R6, SM-5 | PC-4, PC-5 | Required |
 | SM-AT-5 | Start the cleaner at its scheduled time | The running cleaner has a change marker in the house overview | SM-1 | PC-4 | Required |
+| SM-AT-6 | Open the demo and small home profiles | The demo washer, styler and purifier appear in 다용도실, 드레스룸 and 침실 respectively. The small home shows only its rooms | E5-R4 | PC-4 | Required |
+| SM-AT-7 | View the house at 1600×950 and 1920×1080, then show restore records | The house view is at least 70% of viewport height and keeps its height as lists grow. The model fills at least 85% of the binding view dimension | SM-1, SM-6 | PC-4 | Required |
+| SM-AT-8 | Observe a device value change or job start or stop, then changes in one room and in several rooms | The camera moves for 0.4 s, holds for 1.2 s, and returns in 0.4 s. One device is shown with its room. A shared room is visited once and several rooms are visited in sequence | SM-1 | PC-4 | Required |
+| SM-AT-9 | Deliver another change during a move, select a close-up or open the action panel, and repeat with reduced motion | The latest pending change per device waits in the queue. A person's selection takes precedence until it closes. Reduced motion cuts and keeps the hold | SM-1, SM-2 | PC-4 | Required |
+| SM-AT-10 | Observe the same World changes in the Simulator viewer and demo shell | Both show the same automatic moves. The shell supplies no camera direction | SM-1, SM-5 | PC-4 | Required |
 | SIM-AT-22 | Select the light by mouse or keyboard and choose a person's yellow colour action | The close-up and its action panel open together. The house shows yellow immediately, then confirms yellow from World. Hub observes the change with `by: user`. Escape closes both views | D-5-R1, D-5-R2, SM-2, SM-4 | PC-4, PC-5 | **Provisional for the Class A panel signal, pending PQ-01** |
 | SIM-AT-23 | Choose a person action with an unavailable World read-back | The house shows pending feedback immediately, then restores the last observed value and reports the failure | D-5-R2 | PC-4 | Required |
 

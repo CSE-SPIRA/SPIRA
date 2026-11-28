@@ -32,8 +32,8 @@ const { OrthographicCamera, Vector3 } = await import(new URL("vendor/three.modul
 
 const shellScenes = JSON.parse(readFileSync(
   new URL("../ui/scenes.json", import.meta.url)));
-const { house: wording, cameras } = shellScenes;
-const { buildMoments, closeView } = await import("../ui/scene-rules.js");
+const { house: wording } = shellScenes;
+const { buildMoments } = await import("../ui/scene-rules.js");
 const { buildPresenterCues } = await import("../ui/presenter-cues.js");
 const itemTypes = JSON.parse(readFileSync(new URL("../ui/item-types.json", import.meta.url)));
 const shellHtml = readFileSync(new URL("../ui/index.html", import.meta.url), "utf8");
@@ -86,9 +86,8 @@ async function openShell(t, query, reply, withHouse = false) {
     return elements.get(id);
   };
   const pageButtons = ["reason", "house"].map((page) => Object.assign(element(), { dataset: { page } }));
-  const roomButtons = [...shellHtml.matchAll(/<button[^>]+data-room="([^"]+)"/g)]
-    .map(([, room]) => Object.assign(element(), { dataset: { room } }));
-  const cameraMoves = [];
+  const worldMarkers = [];
+  const selectionCloses = [];
   const drawn = [];
   if (withHouse) byId("world").hasChildNodes = () => byId("world").children.length > 0;
   const frameDimensions = Object.fromEntries([...shellCss.matchAll(/--stage-(width|height): (\d+)px/g)]
@@ -105,7 +104,8 @@ async function openShell(t, query, reply, withHouse = false) {
     sceneRenderer: withHouse ? (stage) => {
       stage.append({});
       return {
-        resize() {}, focus(view) { cameraMoves.push(view); }, setMarkers() {}, setEntrance() {}, setPresentation() {}, clearScene() {},
+        resize() {}, closeSelection() { selectionCloses.push(true); },
+        setMarkers(markers) { worldMarkers.push(markers); }, setPresentation() {}, clearScene() {},
         setScene(scene) { drawn.push(scene); return { ok: true }; },
       };
     } : undefined,
@@ -122,7 +122,7 @@ async function openShell(t, query, reply, withHouse = false) {
         };
       },
       querySelectorAll: (selector) => ({
-        "[data-page]": pageButtons, ".room-key [data-room]": roomButtons,
+        "[data-page]": pageButtons,
       }[selector] ?? []),
       addEventListener(type, listener) { this[`on${type}`] = listener; },
     },
@@ -224,7 +224,7 @@ async function openShell(t, query, reply, withHouse = false) {
   await import(`../ui/demo.js?test=${++shellRun}`);
   await settle();
   return {
-    byId, pageButtons, roomButtons, cameraMoves, recordings, recordingPaths, drawn, confirmations, navigations,
+    byId, pageButtons, worldMarkers, selectionCloses, recordings, recordingPaths, drawn, confirmations, navigations,
     pressKey(key) {
       const event = { key, target: { closest: () => null }, preventDefault() { this.handled = true; } };
       document.onkeydown(event);
@@ -1456,7 +1456,7 @@ test("a live guest moment follows the verified mood change without a room-button
   }) } });
   await settle();
   assert.equal(shell.byId("home-title").textContent, "손님 도착");
-  assert.deepEqual(shell.cameraMoves.at(-1), HOUSE_ROOM_VIEWS.entrance);
+  assert.equal(shell.worldMarkers.at(-1).querySelectorAll("[data-signal]").at(0).dataset.signal, "presence");
   await shell.runTimer(800);
   assert.equal(shell.byId("home-title").textContent, "손님 도착");
 
@@ -1466,17 +1466,15 @@ test("a live guest moment follows the verified mood change without a room-button
   const moment = buildMoments({ ...input, chain, wording }).find(({ id }) => id === "line:t_mood#3");
   assert.equal(shell.byId("home-title").textContent, moment.title);
   assert.match(moment.title, /^TV · .*조명$/);
-  assert.equal(shell.byId("view").getAttribute("data-closeup"), "");
-  assert.deepEqual(shell.cameraMoves.at(-1), closeView(moment, chain.devices));
-  const moves = shell.cameraMoves.length;
+  const observations = shell.worldMarkers.length;
   moodLine.observed = readBack;
   await shell.runTimer(800);
-  assert.equal(shell.cameraMoves.length, moves);
+  assert.equal(shell.worldMarkers.length, observations);
 
   shell.byId("previous").onclick();
   await shell.runTimer(800);
   assert.equal(shell.byId("home-title").textContent, "손님 도착");
-  assert.deepEqual(shell.cameraMoves.at(-1), HOUSE_ROOM_VIEWS.entrance);
+  assert.equal(shell.worldMarkers.at(-1).querySelectorAll("[data-signal]").at(0).dataset.signal, "presence");
 });
 
 test("the presenter alone contacts the operator and each scene sent is recorded", async (t) => {
@@ -1543,32 +1541,29 @@ test("the presenter alone contacts the operator and each scene sent is recorded"
   assert.deepEqual(sceneEntries.map(({ scene, artwork }) => withSceneArtwork(scene, artwork)), shell.drawn);
 });
 
-test("each shell room button selects its Simulator camera and holds it through observation polls", async (t) => {
-  const { episode, rationale, card, hub, viewer, devices } = sceneFixture();
+test("the shell passes World observations to the house and closes selection only on a person's advance", async (t) => {
+  const { episode, rationale, card, hub, viewer, devices, facts } = sceneFixture();
+  let visible = [];
   const shell = await openShell(t, `?episode=${episode.episode_id}&page=house&auto=0`, (path) => {
     if (path === "/demo/api/config") return Response.json({ server: true, hub: true, household_id: "h_042" });
     if (path === "/demo/api/hub") return Response.json(hub);
-    if (path === "/demo/api/sim/viewer") return new Response(viewer());
+    if (path === "/demo/api/sim/viewer") return new Response(viewer(visible));
     if (path === "/demo/api/sim/snapshot") return Response.json({ devices });
     if (path.includes("/cards")) return Response.json({ cards: [card] });
     if (path.endsWith("/rationale")) return Response.json(rationale);
     if (path.endsWith(episode.episode_id)) return Response.json(episode);
     return new Response(null, { status: 404 });
   }, true);
-  shell.byId("next").onclick();
-  assert.equal(shell.byId("view").getAttribute("data-closeup"), "");
-  assert.deepEqual(shell.roomButtons.map(({ textContent }) => textContent), ["현관", "거실", "주방"]);
-  for (const button of shell.roomButtons) {
-    button.onclick();
-    assert.deepEqual(shell.cameraMoves.at(-1), HOUSE_ROOM_VIEWS[button.dataset.room]);
-    assert.equal(button.getAttribute("aria-pressed"), "true");
-    assert.equal(shell.byId("view").getAttribute("data-closeup"), undefined);
-  }
-  const moves = shell.cameraMoves.length;
+  assert.ok(shell.worldMarkers.length > 0);
+  assert.equal(shell.worldMarkers.at(-1).querySelectorAll("[data-signal]").length, 0);
+  assert.equal(shellScenes.cameras, undefined);
+  assert.doesNotMatch(shellHtml, /class="room-key"/);
+  visible = [facts.find(({ event }) => event === "package.brought_in")];
   await shell.runTimer(800);
-  assert.equal(shell.cameraMoves.length, moves);
+  assert.equal(shell.worldMarkers.at(-1).querySelectorAll("[data-signal]").at(0).dataset.signal, "package");
+  assert.equal(shell.selectionCloses.length, 0);
   shell.byId("next").onclick();
-  assert.equal(shell.byId("view").getAttribute("data-closeup"), "");
+  assert.equal(shell.selectionCloses.length, 1);
 });
 
 test("a saved run replays the judgment, scene snapshots and ending with upstream fetch blocked", async (t) => {
@@ -1991,7 +1986,7 @@ test("mood-line labels leave the TV, pendant and lit floor clear in the living-r
   const input = sceneFixture();
   const chain = buildChain({ ...input, hubLedger: input.ledger });
   const mood = buildMoments({ ...input, chain, wording }).find(({ id }) => id === "line:t_mood#3");
-  const { eye, aim, zoom } = cameras.living_room;
+  const { eye, aim, zoom } = HOUSE_ROOM_VIEWS.living_room;
   const camera = new OrthographicCamera();
   orientHouseCamera(camera, new Vector3(...eye), new Vector3(...aim), zoom, width / height);
   const { anchors, ...clearance } = projectHouseLabels(camera, width, height);

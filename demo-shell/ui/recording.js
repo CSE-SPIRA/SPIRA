@@ -11,9 +11,8 @@ export function createRecordingPlayback(context, ui) {
     state.record?.(kind, data, ...at);
   }
 
-  function recordedMoment({ id, kind, at, story, title, lead, room, signal, focusDevices, lines }) {
-    return { id, kind, at, story, title, lead, room, signal, focusDevices,
-      lines: lines?.map(({ observed }) => ({ observed: observed.map(({ device }) => ({ device })) })) };
+  function recordedMoment({ id, kind, at, story, title, lead, focusDevices }) {
+    return { id, kind, at, story, title, lead, focusDevices };
   }
 
   function applyReplayFrame(frame) {
@@ -40,10 +39,7 @@ export function createRecordingPlayback(context, ui) {
       applyReplayFrame(frame);
       if (scene) sendScene(state.house, state.validateScene, scene);
       else state.house.clearScene();
-      if (moment) {
-        ui.house.updateHousePresentation(moment);
-        ui.house.directHouse(moment);
-      }
+      if (moment) ui.house.updateHousePresentation(moment);
     }
   }
 

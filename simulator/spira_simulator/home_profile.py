@@ -3,20 +3,22 @@
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
+
+from .design_vocabulary import ROOM_NAMES
 
 _BASE_PROFILE = Path(__file__).resolve().parent / "profiles" / "ep_9031.json"
 
 # Simulator room codes (demo-shell/design/vocabulary.json "rooms").
 ROOMS = {"현관": "entrance", "거실": "living_room", "주방": "kitchen", "침실": "bedroom",
-         "드레스룸": "dressing_room", "다용도실": "utility_room"}
+         "드레스룸": "dressing_room", "다용도실": "utility", "안방": "main_bedroom", "세탁실": "laundry"}
 
 
 def scene_zone(room: str) -> str:
     """Find the scene zone for a profile room code."""
-    if room in ("entrance", "kitchen", "living_room"):
-        return room
-    return "entrance" if room == "utility_room" else "living_room"
+    zone = ROOMS.get(room, room)
+    return zone if re.fullmatch(r"[a-z][a-z0-9_]*", zone) else f"room_{zone.encode().hex()}"
 
 
 def _field_schema(rule: dict) -> tuple[dict, object]:
@@ -72,10 +74,13 @@ def build_profile(devices: dict, household_id: str, bindings: dict) -> dict:
         need = _properties(d, bindings[d["id"]]["commands"])
         dev = by_id.get(d["id"])
         if dev is None:
+            room = scene_zone(d["room"])
             dev = {"target": bindings[d["id"]]["target"], "logical_id": d["id"], "device_type": d["type"],
-                   "room": ROOMS.get(d["room"], "other_room"),
+                   "room": room,
                    "label": d.get("label"), "substrate": "virtual", "available": True,
                    "local_operation_reporting": False, "commands": [], "properties": {}}
+            if d["room"] != ROOM_NAMES.get(room, room):
+                dev["room_label"] = d["room"]
             out["devices"].append(dev)
         for name, prop in need.items():
             old = dev["properties"].get(name)

@@ -1,0 +1,4 @@
+<div id="home-meta" class="home-meta" data-live="">
+  <time class="wall-clock" datetime="{{ clock_at }}">{{ clock }}</time>
+  <span>기기 {{ "연결됨" if mqtt_online else "연결 끊김" }}{% if mqtt_gap %} · 마지막 끊김 {{ mqtt_gap }}{% endif %}</span>
+</div>

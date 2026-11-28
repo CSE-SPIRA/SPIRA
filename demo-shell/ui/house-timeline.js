@@ -1,8 +1,7 @@
-import { ROOM_NAMES } from "/demo/shared/vocabulary.js";
 import { houseDevicePresentation } from "./chain.js";
 import { esc, rows } from "./markup.js";
 import { withSceneArtwork } from "./artwork/scene.js";
-import { buildMoments, closeView, momentScene, sendScene } from "./scene-rules.js";
+import { buildMoments, momentScene, sendScene } from "./scene-rules.js";
 
 export function createHouseTimeline(context, ui) {
   const { state, RECORDING, $, notice, REPLAY, observe, sleep } = context;
@@ -65,7 +64,7 @@ export function createHouseTimeline(context, ui) {
     }
   }
 
-  function renderTimeline({ instant = false, follow = true } = {}) {
+  function renderTimeline({ follow = true } = {}) {
     ui.phone.renderEnding();
     ui.phone.renderPhone();
     const moments = timeline();
@@ -81,7 +80,6 @@ export function createHouseTimeline(context, ui) {
     }
     updateHousePresentation(current);
     updateScene(current, moments);
-    directHouse(current, instant);
     $("home-time").textContent = current.story;
     $("home-title").textContent = current.title;
     $("home-caption").textContent = current.lead ?? "";
@@ -112,53 +110,13 @@ export function createHouseTimeline(context, ui) {
     }
   }
 
-  const CLOSEUP_MS = 6000;
-  let closeupTimer = 0;
-
-  function roomCamera(room) {
-    // Older offline recordings may have cached a renderer without room presets.
-    const cameras = state.houseModule?.HOUSE_ROOM_VIEWS ?? {};
-    if (Object.hasOwn(cameras, room)) return cameras[room];
-    if (Object.hasOwn(state.scenes.cameras, room)) return state.scenes.cameras[room];
-  }
-
-  function selectRoomCamera(room) {
-    for (const button of document.querySelectorAll(".room-key [data-room]")) {
-      button.setAttribute("aria-pressed", String(button.dataset.room === room));
-    }
-  }
-
-  function directHouse(moment, instant = false) {
-    if (!state.house) return;
-    state.house.setEntrance({ signal: moment.signal ?? "", packagePresent: moment.signal === "package" });
-    if (state.roomCameraMoment === moment.id) return;
-    state.roomCameraMoment = null;
-    const close = closeView(moment, state.chain.devices);
-    const key = JSON.stringify([moment.id, moment.room, close]);
-    if (!instant && key === state.cameraMoment) return;
-    state.cameraMoment = key;
-    clearTimeout(closeupTimer);
-    const room = roomCamera(moment.room) ?? roomCamera("overview");
-    const closeup = !instant && close;
-    $("view").toggleAttribute("data-closeup", Boolean(closeup));
-    selectRoomCamera(closeup ? null : moment.room);
-    state.house.focus(closeup || room, { instant });
-    if (closeup) {
-      closeupTimer = setTimeout(() => {
-        if (state.cameraMoment !== key || state.page !== "house") return;
-        $("view").removeAttribute("data-closeup");
-        selectRoomCamera(moment.room);
-        state.house.focus(room);
-      }, CLOSEUP_MS);
-    }
-  }
-
-  function goHouse(index, { followGuest = false } = {}) {
+  function goHouse(index, { followGuest = false, byPerson = false } = {}) {
     const moments = timeline();
     const moment = moments[index];
     const selected = RECORDING ? state.replayStep : moments.indexOf(currentMoment(moments));
     if (!moment?.ready || state.homeBusy || index === selected) return false;
     notice();
+    if (byPerson) state.house?.closeSelection?.();
     state.recordOpen = state.recordRequested = false;
     if (RECORDING) {
       state.replayStep = index;
@@ -230,7 +188,7 @@ export function createHouseTimeline(context, ui) {
   }
 
   function openHouseView() {
-    renderTimeline({ instant: true });
+    renderTimeline();
     state.house?.resize();
     void ui.surface.loadHouse();
   }
@@ -254,24 +212,8 @@ export function createHouseTimeline(context, ui) {
     }
   }
 
-  function bindRoomControls() {
-    for (const button of document.querySelectorAll(".room-key [data-room]")) {
-      const { room } = button.dataset;
-      button.textContent = ROOM_NAMES[room];
-      button.addEventListener("click", () => {
-        const moment = currentMoment();
-        if (!state.house || !moment) return;
-        clearTimeout(closeupTimer);
-        state.roomCameraMoment = moment.id;
-        $("view").removeAttribute("data-closeup");
-        selectRoomCamera(room);
-        state.house.focus(roomCamera(room));
-      });
-    }
-  }
-
   return {
     canEnterHouse, currentMoment, renderTimeline, timeline, rememberFacts, goHouse, openHouseView, houseEnded,
-    openRecord, updateHousePresentation, directHouse, roomCamera, pollHouse, bindRoomControls,
+    openRecord, updateHousePresentation, pollHouse,
   };
 }
