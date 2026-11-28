@@ -1,0 +1,6 @@
+# Alternate live demo input. Inventory is owned by the ep_9120 contract fixture.
+household_id: h_051
+household_types: [2인, 부부·커플]
+devices_from: ../../../contracts/fixtures/ep_9120/devices.json
+calendar:
+  - {id: g7, title: "부모님 우리 집 방문, 가족 모임 저녁 식사", start: "+2d 18:00", end: "+2d 21:00"}

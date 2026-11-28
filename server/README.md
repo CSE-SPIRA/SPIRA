@@ -95,6 +95,23 @@ run makes `simulator/.venv` (Simulator, hub and demo shell) and `out/operator.to
 `SIM_PORT` 8730, `HUB_PORT` 8088, `SHELL_PORT` 8733. The Simulator keeps device states and the hub its plans in
 `/private/tmp/spira-{household}…`; `--fresh` deletes both.
 
+### Live order matrix
+
+Use a dedicated demo household and a running full-home stack with the eleven devices from `dev/home.example.yaml`.
+From the repository root, with the Server dev extras installed:
+
+```bash
+server/.venv/bin/python server/dev/cases/make_orders.py
+server/.venv/bin/python server/scripts/order_cases.py --case all --reset --report server/out/order-cases.md
+```
+
+`--reset` re-seeds the Server household before each case. Simulator state and Hub history persist across those
+resets. Where a case specifies a calendar event, the runner replaces the demo household's calendar through the App
+API and waits for tagging. The report records extracted item types, intent, cards, plan actions, and the stage of
+any failure. `--timeout` controls the judgement wait, and `--peer-timeout` controls individual clock and peer waits.
+The alternate `small_home` case prints its setup commands and is skipped on the full-home stack. Run it with
+`--case small_home --home-small --reset` after following those commands.
+
 ## Migrations
 
 The same migrations create the `cases` table in two databases.

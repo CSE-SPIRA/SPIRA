@@ -23,7 +23,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-dev = ["pytest>=8", "httpx>=0.27", "ruff>=0.6"]
+dev = ["pytest>=8", "httpx>=0.27", "ruff>=0.6", "Pillow>=10"]
 # BGE-M3 embedding (spec §3.2, KB-16). Not needed with EMBED_MODE=mock.
 # Pinned to the default branch until SPIRA_KB tags kb-v1; then pin @kb-v1.
 embed = ["spira-kb[embed] @ git+https://github.com/CSE-SPIRA/SPIRA_KB"]

@@ -1,0 +1,79 @@
+# Expectations concern plan structure and peer evidence, regardless of card copy.
+- id: birthday
+  title: 아이 생일 파티
+  calendar: {title: "지아 생일 파티", tag: 생일}
+  items: &birthday_items
+    - {name: 초코 컵케이크 믹스 500g, option: 초코맛, qty: 1, price: 8900}
+    - {name: 케이크 숫자초 7cm, option: 숫자 6, qty: 1, price: 1900}
+    - {name: 공룡 생일 풍선 세트 12개입, option: 초록 공룡, qty: 1, price: 10900}
+    - {name: 어린이 생일 답례품 스티커 20매, option: 공룡 그림, qty: 1, price: 3500}
+    - {name: 동물 모양 종이컵 180mL 20개입, option: 혼합 색상, qty: 1, price: 4900}
+  expect: &birthday_expect
+    card: true
+    devices_any: [cleaner_01, light_01, display_01, cooktop_01]
+
+- id: groceries
+  title: 주간 장보기
+  items:
+    - {name: 신선한 흰 우유 900mL, option: 일반 우유, qty: 2, price: 2750}
+    - {name: 국내산 큰 달걀 15구, option: 대란, qty: 1, price: 6480}
+    - {name: 도톰한 두루마리 휴지 30m 12롤, option: 3겹 무향, qty: 1, price: 11900}
+    - {name: 순한 주방 세제 700mL, option: 리필 무향, qty: 1, price: 4900}
+  expect: {card: false, allowed_commands: [show_notice]}
+
+- id: summer_heat
+  title: 여름 더위 대비
+  calendar: {title: "여름 방학 시작, 집에서 더위 대비", tag: 방학}
+  items:
+    - {name: 여름 냉감 쿨매트 100×150cm, option: 싱글 블루, qty: 1, price: 25900}
+    - {name: 재사용 젤 아이스팩 500g 4개입, option: 사각형, qty: 1, price: 7900}
+    - {name: 양면 냉감 이불 150×200cm, option: 여름용 민트, qty: 1, price: 39900}
+    - {name: 구수한 보리차 티백 10g 30개입, option: 무첨가, qty: 1, price: 5800}
+    - {name: 국내산 씨 적은 수박 5kg, option: 한 통, qty: 1, price: 18900}
+  expect: {card_or_device: true, devices_any: [aircon_01, purifier_01]}
+
+- id: closet_change
+  title: 옷·이불 교체
+  items:
+    - {name: 겨울 차렵이불과 면 이불 커버 150×200cm, option: 싱글 아이보리, qty: 1, price: 45900}
+    - {name: 이불 압축팩 80×100cm 3매, option: 밸브형 대형, qty: 1, price: 12900}
+    - {name: 무향 섬유유연제 1L, option: 리필, qty: 1, price: 7900}
+    - {name: 접이식 니트 정리함 40×30×25cm, option: 그레이, qty: 2, price: 8900}
+  expect: {devices_any: [washer_01, styler_01], way: standby}
+
+- id: watch_party
+  title: 경기 함께 보기
+  calendar: {title: "친구들과 집에서 축구 경기 관람", tag: 경기 관람}
+  items:
+    - {name: 순살 양념치킨 밀키트 600g, option: 순한 양념 2인분, qty: 2, price: 13900}
+    - {name: 라거 맥주 500mL 4캔, option: 냉장, qty: 1, price: 10400}
+    - {name: 공기 주입식 축구 응원 막대 60cm 6쌍, option: 빨강·흰색, qty: 1, price: 8900}
+    - {name: 일회용 종이 접시 23cm 20매, option: 무지 원형, qty: 1, price: 4500}
+  expect: {card: true, devices_any: [display_01, light_01], trigger: guest_arrived}
+
+- id: trip_away
+  title: 여행으로 집 비움
+  calendar: {title: "가족 여행으로 집 비움", tag: 여행}
+  items:
+    - {name: 여행용 옷 정리 파우치 6종 세트, option: 네이비 6개입, qty: 1, price: 16900}
+    - {name: 길이 조절 캐리어 벨트 180cm, option: 노란색, qty: 1, price: 7900}
+    - {name: 메모리폼 여행 목베개 28×27cm, option: 차콜, qty: 2, price: 14500}
+    - {name: 멀미약 10정, option: 정제형 1상자, qty: 1, price: 6000}
+  expect: {allowed_commands: ["off", child_lock], masked_items: 1}
+
+- id: birthday_user_off
+  title: 아이 생일 파티 중 청소기 정지
+  calendar: {title: "지아 생일 파티", tag: 생일}
+  items: *birthday_items
+  expect:
+    <<: *birthday_expect
+    stop_cleaner: true
+
+- id: small_home
+  title: 작은 집 가족 모임
+  items:
+    - {name: 소갈비찜 밀키트 900g, option: 간장 3인분, qty: 1, price: 29900}
+    - {name: 버섯 잡채 밀키트 480g, option: 3인분, qty: 1, price: 10900}
+    - {name: 사과·배 과일 바구니 2.5kg, option: 손잡이 바구니, qty: 1, price: 34900}
+    - {name: 한과 선물세트 360g, option: 약과·유과 혼합, qty: 1, price: 19800}
+  expect: {card: true, devices_any: [cleaner_01, speaker_01, oven_01], intent: family_gathering}
