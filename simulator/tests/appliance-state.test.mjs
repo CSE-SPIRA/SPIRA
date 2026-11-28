@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { houseHarness } from "./house-fixture.mjs";
+import { houseHarness, projectedMeshes } from "./house-fixture.mjs";
 
 const model = (view, name) => view.scene.getObjectByName(name);
 const color = (view, name) => model(view, name).material.color.getHexString();
@@ -76,22 +76,50 @@ test("a long Korean wallpaper wraps and fits without losing the received text", 
   assert.ok(draws.every(({ font }) => !font.includes("120px")));
 });
 
-test("speaker uses play_music and percent for the LED and note size and darkens on off", t => {
-  const view = houseHarness(t, { reducedMotion: true });
+test("speaker lights its indicator and scales static reduced-motion notes with volume", t => {
+  const view = houseHarness(t, { reducedMotion: true, width: 1534, height: 796 });
   const reading = { play_music: "가족 모임 음악", power: true };
   view.markers({ speaker_01: { ...reading, percent: 20 } });
   view.draw(100);
   const notes = model(view, "speaker_notes");
   assert.equal(notes.visible, true);
-  assert.equal(color(view, "speaker_led"), "ffcd99");
+  assert.equal(color(view, "speaker_led"), "fff1be");
   const size = notes.children[0].scale.x;
+  const positions = notes.children.map(note => note.position.toArray());
+  view.house.resize();
+  view.draw(150);
+  assert.deepEqual(notes.children.map(note => note.position.toArray()), positions);
   view.markers({ speaker_01: { ...reading, percent: 85 } });
   view.draw(200);
   assert.ok(notes.children[0].scale.x > size);
   view.markers({ speaker_01: { ...reading, power: false } });
   view.draw(300);
   assert.equal(notes.visible, false);
-  assert.equal(color(view, "speaker_led"), "514a47");
+  assert.equal(color(view, "speaker_led"), "342c27");
+  view.markers({ speaker_01: { power: true, percent: 85 } });
+  view.draw(400);
+  assert.equal(notes.visible, false);
+  assert.equal(color(view, "speaker_led"), "342c27");
+});
+
+test("playing notes rise out in front of the speaker and project at overview scale", t => {
+  const width = 1534, height = 796;
+  const view = houseHarness(t, { width, height });
+  view.markers({ speaker_01: { play_music: "가족 모임 음악", percent: 20 }, oven_01: {} });
+  view.draw(100);
+  const notes = model(view, "speaker_notes");
+  const led = model(view, "speaker_led");
+  const first = notes.children[0];
+  const bottom = first.position.y;
+  view.draw(300);
+  assert.ok(first.position.y > bottom);
+  for (const note of notes.children) {
+    assert.ok(note.position.z > led.position.z);
+    const bounds = projectedMeshes(note, view.camera);
+    assert.ok((bounds.max.y - bounds.min.y) * height / 2 >= 12);
+  }
+  const bounds = projectedMeshes(led, view.camera);
+  assert.ok((bounds.max.y - bounds.min.y) * height / 2 >= 8);
 });
 
 test("purifier and air conditioner use World level for airflow, and mode for indicators", t => {

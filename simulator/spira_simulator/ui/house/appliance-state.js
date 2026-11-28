@@ -14,7 +14,7 @@ export function displayWallpaper({ ai_wallpaper, power } = {}) {
 export function speakerState({ play_music, percent, power, play }) {
   const playing = power !== false && Boolean(play_music || play?.playlist);
   const volume = percent ?? play?.volume ?? 40;
-  return { playing, size: .55 + .75 * volume / 100 };
+  return { playing, size: .97 + .7 * Math.min(100, Math.max(0, volume)) / 100 };
 }
 
 export function purifierState({ power, mode, level }) {

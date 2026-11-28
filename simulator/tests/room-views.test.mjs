@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import { MAIN_ROOMS, layoutRooms } from "../spira_simulator/ui/house/rooms.js";
-import { Box3 } from "../spira_simulator/ui/house/vendor/three.module.min.js";
+import { Box3, Raycaster, Vector2, Vector3 } from "../spira_simulator/ui/house/vendor/three.module.min.js";
 import { houseHarness, projectedMeshes } from "./house-fixture.mjs";
 
 const source = readFileSync(new URL("../../server/dev/home.demo.yaml", import.meta.url), "utf8");
@@ -134,3 +134,28 @@ for (const [width, height, expectedTops, expectedScale] of [
     assert.ok(textHeight >= 14, `oven text is ${textHeight}px`);
   });
 }
+
+test("the full demo house keeps the speaker LED and rising notes clear of the pendant", t => {
+  const width = 1534, height = 796;
+  const view = houseHarness(t, { viewer: true, width, height });
+  showProfile(view, demoHome);
+  view.draw(100);
+  showProfile(view, demoHome, true, {
+    light_01: { power: true }, speaker_01: { play_music: "가족 모임 음악", percent: 100 },
+    display_01: { play_mood: { scene: "calm" } },
+  }, 2);
+  const ray = new Raycaster();
+  for (let now = 150; now <= 1450; now += 100) {
+    view.draw(now);
+    const opaque = [];
+    view.scene.traverseVisible(node => { if (node.isMesh && !node.material.transparent) opaque.push(node); });
+    const led = view.scene.getObjectByName("speaker_led");
+    const notes = view.scene.getObjectByName("speaker_notes");
+    for (const part of [led, ...notes.children.flatMap(note => note.children)]) {
+      const point = part.getWorldPosition(new Vector3()).project(view.camera);
+      ray.setFromCamera(new Vector2(point.x, point.y), view.camera);
+      const hit = ray.intersectObjects(opaque, false)[0]?.object;
+      assert.ok(hit === part || hit?.parent === part.parent, `the speaker cue is occluded at ${now} ms`);
+    }
+  }
+});

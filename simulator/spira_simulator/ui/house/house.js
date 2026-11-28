@@ -210,20 +210,24 @@ function boxCorners(x, y, z) {
   return x.flatMap(a => y.flatMap(b => z.map(c => new THREE.Vector3(a, b, c))));
 }
 
+function viewportBounds(points, camera, width, height) {
+  const projected = points.map(point => point.project(camera));
+  return {
+    left: (1 + Math.min(...projected.map(point => point.x))) * width / 2,
+    right: (1 + Math.max(...projected.map(point => point.x))) * width / 2,
+    top: (1 - Math.max(...projected.map(point => point.y))) * height / 2,
+    bottom: (1 - Math.min(...projected.map(point => point.y))) * height / 2,
+  };
+}
+
 export function projectHouseLabels(camera, width, height, cleanerPosition, viewer = false, positions = LABEL_ANCHORS) {
   const point = new THREE.Vector3();
   const project = (position) => {
     point.fromArray(position).project(camera);
     return { x: (point.x + 1) * width / 2, y: (1 - point.y) * height / 2 };
   };
-  const bounds = (min, max) => {
-    const corners = [min[0], max[0]].flatMap((x) =>
-      [min[1], max[1]].flatMap((y) => [min[2], max[2]].map((z) => project([x, y, z]))));
-    return {
-      left: Math.min(...corners.map(({ x }) => x)), right: Math.max(...corners.map(({ x }) => x)),
-      top: Math.min(...corners.map(({ y }) => y)), bottom: Math.max(...corners.map(({ y }) => y)),
-    };
-  };
+  const bounds = (min, max) => viewportBounds(
+    boxCorners([min[0], max[0]], [min[1], max[1]], [min[2], max[2]]), camera, width, height);
   const anchors = Object.fromEntries(Object.entries(positions).map(([id, position]) => [id, project(position)]));
   if (cleanerPosition) anchors.cleaner_01 = project([cleanerPosition.x, .50, cleanerPosition.z]);
   const { width: w, height: h, center: [x, y, z] } = TV_SCREEN;
@@ -748,8 +752,9 @@ export function createHouse(stage, {
   speaker.visible = false;
   box(.38,.72,.35,dark,0,.36,0,.06,speaker);
   box(.32,.62,.055,textile("#514a47","#a99989"),0,.36,.18,.035,speaker);
-  const speakerLed = new THREE.MeshBasicMaterial({ color: "#514a47", toneMapped: false });
-  sphere(.038,.038,.024,speakerLed,.10,.61,.209,speaker).name = "speaker_led";
+  const speakerLedOff = "#342c27";
+  const speakerLed = new THREE.MeshBasicMaterial({ color: speakerLedOff, toneMapped: false });
+  sphere(.070,.070,.027,speakerLed,.085,.61,.22,speaker).name = "speaker_led";
 
   box(2.27,.48,.60,oak,-.72,.35,-3.15,.055);
   for(let i=0;i<3;i++){
@@ -1238,17 +1243,21 @@ export function createHouse(stage, {
     };
   }
 
-  const noteInk = new THREE.MeshBasicMaterial({ color: "#e6af72", toneMapped: false });
-  const noteTracks = [-.14, .02, .15].map((x, i) => ({
-    from: [x,.75,.20], to: [x + .04,1.12 + .08 * i,.18],
+  const noteInk = new THREE.MeshBasicMaterial({ color: "#71452e", toneMapped: false });
+  // Lead the notes forward and left of the speaker to clear the pendant in the overview.
+  const noteTracks = [-.55, -.72, -.89].map((x, i) => ({
+    from: [x, .83 + .02 * i, .76 + .10 * i], to: [x - .10, 1.53 + .07 * i, 1.02 + .10 * i],
   }));
   const notes = motionCue(speaker, "speaker_notes", noteTracks, parent => {
-    const note = group(0,0,0,parent);
-    sphere(.031,.023,.012,noteInk,0,0,0,note);
-    box(.013,.10,.014,noteInk,.024,.045,0,.005,note);
-    box(.045,.016,.014,noteInk,.042,.085,0,.005,note).rotation.z = -.34;
+    const note = group(0, 0, 0, parent);
+    sphere(.075, .050, .024, noteInk, 0, 0, 0, note).rotation.z = .28;
+    box(.029, .206, .028, noteInk, .058, .094, 0, .010, note);
+    box(.087, .037, .028, noteInk, .092, .174, 0, .011, note).rotation.z = -.38;
     return note;
   });
+  // Reserve the LED and the full note path so device labels stay clear during playback.
+  const speakerCueBounds = boxCorners([-1.13, .16], [.54, 2.01], [.19, 1.27]);
+  let speakerPlaying = false;
 
   function airflowCue(parent, name, tracks, color, length, descend = false) {
     const ink = new THREE.MeshBasicMaterial({ color, toneMapped: false, transparent: true, opacity: .70, depthWrite: false });
@@ -1305,7 +1314,8 @@ export function createHouse(stage, {
     oven: paintOven,
     speaker(values) {
       const { playing, size } = speakerState(values);
-      speakerLed.color.set(playing ? "#ffcd99" : "#514a47");
+      speakerPlaying = playing;
+      speakerLed.color.set(playing ? "#fff1be" : speakerLedOff);
       notes.set(playing ? .8 : 0, size);
     },
     purifier(values) {
@@ -1567,6 +1577,10 @@ export function createHouse(stage, {
       pendant: pendant.visible && pendant.position.equals(modelOrigins.light) ? shade : null,
       floor: roomLighting.livingLevel.value > 0 || roomLighting.tvLevel.value > 0 ? floor : null,
     };
+    if (speakerPlaying && speaker.visible) {
+      const points = speakerCueBounds.map(point => point.clone().applyMatrix4(speaker.matrixWorld));
+      clearance.speaker = viewportBounds(points, camera, viewWidth, viewHeight);
+    }
     if (viewer) clearance.table = table;
     if (!manualView) {
       for (const [id, { slot }] of insetButtons) {
