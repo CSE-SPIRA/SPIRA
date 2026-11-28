@@ -116,38 +116,104 @@ function silhouette(points) {
   return [...half(ordered), ...half(ordered.reverse())];
 }
 
-export function insetSlots(width, height, points, obstacles) {
-  const gap = 12;
-  const maxWidth = Math.floor(Math.min(196, width * .27, height * .52));
-  const minWidth = Math.min(maxWidth, Math.floor(Math.min(width * .20, 148)));
+export const INSET_CAPTION_HEIGHT = 54;
+const INSET_GAP = 12;
+
+function clearBands(left, width, height, obstacles) {
+  const gap = INSET_GAP;
+  const blocked = obstacles.filter(area => left < area.right + gap && left + width > area.left - gap)
+    .sort((a, b) => a.top - b.top);
+  const bands = [];
+  let top = gap;
+  for (const area of blocked) {
+    if (area.top - gap > top) bands.push({ top, bottom: Math.min(height - gap, area.top - gap) });
+    top = Math.max(top, area.bottom + gap);
+  }
+  bands.push({ top, bottom: height - gap });
+  return bands;
+}
+
+function intersectsHull(slot, hull, bounds) {
+  const gap = INSET_GAP;
+  const left = slot.left - gap, right = slot.left + slot.width + gap;
+  const top = slot.top - gap, bottom = slot.top + slot.height + gap;
+  if (!hull.length || right <= bounds.left || left >= bounds.right ||
+      bottom <= bounds.top || top >= bounds.bottom) return false;
+  const corners = [{ x: left, y: top }, { x: right, y: top }, { x: right, y: bottom }, { x: left, y: bottom }];
+  return hull.every((edge, index) => corners.some(point => cross(edge, hull[(index + 1) % hull.length], point) > 0));
+}
+
+function columnOverlap(hull, innerEdge, leftSide) {
+  // Clip the footprint at the inner edge of the side column and measure the area inside it.
+  const inside = point => leftSide ? point.x <= innerEdge : point.x >= innerEdge;
+  const clipped = hull.flatMap((point, index) => {
+    const next = hull[(index + 1) % hull.length];
+    const a = inside(point), b = inside(next);
+    if (a === b) return a ? [point] : [];
+    const edge = { x: innerEdge, y: point.y + (next.y - point.y) * (innerEdge - point.x) / (next.x - point.x) };
+    return a ? [point, edge] : [edge];
+  });
+  return Math.abs(clipped.reduce((area, point, index) => {
+    const next = clipped[(index + 1) % clipped.length];
+    return area + point.x * next.y - point.y * next.x;
+  }, 0)) / 2;
+}
+
+export function insetLayout(width, height, points, obstacles, count) {
+  const centered = { slots: [], scale: 1, shift: 0 };
+  if (!count || width * .30 < 24) return centered;
+  const gap = INSET_GAP;
   const hull = silhouette(points);
-  let best = [], bestOverlap = Infinity;
+  const bounds = {
+    left: Math.min(...hull.map(point => point.x)), right: Math.max(...hull.map(point => point.x)),
+    top: Math.min(...hull.map(point => point.y)), bottom: Math.max(...hull.map(point => point.y)),
+  };
+  const maxWidth = Math.floor(Math.min(300, width * .30));
+  const minWidth = Math.min(72, maxWidth);
+  let best = centered;
+
   for (let w = maxWidth; ; w = Math.max(minWidth, w - 12)) {
-    const h = Math.floor(w * .55) + 28;
-    const candidates = [gap, width - w - gap, Math.round((width - w) / 2)].flatMap(left => {
-      const spansColumn = area => left < area.right + gap && left + w > area.left - gap;
-      const blocked = obstacles.filter(spansColumn);
-      const top = Math.max(gap, ...blocked.filter(area => area.top < height / 2).map(area => area.bottom + gap));
-      const bottom = Math.min(height - gap, ...blocked.filter(area => area.top >= height / 2).map(area => area.top - gap));
-      return [top, bottom - h].filter((y, i) => y >= top && y + h <= bottom && (!i || y >= top + h + gap))
-        .map(y => ({ left, top: y, width: w, height: h }));
+    const h = Math.round(w / 2) + INSET_CAPTION_HEIGHT + 6;
+    const columns = [gap, width - w - gap].map((left, index) => ({
+      left, leftSide: index === 0, bands: clearBands(left, w, height, obstacles),
+    }));
+    const corners = columns.flatMap(({ left, bands }) => {
+      const slots = bands.flatMap(({ top, bottom }) => {
+        if (bottom - top < h) return [];
+        return [top, bottom - h].map(y => ({ left, top: y, width: w, height: h }));
+      }).filter(slot => !intersectsHull(slot, hull, bounds));
+      const first = slots[0], last = slots.at(-1);
+      if (!first) return [];
+      return last.top - first.top >= h + gap ? [first, last] : [first];
     });
-    const coverage = ({ left, top }) => {
-      let hits = 0;
-      for (let row = 0; row < 5; row++) for (let col = 0; col < 8; col++) {
-        const point = { x: left + (col + .5) * w / 8, y: top + (row + .5) * h / 5 };
-        if (hull.length && hull.every((edge, i) => cross(edge, hull[(i + 1) % hull.length], point) >= 0)) hits++;
-      }
-      return hits;
-    };
-    const middle = (width - w) / 2;
-    const slots = candidates.map(area => ({ ...area, overlap: coverage(area) }))
-      .sort((a, b) => a.overlap - b.overlap || Math.abs(b.left - middle) - Math.abs(a.left - middle)).slice(0, 3);
-    const overlap = slots.reduce((sum, slot) => sum + slot.overlap, 0);
-    if (slots.length > best.length || (slots.length === best.length && overlap < bestOverlap)) {
-      best = slots;
-      bestOverlap = overlap;
+
+    if (corners.length >= count) return { ...centered, slots: corners.slice(0, 3) };
+    if (corners.length > best.slots.length) best = { ...centered, slots: corners };
+
+    const stackHeight = 3 * h + 2 * gap;
+    const preferred = columns.flatMap(column => column.bands
+      .filter(({ top, bottom }) => bottom - top >= stackHeight)
+      .map(band => ({
+        ...column, ...band,
+        overlap: columnOverlap(hull, column.leftSide ? column.left + w : column.left, column.leftSide),
+      })))
+      .sort((a, b) => a.overlap - b.overlap || (b.bottom - b.top) - (a.bottom - a.top))[0];
+    if (preferred) {
+      const { left, leftSide, top, bottom } = preferred;
+      const stackTop = Math.round((top + bottom - stackHeight) / 2);
+      const slots = Array.from({ length: 3 }, (_, i) => ({
+        left, top: stackTop + i * (h + gap), width: w, height: h,
+      }));
+      if (!hull.length) return { ...centered, slots };
+      const houseLeft = leftSide ? left + w + gap : gap;
+      const houseRight = leftSide ? width - gap : left - gap;
+      const houseWidth = bounds.right - bounds.left;
+      const scale = Math.min(1, (houseRight - houseLeft) / houseWidth);
+      const half = houseWidth * scale / 2;
+      const center = (bounds.left + bounds.right) / 2;
+      const target = Math.max(houseLeft + half, Math.min(center, houseRight - half));
+      return { slots, scale, shift: target - center };
     }
-    if ((best.length === 3 && !bestOverlap) || w === minWidth) return best;
+    if (w === minWidth) return best;
   }
 }

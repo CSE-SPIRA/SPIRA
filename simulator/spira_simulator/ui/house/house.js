@@ -1,6 +1,6 @@
 import * as THREE from "./vendor/three.module.min.js";
 import { airconState, courseState, purifierState, running, speakerState } from "./appliance-state.js";
-import { cameraEase, compareObservations, createInsetQueue, deviceView, HOUSE_CAMERA_MOVE, insetSlots, secondaryRoomView } from "./camera.js";
+import { cameraEase, compareObservations, createInsetQueue, deviceView, HOUSE_CAMERA_MOVE, INSET_CAPTION_HEIGHT, insetLayout, secondaryRoomView } from "./camera.js";
 import { layoutRooms, MAIN_ROOMS, roomCenter } from "./rooms.js";
 import { ROOM_NAMES } from "./vocabulary.js";
 import { createCeilingCove } from "./ceiling-cove.js";
@@ -15,7 +15,17 @@ export { personActionClient } from "./person-actions.js";
 
 export const TV_SCENES = { kids_party: "어린이 파티", party: "파티", calm: "차분한 분위기", cinema: "영화" };
 const OVERVIEW = { eye: [8.5, 10.6, 17.4], aim: [1.50, 0.76, 0], zoom: 1 };
-const INSET_CAPTION_HEIGHT = 54;
+// Inset widths are in scene units. The smaller displays need a crop of the control panel.
+const INSET_DISPLAYS = {
+  air_conditioner: ["aircon_display", .96],
+  dishwasher: ["dishwasher_display", .77],
+  display: ["tv_screen", 2.5],
+  fridge: ["fridge_notice", 1.70],
+  oven: ["oven_screen", 1.42, -.20],
+  rice_cooker: ["rice_cooker_display", .69],
+  styler: ["styler_display", .90],
+  washer: ["washer_display", .80],
+};
 export const HOUSE_ROOM_VIEWS = {
   entrance: { eye: [-0.72, 6.48, 10.68], aim: [-5.72, 1.08, -1.32], zoom: 2.1 },
   living_room: { eye: [1.1, 7.70, 11.8], aim: [-1.55, 1.32, -1.2], zoom: 1.85 },
@@ -279,7 +289,7 @@ function paintFridgePanel(ctx, w, h, notice, illustration) {
     ctx.restore();
   }
   const lines = [];
-  let fontSize = 36, lineHeight;
+  let fontSize = 50, lineHeight;
   do {
     ctx.font = `500 ${fontSize}px "IBM Plex Sans KR", sans-serif`;
     lineHeight = fontSize + 7;
@@ -306,7 +316,7 @@ function paintFridgePanel(ctx, w, h, notice, illustration) {
   }
   ctx.fillStyle = "#233e32";
   ctx.save();
-  ctx.font = '600 34px "IBM Plex Sans KR", sans-serif';
+  ctx.font = '600 48px "IBM Plex Sans KR", sans-serif';
   ctx.fillText("냉장고 안내", 22, 58);
   ctx.restore();
   ctx.fillRect(22, 79, w - 44, 3);
@@ -438,7 +448,7 @@ export function createHouse(stage, {
       ctx.fillStyle = "#202421";
       ctx.fillRect(0, 0, w, h);
       ctx.fillStyle = "#e4f2df";
-      ctx.font = `600 ${Math.round(h * .59)}px "IBM Plex Sans KR", sans-serif`;
+      ctx.font = `600 ${Math.round(h * .64)}px "IBM Plex Sans KR", sans-serif`;
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
       if (icon) {
@@ -1131,7 +1141,7 @@ export function createHouse(stage, {
         ctx.restore();
       }
       ctx.fillStyle = "#ffe3b5";
-      ctx.font = '600 75px "IBM Plex Sans KR", sans-serif';
+      ctx.font = '600 94px "IBM Plex Sans KR", sans-serif';
       ctx.textAlign = "center";
       ctx.fillText(`${preset.temp_c}° · ${preset.minutes}분`, w / 2 + (icon ? 45 : 0), 101, w - (icon ? 130 : 24));
     });
@@ -1290,7 +1300,7 @@ export function createHouse(stage, {
   update(new Map());
   Promise.all([
     document.fonts.load('500 25px "IBM Plex Sans KR"', "냉장고 안내"),
-    document.fonts.load('600 75px "IBM Plex Sans KR"', "170° · 20분"),
+    document.fonts.load('600 94px "IBM Plex Sans KR"', "170° · 20분"),
   ]).then(() => {
     paintOven(readings.get("oven")?.values ?? {});
     fridgePanel.redraw();
@@ -1777,6 +1787,7 @@ export function createHouse(stage, {
 
   function syncInsets() {
     const entries = [...insetQueue.values()];
+    if (entries.length !== insetButtons.size) fitDirty = true;
     const ids = new Set(entries.map(({ id }) => id));
     for (const [id, { button }] of insetButtons) {
       if (ids.has(id)) continue;
@@ -1815,6 +1826,7 @@ export function createHouse(stage, {
 
   document.fonts?.addEventListener?.("loadingdone", () => {
     for (const inset of insetButtons.values()) inset.captionWidth = undefined;
+    fitDirty = true;
     queue();
   });
 
@@ -1853,9 +1865,23 @@ export function createHouse(stage, {
       // Viewport coordinates use stage pixels and WebGL's bottom-left origin.
       const imageWidth = width - 12, imageHeight = height - 7 - INSET_CAPTION_HEIGHT;
       const viewport = [left + 6, viewHeight - top - 6 - imageHeight, imageWidth, imageHeight];
-      const tallView = id === "entrance" || placements.get(id)?.type === "fridge";
-      orientHouseCamera(insetCamera, new THREE.Vector3(...view.eye), new THREE.Vector3(...view.aim),
-        view.zoom * (tallView ? 1.28 : 1.45), imageWidth / imageHeight);
+      const aspect = imageWidth / imageHeight;
+      const type = placements.get(id)?.type;
+      const reading = observedValues.get(id);
+      const freezerOnly = type === "fridge" && reading?.super_freeze && !reading.show_notice;
+      const displayView = freezerOnly ? ["freezer_display", .85] : Object.hasOwn(INSET_DISPLAYS, type) && INSET_DISPLAYS[type];
+      const screen = displayView && models.get(id)?.getObjectByName(displayView[0]);
+      if (screen) {
+        const [, framingWidth, yOffset = 0] = displayView;
+        const aim = screen.getWorldPosition(new THREE.Vector3());
+        aim.y += yOffset;
+        const eye = aim.clone().add(new THREE.Vector3(.35, 1.35, 12));
+        const zoom = 2 * Math.max(5.35 * aspect, 7.56) / framingWidth;
+        orientHouseCamera(insetCamera, eye, aim, zoom, aspect);
+      } else {
+        orientHouseCamera(insetCamera, new THREE.Vector3(...view.eye), new THREE.Vector3(...view.aim),
+          view.zoom * (id === "entrance" ? 1.28 : 1.45), aspect);
+      }
       renderer.setViewport(...viewport);
       renderer.setScissor(...viewport);
       renderer.render(scene, insetCamera);
@@ -2055,10 +2081,29 @@ export function createHouse(stage, {
         top: (bounds.top - rect.top) / scale, bottom: (bounds.bottom - rect.top) / scale,
       }] : [];
     });
-    slots = insetSlots(viewWidth, viewHeight, outline.map(point => {
+    const layout = insetLayout(viewWidth, viewHeight, outline.map(point => {
       const { x, y } = point.clone().project(fitCamera);
       return { x: (x + 1) * viewWidth / 2, y: (1 - y) * viewHeight / 2 };
-    }), hud);
+    }), hud, insetButtons.size);
+    slots = layout.slots;
+    // Free slots may disappear on a profile change or a narrower viewport.
+    const used = new Set([...insetButtons.values()].map(({ slot }) => slot).filter(slot => slot < slots.length));
+    for (const inset of insetButtons.values()) {
+      if (inset.slot < slots.length) continue;
+      const available = slots.findIndex((_, index) => !used.has(index));
+      if (available === -1) break;
+      used.add(available);
+      inset.slot = available;
+    }
+    if (layout.scale !== 1 || layout.shift) {
+      const width = (fitCamera.right - fitCamera.left) / layout.scale;
+      const height = (fitCamera.top - fitCamera.bottom) / layout.scale;
+      const x = (fitCamera.left + fitCamera.right) / 2 - layout.shift * width / viewWidth;
+      const y = (fitCamera.top + fitCamera.bottom) / 2;
+      Object.assign(fitCamera, { left: x - width / 2, right: x + width / 2,
+        top: y + height / 2, bottom: y - height / 2 });
+      fitCamera.updateProjectionMatrix();
+    }
     fitDirty = false;
   }
 

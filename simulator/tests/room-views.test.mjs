@@ -14,11 +14,11 @@ const smallHome = JSON.parse(readFileSync(new URL(
   "../spira_simulator/profiles/ep_9120.json", import.meta.url))).devices;
 const zones = ["entrance", "living_room", "kitchen"];
 
-function showProfile(view, devices, entrance = true) {
-  view.markers(Object.fromEntries(devices.map(({ logical_id }) => [logical_id, {}])), {
+function showProfile(view, devices, entrance = true, readings = {}, revision = 1) {
+  view.markers(Object.fromEntries(devices.map(({ logical_id }) => [logical_id, readings[logical_id] ?? {}])), {
     inventory: Object.fromEntries(devices.map(({ logical_id, device_type, room }) =>
       [logical_id, { deviceType: device_type, sceneZone: room }])),
-    dataset: { worldEpoch: "profile", worldRevision: "1" }, entrance,
+    dataset: { worldEpoch: "profile", worldRevision: String(revision) }, entrance,
   });
 }
 
@@ -90,3 +90,47 @@ test("the actual house geometry fills the binding view dimension on both desktop
     assert.ok(Math.max(bounds.max.x - bounds.min.x, bounds.max.y - bounds.min.y) >= 1.7);
   }
 });
+
+for (const [width, height, expectedTops, expectedScale] of [
+  [1600, 950, [71, 293, 515], .831],
+  [1920, 1080, [126, 348, 570], .923],
+]) {
+  test(`three desktop insets clear the demo house and the oven display is readable at ${width}×${height}`, t => {
+    const stageWidth = width - 66, stageHeight = Math.round(height * .84) - 2;
+    const view = houseHarness(t, { viewer: true, width: stageWidth, height: stageHeight });
+    view.stage.parentElement = { querySelector: () => ({
+      getBoundingClientRect: () => ({ left: stageWidth - 259, right: stageWidth - 17, width: 242, top: 17, bottom: 45 }),
+    }) };
+    showProfile(view, demoHome);
+    view.draw(100);
+    const models = [...zones.map(room => `house_room_${room}`), ...demoHome.map(device => device.logical_id)];
+    const houseBounds = () => models.reduce((box, name) => box.union(
+      projectedMeshes(view.scene.getObjectByName(name), view.camera)), new Box3());
+    const before = houseBounds();
+    const eye = view.camera.matrixWorld.toArray();
+    showProfile(view, demoHome, true, {
+      light_01: { power: true }, display_01: { play_mood: { scene: "calm" } },
+      oven_01: { preset: { temp_c: 180, minutes: 20, cook_mode: "grill" } },
+    }, 2);
+    view.draw(200);
+    assert.deepEqual(view.camera.matrixWorld.toArray(), eye);
+    const layer = view.stage.children.find(node => node.className === "house-insets");
+    const slots = layer.children.map(({ style, hidden }) => {
+      assert.equal(hidden, false);
+      return [style.left, style.top, style.width, style.height].map(Number.parseFloat);
+    });
+    assert.deepEqual(slots, expectedTops.map(top => [12, top, 300, 210]));
+    const after = houseBounds();
+    assert.ok((after.min.x + 1) * stageWidth / 2 >= 324);
+    assert.ok(Math.abs((after.max.x - after.min.x) / (before.max.x - before.min.x) - expectedScale) < .002);
+
+    const { camera, viewport } = view.renders.at(-1);
+    const screen = view.scene.getObjectByName("oven_screen");
+    const bounds = projectedMeshes(screen, camera);
+    assert.ok(bounds.min.x > -1 && bounds.max.x < 1 && bounds.min.y > -1 && bounds.max.y < 1);
+    const texture = screen.material.map.image;
+    const fontSize = Number(/(\d+)px/.exec(texture.textDraws.at(-1).font)?.[1]);
+    const textHeight = (bounds.max.y - bounds.min.y) * viewport[3] / 2 * fontSize / texture.height;
+    assert.ok(textHeight >= 14, `oven text is ${textHeight}px`);
+  });
+}

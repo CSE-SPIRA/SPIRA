@@ -183,13 +183,17 @@ lets a person change their values. A change from it MUST travel the
 appear only in the inset caption and the device tile.
 
 **SM-1.** The default camera MUST fit the space to the view and MUST stay
-there. Each observed device change or home event MUST open a close-up inset
+on the same overview. Each observed device change or home event MUST open a close-up inset
 of that device or the entrance: a second view of the same scene with a caption.
 The observed value MUST appear in full across at most two lines, followed by
 the known actor and path in smaller type when available. One inset per device,
 updated in place; at most three,
-the oldest leaves when a fourth arrives; insets stay until replaced. A person's
-selection takes precedence. The demo shell house MUST use the same behaviour.
+the oldest leaves when a fourth arrives; insets stay until replaced. At 1600×950
+and 1920×1080, insets MUST clear the house silhouette and keep appliance display
+text readable, with 14 screen pixels as the target. If the large insets would
+overlap the house, stack them on the side with more open space and reduce the
+overview fit as needed while keeping its camera angle. A person's selection
+takes precedence. The demo shell house MUST use the same observation and selection behaviour.
 
 **SM-2.** Selecting an inset or its device MUST open a close-up with a short
 explanation of the observed change. Selecting it again, pressing Escape, or
@@ -322,7 +326,7 @@ passing claim until an implementation change supplies bounded evidence.
 | SM-AT-4 | Inspect Simulator screens and World state | Server judgment text is absent | E5-R6, SM-5 | PC-4, PC-5 | Required |
 | SM-AT-5 | Start the cleaner at its scheduled time | The cleaner moves in its observed zone and its close-up inset appears while the overview stays fixed | SM-1, E5-R10 | PC-4 | Required |
 | SM-AT-6 | Open the demo and small home profiles | The demo has an open entrance, living zone with the styler and purifier, and kitchen zone with the washer, dishwasher and rice cooker. The small home draws only configured floor zones and its entrance | E5-R4 | PC-4 | Required |
-| SM-AT-7 | View the house at 1600×950 and 1920×1080, then show restore records | The house view is at least 70% of viewport height and keeps its height as lists grow. The model fills at least 85% of the binding view dimension | SM-1, SM-6 | PC-4 | Required |
+| SM-AT-7 | View the house at 1600×950 and 1920×1080, then show three observed insets including the oven and show restore records | The house view is at least 70% of viewport height and keeps its height as lists grow. The base fit fills at least 85% of the binding dimension. Insets clear the silhouette, using a side column and a reduced fit when needed. The oven display `180° · 20분` is readable | SM-1, SM-6 | PC-4 | Required |
 | SM-AT-8 | Observe four distinct changes, including a change to a device already shown, and let the scene end | One inset per device or entrance stays until replaced. Repeated changes update the same inset in place. A fourth distinct entry replaces the oldest. Planned actions never open an inset | SM-1, E5-R1 | PC-4 | Required |
 | SM-AT-9 | Select a close-up, deliver another World change, and repeat with reduced motion | The selection and its panel stay open while insets update. Escape returns to the overview with the latest insets. With reduced motion the insets appear without animation | SM-1, SM-2, D-5-R1 | PC-4 | Required |
 | SM-AT-10 | Observe the same World changes in the Simulator viewer and demo shell | Both keep the overview fixed and show the same inset entries and observed wording. The shell supplies no camera direction | SM-1, SM-5 | PC-4 | Required |

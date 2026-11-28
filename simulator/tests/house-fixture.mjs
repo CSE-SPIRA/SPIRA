@@ -44,15 +44,18 @@ export function houseHarness(t, { width = 680, height = 450, reducedMotion = fal
       fonts: { load: () => new Promise(noop) },
       createElement(tag) {
         if (tag !== "canvas") return element();
-        const calls = [];
+        const calls = [], textDraws = [];
         const ctx = new Proxy({
           createRadialGradient: gradient, createLinearGradient: gradient, fillRect() { calls.push(["fill", this.fillStyle]); },
           drawImage(image) { calls.push(["image", image.src]); },
-          fillText(text) { calls.push(["text", text]); },
+          fillText(text, x, y) {
+            calls.push(["text", text]);
+            textDraws.push({ text, x, y, font: this.font, align: this.textAlign, baseline: this.textBaseline });
+          },
           stroke() { calls.push(["stroke"]); },
           measureText(text) { return { width: text.length * 14 }; },
         }, { get: (target, key) => target[key] ?? noop });
-        const canvas = { calls, getContext: () => ctx };
+        const canvas = { calls, textDraws, getContext: () => ctx };
         canvases.push(canvas);
         return canvas;
       },

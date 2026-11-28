@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { compareObservations, createInsetQueue, insetSlots } from "../spira_simulator/ui/house/camera.js";
+import { compareObservations, createInsetQueue, insetLayout } from "../spira_simulator/ui/house/camera.js";
 import { houseHarness } from "./house-fixture.mjs";
 
 test("World comparisons use fresh values, new jobs, and entrance events in journal order", () => {
@@ -44,16 +44,30 @@ test("the oldest inset leaves when a fourth arrives, and a new reading updates t
 test("inset slots reserve the projected house and existing navigation", () => {
   const points = [{ x: 105, y: 60 }, { x: 420, y: 150 }, { x: 310, y: 310 }, { x: 24, y: 220 }];
   const legend = { left: 270, right: 405, top: 10, bottom: 42 };
-  const slots = insetSlots(440, 350, points, [legend]);
+  const { slots, scale, shift } = insetLayout(440, 350, points, [legend], 3);
   assert.equal(slots.length, 3);
+  assert.ok(scale < 1);
+  const center = (24 + 420) / 2;
+  const houseLeft = center + (24 - center) * scale + shift;
+  const houseRight = center + (420 - center) * scale + shift;
   for (const { left, top, width, height } of slots) {
     assert.ok(left >= 0 && top >= 0 && left + width <= 440 && top + height <= 350);
+    assert.ok(left >= houseRight || left + width <= houseLeft);
     assert.ok(top >= legend.bottom || left + width <= legend.left || left >= legend.right);
     for (const other of slots.filter(other => other.left !== left || other.top !== top)) {
       assert.ok(left + width <= other.left || other.left + other.width <= left ||
         top + height <= other.top || other.top + other.height <= top);
     }
   }
+});
+
+test("three large corner insets can keep the base fit when the silhouette leaves room", () => {
+  const points = [{ x: 360, y: 46 }, { x: 1160, y: 150 }, { x: 1130, y: 760 }, { x: 370, y: 665 }];
+  const { slots, scale, shift } = insetLayout(1534, 796, points, [], 3);
+  assert.equal(slots.length, 3);
+  assert.equal(scale, 1);
+  assert.equal(shift, 0);
+  assert.ok(slots.every(slot => slot.width === 300 && (slot.left >= 1160 || slot.left + slot.width <= 360)));
 });
 
 for (const [viewer, reducedMotion] of [[true, false], [false, true]]) {
@@ -73,7 +87,6 @@ for (const [viewer, reducedMotion] of [[true, false], [false, true]]) {
     observe(1, before, { planned: true });
     view.draw(100);
     const overview = view.camera.matrixWorld.toArray();
-    const fit = view.camera.projectionMatrix.toArray();
     assert.deepEqual(layer.children, []);
     assert.equal(view.renders.length, 1);
 
@@ -96,7 +109,6 @@ for (const [viewer, reducedMotion] of [[true, false], [false, true]]) {
     assert.equal(view.renders.length, 3);
     const [main, ...insets] = view.renders;
     assert.deepEqual(main.camera.matrixWorld.toArray(), overview);
-    assert.deepEqual(main.camera.projectionMatrix.toArray(), fit);
     assert.equal(main.scissor, null);
     for (const pass of insets) {
       assert.equal(pass.scene, main.scene);
@@ -130,7 +142,7 @@ for (const [viewer, reducedMotion] of [[true, false], [false, true]]) {
     assert.equal(panel().hidden, true);
     assert.equal(document.activeElement, light);
     assert.deepEqual(view.camera.matrixWorld.toArray(), overview);
-    assert.deepEqual(view.camera.projectionMatrix.toArray(), fit);
+    const insetFit = view.camera.projectionMatrix.toArray();
     assert.equal(layer.hidden, false);
     assert.equal(view.renders.length, 4);
 
@@ -144,5 +156,6 @@ for (const [viewer, reducedMotion] of [[true, false], [false, true]]) {
     view.draw(30_000);
     assert.equal(layer.children.length, 3);
     assert.deepEqual(view.camera.matrixWorld.toArray(), overview);
+    assert.deepEqual(view.camera.projectionMatrix.toArray(), insetFit);
   });
 }
