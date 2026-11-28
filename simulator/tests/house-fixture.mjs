@@ -14,7 +14,8 @@ export function projectedMeshes(model, camera) {
   return bounds;
 }
 
-export function houseHarness(t, { width = 680, height = 450, reducedMotion = false, ...options } = {}) {
+export function houseHarness(t, { width = 680, height = 450, reducedMotion = false,
+  textWidth = text => text.length * 14, ...options } = {}) {
   let now = 1, nextTimer = 0, frame, scene, camera;
   const canvases = [], images = [], renders = [], timers = new Map();
   const noop = () => {};
@@ -53,7 +54,7 @@ export function houseHarness(t, { width = 680, height = 450, reducedMotion = fal
             textDraws.push({ text, x, y, font: this.font, align: this.textAlign, baseline: this.textBaseline });
           },
           stroke() { calls.push(["stroke"]); },
-          measureText(text) { return { width: text.length * 14 }; },
+          measureText(text) { return { width: textWidth(text, this.font) }; },
         }, { get: (target, key) => target[key] ?? noop });
         const canvas = { calls, textDraws, getContext: () => ctx };
         canvases.push(canvas);

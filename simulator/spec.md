@@ -181,6 +181,9 @@ lets a person change their values. A change from it MUST travel the
 **E5-R10.** Each device's body MUST show only what the real appliance can show
 (its own display or screen, light, motion). Values the appliance cannot show
 appear only in the inset caption and the device tile.
+The TV MUST render an observed `ai_wallpaper` value as centered text on a single
+muted background selected deterministically from the value. The wallpaper
+inset captions the received value as `AI 배경화면: {text}`.
 
 **SM-1.** The default camera MUST fit the space to the view and MUST stay
 on the same overview. Each observed device change or home event MUST open a close-up inset
@@ -332,7 +335,7 @@ passing claim until an implementation change supplies bounded evidence.
 | SM-AT-10 | Observe the same World changes in the Simulator viewer and demo shell | Both keep the overview fixed and show the same inset entries and observed wording. The shell supplies no camera direction | SM-1, SM-5 | PC-4 | Required |
 | SIM-AT-22 | Select the light by mouse or keyboard and choose a person's yellow colour action | The close-up and its action panel open together. The house shows yellow immediately, then confirms yellow from World. Hub observes the change with `by: user`. Escape closes both views | D-5-R1, D-5-R2, SM-2, SM-4 | PC-4, PC-5 | **Provisional for the Class A panel signal, pending PQ-01** |
 | SIM-AT-23 | Choose a person action with an unavailable World read-back | The house shows pending feedback immediately, then restores the last observed value and reports the failure | D-5-R2 | PC-4 | Required |
-| SIM-AT-24 | Observe the live demo appliances in standby, running, and off states | Each uses its own display, lights, or motion for supported values. Other observed values appear only in the Korean device tile and inset. Setting standby keeps the appliance out of its running state until a person starts it | E5-R5, E5-R10 | PC-4 | Required |
+| SIM-AT-24 | Observe the live demo appliances in standby, running, and off states, including the TV in wallpaper, mood, and off states | Each appliance uses its own display, lights, or motion for supported values. Standby waits for a person to start it. The TV shows centered text on a solid muted background in wallpaper mode, the existing scene in mood mode, and black when off | E5-R5, E5-R10 | PC-4 | Required |
 | SIM-AT-25 | Add a device type without a model to a configured zone | A plain appliance box bears its Korean display name or the Korean fallback `가전 기기`. No raw identifier is shown | E5-R4, E5-R5, E5-R10 | PC-4 | Required |
 
 ## 4. Open items

@@ -1,5 +1,5 @@
 import * as THREE from "./vendor/three.module.min.js";
-import { airconState, courseState, purifierState, running, speakerState } from "./appliance-state.js";
+import { airconState, courseState, displayWallpaper, purifierState, running, speakerState } from "./appliance-state.js";
 import { cameraEase, compareObservations, createInsetQueue, deviceView, HOUSE_CAMERA_MOVE, INSET_CAPTION_HEIGHT, insetLayout, secondaryRoomView } from "./camera.js";
 import { layoutRooms, MAIN_ROOMS, roomCenter } from "./rooms.js";
 import { ROOM_NAMES } from "./vocabulary.js";
@@ -107,6 +107,66 @@ const TV_LOOKS = {
   calm: { sky: ["#314f5e", "#b3cdab"], spill: ["#66a29c", "#b3cdab"] },
   cinema: { sky: ["#13162d", "#545b93"], spill: ["#7776ba", "#a0a7ef"] },
 };
+const WALLPAPER_COLORS = ["#475b54", "#455764", "#654e46", "#615463", "#575c44", "#625647"];
+const posterGraphemes = new Intl.Segmenter("ko", { granularity: "grapheme" });
+
+function wallpaperColor(text) {
+  let hash = 2166136261;
+  for (const char of text) hash = Math.imul(hash ^ char.codePointAt(0), 16777619);
+  return WALLPAPER_COLORS[(hash >>> 0) % WALLPAPER_COLORS.length];
+}
+
+function posterLines(ctx, text, width) {
+  const lines = [];
+  for (const paragraph of text.split(/\r\n?|\n/u)) {
+    let line = "";
+    for (const word of paragraph.match(/\S+/gu) ?? []) {
+      const next = line ? `${line} ${word}` : word;
+      if (ctx.measureText(next).width <= width) {
+        line = next;
+        continue;
+      }
+      if (line) lines.push(line);
+      line = "";
+      for (const { segment } of posterGraphemes.segment(word)) {
+        if (line && ctx.measureText(line + segment).width > width) {
+          lines.push(line);
+          line = "";
+        }
+        line += segment;
+      }
+    }
+    lines.push(line);
+  }
+  return lines;
+}
+
+function paintTvWallpaper(ctx, width, height, wallpaper, background) {
+  ctx.fillStyle = background;
+  ctx.fillRect(0, 0, width, height);
+  const text = Array.from(posterGraphemes.segment(wallpaper), ({ segment }) =>
+    /\p{Emoji_Presentation}|\uFE0F|\u20E3/u.test(segment) ? "" : segment).join("").trim();
+  if (!text) return;
+  const font = size => `600 ${size}px "IBM Plex Sans KR", sans-serif`;
+  let size = 1, low = 1, high = 120, lines = [];
+  while (low <= high) {
+    const candidate = Math.floor((low + high) / 2);
+    ctx.font = font(candidate);
+    const wrapped = posterLines(ctx, text, width * .82);
+    if (wrapped.length * candidate * 1.18 <= height * .80) {
+      size = candidate;
+      lines = wrapped;
+      low = candidate + 1;
+    } else {
+      high = candidate - 1;
+    }
+  }
+  ctx.font = font(size);
+  ctx.fillStyle = "#f7f0e2";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  lines.forEach((line, i) => ctx.fillText(line, width / 2, height / 2 + (i - (lines.length - 1) / 2) * size * 1.18));
+}
 
 export function entrancePresentation(signals) {
   return {
@@ -958,7 +1018,7 @@ export function createHouse(stage, {
   let personPanel, personNames = [], observedValues = new Map();
   let personControls = new Map(), sampleSelections = new Set();
   const actions = new Map();
-  let jobRunning = false, cleanSince = 0, tvScene, tvWallpaper = false;
+  let jobRunning = false, cleanSince = 0, tvScene, tvWallpaper = "", tvWallpaperTint;
   let sceneTvImage, sceneTvMood;
   let activeScene, sceneArtwork, sceneStartedAt;
   let entranceSignal;
@@ -1025,12 +1085,14 @@ export function createHouse(stage, {
 
   function paintTv() {
     tvTexture.paint((ctx, w, h) => {
+      if (tvWallpaper) {
+        paintTvWallpaper(ctx, w, h, tvWallpaper, tvWallpaperTint);
+        return;
+      }
       const look = TV_LOOKS[tvScene];
-      // A solid muted backdrop stands in for the wallpaper. The observed
-      // prompt is shown in the tile and inset while screen treatment is open.
-      ctx.fillStyle = tvWallpaper ? "#6c817e" : "#08090a";
+      ctx.fillStyle = "#08090a";
       ctx.fillRect(0, 0, w, h);
-      if (!look || tvWallpaper) return;
+      if (!look) return;
       if (sceneTvImage) sceneTvMood ??= tvScene;
       const image = sceneTvMood === tvScene ? sceneTvImage : null;
       if (image?.naturalWidth) {
@@ -1222,12 +1284,17 @@ export function createHouse(stage, {
       if (instant) livingLight.render(now, true);
       return themed;
     },
-    display({ play_mood, ai_wallpaper, power }) {
-      tvWallpaper = power !== false && Boolean(ai_wallpaper);
+    display(values) {
+      const { play_mood, power } = values;
+      tvWallpaper = displayWallpaper(values);
       tvScene = power !== false && Object.hasOwn(TV_LOOKS, play_mood?.scene) ? play_mood.scene : undefined;
-      const look = tvWallpaper ? TV_LOOKS.calm : TV_LOOKS[tvScene];
-      roomLighting.tvLevel.value = look ? .72 : 0;
-      if (look) {
+      const look = TV_LOOKS[tvScene];
+      roomLighting.tvLevel.value = tvWallpaper ? .30 : look ? .72 : 0;
+      if (tvWallpaper) {
+        tvWallpaperTint = wallpaperColor(tvWallpaper);
+        roomLighting.tvFloorTint.value.set(tvWallpaperTint);
+        roomLighting.tvWallTint.value.set(tvWallpaperTint);
+      } else if (look) {
         const [floorTint, wallTint] = look.spill;
         roomLighting.tvFloorTint.value.set(floorTint);
         roomLighting.tvWallTint.value.set(wallTint);
@@ -1303,6 +1370,7 @@ export function createHouse(stage, {
     document.fonts.load('600 94px "IBM Plex Sans KR"', "170° · 20분"),
   ]).then(() => {
     paintOven(readings.get("oven")?.values ?? {});
+    if (tvWallpaper) paintTv();
     fridgePanel.redraw();
     deviceDisplays.forEach(redraw => redraw());
     queue();
@@ -1582,7 +1650,9 @@ export function createHouse(stage, {
     insetQueue.retain(new Set(labels.keys()));
     insetQueue.add(observation.changes.map(change => {
       const { name, observed, person } = describeDevice(change.id);
-      return { id: change.id, name, value: observed || "상태가 바뀌었어요", person };
+      const wallpaper = placements.get(change.id)?.type === "display" && displayWallpaper(observedValues.get(change.id));
+      const value = wallpaper ? `AI 배경화면: ${wallpaper}` : observed || "상태가 바뀌었어요";
+      return { id: change.id, name, value, person };
     }));
     syncInsets();
     personNames = JSON.parse(root.dataset?.personNames ?? "[]");
