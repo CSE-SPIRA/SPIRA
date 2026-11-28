@@ -1,4 +1,5 @@
 import * as THREE from "./vendor/three.module.min.js";
+import { airconState, courseState, purifierState, running, speakerState } from "./appliance-state.js";
 import { cameraEase, compareObservations, createInsetQueue, deviceView, HOUSE_CAMERA_MOVE, insetSlots, secondaryRoomView } from "./camera.js";
 import { layoutRooms, MAIN_ROOMS, roomCenter } from "./rooms.js";
 import { ROOM_NAMES } from "./vocabulary.js";
@@ -45,26 +46,29 @@ export function createLivingLight(lamp, source, glowLevel, cove) {
   let fromLevel = 0, targetLevel = 0, changedAt = 0;
 
   return {
-    update({ power, color }, now) {
+    update({ power, color, percent, display_brightness }, now) {
       fromTint.copy(lamp.color);
       targetTint.copy(fromTint);
       fromLevel = glowLevel.value;
       changedAt = now;
       targetLevel = 0;
-      if (power !== true || !color) return false;
+      if (power === false || (!color && !Number.isFinite(percent))) return false;
+      const brightness = display_brightness ?? color?.brightness ?? percent;
 
       const tint = hsvColor({ ...color, brightness: 100 });
-      if (tint && Number.isFinite(color.brightness)) {
+      if (tint && Number.isFinite(brightness)) {
         targetTint.set(tint);
-        targetLevel = THREE.MathUtils.clamp(color.brightness / 100, 0, 1);
+        targetLevel = THREE.MathUtils.clamp(brightness / 100, 0, 1);
         return targetLevel > 0;
       }
-      if (Number.isFinite(color.kelvin)) {
+      if (Number.isFinite(color?.kelvin)) {
         const kelvin = THREE.MathUtils.clamp(color.kelvin, 2700, 6500);
         if (kelvin < 4000) targetTint.lerpColors(WARM_WHITE, NEUTRAL_WHITE, (kelvin - 2700) / 1300);
         else targetTint.lerpColors(NEUTRAL_WHITE, COOL_WHITE, (kelvin - 4000) / 2500);
-        // The temperature reading carries no brightness.
-        targetLevel = .26;
+        targetLevel = Number.isFinite(brightness) ? THREE.MathUtils.clamp(brightness / 100, 0, 1) : .26;
+      } else if (Number.isFinite(brightness)) {
+        targetTint.copy(NEUTRAL_WHITE);
+        targetLevel = THREE.MathUtils.clamp(brightness / 100, 0, 1);
       }
       return false;
     },
@@ -423,6 +427,41 @@ export function createHouse(stage, {
     screen.castShadow = screen.receiveShadow = false;
     return screen;
   }
+  const deviceDisplays = [];
+  function applianceDisplay(name, width, height, location, parent) {
+    const texture = canvasTexture(384, Math.round(384 * height / width));
+    const screen = emissiveScreen(width, height, texture.texture, location, parent);
+    screen.name = name;
+    let text = "", icon;
+    const redraw = () => texture.paint((ctx, w, h) => {
+      ctx.fillStyle = "#202421";
+      ctx.fillRect(0, 0, w, h);
+      ctx.fillStyle = "#e4f2df";
+      ctx.font = `600 ${Math.round(h * .59)}px "IBM Plex Sans KR", sans-serif`;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      if (icon) {
+        ctx.save();
+        ctx.translate(w - h * .54, h / 2);
+        ctx.scale(h * .29, h * .29);
+        ctx.strokeStyle = "#c9ebbf";
+        ctx.lineWidth = .16;
+        ctx.lineCap = "round";
+        ctx.beginPath();
+        icon(ctx);
+        ctx.stroke();
+        ctx.restore();
+      }
+      if (text) ctx.fillText(text, (w - (icon ? h : 0)) / 2, h / 2, w - (icon ? h : 0) - 16);
+    });
+    deviceDisplays.push(redraw);
+    return (value, symbol) => {
+      text = value;
+      icon = symbol;
+      redraw();
+    };
+  }
+
   const oak=material("#b98f65"), wood=material("#936d51"), stone=material("#efe4ca"), wall=material("#e9dfca");
   const sage=material("#777d68"), cream=material("#e5c8a5"), dark=material("#403936"), glass=material("#292334",{roughness:.29});
   const brass=material("#ad7544",{metalness:.5,roughness:.31}), linen=material("#b18b72"), ivory=material("#eee0c5");
@@ -545,11 +584,14 @@ export function createHouse(stage, {
   box(.089,.427,.474,cream,0,.23,0,.006,parcel);
   box(.20,.012,.12,ivory,.12,.449,.055,.003,parcel);
 
-  const styler=group(-6.14,.075,.58,scene);
+  const styler = group(-6.14,.075,.58,scene);
   box(.65,1.96,.57,material("#baa391"),0,.98,0,.062,styler);
   box(.58,1.85,.063,ivory,0,1.02,.307,.046,styler);
   box(.041,.43,.047,brass,.207,1.05,.35,.013,styler);
-  box(.13,.085,.016,glass,0,1.63,.345,.017,styler);
+  box(.43,.16,.016,glass,0,1.62,.346,.017,styler);
+  const stylerScreen = applianceDisplay("styler_display", .35, .098, [-.026, 1.62, .356], styler);
+  const stylerLed = new THREE.MeshBasicMaterial({ color: "#514a47", toneMapped: false });
+  sphere(.019,.019,.012,stylerLed,.177,1.62,.359,styler).name = "styler_led";
   box(.49,.055,.45,dark,0,.042,0,.013,styler);
   wordmark("LG", .09, .04, "#8a8378", 0, 1.80, .341, styler);
 
@@ -558,8 +600,17 @@ export function createHouse(stage, {
   box(.72, 1.00, .055, ivory, 0, .56, .37, .049, washer);
   disk(.30, .06, brass, 0, .45, .416, washer).rotation.x = Math.PI / 2;
   disk(.24, .08, glass, 0, .45, .429, washer).rotation.x = Math.PI / 2;
-  disk(.16, .016, steel, 0, .46, .472, washer).rotation.x = Math.PI / 2;
-  box(.20, .074, .018, glass, .17, .92, .407, .012, washer);
+  const drum = group(0, .45, .477, washer);
+  drum.name = "washer_drum";
+  disk(.17, .015, steel, 0, 0, 0, drum).rotation.x = Math.PI / 2;
+  for (let index = 0; index < 6; index++) {
+    const angle = index * Math.PI / 3;
+    sphere(.027, .034, .01, dark, Math.cos(angle) * .11, Math.sin(angle) * .11, .007, drum);
+  }
+  box(.42, .113, .018, glass, .063, .92, .407, .012, washer);
+  const washerScreen = applianceDisplay("washer_display", .34, .086, [.039, .92, .418], washer);
+  const washerLed = new THREE.MeshBasicMaterial({ color: "#514a47", toneMapped: false });
+  sphere(.017,.017,.010,washerLed,.244,.92,.42,washer).name = "washer_led";
   wordmark("LG", .09, .04, "#8a8378", -.23, .91, .406, washer);
   washer.visible = false;
 
@@ -618,6 +669,8 @@ export function createHouse(stage, {
   disk(.236,.66,ivory,0,.365,0,purifier,.218);
   for(let i=0;i<5;i++) disk(.238-i*.001,.012,steel,0,.137+i*.046,0,purifier);
   disk(.191,.025,dark,0,.704,0,purifier);
+  const purifierLed = new THREE.MeshBasicMaterial({ color: "#514a47", toneMapped: false });
+  ring(.211,.012,purifierLed,0,.709,0,purifier).name = "purifier_ring";
   for(let i=-2;i<=2;i++) box(.24,.011,.015,steel,0,.721,i*.052,.004,purifier);
 
   const speaker=group(-2.46,.08,-3.19,scene);
@@ -625,7 +678,7 @@ export function createHouse(stage, {
   box(.38,.72,.35,dark,0,.36,0,.06,speaker);
   box(.32,.62,.055,textile("#514a47","#a99989"),0,.36,.18,.035,speaker);
   const speakerLed = new THREE.MeshBasicMaterial({ color: "#514a47", toneMapped: false });
-  sphere(.038,.038,.024,speakerLed,.10,.61,.209,speaker);
+  sphere(.038,.038,.024,speakerLed,.10,.61,.209,speaker).name = "speaker_led";
 
   box(2.27,.48,.60,oak,-.72,.35,-3.15,.055);
   for(let i=0;i<3;i++){
@@ -654,9 +707,9 @@ export function createHouse(stage, {
   box(.96, .30, .22, ivory, 0, 0, 0, .06, aircon);
   box(.90, .045, .03, steel, 0, -.11, .11, .01, aircon);
   const airconLed = new THREE.MeshBasicMaterial({ color: "#c9c3b7", toneMapped: false });
-  plane(.16, .018, airconLed, -.26, .045, .112, aircon);
+  plane(.115, .018, airconLed, -.33, .045, .112, aircon).name = "aircon_led";
+  const airconScreen = applianceDisplay("aircon_display", .275, .115, [.098, .018, .113], aircon);
   wordmark("LG", .09, .04, "#8a8378", .36, .07, .1125, aircon);
-  const AIRCON_LEDS = { off: "#c9c3b7", cool: "#5fb8ff", dry: "#c6afff", heat: "#ff9b54", auto: "#9be0b4" };
 
   // LG ThinQ home hub on the TV console: the place the Home Hub stands for.
   const thinq = group(.08, .59, -3.02);
@@ -671,15 +724,6 @@ export function createHouse(stage, {
   const tvScreen = emissiveScreen(TV_SCREEN.width, TV_SCREEN.height, tvTexture.texture, TV_SCREEN.center, display);
   tvScreen.name = "tv_screen";
   wordmark("LG", .11, .045, "#bdb6aa", -.70, .905, -3.426, display);
-  const musicAnchor = new THREE.Vector3(.18, 1.10, -3.419);
-  const musicPosition = new THREE.Vector3();
-  const musicCue = document.createElement("span");
-  musicCue.className = "tv-music";
-  musicCue.setAttribute("aria-hidden", "true");
-  musicCue.hidden = true;
-  musicCue.append(document.createElement("i"), document.createElement("i"), document.createElement("i"));
-  stage.append(musicCue);
-
   const pendant = group(...PENDANT,scene);
   mesh(new THREE.LatheGeometry([
     new THREE.Vector2(.10,.16),new THREE.Vector2(.16,.16),new THREE.Vector2(.19,.09),
@@ -708,7 +752,7 @@ export function createHouse(stage, {
   const cleaningTrail = [];
   const route = [[.61,-2.27],[.42,-1.73],[.53,-.70],[.94,.38],[.71,1.21],[.44,1.88],[.61,2.80]];
   const defaultRoute = new THREE.CatmullRomCurve3(route.map(([x,z])=>new THREE.Vector3(x,.078,z)));
-  let routeCurve = defaultRoute;
+  let routeCurve = defaultRoute, cleanerReportedRoom;
   for(let i=0;i<=22;i++){
     const point=routeCurve.getPoint(i/22);
     const dot=disk(.020,.009,trailMaterial,point.x,point.y,point.z,cleanerModel);dot.castShadow=false;cleaningTrail.push(dot);
@@ -727,8 +771,36 @@ export function createHouse(stage, {
     box(.17,.022,.049,brass,x,.795,-2.505,.008);
   }
 
-  box(3.28,.105,1.09,ivory,7.58,1.249,-3.08,.047);
-  box(3.28,.28,.036,stone,7.58,1.419,-3.712,.010);
+  box(3.50,.105,1.09,ivory,8.40,1.249,-3.08,.047);
+  box(3.50,.28,.036,stone,8.40,1.419,-3.712,.010);
+  for (const x of [6.75, 8.54, 10.03]) box(.17,1.13,.99,cabinet,x,.638,-3.10,.036);
+  box(.63,1.13,.99,cabinet,7.14,.638,-3.10,.036);
+
+  const dishwasher = group(7.96,.075,-3.09,scene);
+  dishwasher.visible = false;
+  box(.85,1.12,.93,steel,0,.56,0,.052,dishwasher);
+  box(.81,1.00,.065,ivory,0,.57,.455,.042,dishwasher);
+  box(.73,.11,.031,dark,0,.954,.496,.016,dishwasher);
+  box(.48,.031,.053,brass,0,.848,.51,.009,dishwasher);
+  const dishwasherScreen = applianceDisplay("dishwasher_display", .40,.082,[-.032,.953,.514], dishwasher);
+  const dishwasherLed = new THREE.MeshBasicMaterial({ color: "#514a47", toneMapped: false });
+  sphere(.017,.017,.010,dishwasherLed,.223,.953,.519,dishwasher).name = "dishwasher_led";
+  const dishwasherSpot = disk(.13,.003,new THREE.MeshBasicMaterial({
+    color: "#fa6e52", toneMapped: false,
+  }),0,.005,.75,dishwasher);
+  dishwasherSpot.scale.z = .66;
+  dishwasherSpot.name = "dishwasher_floor_light";
+  dishwasherSpot.castShadow = dishwasherSpot.receiveShadow = false;
+
+  const riceCooker = group(7.14,1.302,-3.04,scene);
+  riceCooker.visible = false;
+  box(.65,.36,.60,ivory,0,.19,0,.13,riceCooker);
+  box(.65,.10,.60,dark,0,.35,0,.048,riceCooker);
+  box(.21,.022,.12,steel,.05,.409,-.08,.016,riceCooker);
+  box(.36,.10,.016,dark,0,.224,.298,.019,riceCooker);
+  const riceScreen = applianceDisplay("rice_cooker_display", .288,.074,[-.012,.224,.309], riceCooker);
+  const riceLed = new THREE.MeshBasicMaterial({ color: "#514a47", toneMapped: false });
+  sphere(.013,.013,.009,riceLed,.153,.224,.312,riceCooker).name = "rice_cooker_led";
 
   const cooktop=group(0,0,0,scene);
   box(1.18,.063,.65,glass,2.24,1.088,-3.03,.034,cooktop);
@@ -802,6 +874,8 @@ export function createHouse(stage, {
   noticeScreen.name = "fridge_notice";
   wordmark("LG", .10, .042, "#7d7a74", 6.18, 2.08, -2.596, fridge);
 
+  const freezerScreen = applianceDisplay("freezer_display", .18,.115, [6.40,.36,-2.622], fridge);
+
   const tableTop=disk(.82,.094,oak,4.15,.86,1.50);tableTop.scale.x=1.23;
   disk(.18,.74,wood,4.15,.44,1.50,furnishings,.25);disk(.36,.08,wood,4.15,.13,1.50);
   disk(.22,.065,ivory,4.15,.938,1.53,furnishings,.14);
@@ -831,7 +905,7 @@ export function createHouse(stage, {
   let previousObservation, manualView, selectedRoom, selectionButton;
   const modelsByType = {
     cleaner: cleanerModel, light: pendant, display, cooktop, oven, fridge, smart_plug: kettle,
-    purifier, styler, speaker, air_conditioner: aircon, washer,
+    purifier, styler, speaker, air_conditioner: aircon, washer, dishwasher, rice_cooker: riceCooker,
   };
   const modelOrigins = {};
   const models = new Map();
@@ -856,9 +930,6 @@ export function createHouse(stage, {
   roomKey.setAttribute("aria-label", "집의 공간");
   stage.append(roomKey);
   const roomButtons = new Map();
-  const normalMaterials = new Map();
-  const restingMaterials = new Map();
-  const observedSurfaces = new Set([lampFace, tvScreen, ovenDoor, ovenScreen, noticeScreen, safetyGlow]);
   const readings = new Map();
   let labels = new Map();
   let inlineDevices = true;
@@ -876,7 +947,7 @@ export function createHouse(stage, {
   let personPanel, personNames = [], observedValues = new Map();
   let personControls = new Map(), sampleSelections = new Set();
   const actions = new Map();
-  let jobRunning = false, cleanSince = 0, tvScene;
+  let jobRunning = false, cleanSince = 0, tvScene, tvWallpaper = false;
   let sceneTvImage, sceneTvMood;
   let activeScene, sceneArtwork, sceneStartedAt;
   let entranceSignal;
@@ -913,12 +984,17 @@ export function createHouse(stage, {
     fridgePanel.show(readings.get("fridge")?.values.show_notice, sceneArtwork?.fridge_panel);
   }
 
+  function sceneOffset(anchor) {
+    return placements.get(anchor)?.offset ?? [rooms.get(anchor)?.shift ?? 0, 0, 0];
+  }
+
   function setScene(input) {
     const result = validateScene(input);
     if (!result.ok) return result;
     const next = createSceneLayer(input.slots, invalidateObjects);
     activeScene?.dispose();
     activeScene = next;
+    next.place(sceneOffset);
     sceneStartedAt = performance.now();
     scene.add(next.layer);
     people.setLooks(next.looks);
@@ -939,9 +1015,11 @@ export function createHouse(stage, {
   function paintTv() {
     tvTexture.paint((ctx, w, h) => {
       const look = TV_LOOKS[tvScene];
-      ctx.fillStyle = "#17151f";
+      // A solid muted backdrop stands in for the wallpaper. The observed
+      // prompt is shown in the tile and inset while screen treatment is open.
+      ctx.fillStyle = tvWallpaper ? "#6c817e" : "#08090a";
       ctx.fillRect(0, 0, w, h);
-      if (!look) return;
+      if (!look || tvWallpaper) return;
       if (sceneTvImage) sceneTvMood ??= tvScene;
       const image = sceneTvMood === tvScene ? sceneTvImage : null;
       if (image?.naturalWidth) {
@@ -1002,25 +1080,126 @@ export function createHouse(stage, {
     });
   }
 
-  function paintOven({ preset, in_use }) {
-    const baking = in_use === true;
-    ovenWindow.emissiveIntensity = baking ? 1.55 : 0;
+  function paths(ctx, strokes) {
+    for (const [[x, y], ...points] of strokes) {
+      ctx.moveTo(x, y);
+      for (const [px, py] of points) ctx.lineTo(px, py);
+    }
+  }
+
+  function snowflake(ctx) {
+    for (let index = 0; index < 6; index++) {
+      ctx.save();
+      ctx.rotate(index * Math.PI / 3);
+      paths(ctx, [[[0,0],[0,-1]], [[-.28,-.73],[0,-.5],[.28,-.73]]]);
+      ctx.restore();
+    }
+  }
+
+  function leaf(ctx) {
+    ctx.moveTo(-.70,.70);
+    ctx.bezierCurveTo(-1,-.45,.14,-.94,.93,-.92);
+    ctx.bezierCurveTo(.90,.15,.24,.92,-.70,.70);
+    paths(ctx, [[[-.86,.87],[.40,-.33]]]);
+  }
+
+  const cookIcons = {
+    convection: ctx => paths(ctx, [[[0,0],[0,-.9]], [[0,0],[.79,.45]], [[0,0],[-.79,.45]]]),
+    air_fry: ctx => paths(ctx, [[[-.87,-.44],[-.50,-.62],[.78,-.62]], [[-.87,0],[.88,0]], [[-.87,.44],[-.50,.62],[.78,.62]]]),
+    grill: ctx => paths(ctx, [[[-.90,-.50],[-.60,.05],[-.30,-.50],[0,.05],[.30,-.50],[.60,.05],[.90,-.50]]]),
+    bake: ctx => paths(ctx, [[[-.90,-.62],[.90,-.62]], [[-.90,.62],[.90,.62]]]),
+  };
+
+  function paintOven(values) {
+    const { preset } = values;
+    ovenWindow.emissiveIntensity = running(values) ? 1.55 : 0;
     ovenTexture.paint((ctx, w, h) => {
       ctx.fillStyle = "#201e29";
       ctx.fillRect(0, 0, w, h);
       if (!preset) return;
-
-      const glow = ctx.createRadialGradient(55, h / 2, 3, 55, h / 2, 50);
-      glow.addColorStop(0, baking ? "#ffbb73" : "#e8aa58");
-      glow.addColorStop(.21, baking ? "#cf732f" : "#996036");
-      glow.addColorStop(1, "transparent");
-      ctx.fillStyle = glow;
-      ctx.fillRect(0, 20, 110, h - 40);
+      const icon = cookIcons[preset.cook_mode];
+      if (icon) {
+        ctx.save();
+        ctx.translate(65, h / 2);
+        ctx.scale(35, 35);
+        ctx.strokeStyle = "#ffe3b5";
+        ctx.lineWidth = .16;
+        ctx.beginPath();
+        icon(ctx);
+        ctx.stroke();
+        ctx.restore();
+      }
       ctx.fillStyle = "#ffe3b5";
       ctx.font = '600 75px "IBM Plex Sans KR", sans-serif';
       ctx.textAlign = "center";
-      ctx.fillText(`${preset.temp_c}° · ${preset.minutes}분`, w / 2 + 28, 101, w - 132);
+      ctx.fillText(`${preset.temp_c}° · ${preset.minutes}분`, w / 2 + (icon ? 45 : 0), 101, w - (icon ? 130 : 24));
     });
+  }
+
+  // Small light and motion cues remain attached to their appliance models.
+  function motionCue(parent, name, points, makePart) {
+    const cue = group(0,0,0,parent);
+    cue.name = name;
+    cue.visible = false;
+    const parts = points.map((_, index) => makePart(cue, index));
+    cue.traverse(part => { part.castShadow = part.receiveShadow = false; });
+    let speed = 0, size = 1, since = 0;
+    return {
+      set(nextSpeed, nextSize = 1) {
+        if (nextSpeed && speed !== nextSpeed) since = performance.now();
+        speed = nextSpeed;
+        size = nextSize;
+        cue.visible = speed > 0;
+      },
+      draw(now) {
+        if (!speed || !parent.visible) return false;
+        const t = motion.matches ? 0 : Math.max(0, now - since) * speed / 1000;
+        parts.forEach((part, i) => {
+          const { from, to } = points[i];
+          const progress = (t + i / parts.length) % 1;
+          part.position.set(...from.map((v, axis) => THREE.MathUtils.lerp(v, to[axis], progress)));
+          part.scale.setScalar(size * (.78 + progress * .22));
+        });
+        return !motion.matches;
+      },
+    };
+  }
+
+  const noteInk = new THREE.MeshBasicMaterial({ color: "#e6af72", toneMapped: false });
+  const noteTracks = [-.14, .02, .15].map((x, i) => ({
+    from: [x,.75,.20], to: [x + .04,1.12 + .08 * i,.18],
+  }));
+  const notes = motionCue(speaker, "speaker_notes", noteTracks, parent => {
+    const note = group(0,0,0,parent);
+    sphere(.031,.023,.012,noteInk,0,0,0,note);
+    box(.013,.10,.014,noteInk,.024,.045,0,.005,note);
+    box(.045,.016,.014,noteInk,.042,.085,0,.005,note).rotation.z = -.34;
+    return note;
+  });
+
+  function airflowCue(parent, name, tracks, color, length, descend = false) {
+    const ink = new THREE.MeshBasicMaterial({ color, toneMapped: false, transparent: true, opacity: .70, depthWrite: false });
+    return motionCue(parent, name, tracks, cue => tube([[0,0,0],
+      [0,length * .56,descend ? -.026 : .022], [.015,length,descend ? -.067 : .038]],.009,ink,cue));
+  }
+
+  const purifierAir = airflowCue(purifier, "purifier_airflow", [-.11, 0, .11].map(x => ({
+    from: [x,.74,.02], to: [x,.99,.035],
+  })), "#8fbcad", .13);
+  const airconAir = airflowCue(aircon, "aircon_airflow", [-.31, -.12, .08, .27].map(x => ({
+    from: [x,-.27,.15], to: [x,-.59,.36],
+  })), "#9bbfc9", .14, true);
+  const steam = airflowCue(riceCooker, "rice_cooker_steam", [-.045, .025, .08].map(x => ({
+    from: [x,.43,-.06], to: [x+.035,.73,-.04],
+  })), "#fff6e9", .14);
+  const activeMotion = [notes, purifierAir, airconAir, steam];
+  let washerRunning = false, washerSince = 0;
+
+  function standbyScreen(type, values, screen, led) {
+    const state = courseState(type, values);
+    screen(state.text);
+    led.color.set(state.running ? "#75deab" : state.text ? "#edc178" : "#514a47");
+    return state.running;
   }
 
   const fridgePanel = createFridgePanel(fridgeTexture.paint, queue);
@@ -1032,31 +1211,54 @@ export function createHouse(stage, {
       if (instant) livingLight.render(now, true);
       return themed;
     },
-    display({ play_mood }) {
-      tvScene = Object.hasOwn(TV_LOOKS, play_mood?.scene) ? play_mood.scene : undefined;
-      musicCue.hidden = !tvScene;
-      roomLighting.tvLevel.value = tvScene ? .72 : 0;
-      if (tvScene) {
-        const [floorTint, wallTint] = TV_LOOKS[tvScene].spill;
+    display({ play_mood, ai_wallpaper, power }) {
+      tvWallpaper = power !== false && Boolean(ai_wallpaper);
+      tvScene = power !== false && Object.hasOwn(TV_LOOKS, play_mood?.scene) ? play_mood.scene : undefined;
+      const look = tvWallpaper ? TV_LOOKS.calm : TV_LOOKS[tvScene];
+      roomLighting.tvLevel.value = look ? .72 : 0;
+      if (look) {
+        const [floorTint, wallTint] = look.spill;
         roomLighting.tvFloorTint.value.set(floorTint);
         roomLighting.tvWallTint.value.set(wallTint);
       }
       paintTv();
-      // The library keeps its daylight tableau while showing the sample TV reading.
-      party.target = tvScene === "kids_party" && !sampleReadings ? 1 : 0;
-      queue();
-      return tvScene === "kids_party";
+      return !tvWallpaper && tvScene === "kids_party";
     },
     oven: paintOven,
-    speaker({ play }) {
-      speakerLed.color.set(play?.playlist === "calm" ? "#b3cfa4" : play ? "#ffcd99" : "#514a47");
+    speaker(values) {
+      const { playing, size } = speakerState(values);
+      speakerLed.color.set(playing ? "#ffcd99" : "#514a47");
+      notes.set(playing ? .8 : 0, size);
     },
-    air_conditioner({ mode }) {
-      airconLed.color.set(AIRCON_LEDS[mode] ?? AIRCON_LEDS.off);
-      queue();
+    purifier(values) {
+      const { ring: color, speed } = purifierState(values);
+      purifierLed.color.set(color ?? "#514a47");
+      purifierAir.set(speed);
     },
-    fridge({ show_notice }) {
+    air_conditioner(values) {
+      const { led, text, leaf: eco, speed } = airconState(values);
+      airconLed.color.set(led ?? "#c9c3b7");
+      airconScreen(text, eco ? leaf : undefined);
+      airconAir.set(speed);
+    },
+    styler(values) {
+      standbyScreen("styler", values, stylerScreen, stylerLed);
+    },
+    washer(values) {
+      const running = standbyScreen("washer", values, washerScreen, washerLed);
+      if (running && !washerRunning) washerSince = performance.now();
+      washerRunning = running;
+    },
+    dishwasher(values) {
+      dishwasherSpot.visible = standbyScreen("dishwasher", values, dishwasherScreen, dishwasherLed);
+    },
+    rice_cooker(values) {
+      const running = standbyScreen("rice_cooker", values, riceScreen, riceLed);
+      steam.set(running ? .75 : 0);
+    },
+    fridge({ show_notice, super_freeze }) {
       fridgePanel.show(show_notice, sceneArtwork?.fridge_panel);
+      freezerScreen("", super_freeze === true ? snowflake : undefined);
     },
     cooktop({ child_lock }) {
       lockIcon.visible = lockShackle.visible = child_lock === true;
@@ -1068,54 +1270,38 @@ export function createHouse(stage, {
       plugLed.emissive.set(power ? "#78d6ae" : "#b9946e");
       plugLed.emissiveIntensity = power ? 1.4 : 0;
     },
-    cleaner({ job_status, in_use }) {
-      const running = job_status === "running" || in_use === true;
-      if (running && !jobRunning) cleanSince = performance.now();
-      jobRunning = running;
-      vacuumLed.emissiveIntensity = running ? 1.7 : .3;
-      if (!running) {
+    cleaner(values) {
+      const active = running(values);
+      const roomName = values.clean?.room;
+      if (roomName !== cleanerReportedRoom) {
+        cleanerReportedRoom = roomName;
+        updateCleanerRoute();
+      }
+      if (active && !jobRunning) cleanSince = performance.now();
+      jobRunning = active;
+      vacuumLed.emissiveIntensity = active ? 1.7 : .3;
+      if (!active) {
         cleaner.position.copy(dock);
         cleaningTrail.forEach((dot) => { dot.visible = false; });
       }
     },
   };
-  paintTv();
-  paintOven({});
-  fridgePanel.show(null);
+  update(new Map());
   Promise.all([
     document.fonts.load('500 25px "IBM Plex Sans KR"', "냉장고 안내"),
     document.fonts.load('600 75px "IBM Plex Sans KR"', "170° · 20분"),
   ]).then(() => {
     paintOven(readings.get("oven")?.values ?? {});
     fridgePanel.redraw();
+    deviceDisplays.forEach(redraw => redraw());
     queue();
   }).catch(() => {});
-
-  function restingMaterial(normal) {
-    if (!restingMaterials.has(normal)) {
-      const muted = normal.clone();
-      muted.onBeforeCompile = (shader) => {
-        normal.onBeforeCompile(shader);
-        // Apply after lighting so textures and emissive surfaces also rest.
-        shader.fragmentShader = shader.fragmentShader.replace("#include <opaque_fragment>", `
-          float luma = dot(outgoingLight, vec3(0.2126, 0.7152, 0.0722));
-          outgoingLight = mix(vec3(luma), outgoingLight, 0.12) * 0.46;
-          #include <opaque_fragment>
-        `);
-      };
-      restingMaterials.set(normal, muted);
-    }
-    return restingMaterials.get(normal);
-  }
 
   function setPresentation(next) {
     let changed = false;
     for (const id of new Set([...models.keys(), ...labels.keys()])) {
       const current = next.get(id) ?? {};
       const previous = presentation.get(id);
-      if (Boolean(current.resting) !== Boolean(previous?.resting)) {
-        setModelResting(id, current.resting);
-      }
       if (JSON.stringify(current) !== JSON.stringify(previous ?? {})) {
         decorateDeviceLabel(id, current);
         changed = true;
@@ -1123,16 +1309,6 @@ export function createHouse(stage, {
     }
     presentation = next;
     if (changed) queue();
-  }
-
-  function setModelResting(id, resting) {
-    if (extraMarkers.has(id)) return;
-    models.get(id)?.traverse((object) => {
-      if (!object.isMesh || observedSurfaces.has(object)) return;
-      if (!normalMaterials.has(object)) normalMaterials.set(object, object.material);
-      const normal = normalMaterials.get(object);
-      object.material = resting ? restingMaterial(normal) : normal;
-    });
   }
 
   function decorateDeviceLabel(id, appearance = {}) {
@@ -1174,32 +1350,18 @@ export function createHouse(stage, {
         paintReading(type, values)) queue();
   }
 
-  function addDeviceMarker({ id, name, anchor: [x, y, z] }) {
-    const marker = group(x, .075, z);
-    marker.name = id;
-    const post = disk(.055, .58, brass, 0, .29, 0, marker);
-    const sign = canvasTexture(256, 64, (ctx, w, h) => {
-      ctx.fillStyle = "#302923";
-      ctx.beginPath();
-      ctx.roundRect(0, 0, w, h, 16);
-      ctx.fill();
-      ctx.fillStyle = "#fff3df";
-      ctx.font = '600 42px "IBM Plex Sans KR", sans-serif';
-      ctx.textAlign = "center";
-      ctx.textBaseline = "middle";
-      ctx.fillText(name, w / 2, h / 2, w - 24);
-    });
-    sign.paint();
-    const face = new THREE.Sprite(new THREE.SpriteMaterial({ map: sign.texture, toneMapped: false }));
-    face.position.set(0, y - .075, 0);
-    face.scale.set(.92, .23, 1);
-    marker.add(face);
-    models.set(id, marker);
+  function addGenericAppliance({ id, name, anchor: [x, , z] }) {
+    const appliance = group(x, .075, z);
+    appliance.name = id;
+    const body = box(.72,.72,.60,ivory,0,.36,0,.05,appliance);
+    const face = wordmark(name, .60,.115, "#534b41", 0,.53,.304,appliance,600);
+    models.set(id, appliance);
     extraMarkers.set(id, () => {
-      marker.removeFromParent();
-      post.geometry.dispose();
+      appliance.removeFromParent();
+      body.geometry.dispose();
+      face.geometry.dispose();
+      face.material.map.dispose();
       face.material.dispose();
-      sign.texture.dispose();
     });
   }
 
@@ -1261,7 +1423,7 @@ export function createHouse(stage, {
     for (const place of placements.values()) {
       const { type, id, offset } = place;
       if (!offset) {
-        addDeviceMarker(place);
+        addGenericAppliance(place);
         continue;
       }
       const model = modelsByType[type];
@@ -1271,9 +1433,9 @@ export function createHouse(stage, {
       model.position.set(origin.x + offset[0], origin.y + offset[1], origin.z + offset[2]);
       models.set(id, model);
       primaryIds.set(type, id);
-      setModelResting(id, presentation.get(id)?.resting);
     }
     updateCleanerRoute();
+    activeScene?.place(sceneOffset);
     lamp.visible = pendant.visible;
     kitchenLight.visible = rooms.has("kitchen");
     lamp.position.copy(lampOrigin).add(pendant.position.clone().sub(modelOrigins.light));
@@ -1283,10 +1445,12 @@ export function createHouse(stage, {
   function updateCleanerRoute() {
     const place = placements.get(primaryIds.get("cleaner"));
     if (!place) return;
-    const room = rooms.get(place.zone);
+    const callZone = [...rooms].find(([zone, room]) => zone === cleanerReportedRoom || room.name === cleanerReportedRoom)?.[0];
+    const zone = callZone ?? place.zone;
+    const room = rooms.get(zone);
     routeCurve = defaultRoute;
-    if (place.zone !== "living_room") {
-      const [x, , z] = place.anchor;
+    if (zone !== "living_room" || zone !== place.zone) {
+      const [x, , z] = zone === place.zone ? place.anchor : roomCenter(room, .078);
       const clamp = THREE.MathUtils.clamp;
       const targetZ = z < room.z[0] + (room.z[1] - room.z[0]) / 2 ? room.z[1] - .5 : room.z[0] + .5;
       const local = (wx, wz) => new THREE.Vector3(wx - place.offset[0], .078, wz - place.offset[2]);
@@ -1388,7 +1552,11 @@ export function createHouse(stage, {
     }
     markerEpoch = epoch;
     markerRevision = revision;
-    observedValues = new Map(devices.map(({ dataset }) => [dataset.device, JSON.parse(dataset.values)]));
+    observedValues = new Map(devices.map(({ dataset }) => {
+      const values = JSON.parse(dataset.values);
+      if (dataset.displayBrightness !== undefined) values.display_brightness = Number(dataset.displayBrightness);
+      return [dataset.device, values];
+    }));
     if (entrance) labels.set("entrance", entrance);
     const observation = compareObservations(previousObservation, {
       epoch, revision, entrance: signals, entranceOrder: Number(facts[0]?.dataset.changeOrder) || undefined,
@@ -1459,7 +1627,8 @@ export function createHouse(stage, {
       if (snapshot.world_epoch !== markerEpoch || !Number.isSafeInteger(snapshot.world_revision) ||
           !reading?.available || reading.observation !== "current") throw new Error("World read-back unavailable");
       action.revision = snapshot.world_revision;
-      action.values = reading.values;
+      action.values = { ...reading.values };
+      if (reading.display_brightness !== undefined) action.values.display_brightness = reading.display_brightness;
       const matches = Object.entries(choice.values).every(([key, value]) =>
         JSON.stringify(reading.values[key]) === JSON.stringify(value)) &&
         (!choice.start || reading.values.job_status === "running");
@@ -1486,7 +1655,9 @@ export function createHouse(stage, {
     const observed = label?.querySelector(".observation-warning")?.textContent.trim() ||
       label?.dataset.observedContent || label?.querySelector(".device-value")?.textContent.trim();
     const tile = label?.querySelector(".home-device");
-    const person = tile?.dataset.change === "person" ? tile.querySelector(".change-marker")?.textContent.trim() : undefined;
+    const legacyPerson = !label?.dataset.changeOrder && tile?.dataset.change === "person"
+      ? tile.querySelector(".change-marker")?.textContent.trim() : undefined;
+    const person = label?.dataset.insetPerson || legacyPerson;
     const { name, zone, roomLabel } = placements.get(id) ?? deviceFromMarker({ device: id });
     return { name, observed, person, room: zone, roomLabel, ...describeChange?.(id) };
   }
@@ -1647,8 +1818,9 @@ export function createHouse(stage, {
       // Viewport coordinates use stage pixels and WebGL's bottom-left origin.
       const imageWidth = width - 12, imageHeight = height - 30;
       const viewport = [left + 6, viewHeight - top - 6 - imageHeight, imageWidth, imageHeight];
+      const tallView = id === "entrance" || placements.get(id)?.type === "fridge";
       orientHouseCamera(insetCamera, new THREE.Vector3(...view.eye), new THREE.Vector3(...view.aim),
-        view.zoom * (id === "entrance" ? 1.28 : 1.45), imageWidth / imageHeight);
+        view.zoom * (tallView ? 1.28 : 1.45), imageWidth / imageHeight);
       renderer.setViewport(...viewport);
       renderer.setScissor(...viewport);
       renderer.render(scene, insetCamera);
@@ -1818,56 +1990,6 @@ export function createHouse(stage, {
     queue();
   }
 
-  // Party atmosphere: while the TV plays the kids' party scene the room light drops so the
-  // pink lamp and the screen carry the room, and confetti drifts in the living room.
-  // It eases back when the TV is restored, so the end of the party reads at a glance.
-  const party = { level: 0, target: 0, last: 0 };
-  const CONFETTI = 90;
-  const confettiColors = ["#f39abf", "#ffd36e", "#ffffff", "#c99cf0", "#8fd3e8"].map((c) => new THREE.Color(c));
-  const confetti = new THREE.InstancedMesh(
-    new THREE.PlaneGeometry(.07, .11),
-    new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, transparent: true, opacity: .95, toneMapped: false }),
-    CONFETTI,
-  );
-  const confettiSeeds = Array.from({ length: CONFETTI }, (_, index) => ({
-    x: -4.4 + Math.random() * 5.4, z: -3.0 + Math.random() * 3.8, y: Math.random() * 2.6,
-    speed: .18 + Math.random() * .22, spin: 1 + Math.random() * 3, phase: Math.random() * 6.28, index,
-  }));
-  confettiSeeds.forEach(({ index }) => confetti.setColorAt(index, confettiColors[index % confettiColors.length]));
-  confetti.visible = false;
-  confetti.frustumCulled = false;
-  scene.add(confetti);
-  const confettiMatrix = new THREE.Matrix4();
-  const confettiQuat = new THREE.Quaternion();
-  const confettiEuler = new THREE.Euler();
-  const confettiPos = new THREE.Vector3();
-  const confettiScale = new THREE.Vector3();
-
-  function renderParty(now) {
-    const dt = party.last ? Math.min((now - party.last) / 1000, .1) : 0;
-    party.last = now;
-    party.level = motion.matches ? party.target
-      : THREE.MathUtils.lerp(party.level, party.target, 1 - Math.exp(-dt * 2.2));
-    if (Math.abs(party.level - party.target) < .002) party.level = party.target;
-    const p = party.level;
-    mainLight.intensity = 2.4 * (1 - .5 * p);
-    skyLight.intensity = 1.65 * (1 - .55 * p);
-    kitchenLight.intensity = 14 * (1 - .7 * p);
-    confetti.visible = p > .01;
-    if (!confetti.visible) return;
-    const t = now / 1000;
-    for (const seed of confettiSeeds) {
-      const fall = (seed.y + 2.8 - ((t * seed.speed) % 2.8)) % 2.8;
-      confettiPos.set(seed.x + Math.sin(t * .7 + seed.phase) * .12, .15 + fall, seed.z);
-      confettiEuler.set(t * seed.spin + seed.phase, t * seed.spin * .7, seed.phase);
-      confettiQuat.setFromEuler(confettiEuler);
-      confettiScale.setScalar(p);
-      confettiMatrix.compose(confettiPos, confettiQuat, confettiScale);
-      confetti.setMatrixAt(seed.index, confettiMatrix);
-    }
-    confetti.instanceMatrix.needsUpdate = true;
-  }
-
   function queue() {
     readyAt = performance.now() + 1350;
     if (!request) request = requestAnimationFrame(frame);
@@ -1888,10 +2010,20 @@ export function createHouse(stage, {
     orientHouseCamera(fitCamera, new THREE.Vector3(...OVERVIEW.eye), new THREE.Vector3(...OVERVIEW.aim), 1,
       viewWidth / viewHeight);
     fitViewerCamera(fitCamera, viewWidth, viewHeight, outline);
+    const rect = stage.getBoundingClientRect();
+    const scale = rect.width / viewWidth || 1;
+    const legend = stage.parentElement?.querySelector(".label-legend");
+    const hud = [...roomButtons.values(), legend].flatMap(node => {
+      const bounds = node?.getBoundingClientRect?.();
+      return bounds?.width ? [{
+        left: (bounds.left - rect.left) / scale, right: (bounds.right - rect.left) / scale,
+        top: (bounds.top - rect.top) / scale, bottom: (bounds.bottom - rect.top) / scale,
+      }] : [];
+    });
     slots = insetSlots(viewWidth, viewHeight, outline.map(point => {
       const { x, y } = point.clone().project(fitCamera);
       return { x: (x + 1) * viewWidth / 2, y: (1 - y) * viewHeight / 2 };
-    }));
+    }), hud);
     fitDirty = false;
   }
 
@@ -1913,12 +2045,8 @@ export function createHouse(stage, {
     sampleCamera(now);
     orient();
     livingLight.render(now, motion.matches);
-    renderParty(now);
-    if (!musicCue.hidden) {
-      musicPosition.copy(musicAnchor).add(display.position).project(camera);
-      musicCue.style.left = `${(musicPosition.x + 1) * 50}%`;
-      musicCue.style.top = `${(1 - musicPosition.y) * 50}%`;
-    }
+    const applianceMoving = activeMotion.map(cue => cue.draw(now)).some(Boolean);
+    if (washerRunning) drum.rotation.z = motion.matches ? 0 : (now - washerSince) * .004;
     if (jobRunning) {
       const progress = motion.matches ? .30 : ((now - cleanSince) % 6800) / 3400;
       const distance = 1 - Math.abs(1 - progress);
@@ -1927,13 +2055,6 @@ export function createHouse(stage, {
       cleaningTrail.forEach((dot, index) => { dot.visible = index / 22 <= distance; });
       renderer.shadowMap.needsUpdate = true;
     }
-    for (const [normal, muted] of restingMaterials) {
-      muted.color.copy(normal.color);
-      if (normal.emissive) {
-        muted.emissive.copy(normal.emissive);
-        muted.emissiveIntensity = normal.emissiveIntensity;
-      }
-    }
     const peopleMoving = people.draw(now, motion.matches);
     const sceneMoving = activeScene?.draw(Math.max(0, now - sceneStartedAt) / 1000, motion.matches);
     if (peopleMoving) renderer.shadowMap.needsUpdate = true;
@@ -1941,9 +2062,8 @@ export function createHouse(stage, {
     drawInsets();
     if (labels.size) placeLabels();
     if (changeButtons.size || selectedChange) placeChangeMarkers();
-    const partyMoving = party.level > .01 || party.level !== party.target;
     const moving = transition || sceneMoving || peopleMoving ||
-      (!motion.matches && (now < readyAt || jobRunning || partyMoving));
+      (!motion.matches && (now < readyAt || jobRunning || washerRunning || applianceMoving));
     if (!request && moving) request = requestAnimationFrame(frame);
   }
 

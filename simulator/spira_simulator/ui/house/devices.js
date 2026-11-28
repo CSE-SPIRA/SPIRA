@@ -1,6 +1,8 @@
 import { DEVICE_NAMES } from "./vocabulary.js";
 
-// The fixed 3D scene can show its model before the live inventory arrives.
+const EXTRA_NAMES = { washer: "세탁기", dishwasher: "식기세척기", rice_cooker: "밥솥" };
+
+// Fallback names and locations for the look library and recordings without inventory.
 export const HOUSE_DEVICES = {
   cleaner_01: { label: DEVICE_NAMES.cleaner, room: "living_room" },
   light_01: { label: "거실 조명", room: "living_room" },
@@ -10,7 +12,7 @@ export const HOUSE_DEVICES = {
   fridge_01: { label: DEVICE_NAMES.fridge, room: "kitchen" },
   plug_kettle: { label: "전기포트 플러그", room: "kitchen" },
   purifier_01: { label: DEVICE_NAMES.purifier, room: "living_room" },
-  styler_01: { label: DEVICE_NAMES.styler, room: "living_room" },
+  styler_01: { label: DEVICE_NAMES.styler, room: "entrance" },
 };
 
 // Positions are label anchors. The detailed models were built at their legacy
@@ -27,7 +29,7 @@ export const DEVICE_MODELS = {
   oven: { id: "oven_01", zone: "kitchen", anchor: [3.74, 1.00, -2.40],
     entrance: [-5.76, 1.00, 3.05], living_room: [-3.3, 1.00, -2.55] },
   fridge: { id: "fridge_01", zone: "kitchen", anchor: [6.13, 2.14, -2.55],
-    kitchen: [9.65, 2.14, -2.55], entrance: [-6.13, 2.14, .20], living_room: [-4.1, 2.14, -1.65] },
+    entrance: [-6.13, 2.14, .20], living_room: [-4.1, 2.14, -1.65] },
   smart_plug: { id: "plug_kettle", zone: "kitchen", anchor: [5.25, 1.72, -3.00],
     entrance: [-5.70, 1.32, 2.10], living_room: [-1.7, 1.22, .65] },
   purifier: { id: "purifier_01", zone: "living_room", anchor: [-3.95, .84, -2.16],
@@ -38,8 +40,12 @@ export const DEVICE_MODELS = {
     entrance: [-5.80, 1.53, 1.98], kitchen: [4.60, 1.86, -3.10] },
   air_conditioner: { id: "aircon_01", zone: "living_room", anchor: [.90, 2.62, -3.50],
     entrance: [-5.75, 2.62, -3.35], kitchen: [5.15, 2.62, -3.50] },
+  dishwasher: { id: "dishwasher_01", zone: "kitchen", anchor: [7.96, 1.10, -2.57],
+    living_room: [-4.64, 1.10, -.28], entrance: [-6.0, 1.10, -.65] },
+  rice_cooker: { id: "rice_cooker_01", zone: "kitchen", anchor: [7.14, 1.67, -2.84],
+    living_room: [-1.73, 1.67, .55], entrance: [-5.8, 1.67, 1.92] },
   washer: { id: "washer_01", zone: "entrance", anchor: [-6.17, 1.26, -.30],
-    living_room: [-4.26, 1.26, -1.25], kitchen: [8.33, 1.26, -2.68] },
+    living_room: [-4.26, 1.26, -1.25], kitchen: [9.13, 1.26, -2.68] },
 };
 
 export const LEGACY_ANCHORS = Object.fromEntries(
@@ -59,10 +65,11 @@ const secondaryPositions = {
 export function deviceFromMarker({ device: id, deviceType, deviceName, sceneZone, roomLabel }) {
   const type = deviceType || legacyTypes.get(id);
   const model = Object.hasOwn(DEVICE_MODELS, type) ? DEVICE_MODELS[type] : undefined;
-  const typeName = Object.hasOwn(DEVICE_NAMES, type) ? DEVICE_NAMES[type] : undefined;
+  const typeName = Object.hasOwn(DEVICE_NAMES, type) ? DEVICE_NAMES[type] : EXTRA_NAMES[type];
+  const name = model ? deviceName : /[가-힣]/.test(deviceName ?? "") ? deviceName : undefined;
   return {
     id, type, roomLabel,
-    name: deviceName || HOUSE_DEVICES[id]?.label || typeName || (type === "washer" ? "세탁기" : "가전 기기"),
+    name: name || HOUSE_DEVICES[id]?.label || typeName || "가전 기기",
     zone: sceneZone || model?.zone || "living_room",
   };
 }
@@ -93,6 +100,6 @@ export function placeDevices(inventory, rooms) {
     const index = markerCounts.get(zone) ?? 0;
     markerCounts.set(zone, index + 1);
     const row = Math.floor(index / columns.length);
-    return { ...device, anchor: [columns[index % columns.length], .66, room.z[1] - .65 - (room.secondary ? 1.5 : 2.4) * row / (row + 2)] };
+    return { ...device, anchor: [columns[index % columns.length], .78, room.z[1] - .65 - (room.secondary ? 1.5 : 2.4) * row / (row + 2)] };
   });
 }

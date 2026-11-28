@@ -3,17 +3,19 @@ import { roomCenter } from "./rooms.js";
 export const HOUSE_CAMERA_MOVE = 400;
 
 const closeViews = {
-  cleaner: { aim: [.57, .32, .05], offset: [-7, 9, 13], zoom: 2.2 },
-  cooktop: { aim: [3.24, 1.14, -2.80], offset: [-.5, 6.5, 10], zoom: 3.05 },
+  dishwasher: { aim: [7.96, .66, -2.57], offset: [1.3, 3.2, 12], zoom: 3.65 },
+  rice_cooker: { aim: [7.14, 1.62, -2.84], offset: [1.1, 3.2, 12], zoom: 4.1 },
+  cleaner: { aim: [.82, .32, -2.59], offset: [-7, 9, 13], zoom: 2.2 },
+  cooktop: { aim: [2.29, 1.13, -2.80], offset: [-.5, 6.5, 10], zoom: 3.05 },
   display: { aim: [-.95, 1.65, -2.55], offset: [1.6, 2.1, 12], zoom: 2.85 },
   oven: { aim: [3.73, .92, -2.42], offset: [-3, 3.2, 11], zoom: 3.65 },
-  fridge: { aim: [5.76, 1.26, -2.65], offset: [2, 2.8, 12], zoom: 3.35 },
+  fridge: { aim: [6.10, 1.27, -2.65], offset: [2, 2.8, 12], zoom: 3.35 },
   light: { aim: [-1.42, 1.96, -.4], offset: [8.6, 9.84, 17.4], zoom: 2.65 },
   smart_plug: { aim: [5.15, 1.23, -3.1], offset: [2, 4, 12], zoom: 3.5 },
   purifier: { aim: [-3.65, .74, -1.98], offset: [2.5, 4.6, 12], zoom: 3.45 },
-  styler: { aim: [-5.9, 1.08, .74], offset: [2.5, 3.5, 12], zoom: 3.0 },
+  styler: { aim: [-6.05, 1.14, .74], offset: [2.5, 3.5, 12], zoom: 3.0 },
   speaker: { aim: [-2.30, .82, -2.98], offset: [1.5, 3.8, 12], zoom: 3.6 },
-  air_conditioner: { aim: [.65, 1.98, -3.19], offset: [1.2, 2.5, 12], zoom: 3.15 },
+  air_conditioner: { aim: [.90, 2.29, -3.42], offset: [1.2, 2.5, 12], zoom: 3.6 },
   washer: { aim: [-5.98, .81, -.58], offset: [2.5, 4.6, 12], zoom: 3.25 },
 };
 
@@ -62,13 +64,13 @@ export function compareObservations(previous, observation) {
       if (before) readings.set(id, before);
       continue;
     }
-    if (before) {
-      const restarted = values.job_status === "running" && jobId && before.jobId !== jobId;
-      const changed = Object.keys(values).some(key =>
-        Object.hasOwn(before.values, key) && !sameValue(before.values[key], values[key]));
-      if (restarted || changed) changes.push({ id, room, order });
-    }
-    readings.set(id, { jobId, values: { ...before?.values, ...values } });
+    // The journal catches changes that round-trip between two polls.
+    const changedInJournal = sameWorld && Number.isFinite(order) &&
+      order > (before ? before.order ?? 0 : previous.revision);
+    const restarted = before && values.job_status === "running" && jobId && before.jobId !== jobId;
+    const changed = before && Object.keys(values).some(key => !sameValue(before.values[key], values[key]));
+    if (changedInJournal || restarted || changed) changes.push({ id, room, order });
+    readings.set(id, { jobId, order, values: { ...before?.values, ...values } });
   }
   return { state: { epoch, revision, readings, entranceCount: entrance.length },
     changes: changes.sort((a, b) => (a.order ?? 0) - (b.order ?? 0)) };
@@ -114,21 +116,38 @@ function silhouette(points) {
   return [...half(ordered), ...half(ordered.reverse())];
 }
 
-export function insetSlots(width, height, points) {
-  const gap = 12, top = Math.min(56, height * .22);
-  const w = Math.floor(Math.min(196, width * .27, height * .52));
-  const h = Math.floor(w * .55) + 28;
+export function insetSlots(width, height, points, obstacles) {
+  const gap = 12;
+  const maxWidth = Math.floor(Math.min(196, width * .27, height * .52));
+  const minWidth = Math.min(maxWidth, Math.floor(Math.min(width * .20, 148)));
   const hull = silhouette(points);
-  function coverage(left, top) {
-    let hits = 0;
-    for (let row = 0; row < 5; row++) for (let col = 0; col < 8; col++) {
-      const point = { x: left + (col + .5) * w / 8, y: top + (row + .5) * h / 5 };
-      if (hull.every((edge, i) => cross(edge, hull[(i + 1) % hull.length], point) >= 0)) hits++;
+  let best = [], bestOverlap = Infinity;
+  for (let w = maxWidth; ; w = Math.max(minWidth, w - 12)) {
+    const h = Math.floor(w * .55) + 28;
+    const candidates = [gap, width - w - gap, Math.round((width - w) / 2)].flatMap(left => {
+      const spansColumn = area => left < area.right + gap && left + w > area.left - gap;
+      const blocked = obstacles.filter(spansColumn);
+      const top = Math.max(gap, ...blocked.filter(area => area.top < height / 2).map(area => area.bottom + gap));
+      const bottom = Math.min(height - gap, ...blocked.filter(area => area.top >= height / 2).map(area => area.top - gap));
+      return [top, bottom - h].filter((y, i) => y >= top && y + h <= bottom && (!i || y >= top + h + gap))
+        .map(y => ({ left, top: y, width: w, height: h }));
+    });
+    const coverage = ({ left, top }) => {
+      let hits = 0;
+      for (let row = 0; row < 5; row++) for (let col = 0; col < 8; col++) {
+        const point = { x: left + (col + .5) * w / 8, y: top + (row + .5) * h / 5 };
+        if (hull.length && hull.every((edge, i) => cross(edge, hull[(i + 1) % hull.length], point) >= 0)) hits++;
+      }
+      return hits;
+    };
+    const middle = (width - w) / 2;
+    const slots = candidates.map(area => ({ ...area, overlap: coverage(area) }))
+      .sort((a, b) => a.overlap - b.overlap || Math.abs(b.left - middle) - Math.abs(a.left - middle)).slice(0, 3);
+    const overlap = slots.reduce((sum, slot) => sum + slot.overlap, 0);
+    if (slots.length > best.length || (slots.length === best.length && overlap < bestOverlap)) {
+      best = slots;
+      bestOverlap = overlap;
     }
-    return hits;
+    if ((best.length === 3 && !bestOverlap) || w === minWidth) return best;
   }
-  const rows = [top, height - h - gap].filter((y, i, all) => !i || y >= all[0] + h + gap);
-  return rows.flatMap(y => [gap, width - w - gap, Math.round((width - w) / 2)]
-    .map(left => ({ left, top: y, width: w, height: h, hits: coverage(left, y) })))
-    .sort((a, b) => a.hits - b.hits).slice(0, 3);
 }

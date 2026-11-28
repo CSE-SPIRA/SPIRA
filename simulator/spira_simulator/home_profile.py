@@ -9,6 +9,21 @@ from pathlib import Path
 from .design_vocabulary import ROOM_NAMES
 
 _BASE_PROFILE = Path(__file__).resolve().parent / "profiles" / "ep_9031.json"
+_LOCAL_CYCLE_SECONDS = {"styler": 1800, "washer": 3600, "dishwasher": 3600, "rice_cooker": 1800}
+
+
+def _add_local_cycle(device: dict, duration: int) -> None:
+    device["job"] = {"duration_seconds": duration}
+    if "start" not in device.get("prohibited_properties", []):
+        device.setdefault("prohibited_properties", []).append("start")
+    for name, initial, schema in (
+        ("in_use", False, {"type": "boolean"}),
+        ("job_status", "idle", {"enum": ["idle", "running", "completed", "stopped"]}),
+    ):
+        device["properties"][name] = {
+            "initial": initial, "schema": schema, "hub_write": False, "local_write": False,
+        }
+
 
 # Simulator room codes (demo-shell/design/vocabulary.json "rooms").
 ROOMS = {"현관": "entrance", "거실": "living_room", "주방": "kitchen", "침실": "bedroom",
@@ -64,8 +79,10 @@ def _properties(device: dict, bindings: dict) -> dict:
 
 
 def build_profile(devices: dict, household_id: str, bindings: dict) -> dict:
-    """The Simulator's ep_9031 house with this household id. A device the house already has keeps its look and gets
-    the properties the demo home's commands need; a device it lacks is added (the viewer uses a generic appliance for unsupported types). Devices from the base profile without an inventory entry stay."""
+    """Build the live profile using the inventory's zones and Hub command mappings.
+
+    Devices from the base profile without an inventory entry stay available.
+    """
     out = json.loads(_BASE_PROFILE.read_text(encoding="utf-8"))
     out["household_id"] = household_id
     by_id = {dev["logical_id"]: dev for dev in out["devices"]}
@@ -97,4 +114,6 @@ def build_profile(devices: dict, household_id: str, bindings: dict) -> dict:
             if isinstance(mapping, str) and isinstance(c.get("value_schema"), dict) and mapping in dev["properties"]:
                 _widen(dev["properties"][mapping], c["value_schema"])
         dev["commands"] = [c["cmd"] for c in d["commands"]]
+        if d["type"] in _LOCAL_CYCLE_SECONDS and "start" in d.get("never", []) and not dev.get("job"):
+            _add_local_cycle(dev, _LOCAL_CYCLE_SECONDS[d["type"]])
     return out

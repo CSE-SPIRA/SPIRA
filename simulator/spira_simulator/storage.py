@@ -240,6 +240,7 @@ class WorldStorage:
                        WHERE json_extract(body, '$.logical_id') IS NOT NULL
                          AND json_extract(body, '$.event_type') NOT LIKE '%.availability'
                          AND (json_extract(body, '$.before') IS NOT json_extract(body, '$.after')
+                              OR json_extract(body, '$.display_brightness_changed') = 1
                               OR json_extract(body, '$.event_type') LIKE '%.started')
                        GROUP BY json_extract(body, '$.target')
                    )

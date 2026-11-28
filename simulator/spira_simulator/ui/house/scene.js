@@ -125,6 +125,7 @@ export function createSceneLayer(entries, invalidate) {
   layer.name = "house_scene";
   const looks = [];
   const animations = [];
+  const placements = [];
   function play(object, duration, sample) {
     animations.push({ object, duration, sample });
   }
@@ -140,7 +141,10 @@ export function createSceneLayer(entries, invalidate) {
     const object = slotBuilders[slot](parameters, { inHouse: true });
     object.name = slot;
     const position = scenePosition(slot, parameters, anchor);
-    if (position) object.position.fromArray(position);
+    if (position) {
+      object.position.fromArray(position);
+      placements.push({ object, position, anchor });
+    }
     if (slot === "cake_topper") object.rotation.y = .25;
     object.addEventListener("artworkchange", () => { if (layer.parent) invalidate(); });
     layer.add(object);
@@ -169,6 +173,12 @@ export function createSceneLayer(entries, invalidate) {
 
   return {
     layer, looks,
+    place(offsetForAnchor) {
+      for (const { object, position, anchor } of placements) {
+        const offset = offsetForAnchor(anchor);
+        object.position.set(...position.map((coordinate, axis) => coordinate + offset[axis]));
+      }
+    },
     dispose() {
       for (const object of [...layer.children]) disposeSlot(object);
       layer.removeFromParent();

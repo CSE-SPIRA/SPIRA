@@ -21,7 +21,8 @@ export function layoutRooms(inventory, entranceLabel) {
   const order = new Set([...Object.keys(MAIN_ROOMS), ...Object.keys(SECONDARY_ROOMS), ...labels.keys()]);
   let edge;
   return new Map([...order].filter(zone => labels.has(zone)).map(zone => {
-    const name = labels.get(zone) || ROOM_NAMES[zone] || SECONDARY_ROOMS[zone] || "생활 공간";
+    const name = labels.get(zone) || (Object.hasOwn(ROOM_NAMES, zone) && ROOM_NAMES[zone]) ||
+      (Object.hasOwn(SECONDARY_ROOMS, zone) && SECONDARY_ROOMS[zone]) || "생활 공간";
     const template = Object.hasOwn(MAIN_ROOMS, zone) ? MAIN_ROOMS[zone] : null;
     const left = edge ?? template?.x[0] ?? MAIN_ROOMS.entrance.x[0];
     edge = left + (template ? template.x[1] - template.x[0] : BAY_WIDTH);

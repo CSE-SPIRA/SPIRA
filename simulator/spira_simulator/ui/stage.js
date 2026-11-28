@@ -11,10 +11,6 @@ function selectRoomFromLink() {
 function renderHouse() {
   if (!house) return;
   const markers = document.getElementById("viewer-markers");
-  const devices = [...markers.querySelectorAll("[data-device]")];
-  house.setPresentation(new Map(devices.map((node) => [node.dataset.device, {
-    resting: node.hasAttribute("data-resting"),
-  }])));
   house.setMarkers(markers, { placeDevices: false });
 }
 

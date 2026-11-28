@@ -21,6 +21,9 @@ AIRCON_MODES = {
     "off": "꺼짐", "cool": "냉방", "dry": "제습", "heat": "난방", "auto": "자동", "air_clean": "공기청정",
 }
 STYLER_COURSES = {"standard": "표준", "wool_care": "울케어"}
+DEVICE_FALLBACK_NAMES = {"washer": "세탁기", "dishwasher": "식기세척기", "rice_cooker": "밥솥"}
+WIND_LEVELS = {"auto": "자동", "low": "약", "mid": "중", "high": "강"}
+COOK_MODES = {"convection": "열풍", "air_fry": "에어프라이", "grill": "그릴", "bake": "베이크"}
 COMMAND_NAMES = {
     "clean": "청소",
     "color": "조명 색상 변경",
@@ -162,13 +165,12 @@ def home_event_controls(world: World) -> list[dict]:
 
 
 def device_name(device: Device) -> str:
-    if device.label:
+    name = DEVICE_NAMES.get(device.device_type) or DEVICE_FALLBACK_NAMES.get(device.device_type)
+    if device.label and (name or any("가" <= char <= "힣" for char in device.label)):
         return {"Kettle plug": "포트 플러그", "Virtual light panel": DEVICE_NAMES["light"]}.get(
             device.label, device.label
         )
-    if device.device_type == "washer":
-        return "세탁기"
-    return DEVICE_NAMES.get(device.device_type, device.logical_id)
+    return name or "가전 기기"
 
 
 def number_text(value: int | float) -> str:
@@ -184,69 +186,99 @@ def household_content(tile: dict, *, household_light: bool = False) -> str | Non
             color = values.get("color") or {}
             if values.get("power") is False:
                 return STATE_WORDS["off"]
+            brightness = tile.get("display_brightness", color.get("brightness", values.get("percent")))
+            brightness_text = f"밝기 {number_text(brightness)}%" if "percent" in values and brightness is not None else None
             if "kelvin" in color:
-                if household_light:
-                    return planned_action("color_temp", color)[0]
-                return f"{number_text(color['kelvin'])}K"
+                color_text = planned_action("color_temp", color)[0] if household_light else f"{number_text(color['kelvin'])}K"
+                return " · ".join(filter(None, [color_text, brightness_text]))
             if all(key in color for key in ("hue", "saturation", "brightness")):
-                return planned_action(
-                    "color", {key: color[key] for key in ("hue", "saturation", "brightness")}
-                )[0]
+                return " · ".join(filter(None, [planned_action("color", color)[0], brightness_text]))
+            return brightness_text
         case "display":
+            if values.get("power") is False:
+                return STATE_WORDS["off"]
+            if wallpaper := values.get("ai_wallpaper"):
+                return f"배경화면 · {wallpaper}"
             scene = values.get("play_mood")
             return SCENES.get(scene.get("scene"), "화면 켜짐") if scene else STATE_WORDS["off"]
         case "oven":
             preset = values.get("preset") or {}
             content = [f"{number_text(preset['temp_c'])}°"] if preset else []
+            mode = [COOK_MODES[preset["cook_mode"]]] if preset.get("cook_mode") in COOK_MODES else []
             match values.get("job_status"):
                 case "running":
                     remaining = tile.get("job_remaining_seconds")
                     if remaining is not None:
                         minutes = max(0, ceil(remaining / 60))
                         content.append(f"{minutes}분 남음")
-                    return " · ".join([*content, "굽는 중"])
+                    return " · ".join([*content, *mode, "굽는 중"])
                 case "completed":
                     return "다 구움"
                 case "stopped":
                     return "굽기 중지"
             if content:
-                return " · ".join([*content, f"{number_text(preset['minutes'])}분", "대기"])
+                return " · ".join([*content, f"{number_text(preset['minutes'])}분", *mode, "대기"])
             return STATE_WORDS["off"]
         case "fridge":
             notice = values.get("show_notice")
-            return notice if notice is not None else STATE_WORDS["normal_screen"]
+            if values.get("super_freeze"):
+                return f"{notice} · 급속 냉동" if notice else "급속 냉동"
+            return notice or STATE_WORDS["normal_screen"]
         case "cleaner":
-            return {
+            status = {
                 "running": STATE_WORDS["cleaning"],
                 "completed": STATE_WORDS["cleaned"],
                 "stopped": STATE_WORDS["cleaning_stopped"],
                 "idle": STATE_WORDS["idle"],
             }.get(values.get("job_status"))
+            clean = values.get("clean") or {}
+            if status and clean.get("mode") in ("일반", "집중"):
+                room = ROOM_NAMES.get(clean.get("room"), clean.get("room"))
+                return " · ".join(filter(None, [status, room, clean["mode"]]))
+            return status
         case "cooktop":
             if values.get("in_use"):
                 return "사용 중"
             if "child_lock" in values:
                 return STATE_WORDS["locked"] if values["child_lock"] else STATE_WORDS["unlocked"]
         case "speaker":
-            play = values.get("play")
-            if play:
-                return f"{PLAYLISTS.get(play['playlist'], '음악 재생')} · 볼륨 {number_text(play['volume'])}"
+            play = values.get("play") or {}
+            music = values.get("play_music") or play.get("playlist")
+            volume = values.get("percent", play.get("volume"))
+            if music and values.get("power") is not False:
+                return " · ".join(filter(None, [
+                    PLAYLISTS.get(music, music), f"볼륨 {number_text(volume)}" if volume is not None else "",
+                ]))
             return "재생 안 함"
         case "purifier":
             if values.get("power") is False:
                 return STATE_WORDS["off"]
-            return PURIFIER_MODES.get(values.get("mode"), values.get("mode"))
+            mode = PURIFIER_MODES.get(values.get("mode"))
+            wind = WIND_LEVELS.get(values.get("level"))
+            return " · ".join(filter(None, [mode, f"바람 {wind}" if wind else None])) or None
         case "air_conditioner":
-            mode = AIRCON_MODES.get(values.get("mode"), values.get("mode"))
+            mode = AIRCON_MODES.get(values.get("mode"))
             if values.get("mode") in (None, "off"):
                 return mode
-            temp = values.get("target_temp")
-            return f"{mode} · {number_text(temp)}℃" if temp is not None else mode
-        case "styler" | "washer":
+            temp = values.get("target_temp", values.get("celsius"))
+            wind = WIND_LEVELS.get(values.get("level"))
+            return " · ".join(filter(None, [
+                mode, f"{number_text(temp)}℃" if temp is not None else None,
+                f"바람 {wind}" if wind else None, "절전" if values.get("power_save") else None,
+            ]))
+        case "styler" | "washer" | "dishwasher" | "rice_cooker":
             preset = values.get("course_standby") or {}
-            if course := values.get("course") or preset.get("course"):
-                return f"{STYLER_COURSES.get(course, course)} 코스 대기"
-            return "대기 설정 없음"
+            course = values.get("course") or preset.get("course") or values.get("menu")
+            status = {"running": "작동 중", "completed": "완료", "stopped": "중지"}.get(values.get("job_status"))
+            if not course:
+                return status or "대기 설정 없음"
+            name = STYLER_COURSES.get(course, course)
+            timing = []
+            if hours := values.get("start_in_hours"):
+                timing.append(f"{number_text(hours)}시간 후 시작")
+            elif hours := values.get("finish_in_hours", preset.get("finish_in_hours")):
+                timing.append(f"{number_text(hours)}시간 후 완료")
+            return " · ".join([f"{name} 코스", *timing, status or "대기"]) if timing or status else f"{name} 코스 대기"
     if "power" in values:
         return STATE_WORDS["on"] if values["power"] else STATE_WORDS["off"]
     return None
@@ -337,13 +369,18 @@ def viewer_world(world: World) -> dict:
         snapshot = world.snapshot(for_display=True)
         changes = {}
         change_order = {}
+        inset_people = {}
         person_actions = {}
         for fact in world.store.latest_truth():
             target = fact["target"]
             change_order[target] = fact["sequence"]
+            change = latest_change(fact)
+            if change and change[0] == "person":
+                inset_people[target] = change[1]
             if fact["actor"] == "device_self" and fact["event_type"].endswith(".completed"):
                 fact = world.store.job_start(target, fact["job_id"]) or fact
-            change = changes[target] = latest_change(fact)
+                change = latest_change(fact)
+            changes[target] = change
             if change and change[0] == "person":
                 occurred_at = fact["occurred_at"]
                 if timedelta(0) <= now - datetime.fromisoformat(occurred_at) < PERSON_ACTION_DURATION:
@@ -384,9 +421,11 @@ def viewer_world(world: World) -> dict:
             for key, prop in configured.properties.items()
         )
         device["observed_values"] = report["values"]
+        device["display_brightness"] = report.get("display_brightness")
         if report["observation"] == "current":
             device["job_id"] = report["job_id"]
             device["change_order"] = change_order.get(report["target"])
+            device["inset_person"] = inset_people.get(report["target"])
             device["person_action"] = person_actions.get(report["target"])
         notice = report["values"].get("show_notice")
         if notice:
@@ -445,6 +484,24 @@ def planned_action(command: str, value) -> tuple[str, str | None]:
             return f"{PURIFIER_MODES.get(mode) or AIRCON_MODES.get(mode, mode)} 모드", None
         case "set_course_standby", {"course": str(course)}:
             return f"{STYLER_COURSES.get(course, course)} 코스 대기", None
+        case "set_cook_standby", {"menu": str(menu)}:
+            return f"{menu} 코스 대기", None
+        case "brightness", {"percent": (int() | float()) as percent}:
+            return f"밝기 {number_text(percent)}%", None
+        case "volume", {"percent": (int() | float()) as percent}:
+            return f"볼륨 {number_text(percent)}", None
+        case "temperature", {"celsius": (int() | float()) as temp}:
+            return f"{number_text(temp)}℃ 설정", None
+        case "wind_strength", {"level": str(level)} if level in WIND_LEVELS:
+            return f"바람 {WIND_LEVELS[level]}", None
+        case "play_music", str(music):
+            return f"{PLAYLISTS.get(music, music)} 재생", None
+        case "ai_wallpaper", str(wallpaper):
+            return "배경화면 켜기", wallpaper
+        case "power_save", _:
+            return "절전 켜기", None
+        case "super_freeze", _:
+            return "급속 냉동 켜기", None
     return COMMAND_NAMES.get(command, "기기 동작"), None
 
 
@@ -539,12 +596,18 @@ def device_controls(device: Device, *, appliance: bool) -> list[Control]:
             )
         )
     if "clean" in commands:
+        clean_value = {"room": device.room_label or ROOM_NAMES.get(device.room, device.room)}
+        clean_schema = device.properties.get("clean")
+        fields = next((branch["properties"] for branch in clean_schema.schema_.get("anyOf", ())
+                       if branch.get("type") == "object"), {}) if clean_schema else {}
+        if "mode" in fields:
+            clean_value["mode"] = fields["mode"].get("default", fields["mode"]["enum"][0])
         controls.extend(
             (
                 Control(
                     "clean",
                     "청소 시작",
-                    {"clean": {"room": device.room_label or ROOM_NAMES.get(device.room, device.room)}},
+                    {"clean": clean_value},
                 ),
                 Control("stop_clean", STATE_WORDS["cleaning_stopped"], {"clean": None}),
             )
@@ -567,12 +630,15 @@ def device_controls(device: Device, *, appliance: bool) -> list[Control]:
         controls.extend(Control(mode, f"에어컨 {label}", {"mode": mode}) for mode, label in AIRCON_MODES.items())
     course_standby = device.properties.get("course_standby")
     if "set_course_standby" in commands and course_standby:
-        course_schema = course_standby.schema_.get("properties", {}).get("course", {})
+        fields = course_standby.schema_.get("properties", {})
+        course_schema = fields.get("course", {})
+        timer = fields.get("finish_in_hours")
+        defaults = {"finish_in_hours": timer.get("default", timer["minimum"])} if timer else {}
         controls.extend(
             Control(
                 course if course in STYLER_COURSES else f"course_{index}",
                 f"{STYLER_COURSES.get(course, course)} 코스 대기",
-                {"course_standby": {"course": course}},
+                {"course_standby": {"course": course, **defaults}},
             )
             for index, course in enumerate(course_schema.get("enum", ()))
         )
