@@ -1389,3 +1389,15 @@ def test_dashboard_keeps_prior_ack_after_database_upgrade(tmp_path):
         ]
         await hub.close()
     run(exercise)
+
+
+def test_text_value_accepted_for_any_command_declared_text():
+    from spira_contracts.devices import Command
+
+    from hub.spira_hub.contracts import value_reason
+
+    text = Command(cmd="play_music", value_schema="text")
+    assert value_reason(Action(device="speaker_01", cmd="play_music", value="신나는 동요"), text) is None
+    assert value_reason(Action(device="speaker_01", cmd="play_music"), text) == "schema"
+    number = Command.model_validate({"cmd": "volume", "value_schema": {"percent": {"range": [0, 100], "default": 40}}})
+    assert value_reason(Action(device="speaker_01", cmd="volume", value="loud"), number) == "schema"

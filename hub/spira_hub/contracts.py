@@ -173,7 +173,8 @@ def value_reason(action: Action, command: Command):
     if schema is None:
         return None if value is None else "schema"
     if schema == "text":
-        return None if command.cmd == "show_notice" and isinstance(value, str) else "schema"
+        # The device list declares which commands take free text (show_notice, ai_wallpaper, play_music, ...).
+        return None if isinstance(value, str) else "schema"
     if not isinstance(value, dict) or value.keys() != schema.keys():
         return "schema"
     for name, param in schema.items():

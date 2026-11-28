@@ -36,7 +36,7 @@
       "properties": {
         "cmd": {"type": "string", "pattern": "^[a-z][a-z0-9_]*$"},
         "value_schema": {
-          "description": "Absent = the command takes no value. 'text' = free text (show_notice only). Otherwise one entry per parameter; the server fills every parameter.",
+          "description": "Absent = the command takes no value. 'text' = free text (for example show_notice, ai_wallpaper, play_music). Otherwise one entry per parameter; the server fills every parameter.",
           "oneOf": [
             {"const": "text"},
             {"type": "object", "minProperties": 1, "additionalProperties": {"$ref": "#/$defs/Param"}}
