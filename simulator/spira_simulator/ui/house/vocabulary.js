@@ -16,7 +16,11 @@ export const ROOM_NAMES = Object.freeze({
   "entrance": "현관",
   "living_room": "거실",
   "kitchen": "주방",
-  "bedroom": "침실"
+  "bedroom": "침실",
+  "dressing_room": "드레스룸",
+  "utility": "다용도실",
+  "main_bedroom": "안방",
+  "laundry": "세탁실"
 });
 export const STATE_WORDS = Object.freeze({
   "on": "켜짐",
