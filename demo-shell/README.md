@@ -213,11 +213,13 @@ when available. Otherwise it keeps its read-only rehearsal behavior against the
 running stack.
 
 The house timeline lists timed plan lines and World events. A timed line opens
-on verified device read-back. Trigger-only lines match the World event recorded
-by the Hub. A guest-arrival line gets its own device moment when its first
-verified read-back arrives. The timeline labels pending moments 대기.
-이전 and 다음 move between observed moments. The Simulator fits the house,
-provides a button for every drawn room and briefly frames fresh World changes.
+when the Simulator journal records a change from its Hub operation. A guest
+arrival opens its entrance moment, then the resulting device change opens its
+own moment. Pending timeline entries show 대기. The house shows 실행 중 between
+a presenter request and its observation. The story time appears in the title,
+and the clock advances over one second.
+이전 and 다음 move between observed moments. The Simulator fits the house and
+opens close-up insets for fresh World changes.
 
 The 진행자 조작 drawer includes the household actions and the optional clock
 advance. The Simulator supplies the people.

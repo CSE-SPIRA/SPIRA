@@ -16,7 +16,7 @@ from urllib.parse import urlencode
 
 import httpx
 import yaml
-from fastapi import FastAPI, Form, HTTPException, Request, UploadFile
+from fastapi import FastAPI, Form, HTTPException, Query, Request, UploadFile
 from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import ValidationError
@@ -161,24 +161,28 @@ def scene_relations(body):
     plans = {}
     for story in body.get("task_stories", []):
         trigger = match = None
-        observed = []
+        observed, operations = [], []
         for step in story["steps"]:
             if step["kind"] == "waiting":
                 trigger = step["trigger"]
             elif step["kind"] == "triggered":
                 match = {key: step[key] for key in ("at", "event_type") if key in step}
-            elif (step.get("phase") == "run" and step.get("status") in {"running", "completed"}
-                  and (reading := step.get("read_back")) and reading.get("available")
-                  and (at := reading.get("occurred_at"))):
-                desired = step.get("desired") or {}
-                values = {key: value for key, value in reading["values"].items()
-                          if key in desired or key in {"in_use", "job_status"}}
-                observed.append({"device": step["device"], "cmd": step["cmd"], "at": at,
-                                 "values": values, "revisions": reading["revisions"]})
-        if trigger or observed:
-            plans.setdefault(story["plan_id"], {})[story["task_id"]] = {
-                "trigger": trigger, "match": match, "observed": observed,
-            }
+            elif step.get("phase") == "run":
+                if step.get("kind") == "command" and (op := step.get("operation_id")):
+                    operations.append({"operation": op, "device": step["device"], "cmd": step["cmd"]})
+                if (step.get("status") in {"running", "completed"} and
+                        (reading := step.get("read_back")) and reading.get("available") and
+                        (at := reading.get("occurred_at"))):
+                    desired = step.get("desired") or {}
+                    values = {key: value for key, value in reading["values"].items()
+                              if key in desired or key in {"in_use", "job_status"}}
+                    observed.append({"device": step["device"], "cmd": step["cmd"], "at": at,
+                                     "values": values, "revisions": reading["revisions"]})
+        if trigger or observed or operations:
+            relation = {"trigger": trigger, "match": match, "observed": observed}
+            if operations:
+                relation["operations"] = operations
+            plans.setdefault(story["plan_id"], {})[story["task_id"]] = relation
     return plans
 
 
@@ -327,6 +331,10 @@ def create_app():
         if run.result:
             return {"ready": True, "tags": run.result["data"]}
         return {"ready": False, "tags": run.cached or []}
+
+    @application.get("/demo/api/sim/journal")
+    async def sim_journal(after: int = Query(0, ge=0, le=2**63 - 1), epoch: str = ""):
+        return await simulator_read("/sim/journal?" + urlencode({"after": after, "epoch": epoch}))
 
     @application.get("/demo/api/sim/{view}")
     async def sim_read(view: str):

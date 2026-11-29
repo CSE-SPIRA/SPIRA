@@ -67,7 +67,7 @@ export function createEpisodeReader(context, ui) {
       state.markerSignature = null;
       state.homeId = "plan";
       state.followGuest = false;
-      state.facts.clear();
+      state.journal = null;
       state.pendingClockLines.clear();
       state.playedMotion.clear();
       state.appliedScene = state.displayReadings = null;

@@ -231,7 +231,6 @@ h1{font-size:var(--size-60);line-height:1.11;letter-spacing:-.065em;font-weight:
 #home{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto;gap:12px;padding:8px 0 0}
 #home > :is(.house-head,#view,#house-timeline){width:100%;max-width:1040px;justify-self:center}
 .house-head{grid-area:1/1;display:flex;align-items:end;justify-content:space-between;gap:15px;padding-bottom:3px}
-.house-head .kicker{margin-bottom:3px}
 .house-head h1{font-size:var(--size-54)}
 .house-head .lead{max-width:666px;font-size:var(--size-24);text-align:right;line-height:1.42;margin:0 0 3px}
 #view{grid-area:2/1;position:relative}
@@ -297,7 +296,6 @@ h1{font-size:var(--size-60);line-height:1.11;letter-spacing:-.065em;font-weight:
 #view .viewer-marker.focused > .home-device{animation:callout 10s var(--ease) both;transform-origin:bottom left;box-shadow:0 10px 30px #24382b40}
 @keyframes callout{0%{opacity:0;transform:scale(.82)}4%{opacity:1;transform:scale(1.08)}8%{transform:scale(1)}88%{opacity:1}100%{opacity:0;transform:scale(.96)}}
 @media(prefers-reduced-motion:reduce){#view .viewer-marker.focused > .home-device{animation:none}}
-.mast-clock{font-size:var(--size-24);font-weight:600;color:var(--green-deep);font-variant-numeric:tabular-nums;min-width:7.5em;text-align:right}
 .line-state{color:var(--green-deep);font-weight:600}
 .app-review{margin-top:12px;padding:12px;border-radius:12px;background:var(--green-soft);font-size:var(--size-15);line-height:1.4}
 .app-review b{display:block;color:var(--green-deep);margin-bottom:4px}
@@ -405,7 +403,6 @@ body{background:var(--page)}
 .segment button{border-radius:0;min-height:34px;padding:4px 20px;font-size:18px}
 .segment button + button{border-left:1px solid var(--rule)}
 .segment button[aria-pressed="true"]{background:var(--ink);color:var(--page);box-shadow:none}
-.mast-clock{font-family:var(--mono);font-size:20px;color:var(--ink)}
 .button{border-radius:3px}
 .button.helper{color:var(--ink);border-color:var(--rule)}
 #next-cue{background:var(--ink);color:var(--page);border-color:var(--ink)}

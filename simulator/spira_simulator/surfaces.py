@@ -363,6 +363,44 @@ def guest_presence(
     return guests
 
 
+def viewer_journal(world: World, after: int, epoch: str | None) -> dict:
+    """Public household changes in World order, without private attribution."""
+    signals = {
+        (fact.target, fact.event_type): event
+        for action, event in (("delivery", "package.brought_in"), ("guests_arrive", "guest_arrived"),
+                              ("event_end", "event_end"), ("guests_depart", "event_end"))
+        for fact in world.profile.home_signals.get(action, ())
+    }
+    events = {
+        "camera.package_removed": "package.brought_in",
+        "presence.room_occupied": "guest_arrived",
+        "presence.room_empty": "event_end",
+    }
+    with world.store.lock:
+        current_epoch = world.epoch
+        revision = world.store.revision
+        changes = []
+        for fact in world.store.truth(after if epoch == current_epoch else 0):
+            row = {"sequence": fact["sequence"], "at": fact["occurred_at"]}
+            if fact["logical_id"] is None:
+                event = events.get(fact["event_type"]) or signals.get((fact["target"], fact["event_type"]))
+                # Some profile actions also ring the bell or open the door.
+                # Only a package or presence sensor marks the corresponding story step.
+                if event and fact["event_type"] not in {"doorbell.pressed", "door_lock.opened"}:
+                    changes.append({**row, "event": event})
+                continue
+            if (fact["event_type"].endswith(".availability") or
+                    (fact["before"] == fact["after"] and not fact.get("display_brightness_changed")
+                     and not fact["event_type"].endswith(".started"))):
+                continue
+            changes.append({
+                **row, "device": fact["logical_id"], "operation": fact.get("operation_id"),
+                "values": fact["after"],
+                **({"event": "person"} if fact["actor"] in PEOPLE else {}),
+            })
+        return {"world_epoch": current_epoch, "world_revision": revision, "changes": changes}
+
+
 def viewer_world(world: World) -> dict:
     home_signals = world.profile.home_signals
     arrivals = {(fact.target, fact.event_type) for fact in home_signals.get("guests_arrive", ())}

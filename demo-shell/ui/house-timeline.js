@@ -4,7 +4,12 @@ import { withSceneArtwork } from "./artwork/scene.js";
 import { buildMoments, momentScene, sendScene } from "./scene-rules.js";
 
 export function createHouseTimeline(context, ui) {
-  const { state, RECORDING, $, notice, REPLAY, observe, sleep } = context;
+  const { state, RECORDING, $, notice, REPLAY, observe, sleep, api } = context;
+  let journalRead;
+
+  function journalChanges() {
+    return [...state.journal?.changes.values() ?? []];
+  }
 
   function canEnterHouse() {
     return Boolean(state.episodeId && state.runPath === "house" && state.chain.ready.hub &&
@@ -13,10 +18,11 @@ export function createHouseTimeline(context, ui) {
 
   function timeline() {
     if (RECORDING) return state.replay?.house.map(({ moment }) => moment) ?? [];
+    const journal = journalChanges();
     return buildMoments({
       chain: state.chain, actions: state.hub?.plan_actions?.[state.episodeId],
       relations: state.hub?.plan_lines?.[state.episodeId],
-      facts: [...state.facts.values()], tags: state.tags,
+      facts: journal.filter(({ event }) => event), journal, tags: state.tags,
       wording: state.scenes.house, since: state.episode?.shared_at,
     });
   }
@@ -80,18 +86,18 @@ export function createHouseTimeline(context, ui) {
     }
     updateHousePresentation(current);
     updateScene(current, moments);
-    $("home-time").textContent = current.story;
-    $("home-title").textContent = current.title;
-    $("home-caption").textContent = current.lead ?? "";
-    $("home").setAttribute("aria-busy", String(state.homeBusy));
+    const title = current.follows ? state.scenes.house.guests.title
+      : current.kind === "line" ? state.scenes.house.line.title : current.title;
+    $("home-title").textContent = [current.story, title,
+      current.changedCount ? `${current.changedCount}개 바뀜` : ""].filter(Boolean).join(" · ");
     const steps = $("timeline");
     const selected = RECORDING ? state.replayStep : moments.indexOf(current);
     const markup = rows(moments, (moment, index) => `<li><button type="button" data-step="${index}"
     ${index === selected ? 'aria-current="step"' : ""}
     ${index < selected && moment.ready ? 'class="past"' : ""}
     ${state.homeBusy || !moment.ready ? "disabled" : ""}>
-    ${moment.story ? `<time>${esc(moment.story)}</time>` : ""}
-    <span>${esc(moment.title)}</span>${moment.ready ? "" : `<small>${moment.state === "off" ? "꺼짐" : "대기"}</small>`}
+    <span>${esc(moment.kind === "line" && moment.focusDevices.length
+      ? `기기 ${moment.ready && moment.changedCount ? moment.changedCount : moment.focusDevices.length}개` : moment.title)}</span>${moment.ready ? "" : `<small>${moment.state === "off" ? "꺼짐" : "대기"}</small>`}
     </button></li>`);
     if (steps.dataset.content !== markup) {
       const focused = steps.contains(document.activeElement);
@@ -130,11 +136,21 @@ export function createHouseTimeline(context, ui) {
     return true;
   }
 
-  function rememberFacts(facts) {
-    for (const fact of facts) {
-      const key = JSON.stringify([fact.event, Date.parse(fact.at), fact.device]);
-      if (!state.facts.has(key)) state.facts.set(key, fact);
-    }
+  function refreshJournal() {
+    const { reader, journal } = state;
+    if (journalRead && journalRead.reader === reader) return journalRead.pending;
+    const query = new URLSearchParams({ after: journal?.revision ?? 0, epoch: journal?.epoch ?? "" });
+    const pending = api(`/demo/api/sim/journal?${query}`, { signal: AbortSignal.timeout(2500) })
+      .then(({ world_epoch: epoch, world_revision: revision, changes }) => {
+        if (state.reader !== reader) return;
+        const rows = epoch === journal?.epoch ? journal.changes : new Map();
+        for (const change of changes) rows.set(change.sequence, change);
+        state.journal = { epoch, revision, changes: rows };
+        if (state.page === "house") renderTimeline();
+      })
+      .finally(() => { if (journalRead?.pending === pending) journalRead = null; });
+    journalRead = { reader, pending };
+    return pending;
   }
 
   function acceptHub(hub) {
@@ -160,7 +176,7 @@ export function createHouseTimeline(context, ui) {
       }
       const inHouse = state.page === "house";
       if (!REPLAY && state.config.tagger && state.episodeId) void ui.episode.readTags();
-      const reads = inHouse ? [ui.surface.refreshSnapshot(), ui.surface.refreshHouseMarkers()] : [];
+      const reads = inHouse ? [ui.surface.refreshSnapshot(), ui.surface.refreshHouseMarkers(), refreshJournal()] : [];
       if ((inHouse || state.houseLink || state.chain.cardReady) && state.episodeId && tick % 4 === 0) {
         const reader = state.reader;
         reads.push(state.recordRequested ? ui.episode.refreshCards().finally(() => {
@@ -172,13 +188,16 @@ export function createHouseTimeline(context, ui) {
       }
       reads.push(ui.presenter.readClock());
       await Promise.allSettled(reads);
-      // A timed read-back can arrive after the clock ramp. Wait for the house poll before presenting it.
+      // Advance a manually requested clock step only once World has recorded a change.
       if (inHouse && state.page === "house" && !state.recordRequested && state.pendingClockLines.size) {
         const moment = timeline().find(({ id, ready }) => ready && state.pendingClockLines.has(id));
         if (moment) {
           state.pendingClockLines.delete(moment.id);
           state.followGuest = false;
           selectHouseMoment(moment);
+          renderTimeline();
+        } else if (Date.now() >= state.pendingClockUntil) {
+          state.pendingClockLines.clear();
           renderTimeline();
         }
       }
@@ -213,7 +232,7 @@ export function createHouseTimeline(context, ui) {
   }
 
   return {
-    canEnterHouse, currentMoment, renderTimeline, timeline, rememberFacts, goHouse, openHouseView, houseEnded,
+    canEnterHouse, currentMoment, renderTimeline, timeline, refreshJournal, journalChanges, goHouse, openHouseView, houseEnded,
     openRecord, updateHousePresentation, pollHouse,
   };
 }

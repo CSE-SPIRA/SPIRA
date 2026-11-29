@@ -7,7 +7,7 @@ export function createPresenter(context, ui) {
 
   // The Hub and Simulator follow the Server's story clock independently.
   const FIXTURE_LEAD_MS = 5000;
-  const RAMP_SECONDS = 4;
+  const RAMP_SECONDS = 1;
   const RESET_CONFIRM_MS = 5000;
   // A house change that follows an event (the party mood, the restore) may lag it; never wait longer than this.
   const FOLLOW_UP_MS = 30000;
@@ -160,10 +160,10 @@ export function createPresenter(context, ui) {
         ui.recording.log("presenter", { action: "clock", status: result.status, result: result.body });
         await readClock();
       }
-      if (state.reader === reader) {
+      if (state.reader === reader && clockLines.length) {
         for (const { id } of clockLines) state.pendingClockLines.add(id);
+        state.pendingClockUntil = Date.now() + FOLLOW_UP_MS;
       }
-      await sleep(RAMP_SECONDS * 1000 + 300);
     } finally {
       if ($("notice").textContent === message && !signal?.aborted) notice();
     }
@@ -174,27 +174,46 @@ export function createPresenter(context, ui) {
     state.homeBusy = true;
     renderControls();
     const { reader } = state;
-    const before = new Set(state.facts.keys());
     let focus;
     try {
       if (name === "clock") {
         await moveClockTo(null, { episodeId: state.episodeId, signal: reader.signal });
       } else {
+        await ui.house.refreshJournal();
+        if (state.reader !== reader) return false;
+        const { epoch, revision } = state.journal;
         state.pendingClockLines.clear();
         const path = event ? "/demo/api/home/" : "/demo/api/person/";
-        const result = await exchange(path + name, { method: "POST", signal: AbortSignal.timeout(8000) });
+        const result = await exchange(path + name, { method: "POST", signal: AbortSignal.timeout(8000) })
+          .catch(() => null);
         if (state.reader !== reader) return false;
-        ui.recording.log("presenter", { action: name, status: result.status, result: result.body });
-        if (!result.ok) throw Object.assign(new Error(result.status), { status: result.status });
-        if (event && result.body?.occurred_at) ui.house.rememberFacts([{ event, at: result.body.occurred_at }]);
-        await Promise.allSettled([ui.surface.refreshSnapshot(), ui.surface.refreshHouseMarkers()]);
-        focus = [...state.facts].find(([key, fact]) => !before.has(key) && fact.event === (event ?? "person"))?.[1];
+        if (result) {
+          ui.recording.log("presenter", { action: name, status: result.status, result: result.body });
+          if (!result.ok && result.status >= 400 && result.status < 500 && result.status !== 408) {
+            notice("집에서 변경을 실행하지 못했어요.");
+            return false;
+          }
+        }
+        const deadline = Date.now() + FOLLOW_UP_MS;
+        do {
+          await Promise.allSettled([ui.house.refreshJournal(), ui.surface.refreshSnapshot(), ui.surface.refreshHouseMarkers()]);
+          if (state.reader !== reader || state.journal?.epoch !== epoch) return false;
+          focus = ui.house.journalChanges().find(({ sequence, event: observed, device, at }) =>
+            sequence > revision && observed === (event ?? "person") &&
+            (event || device === "light_01") &&
+            (!result?.body?.occurred_at || Date.parse(at) === Date.parse(result.body.occurred_at)));
+          if (focus) break;
+          await sleep(250);
+        } while (state.reader === reader && Date.now() < deadline);
+        if (!focus) {
+          notice("집에서 변경을 확인하지 못했어요.");
+          return false;
+        }
       }
       return true;
-    } catch (error) {
-      if (state.reader === reader) notice(`집에서 확인하지 못했어요. (${error.message})`);
-      // A timeout or proxy error may follow a World write. Keep waiting for its observation.
-      if (error.status >= 400 && error.status < 500 && error.status !== 408) return false;
+    } catch {
+      if (state.reader === reader) notice("집에서 변경을 확인하지 못했어요.");
+      return false;
     } finally {
       if (state.reader === reader) {
         state.homeBusy = false;
@@ -237,20 +256,12 @@ export function createPresenter(context, ui) {
     }
     ui.recording.log("house", { moment: ui.recording.recordedMoment(ui.house.currentMoment()) });
     showPage("house");
-    void Promise.allSettled([ui.surface.refreshSnapshot(), ui.surface.refreshHouseMarkers()]);
+    void Promise.allSettled([ui.surface.refreshSnapshot(), ui.surface.refreshHouseMarkers(), ui.house.refreshJournal()]);
   }
-
-  const STORY_CLOCK = new Intl.DateTimeFormat("ko-KR", {
-    timeZone: "Asia/Seoul", weekday: "short", hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23",
-  });
 
   function tickClock() {
     const now = clockNow();
-    $("story-clock").hidden = now === null;
-    if (now !== null) {
-      $("story-clock").textContent = STORY_CLOCK.format(now);
-      $("phone-time").textContent = PHONE_CLOCK.format(now);
-    }
+    if (now !== null) $("phone-time").textContent = PHONE_CLOCK.format(now);
     const second = Math.floor(performance.now() / 1000);
     if ((state.waiting || state.retryUntil > 0) && second !== state.indicatorSecond) {
       state.indicatorSecond = second;
@@ -288,7 +299,8 @@ export function createPresenter(context, ui) {
 
   // The party's device changes (TV scene, mood light) are still what the World reads.
   function partyStillShowing(moments) {
-    const readings = new Map((state.snapshot?.devices ?? []).map((device) => [device.logical_id, device.values ?? {}]));
+    const readings = new Map(ui.house.journalChanges().filter(({ device }) => device)
+      .map(({ device, values }) => [device, values]));
     return moments.some(({ follows, ready, lines }) => ready && follows && lines.some(({ observed }) =>
       observed.some(({ device, cmd, values }) => readings.has(device) && values && Object.hasOwn(values, cmd) &&
         JSON.stringify(readings.get(device)[cmd]) === JSON.stringify(values[cmd]))));
@@ -344,29 +356,35 @@ export function createPresenter(context, ui) {
 
   function updateCue(moments, index) {
     if (pendingCue?.reader !== state.reader) pendingCue = null;
-    if (pendingCue && !pendingCue.running) {
-      const { cue } = pendingCue;
+    if (pendingCue && !state.homeBusy) {
+      const { cue, running, deadline } = pendingCue;
       const observed = cueMomentIndex(cue, moments);
-      const noTimedResult = cue.kind === "time" &&
+      const finished = !running && cue.kind === "time" &&
         (state.clockMissing || state.cueClockMissing || !waitingForTimeCue(cue, moments));
-      if (observed >= 0 || noTimedResult) {
+      if (observed >= 0 || finished || !running && Date.now() >= deadline) {
         pendingCue = null;
         if (observed >= 0 && state.page === "house" && ui.house.goHouse(observed)) return;
       }
     }
-    const next = REPLAY ? { id: "replay", label: "다음 →" } : pendingCue ? { wait: pendingCue.wait } : nextCue(moments, index);
+    const running = state.page === "house" && Boolean(pendingCue || state.homeBusy || state.pendingClockLines.size);
+    $("home").setAttribute("aria-busy", String(running));
+    const status = $("home-running");
+    const text = running ? "실행 중" : "";
+    if (status.textContent !== text) status.textContent = text;
+    const next = REPLAY ? { id: "replay", label: "다음 →" } : pendingCue ? {} : nextCue(moments, index);
     const button = $("next-cue");
-    button.disabled = REPLAY ? $("next").disabled : Boolean(!next.id || state.homeBusy || state.reactionPending || state.resetting);
-    const label = REPLAY ? next.label : next.label ? `다음: ${next.label}` : next.wait ? `대기 · ${next.wait}` : "시연 완료";
+    button.disabled = REPLAY ? $("next").disabled : Boolean(!next.id || running || state.reactionPending || state.resetting);
+    const label = REPLAY ? next.label : running ? "다음" : next.label ? `다음: ${next.label}` : next.wait ? `대기 · ${next.wait}` : "시연 완료";
     if (button.textContent !== label) button.textContent = label;
   }
 
-  async function advanceCueClock(target, reader) {
+  async function advanceCueClock(target, reader, waitForClock) {
     if (!state.clock || target === undefined || clockNow() >= target) return;
     const { signal } = reader;
     const clock = await postClock(target, clockOptions(signal), reader);
     if (state.reader !== reader) return;
     ui.recording.log("presenter", { action: "clock", status: 200, result: clock });
+    if (!waitForClock) return;
     await sleep(RAMP_SECONDS * 1000 + 300);
     if (state.reader === reader && clockNow() < target) {
       await readClock();
@@ -376,7 +394,7 @@ export function createPresenter(context, ui) {
 
   async function pressNext() {
     if (REPLAY) return move(1);
-    if (pendingCue || state.sharing || state.homeBusy || state.reactionPending || state.resetting) return;
+    if (pendingCue || state.pendingClockLines.size || state.sharing || state.homeBusy || state.reactionPending || state.resetting) return;
     const moments = ui.house.timeline();
     const cue = nextCue(moments, moments.indexOf(ui.house.currentMoment(moments)));
     if (cue.id === "share") {
@@ -396,14 +414,11 @@ export function createPresenter(context, ui) {
     const observed = cueMomentIndex(cue, moments);
     if (observed >= 0) return ui.house.goHouse(observed, { byPerson: true });
     const { reader } = state;
-    const waiting = cue.target > (clockNow() ?? Date.now()) ? "시각" : "결과";
-    const pending = pendingCue = { reader, cue, running: true, wait: `${cue.label} ${waiting}` };
+    const pending = pendingCue = { reader, cue, running: true, deadline: Date.now() + FOLLOW_UP_MS };
     renderControls();
     try {
-      await advanceCueClock(cue.target, reader);
-      if (state.reader !== reader) return;
-      pending.wait = cue.kind === "time" ? cue.label + " 기기 상태" : cue.label + " 결과";
-      renderControls();
+      await advanceCueClock(cue.target, reader, cue.kind === "event");
+      if (state.reader !== reader || pendingCue !== pending) return;
       if (cue.kind === "event" && !ui.house.timeline().some(({ ready, event }) => ready && event === cue.event)) {
         if (cue.until !== undefined && (clockNow() ?? Date.now()) >= cue.until) {
           throw new Error("손님을 맞이할 시간이 지났어요.");

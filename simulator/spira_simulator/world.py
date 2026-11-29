@@ -308,7 +308,8 @@ class World:
                 "event_type": event_type,
                 "occurred_at": after["occurred_at"],
             }
-        self._record(device, actor, event_type, before, after, **details)
+        self._record(device, actor, event_type, before, after,
+                     **({"operation_id": operation_id} if operation_id else {}), **details)
         self.store.save_state(device.target, after)
         signals = []
         if self._available(device, after) and device.target not in self.read_faults:

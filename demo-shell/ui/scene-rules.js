@@ -29,12 +29,13 @@ export function worldFacts(markers) {
   return facts;
 }
 
-export function buildMoments({ chain, actions = {}, relations = {}, facts = [], tags = [], wording, since }) {
+export function buildMoments({ chain, actions = {}, relations = {}, facts = [], journal, tags = [], wording, since }) {
   if (!chain.receipt) return [];
   const inventory = new Map(chain.devices.map((device) => [device.logicalId, device]));
   const tasks = new Map(chain.tasks.map((task) => [task.id, task]));
   const cardLines = new Map(chain.cards.flatMap((card) => card.lines.map((line) => [line.task_id, line])));
   const lines = new Map();
+  const byOperation = new Map(journal?.filter(({ operation }) => operation).map(change => [change.operation, change]));
   for (const id of new Set([...cardLines.keys(), ...Object.keys(relations), ...Object.keys(actions)])) {
     const card = cardLines.get(id);
     const task = tasks.get(id);
@@ -49,7 +50,16 @@ export function buildMoments({ chain, actions = {}, relations = {}, facts = [], 
       ? subset : devices;
     const observed = (relation?.observed ?? []).filter(({ device, at }) =>
       devices.includes(device) && time(at) >= time(since ?? chain.receipt.at));
-    lines.set(id, { id, when, devices, focus, tag, observed, match: relation?.match, state: card?.state });
+    const changes = journal && [
+      ...(relation?.operations ?? []).flatMap(({ operation, device }) => {
+        const change = byOperation.get(operation);
+        return change?.device === device && devices.includes(device) ? [change] : [];
+      }),
+      // Older World databases lack operation IDs. Require the same device and observed instant.
+      ...journal.filter(change => !change.operation && observed.some(({ device, at }) =>
+        change.device === device && time(change.at) === time(at))),
+    ].filter(({ at }) => time(at) >= time(since ?? chain.receipt.at));
+    lines.set(id, { id, when, devices, focus, tag, observed, changes, match: relation?.match, state: card?.state });
   }
 
   const plan = { id: "plan", kind: "plan", at: chain.receipt.at, ready: true, focusDevices: [],
@@ -57,12 +67,14 @@ export function buildMoments({ chain, actions = {}, relations = {}, facts = [], 
   const moments = [];
   const events = new Map();
   function addMoment({ id, kind, at, ready, attached = [], focus = [], state, event,
-    observedAt = at, arrival = Infinity, follows }) {
+    observedAt = at, arrival = Infinity, follows, observedDevices = focus }) {
     const focusDevices = [...new Set([...focus, ...attached.flatMap((line) => line.focus)])];
     const deviceNames = focusDevices.map((device) => inventory.get(device)?.label).filter(Boolean);
+    const changedCount = new Set([...observedDevices, ...attached.flatMap(line =>
+      (line.changes ?? line.observed).map(({ device }) => device))]).size;
     moments.push({
       id, kind, event, follows, at, ready,
-      lines: attached, focusDevices, story: displayTime(at), state, observedAt, arrival,
+      lines: attached, focusDevices, changedCount, story: displayTime(at), state, observedAt, arrival,
       ...wording[kind],
       ...(kind === "line" && deviceNames.length ? { title: deviceNames.join(" · ") } : {}),
     });
@@ -71,9 +83,11 @@ export function buildMoments({ chain, actions = {}, relations = {}, facts = [], 
   const timed = [...lines.values()].filter(({ when }) => when.time);
   for (const line of timed) {
     const observed = line.observed.filter(({ at }) => time(at) >= time(line.when.time));
-    addMoment({ id: `line:${line.id}`, kind: "line", at: line.when.time, ready: observed.length > 0,
-      attached: [{ ...line, observed }], state: line.state,
-      observedAt: firstObservedAt(observed) });
+    const changes = line.changes?.filter(({ at }) => time(at) >= time(line.when.time));
+    const evidence = changes ?? observed;
+    addMoment({ id: `line:${line.id}`, kind: "line", at: line.when.time, ready: evidence.length > 0,
+      attached: [{ ...line, observed, changes }], state: line.state,
+      observedAt: firstObservedAt(evidence) });
   }
 
   for (const [arrival, fact] of facts.entries()) {
@@ -103,9 +117,11 @@ export function buildMoments({ chain, actions = {}, relations = {}, facts = [], 
       if (!guests) continue;
       for (const line of attached) {
         const observed = line.observed.filter((reading) => time(reading.at) >= time(at));
-        const observedAt = firstObservedAt(observed);
-        addMoment({ id: `line:${line.id}`, kind: "line", at: observedAt || at, ready: observed.length > 0,
-          attached: [{ ...line, observed }], focus: line.devices, follows: id, state: line.state, observedAt });
+        const changes = line.changes?.filter(reading => time(reading.at) >= time(at));
+        const evidence = changes ?? observed;
+        const observedAt = firstObservedAt(evidence);
+        addMoment({ id: `line:${line.id}`, kind: "line", at: observedAt || at, ready: evidence.length > 0,
+          attached: [{ ...line, observed, changes }], focus: line.devices, observedDevices: [], follows: id, state: line.state, observedAt });
       }
     }
     if (!occurrences.length || pending.size) {

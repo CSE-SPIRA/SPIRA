@@ -28,7 +28,6 @@
         <button type="button" data-order="birthday" aria-pressed="true">생일 주문</button>
         <button type="button" data-order="groceries" aria-pressed="false">평소 장보기</button>
       </div>
-      <time class="mast-clock" id="story-clock" hidden></time>
       <div class="replay-picker">
         <button class="button simple helper" type="button" id="replay-top" hidden aria-expanded="false"
           aria-controls="replay-menu">재현</button>
@@ -67,8 +66,8 @@
       </section>
       <section id="home" aria-label="입체 집" hidden>
         <header class="house-head">
-          <div><p class="kicker" id="home-time"></p><h1 id="home-title"></h1></div>
-          <p class="lead" id="home-caption"></p>
+          <h1 id="home-title"></h1>
+          <p class="lead" id="home-running" role="status"></p>
         </header>
         <figure id="view" class="house-view" aria-label="집의 입체 모형">
           <p id="house-waiting" role="status">집 상태를 기다려요.</p>

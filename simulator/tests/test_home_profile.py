@@ -287,3 +287,26 @@ def test_viewer_insets_use_the_latest_journal_transition_even_if_polls_miss_it(d
         assert light.get("data-before-content") == "꺼짐"
         assert light.get("data-after-content").startswith("따뜻한 빛")
         assert light.get("data-after-content") == light.get("data-observed-content")
+
+
+def test_viewer_journal_returns_world_changes_in_order_with_the_operation(demo_devices, tmp_path):
+    profile = Profile.model_validate(profile_for(demo_devices))
+    app = create_app(tmp_path / "journal.db", profile=profile, operator_enabled=False, broker_enabled=False)
+    with TestClient(app) as client:
+        world = app.state.world
+        wire = Wire(world)
+        power = not wire.read("mqtt:light_01")["values"]["power"]
+        receipt, _ = wire.command("mqtt:light_01", {"power": power})
+        assert receipt["status"] == "ACCEPTED"
+        world.home_event("guests_arrive")
+        journal = client.get("/sim/journal").raise_for_status().json()
+        light, arrival = journal["changes"]
+        assert (light["device"], light["values"]["power"]) == ("light_01", power)
+        assert light["operation"] == world.store.truth()[0]["operation_id"]
+        assert "actor" not in light and "target" not in light
+        assert arrival["event"] == "guest_arrived"
+        assert light["sequence"] < arrival["sequence"] == journal["world_revision"]
+        delta = client.get("/sim/journal", params={
+            "after": light["sequence"], "epoch": journal["world_epoch"],
+        }).raise_for_status().json()
+        assert delta["changes"] == [arrival]

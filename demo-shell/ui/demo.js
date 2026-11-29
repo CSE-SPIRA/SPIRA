@@ -38,7 +38,7 @@ const state = {
   quietEnd: null, quietRamped: new Set(), clockMissing: false, clockMoments: false,
   readProblems: {}, cardsRead: false,
   auto: null, shownAt: null, homeId: "plan", followGuest: false, homeBusy: false, hub: null, snapshot: null, houseMarkup: "", chain: buildChain(),
-  facts: new Map(), pendingClockLines: new Set(), playedMotion: new Set(), appliedScene: null, replayStep: 0,
+  journal: null, pendingClockLines: new Set(), playedMotion: new Set(), appliedScene: null, replayStep: 0,
   // Server replay of a kept run (?replay_episode=&speed=); not the recording replay above.
   serverReplay: REPLAY ? null : replayFromQuery(query), kept: new Set(), keeping: false,
 };
@@ -199,7 +199,6 @@ function applyHouseMarkers(markup) {
   });
   if (unchanged) return;
   state.markerSignature = signature;
-  if (!RECORDING) ui.house.rememberFacts(facts);
   state.displayReadings = new Map([...markers.querySelectorAll("[data-device][data-values]")].map(
     ({ dataset }) => [dataset.device, JSON.parse(dataset.values)]));
   if (state.houseModule) state.houseModule.replaceHouseMarkers(current, markers);

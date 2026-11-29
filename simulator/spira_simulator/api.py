@@ -29,6 +29,7 @@ from .surfaces import (
     home_event_observation,
     peer_viewers,
     tiles,
+    viewer_journal,
     viewer_plan,
     viewer_world,
 )
@@ -233,6 +234,10 @@ def create_app(
             from_hub=state.evidence_from_hub,
             rehearsal_reset=state.world.rehearsal_reset(),
         )
+
+    @application.get("/sim/journal")
+    def journal(request: Request, after: int = Query(0, ge=0, le=2**63 - 1), epoch: str | None = None):
+        return viewer_journal(request.app.state.world, after, epoch)
 
     @application.get("/sim/viewer")
     async def viewer(request: Request, fragment: bool = False):

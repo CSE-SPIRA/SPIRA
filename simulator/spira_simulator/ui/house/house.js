@@ -23,7 +23,7 @@ const INSET_VIEWS = {
   dishwasher: { anchor: "dishwasher_display", width: .77, eyeOffset: CONTROL_PANEL_EYE },
   // Face the screen squarely in x and look down over the resident and below the pendant.
   display: { anchor: "tv_screen", width: 2.35, eyeOffset: [0, 3.3, 3] },
-  fridge: { anchor: "fridge_notice", width: 1.70, eyeOffset: [0, 3.5, 5] },
+  fridge: { anchor: "fridge_notice", width: 1.54, eyeOffset: [0, 3.5, 5] },
   oven: { anchor: "oven_screen", width: 1.42, eyeOffset: CONTROL_PANEL_EYE, aimOffset: [0, -.20, 0] },
   purifier: { anchor: "purifier_ring", width: 3.10, eyeOffset: [4, 6, 5], aimOffset: [0, -.29, .02] },
   rice_cooker: { anchor: "rice_cooker_display", width: .69 },

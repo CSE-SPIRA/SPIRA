@@ -14,7 +14,7 @@ registerHooks({
 });
 const { validateScene } = await import(new URL("scene.js", house));
 const { buildChain } = await import("../ui/chain.js");
-const { Raycaster, Vector2 } = await import(new URL("vendor/three.module.min.js", house));
+const { Raycaster, Vector2, Vector3 } = await import(new URL("vendor/three.module.min.js", house));
 const { buildMoments, momentScene, sendScene, worldFacts } = await import("../ui/scene-rules.js");
 const { replayFrames } = await import("../ui/run.js");
 const { withSceneArtwork } = await import("../ui/artwork/scene.js");
@@ -156,42 +156,39 @@ test("prop counts multiply by the order quantity and cap each placement at the s
   assert.equal(slots.find(({ slot }) => slot === "party_hat").params.count, maximum("party_hat"));
 });
 
-test("an observed fridge notice uses the shared device view with counter context", (t) => {
+test("a fridge observation opens a readable inset over the fixed overview", t => {
   const { at } = run();
-  // The shell scales the same logical house canvas to 75% at 1440×900.
-  const height = 550;
-  const view = houseHarness(t, { width: 1038, height });
-  const { house, draw } = view;
-  assert.equal(house.setScene(at("delivery")).ok, true);
-  view.markers({ fridge_01: { show_notice: null } });
-  draw(100);
-  view.markers({ fridge_01: { show_notice: "딸기는 냉장고에 넣어요" } });
-  draw(200);
-  draw(600);
-  const { scene, camera } = view;
-  scene.updateMatrixWorld(true);
+  const view = houseHarness(t, { width: 1038, height: 550 });
+  assert.equal(view.house.setScene(at("delivery")).ok, true);
+  const data = worldRevision => ({ worldEpoch: "fixture", worldRevision: String(worldRevision) });
+  view.markers({ fridge_01: { show_notice: null } }, {
+    dataset: data(1), captions: { fridge_01: "평소 화면" },
+  });
+  view.draw(100);
+  const overview = view.camera.matrixWorld.toArray();
+  view.markers({ fridge_01: { show_notice: "딸기는 냉장고에 넣어요" } }, {
+    dataset: data(2), captions: { fridge_01: "딸기는 냉장고에 넣어요" },
+  });
+  view.draw(200);
+  const [main, inset] = view.renders;
+  assert.deepEqual(main.camera.matrixWorld.toArray(), overview);
+  assert.deepEqual(inset.scissor, inset.viewport);
+  const caption = view.stage.children.find(node => node.className === "house-insets").children[0];
+  assert.match(caption.title, /^평소 화면 → 딸기는 냉장고에 넣어요/);
+  const screen = view.scene.getObjectByName("fridge_notice");
+  const { min, max } = projectedMeshes(screen, inset.camera);
+  assert.ok(min.x > -1 && max.x < 1 && min.y > -1 && max.y < 1);
+  assert.ok((max.y - min.y) * inset.viewport[3] * .75 / 2 >= 60, JSON.stringify({ min, max, viewport: inset.viewport }));
+  const center = screen.getWorldPosition(new Vector3()).project(inset.camera);
   const ray = new Raycaster();
+  ray.setFromCamera(new Vector2(center.x, center.y), inset.camera);
   const meshes = [];
-  scene.traverseVisible((mesh) => { if (mesh.isMesh && !mesh.material.transparent) meshes.push(mesh); });
-  for (const name of ["fridge_door", "freezer_door", "fridge_notice", "cream"]) {
-    const model = scene.getObjectByName(name);
-    const { min, max } = projectedMeshes(model, camera);
-    assert.ok(min.x > -1 && max.x < 1 && min.y > -1 && max.y < 1, name);
-    if (name.endsWith("_door")) continue;
-    for (const scale of [1, .75]) {
-      const pixels = (max.y - min.y) * height * scale / 2;
-      assert.ok(pixels >= (name === "fridge_notice" ? 80 : 28), name);
-    }
-    const samples = [.05, .15, .3, .5, .7, .85, .95];
-    for (const x of samples) for (const y of samples) {
-      ray.setFromCamera(new Vector2(min.x + x * (max.x - min.x), min.y + y * (max.y - min.y)), camera);
-      const hit = ray.intersectObject(model)[0];
-      if (hit) assert.ok(ray.intersectObjects(meshes, false)[0].distance >= hit.distance - 1e-4, name);
-    }
-  }
+  view.scene.traverseVisible(mesh => { if (mesh.isMesh && !mesh.material.transparent) meshes.push(mesh); });
+  assert.equal(ray.intersectObjects(meshes, false)[0]?.object, screen);
+  assert.ok(view.scene.getObjectByName("cream").visible);
 });
 
-test("simultaneous World light and TV changes frame their shared room independently of the mood line", (t) => {
+test("simultaneous World light and TV changes open two numbered insets independently of the mood line", t => {
   const relations = structuredClone(input.relations);
   const guestLine = relations[mood.task_id];
   guestLine.observed = guestLine.observed.filter(({ device }) => device === "light_01");
@@ -200,42 +197,27 @@ test("simultaneous World light and TV changes frame their shared room independen
   const moment = moments.find(({ id }) => id === MOOD_MOMENT);
   assert.equal(moment.ready, true);
   assert.deepEqual(moment.focusDevices, ["display_01", "light_01"]);
-  // The presenter stage keeps its logical canvas size and scales the whole view.
+
   const view = houseHarness(t, { width: 1038, height: 550, sampleReadings: {} });
-  view.markers({ display_01: { play_mood: null }, light_01: { power: true, color: { kelvin: 3000 } } });
+  view.markers({ display_01: { play_mood: null }, light_01: { power: true, color: { kelvin: 3000 } } }, {
+    dataset: { worldEpoch: "fixture", worldRevision: "1" }, captions: { display_01: "꺼짐", light_01: "따뜻한 빛" },
+  });
   view.draw(100);
+  const overview = view.camera.matrixWorld.toArray();
   view.markers({
     display_01: { play_mood: { scene: "kids_party" } },
     light_01: { power: true, color: { hue: 330, saturation: 45, brightness: 70 } },
-  });
+  }, { dataset: { worldEpoch: "fixture", worldRevision: "3" },
+    captions: { display_01: "공주 화면", light_01: "분홍 빛" } });
   assert.equal(view.house.setScene(at(MOOD_MOMENT)).ok, true);
   view.draw(200);
-  view.draw(600);
-  assert.equal(view.stage.getAttribute("data-automatic-closeup"), "true");
-  const roomButton = view.stage.children.find(({ className }) => className === "room-key").children
-    .find(button => button.getAttribute("data-room") === "living_room");
-  assert.equal(roomButton.getAttribute("aria-pressed"), "true");
-  view.scene.updateMatrixWorld(true);
-  for (const [screenWidth, screenHeight] of [[1440, 900], [1920, 1080]]) {
-    const scale = Math.min(screenWidth / 1920, screenHeight / 1080);
-    for (const name of ["tv_screen", "light_01"]) {
-      const { min, max } = projectedMeshes(view.scene.getObjectByName(name), view.camera);
-      assert.ok(min.x >= -.9 && max.x <= .9 && min.y >= -.9 && max.y <= .9, name);
-      assert.ok((max.y - min.y) * 550 * scale / 2 >= 40, name);
-    }
-  }
-  const ray = new Raycaster();
-  const meshes = [];
-  view.scene.traverseVisible(mesh => { if (mesh.isMesh) meshes.push(mesh); });
-  const screen = view.scene.getObjectByName("tv_screen");
-  const { min, max } = projectedMeshes(screen, view.camera);
-  for (const x of [.1, .3, .5, .7, .9]) for (const y of [.1, .3, .5, .7, .9]) {
-    ray.setFromCamera(new Vector2(min.x + x * (max.x - min.x), min.y + y * (max.y - min.y)), view.camera);
-    if (ray.intersectObject(screen).length) {
-      const { object } = ray.intersectObjects(meshes, false)[0];
-      assert.ok(object === screen, `TV screen at ${x}, ${y} is behind ${object.name || object.parent.name || object.position.toArray()}`);
-    }
-  }
+  assert.deepEqual(view.camera.matrixWorld.toArray(), overview);
+  const insets = view.stage.children.find(node => node.className === "house-insets").children;
+  assert.deepEqual(insets.map(button => button.children[1].textContent), ["①", "②"]);
+  assert.match(insets[0].title, /^꺼짐 → 공주 화면/);
+  assert.match(insets[1].title, /^따뜻한 빛 → 분홍 빛/);
+  assert.equal(view.renders.length, 3);
+  assert.ok(view.renders.slice(1).every(({ scissor }) => scissor));
 });
 
 test("judgment text has no effect on the house and an observed line palette themes the TV and balloons", () => {
