@@ -1131,9 +1131,9 @@ export function createHouse(stage, {
           paintTv();
           queue();
         }, 80);
-      } else if (image?.naturalWidth) {
-        ctx.drawImage(image, 0, 0, w, h);
+        return;
       }
+      if (image?.naturalWidth) ctx.drawImage(image, 0, 0, w, h);
       const label = tv.command === "play_mood" && Object.hasOwn(TV_SCENES, tv.label)
         ? TV_SCENES[tv.label] : tv.label;
       paintTvLabel(ctx, w, h, label);

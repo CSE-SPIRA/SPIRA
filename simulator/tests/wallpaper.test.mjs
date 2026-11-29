@@ -10,29 +10,36 @@ for (const reducedMotion of [false, true]) {
     const display = "display_01";
     const text = "달빛 아래 산";
     const tv = () => view.scene.getObjectByName("tv_screen").material.map.image.calls;
-    const content = () => tv().filter(([kind]) => kind === "image" || kind === "text");
+    const frame = () => {
+      const calls = tv();
+      return calls.slice(calls.findLastIndex(([kind, color]) => kind === "fill" && color === "#000000") + 1);
+    };
     const markers = (revision, values, sources) => view.markers({ [display]: values }, {
       dataset: { worldEpoch: "world", worldRevision: String(revision) },
       inventory: sources && { [display]: { wallpaperImages: JSON.stringify(sources) } },
+      captions: { [display]: `배경화면 · ${text}` },
     });
 
+    markers(0, {});
     markers(1, { ai_wallpaper: text });
     view.draw(0);
     const template = view.images.at(-1);
     view.load(template);
-    assert.equal(content().at(-2)[1], template.src, "template is still visible");
+    assert.deepEqual(frame().slice(-1), [["text", text]], "fallback keeps its title");
     markers(1, { ai_wallpaper: text }, slides);
     const [first, second] = view.images.slice(-2);
     view.load(first);
-    assert.equal(content().at(-2)[1], template.src, "template is still visible");
+    assert.deepEqual(frame().filter(([kind]) => kind === "image"), [["image", template.src]]);
     view.load(second);
-    assert.deepEqual(content().slice(-2), [["image", slides[0]], ["text", text]]);
+    assert.deepEqual(frame(), [["image", slides[0]]]);
+    const [inset] = view.stage.children.find(node => node.className === "house-insets").children;
+    assert.match(inset.children[0].children[0].textContent, /배경화면 · 달빛 아래 산/u);
     if (!reducedMotion) {
       view.draw(7500);
-      assert.deepEqual(content().slice(-3), [["image", slides[0]], ["image", slides[1]], ["text", text]]);
+      assert.deepEqual(frame(), [["image", slides[0]], ["image", slides[1]]]);
     }
     view.draw(8100);
-    assert.deepEqual(content().slice(-2), [["image", slides[reducedMotion ? 0 : 1]], ["text", text]]);
+    assert.deepEqual(frame(), [["image", slides[reducedMotion ? 0 : 1]]]);
     markers(2, { power: false });
     assert.deepEqual(tv().at(-1), ["fill", "#000000"]);
   });

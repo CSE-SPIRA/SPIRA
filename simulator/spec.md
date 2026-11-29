@@ -194,9 +194,10 @@ and after a failure, wallpaper uses the existing template rules.
 A recognized scene or mood code takes precedence over text keywords, with
 `calm` as the fallback. Calm wallpaper uses the daytime variant unless the text
 contains a night keyword. The calm `play_mood` scene keeps its nighttime art.
-The TV shows the observed wording as a short label in
-a lower corner and is black when off. The Simulator makes no model calls by
-default.
+Generated slides fill the TV without a caption, including in the close-up.
+The fallback templates and mood scenes may show a short label in a lower
+corner. The inset caption still shows the observed value below the picture.
+The TV is black when off. The Simulator makes no model calls by default.
 The speaker can resolve `play_music` text through Spotify search in market KR.
 On plan receipt or execution, it searches playlists using the shortened query
 first and the original text second. Each search requests up to 10 results. It
