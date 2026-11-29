@@ -3,12 +3,10 @@ import 'dart:convert';
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 
-import '../app_controller.dart';
 import '../contracts.dart' as wire;
 import '../design_tokens.g.dart';
 import '../design_vocabulary.g.dart';
 import '../korean_text.dart';
-import 'labels.dart';
 import 'status_badge.dart';
 
 typedef _SampleDevice = ({wire.Device device, String? label});
@@ -32,10 +30,8 @@ class DeviceDelegationHint extends StatelessWidget {
 }
 
 class SampleDevices extends StatefulWidget {
-  const SampleDevices({super.key, required this.showDelegation, this.app});
+  const SampleDevices({super.key, required this.showDelegation});
 
-  // Onboarding passes no controller and has no card controls.
-  final AppController? app;
   final bool showDelegation;
 
   @override
@@ -92,7 +88,6 @@ class _SampleDevicesState extends State<SampleDevices> {
                   room: room,
                   devices: devices,
                   showDelegation: widget.showDelegation,
-                  app: widget.app,
                 ),
         ],
       ),
@@ -106,13 +101,11 @@ class _DeviceRoom extends StatelessWidget {
     required this.room,
     required this.devices,
     required this.showDelegation,
-    required this.app,
   });
 
   final String room;
   final Iterable<_SampleDevice> devices;
   final bool showDelegation;
-  final AppController? app;
 
   @override
   Widget build(BuildContext context) {
@@ -144,7 +137,6 @@ class _DeviceRoom extends StatelessWidget {
                   key: ValueKey('sample-device-${entry.device.id}'),
                   entry: entry,
                   showDelegation: showDelegation,
-                  app: app,
                 ),
               ],
             ],
@@ -160,16 +152,13 @@ class _DeviceRow extends StatelessWidget {
     super.key,
     required this.entry,
     required this.showDelegation,
-    required this.app,
   });
 
   final _SampleDevice entry;
   final bool showDelegation;
-  final AppController? app;
 
   @override
   Widget build(BuildContext context) {
-    final controller = app;
     final type = entry.device.type;
     final theme = Theme.of(context);
     final name = entry.label ?? deviceNames[type] ?? '기기';
@@ -208,70 +197,8 @@ class _DeviceRow extends StatelessWidget {
                 ),
             ],
           ),
-          if (controller != null)
-            for (final (:card, :line) in controller.linesForDevice(
-              entry.device,
-            ))
-              _DeviceLine(app: controller, card: card, line: line),
         ],
       ),
-    );
-  }
-}
-
-class _DeviceLine extends StatelessWidget {
-  const _DeviceLine({
-    required this.app,
-    required this.card,
-    required this.line,
-  });
-
-  final AppController app;
-  final wire.Card card;
-  final wire.LineElement line;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final pending = app.linePending(card, line);
-    final canTurnOff =
-        line.state != wire.LineState.OFF && app.canSwitch(card, line);
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      spacing: DesignTokens.space8,
-      children: [
-        Expanded(
-          child: KoreanText(
-            normalizeKelvin(line.text),
-            style: theme.textTheme.bodySmall,
-            maxLines: 1,
-            softWrap: false,
-            overflow: TextOverflow.ellipsis,
-          ),
-        ),
-        Flexible(
-          child: StatusBadge(
-            lineLabel(line.state),
-            color: lineStatusColor(context, line.state),
-          ),
-        ),
-        TextButton(
-          style: TextButton.styleFrom(
-            minimumSize: const Size(DesignTokens.space32, DesignTokens.space32),
-            padding: const EdgeInsets.symmetric(
-              horizontal: DesignTokens.space4,
-            ),
-            textStyle: theme.textTheme.bodySmall,
-          ),
-          onPressed: pending || !canTurnOff
-              ? null
-              : () => app.switchLine(card, line),
-          child: Semantics(
-            liveRegion: pending,
-            child: KoreanText(pending ? '요청함' : '끄기'),
-          ),
-        ),
-      ],
     );
   }
 }

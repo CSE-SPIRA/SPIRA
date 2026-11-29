@@ -9,10 +9,18 @@ String generateDemoHomePlan() {
   final source = File('../server/dev/home.demo.yaml').readAsStringSync();
   final home = loadYaml(source) as YamlMap;
   final devices = (home['extra_devices'] as YamlList).cast<YamlMap>();
+  final plan = [
+    for (final device in devices)
+      {
+        'id': device['id'] as String,
+        'type': device['type'] as String,
+        'label': device['label'] as String?,
+        'room': device['room'] as String?,
+        'never': (device['never'] as YamlList).cast<String>().toList(),
+      },
+  ];
   const encoder = JsonEncoder.withIndent('  ');
-  return '${encoder.convert([
-    for (final device in devices) {'id': device['id'] as String, 'type': device['type'] as String, 'label': device['label'] as String?, 'room': device['room'] as String?},
-  ])}\n';
+  return '${encoder.convert(plan)}\n';
 }
 
 void main() =>

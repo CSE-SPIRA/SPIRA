@@ -18,7 +18,9 @@ class PreparationLine extends StatelessWidget {
     required this.echoed,
     required this.pending,
     required this.canSwitch,
-    required this.onToggle,
+    this.onToggle,
+    this.targetDevices,
+    this.action,
   });
 
   final wire.Card card;
@@ -27,15 +29,13 @@ class PreparationLine extends StatelessWidget {
   final bool echoed;
   final bool pending;
   final bool canSwitch;
-  final VoidCallback onToggle;
+  final VoidCallback? onToggle;
+  final String? targetDevices;
+  final Widget? action;
 
   @override
   Widget build(BuildContext context) {
-    final timing = switch (line.when?.time) {
-      final time? => seoulDateTime(time),
-      null => triggerLabel(line.when?.event),
-    };
-    final relation = lineRelationLabel(line, card);
+    final timing = lineTimingLabel(line, card);
     final outcome = endLabel(line.endState);
     final state = line.state;
     final running = state == wire.LineState.RUNNING;
@@ -122,9 +122,7 @@ class PreparationLine extends StatelessWidget {
                   children: [
                     if (timing != null)
                       KoreanText(
-                        relation == null || relation == timing
-                            ? timing
-                            : '$timing $relation',
+                        timing,
                         style: f2Text(
                           F2Tokens.typeSupport,
                           color: running ? F2Tokens.nowInk : F2Tokens.muted,
@@ -152,6 +150,14 @@ class PreparationLine extends StatelessWidget {
                                 : null,
                           ),
                     ),
+                    if (targetDevices case final targets?)
+                      KoreanText(
+                        '대상 기기 $targets',
+                        style: f2Text(
+                          F2Tokens.typeSupport,
+                          color: F2Tokens.muted,
+                        ),
+                      ),
                     if (outcome != null)
                       Padding(
                         padding: const EdgeInsets.only(top: 1),
@@ -199,8 +205,9 @@ class PreparationLine extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.end,
                       spacing: 6,
                       children: [
-                        _LineStatus(state, color: statusColor),
-                        if (pending) const _PendingBadge(),
+                        F2LineStatus(state, color: statusColor),
+                        if (pending && action == null) const _PendingBadge(),
+                        ?action,
                         if (canSwitch)
                           const SizedBox(width: f2TapSize, height: 24),
                       ],
@@ -344,8 +351,8 @@ class F2LineSwitch extends StatelessWidget {
   }
 }
 
-class _LineStatus extends StatelessWidget {
-  const _LineStatus(this.state, {required this.color});
+class F2LineStatus extends StatelessWidget {
+  const F2LineStatus(this.state, {super.key, required this.color});
 
   final wire.LineState state;
   final Color color;

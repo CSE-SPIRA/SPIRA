@@ -8,6 +8,8 @@ import '../app_controller.dart';
 import '../design_tokens.g.dart';
 import '../household_types.dart';
 import '../korean_text.dart';
+import '../f2_tokens.g.dart';
+import 'f2_style.dart';
 import 'brand.dart';
 import 'sample_devices.dart';
 import 'status_badge.dart';
@@ -211,6 +213,7 @@ class HouseholdTypesForm extends StatefulWidget {
     required this.button,
     required this.onSave,
     this.validateCombinations = false,
+    this.f2 = false,
   });
 
   final AppController app;
@@ -218,6 +221,7 @@ class HouseholdTypesForm extends StatefulWidget {
   final String button;
   final Future<void> Function(Set<String>) onSave;
   final bool validateCombinations;
+  final bool f2;
 
   @override
   State<HouseholdTypesForm> createState() => _HouseholdTypesFormState();
@@ -248,7 +252,13 @@ class _HouseholdTypesFormState extends State<HouseholdTypesForm> {
     children: [
       KoreanText(
         widget.title,
-        style: Theme.of(context).textTheme.headlineMedium,
+        style: widget.f2
+            ? f2Text(
+                F2Tokens.typeTitle,
+                weight: FontWeight.w800,
+                tracking: -.025,
+              )
+            : Theme.of(context).textTheme.headlineMedium,
       ),
       FutureBuilder(
         future: _catalog,
@@ -276,8 +286,15 @@ class _HouseholdTypesFormState extends State<HouseholdTypesForm> {
           const SizedBox(height: 14),
           KoreanText(
             _axisLabels[axis.key]!,
-            style: theme.textTheme.titleMedium,
+            style: widget.f2
+                ? f2Text(
+                    F2Tokens.typeSupport,
+                    color: F2Tokens.muted,
+                    weight: FontWeight.w800,
+                  )
+                : theme.textTheme.titleMedium,
           ),
+          if (widget.f2) const SizedBox(height: 8),
           Wrap(
             spacing: DesignTokens.space8,
             runSpacing: DesignTokens.space4,
@@ -287,11 +304,35 @@ class _HouseholdTypesFormState extends State<HouseholdTypesForm> {
                   label: KoreanText(type),
                   selected: _types.contains(type),
                   showCheckmark: false,
-                  selectedColor: DesignTokens.greenSoft,
-                  side: _types.contains(type)
+                  backgroundColor: widget.f2 ? F2Tokens.paper : null,
+                  selectedColor: widget.f2
+                      ? F2Tokens.ink
+                      : DesignTokens.greenSoft,
+                  shape: widget.f2 ? const StadiumBorder() : null,
+                  materialTapTargetSize: widget.f2
+                      ? MaterialTapTargetSize.padded
+                      : null,
+                  visualDensity: widget.f2 ? VisualDensity.standard : null,
+                  side: widget.f2
+                      ? BorderSide(
+                          color: _types.contains(type)
+                              ? F2Tokens.ink
+                              : F2Tokens.lineStrong,
+                        )
+                      : _types.contains(type)
                       ? const BorderSide(color: DesignTokens.greenLine)
                       : null,
-                  labelStyle: _types.contains(type)
+                  labelStyle: widget.f2
+                      ? f2Text(
+                          F2Tokens.typeSupport,
+                          color: _types.contains(type)
+                              ? F2Tokens.paper
+                              : F2Tokens.ink,
+                          weight: _types.contains(type)
+                              ? FontWeight.w700
+                              : FontWeight.w600,
+                        )
+                      : _types.contains(type)
                       ? const TextStyle(color: DesignTokens.greenDeep)
                       : null,
                   onSelected: app.busy
@@ -314,6 +355,18 @@ class _HouseholdTypesFormState extends State<HouseholdTypesForm> {
         const SizedBox(height: 10),
         if (blockedReason ?? _error case final error?) StatusMessage(error),
         FilledButton(
+          style: widget.f2
+              ? f2ButtonStyle(
+                  background: F2Tokens.ink,
+                  foreground: F2Tokens.paper,
+                  shape: const RoundedRectangleBorder(borderRadius: f2Tile),
+                  fontSize: F2Tokens.typeBody,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 18,
+                    vertical: 13,
+                  ),
+                )
+              : null,
           onPressed: app.busy || _types.isEmpty || blockedReason != null
               ? null
               : () async {

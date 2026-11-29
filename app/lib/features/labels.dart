@@ -69,6 +69,14 @@ String? triggerLabel(wire.TriggerEvent? event) => switch (event) {
   null => null,
 };
 
+String? lineTimingLabel(wire.LineElement line, wire.Card card) {
+  final time = line.when?.time;
+  if (time == null) return triggerLabel(line.when?.event);
+  final timing = seoulDateTime(time);
+  final relation = lineRelationLabel(line, card);
+  return relation == null ? timing : '$timing $relation';
+}
+
 String? lineRelationLabel(wire.LineElement? line, wire.Card card) {
   final time = line?.when?.time;
   if (time == null) return triggerLabel(line?.when?.event);

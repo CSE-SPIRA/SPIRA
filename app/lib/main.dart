@@ -160,10 +160,7 @@ class _HomeState extends State<_Home> with WidgetsBindingObserver {
     builder: (context, _) {
       final ready = !app.starting && app.step == SetupStep.ready;
       final welcome = app.step == SetupStep.welcome;
-      final f2 =
-          ready &&
-          _tab == _HomeTab.main &&
-          app.activeCards.any((card) => !app.isMemory(card));
+      final f2 = ready;
       final theme = Theme.of(context);
       final lastCheck = app.lastServerCheck;
       return Scaffold(
@@ -232,7 +229,6 @@ class _HomeState extends State<_Home> with WidgetsBindingObserver {
                         _HomeTab.main => Preparations(
                           app,
                           devTools: widget.devTools,
-                          f2: f2,
                         ),
                         _HomeTab.calendar => PreparationCalendar(app),
                         _HomeTab.ourHome => OurHome(app),

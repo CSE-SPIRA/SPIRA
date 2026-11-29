@@ -8,17 +8,16 @@
 | --- | --- | --- |
 | Start and connection | App launch | Configuration check, token entry, Server reachability. |
 | Setup (first run) | No household stored, or `SPIRA_FIRST_RUN=1` | Welcome, Google calendar, household types and creation, Hub connection code, device check. |
-| 메인 | Tab 1 (default) | One preparation's lifecycle: share → staged wait → card → interventions → memory. |
+| 메인 | Tab 1 (default) | One preparation's lifecycle from sharing, analysis, and card controls through memory. |
 | 캘린더 | Tab 2 | Month of events and memories; a day's agenda; a memory sheet. |
 | 우리 집 | Tab 3 | Devices by room with what each is doing now; household types; Google connection. |
 | Order photos | Thumbnail in the order summary | Full-screen view of the submitted screenshots. |
 | Stop confirmation | 멈추기 on a card | Confirms stopping one card's preparation. |
 | Memory sheet | Main after close, or a memory on Calendar | What happened and the Server's verdict. |
 
-Live Main uses the F2 bar with the `SPIRA` wordmark at the left. The other
-tab views and the four numbered Setup steps center the wordmark. Welcome
-uses the larger mark in the body. Calendar's month and navigation row are
-in the body. [brand.dart](lib/features/brand.dart)
+The three tabs use the F2 bar with the `SPIRA` wordmark at the left. The four
+numbered Setup steps center the wordmark. Welcome uses the larger mark in the
+body. Calendar's month and navigation row are in the body. [brand.dart](lib/features/brand.dart)
 
 The App never calls the Hub or the Simulator.
 
@@ -99,28 +98,23 @@ Sources include [preparations.dart](lib/features/preparations.dart), [live_prepa
 | --- | --- | --- | --- |
 | No order yet (Android) | — | `쇼핑 앱에서 주문 화면을 공유하면, 그 주문에 맞춰 집을 준비해요.` / `주문 화면을 캡처하고 공유 메뉴에서 SPIRA를 선택해 주세요.` | `주문 분석하기` (gallery, 1–3 images). |
 | No order yet (other) | — | `주문 화면을 보내면 필요한 준비를 찾아드려요.` | `주문 분석하기`. |
-| No order yet, images can be picked (Android gallery, web file picker) | — | A large bordered box with a `+` circle, `주문 분석하기` and `온라인 주문 화면 캡처를 올려 주세요 (1~3장)`. | Tap the box. |
+| No order yet, images can be picked (Android gallery, web file picker) | — | A raised entry with a `+` circle, `주문 분석하기` and `온라인 주문 화면 캡처를 올려 주세요 (1~3장)`. A new household sees the three introduction lines below it. | Tap the box. |
 | Sending | Upload in flight | `공유한 주문을 보내는 중이에요…` | None. |
 | Offline share | Upload queued | `연결되면 공유한 주문을 보낼게요.` | Sent automatically on reconnect. |
 | Share rejected | 4xx from `POST /v1/orders` or image checks | One of `주문 화면을 한 번에 1~3장 공유해 주세요.`, `이미지 한 장은 5MB 이하여야 해요.`, `JPG 또는 PNG 주문 화면을 공유해 주세요.`, `서버가 이미지를 읽을 수 없어요. 새 캡처를 공유해 주세요.`, `공유한 이미지를 열 수 없어요. 주문 화면을 다시 공유해 주세요.`; gallery: `사진을 1~3장 골라 주세요.`, `선택한 사진을 열 수 없어요. 다시 골라 주세요.`; generic `주문을 보내지 못했어요. 다시 시도해 주세요.` | `다시 시도`, `다시 보내기`, `선택 취소`. |
-| **Staged wait** (M2) | Episode `received`/`reading`, from this phone or shared elsewhere | Loading panel: activity indicator, the stage in progress, a progress bar. Below it, one line per stored stage (see next table). Sent thumbnails (`보낸 사진 N`) between the panel and the lines. | None. |
+| Analysis (M2) | Episode `received` or `reading` | `받았어요` or `분석 결과를 기다리고 있어요`, a progress bar and a large local photo when available. Server intent appears below the photo when supplied. | Select the displayed photo from the thumbnails when multiple were shared. |
 | Read failed | Episode `read_failed` | `읽지 못했어요. 다시 보내 주세요` | Share again. |
-| Items, no card (M3, M4a) | Episode judged, no card | `받았어요`; `품목 N개를 읽었어요`; item name and `N개` per row; `가린 품목 N개` when masked; item guidance (below). | None. |
+| Items, no card (M3, M4a) | Episode judged, no card | `이 주문은 집에서 따로 준비할 게 없어요`, guidance, `품목 N개`, item names and quantities, and `가린 품목 N개` when masked. | None. |
 | Live card (M5) | Open card for the order | Collapsed row with a 32 × 40 thumbnail when a local screenshot is available, `주문 N개`, up to three item names from the card's rationale and the remaining count, and a chevron. Falls back to the first item or `가린 품목 N개`. | Tap the summary or chevron to toggle the full order. Tap the thumbnail (`주문 사진 크게 보기`) to open the submitted screenshots full screen. Zoom or pan, use `이전 사진` or `다음 사진` for multiple screenshots, and dismiss with `닫기`. |
 
-**Staged wait lines** ([order_extraction.dart](lib/features/order_extraction.dart) `OrderExtraction.build`). The panel line names the stage in progress; a finished stage adds a checked line that fades in. Upcoming stages are never listed. The bar moves only when a stage is stored.
+The progress bar advances when the App sees receipt, S1 items, S2 rationale,
+and S3 intent. With reduced motion the bar changes immediately.
+[order_extraction.dart](lib/features/order_extraction.dart)
 
-| Stored on the Server | Panel line (in progress) | Line added below |
-| --- | --- | --- |
-| Episode accepted | `주문을 읽고 있어요` | `받았어요` |
-| S1: `GET /v1/episodes/{id}` has `items` | `일정과 지난 주문을 살펴보고 있어요` | `품목 N개를 읽었어요` and item names as small chips |
-| S2: `GET …/rationale` answers 200 | `어떤 준비인지 보고 있어요` | `일정과 지난 주문을 살펴봤어요` |
-| S3: `intents[0].intent_text` present | `집에서 할 일을 정리하고 있어요` | The Server's intent text, verbatim |
-| S5: card arrives | — | The wait block is replaced by the collapsed row and the card. |
-
-With reduced motion the indicator is a static icon and nothing fades or pulses.
-
-**Item guidance** (M4a; [order_extraction.dart](lib/features/order_extraction.dart) `_ItemGuidance`). From `item_tasks[]`, shown once under the first item of that type (`item` is the item type): kind `냉장고에 보관 안내` (`storage`), `냉장고에 손질 안내` (`prep`), `품목 안내` (none); the Server's `text`; state `택배가 들어오면 보여 드려요` (`scheduled`), `냉장고에 띄웠어요` (`done`), otherwise the line state word.
+Item guidance uses `item_tasks[]` and displays each task once in the order its
+item type first appears. The header shows the item type and guidance kind.
+Below it are the Server's text and the state, such as
+`택배가 들어오면 보여 드려요` or `냉장고에 띄웠어요`.
 
 ### Card (M4b, M6–M8)
 
@@ -165,7 +159,7 @@ muted lines.
 
 When the episode closes, live cards leave Main and the memory sheet takes their place until a new order is accepted or the user taps `확인` (`확인 상태를 저장하지 못했어요.` on failure). The Calendar keeps the marker either way.
 
-Memory sheet ([memory_sheet.dart](lib/features/memory_sheet.dart)): title `이렇게 기억할게요`; the order items; per line, the state and the task feedback `끔` (off) / `바꿈` (changed) / `그대로` (kept); the verdict `예상대로 쓰였어요` (match), `멈추셨어요` (stopped), `확인하지 못했어요` (unconfirmed), `아직 판정 전` before the Server's observation. Data: `GET …/rationale` `observations[]`, `GET /v1/episodes/{id}`.
+Memory sheet ([memory_sheet.dart](lib/features/memory_sheet.dart)): title `이렇게 기억할게요`; the order items; per line, the state and the task feedback `끔` (off) / `바꿈` (changed) / `그대로` (kept); the verdict `예상대로 쓰였어요` (match), `멈추셨어요` (stopped), `확인하지 못했어요` (unconfirmed), `아직 판정 전` before the Server's observation. Main also shows timing, restoration outcomes, and Server notes from the last observed card when available. Calendar reopens the sheet with episode and rationale data.
 
 ## 캘린더
 
@@ -177,7 +171,7 @@ Source: [calendar.dart](lib/features/calendar.dart), [sample_calendar.dart](lib/
 | 2026년 10월          [오늘]  ‹  ›  |
 | 예시 일정                          |
 | 일 월 화 수 목 금 토                 |
-| month grid: event bars, dots     |
+| month grid: event and memory dots     |
 | Day agenda: events, memories     |
 +----------------------------------+
 ```
@@ -186,9 +180,9 @@ Source: [calendar.dart](lib/features/calendar.dart), [sample_calendar.dart](lib/
 | --- | --- | --- |
 | Month row | `{YYYY}년 {M}월`; `이전 달`, `다음 달`, `오늘` | Local. |
 | Sample label | `예시 일정` while samples are shown | Sample calendar. |
-| Grid | Weekdays `일 … 토`; today marked. Each day shows up to one event chip in the smallest token size, with a one-line title and ellipsis when needed. Wider cells include the time. `+N` on its own line counts additional events. Memory dates keep their dots. | Events from Google or the samples; memories from closed episodes (date = the card's `starts_at` the App saw, else `shared_at`). |
+| Grid | Weekdays `일 … 토`; today marked. Each day shows up to one event dot with its title and time in the label. `+N` on its own line counts additional events. Memory dates keep their dots. | Events from Google or the samples; memories from closed episodes (date = the card's `starts_at` the App saw, else `shared_at`). |
 | Day agenda | `M월 D일`; every event's full title with `종일` or times; `준비 기억` for each memory; `이날의 일정과 기억이 없어요.` when empty. | Same. |
-| Memory open | Memory sheet; `기억 불러오는 중`; failure `기억을 불러오지 못했어요` with `다시 시도` | `GET /v1/episodes/{id}`, `…/rationale`. |
+| Memory open | Memory sheet below the agenda with rationale line states and feedback. `기억 불러오는 중`; failure `기억을 불러오지 못했어요` with `다시 시도` | `GET /v1/episodes/{id}`, `…/rationale`. |
 
 **Which events**: Google events when connected (they replace the samples, even when empty). Without Google: in a fixture or preview build, the replay's sample (생일 파티 on the replay's Saturday 14:00–18:00, plus ordinary events); against the real Server, the same sample anchored to Server time (the birthday starts 20 minutes after the `server_time` of a cards read and lasts one hour; ordinary events on later days). The anchor is stored and survives restarts; a new one is made only when the birthday has ended or is under 10 minutes away and no card is open.
 
@@ -196,14 +190,14 @@ Source: [calendar.dart](lib/features/calendar.dart), [sample_calendar.dart](lib/
 
 ## 우리 집
 
-Source: [our_home.dart](lib/features/our_home.dart), [sample_devices.dart](lib/features/sample_devices.dart).
+Source: [our_home.dart](lib/features/our_home.dart), [house_plan.dart](lib/features/house_plan.dart).
 
 | Region | What shows | Controls and data |
 | --- | --- | --- |
-| Devices `기기` | `예시 집` label; rooms that have devices (entrance hidden when empty). A device with no line in an open card uses one row for its type icon and name. Failure message `예시 집을 불러오지 못했어요.` | Bundled copy of `hub/installation.example.json` (kept equal by a test). |
-| Delegation | One muted line beneath the `기기` heading, `기기별로 맡길지는 집 허브가 연결되면 고를 수 있어요.` The same copy appears in Setup step 4. | The controller's `hasDelegationRoute` flag defaults to off. The on path renders the `맡기기` column and its switches for future Server integration. |
-| Open card line | For a matching device, one line of preparation text with ellipsis, a status badge, and a compact right-aligned `끄기` text button. | Device → task from `GET …/rationale` `tasks[].devices` (`id`, `type`, `room` only). `끄기` sends that line's `line_off`; `요청함` while pending. |
-| Household types `가구 유형` | The chosen types, using the same stable green chip selection style as Setup | `가구 유형 저장` → `PUT …/profile`. |
+| Devices `기기` | Whole-house plan and room groups with device artwork and names, labeled `예시 집`. Failure shows `집 기기를 불러오지 못했어요.` | Fixed demo home plan asset. |
+| Delegation | `… 안 맡김` beside each applicable device. | Fixed asset's `never` entries. |
+| Open card line | Server timing, text and state, plus matched target devices and `이 준비 끄기`. | Match the card ID, task ID, and device ID, type and room in the rationale. The button sends that line's `line_off` and shows `요청함` while pending. |
+| Household types `가구 유형` | The chosen types, with F2 selection styling. | `가구 유형 저장` → `PUT …/profile`. |
 | Google `Google 캘린더` | `연결됨` / `연결 안 됨` | `Google 연결` / `Google 연결 해제` (Android). |
 
 ## Server routes the screens use

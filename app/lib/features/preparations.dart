@@ -17,39 +17,29 @@ import 'memory_sheet.dart';
 import 'status_badge.dart';
 
 class Preparations extends StatelessWidget {
-  const Preparations(
-    this.app, {
-    super.key,
-    required this.devTools,
-    this.f2 = false,
-  });
+  const Preparations(this.app, {super.key, required this.devTools});
 
   final AppController app;
   final bool devTools;
-  final bool f2;
 
   @override
   Widget build(BuildContext context) {
-    final orderId = app.currentOrderId;
     final cards = app.activeCards;
     final memory = app.mainMemory;
+    final current = app.currentOrderId;
+    final previous = app.episodes[current];
+    final orderId =
+        memory?.episodeId ??
+        (previous?.status == wire.EpisodeStatus.CLOSED &&
+                previous!.cardIds.isNotEmpty
+            ? null
+            : current);
+    final recent = app.recentHistory.isNotEmpty;
     final main = RefreshIndicator(
       onRefresh: app.sync,
       child: ListView(
         physics: const AlwaysScrollableScrollPhysics(),
-        padding: f2
-            ? const EdgeInsets.fromLTRB(
-                F2Tokens.space20,
-                10,
-                F2Tokens.space20,
-                F2Tokens.space20,
-              )
-            : const EdgeInsets.fromLTRB(
-                DesignTokens.space20,
-                DesignTokens.space12,
-                DesignTokens.space20,
-                DesignTokens.space32,
-              ),
+        padding: const EdgeInsets.fromLTRB(20, 10, 20, 20),
         children: [
           if (app.refreshError case final error?) StatusMessage(error),
           if (app.uploadError case final error?) StatusMessage(error),
@@ -78,17 +68,13 @@ class Preparations extends StatelessWidget {
             key: ValueKey(orderId),
             app: app,
             orderId: orderId,
-            f2:
-                f2 &&
-                cards.any(
-                  (card) => card.episodeId == orderId && !app.isMemory(card),
-                ),
+            showIntro: !recent,
             collapsible:
                 orderId != null &&
                 (memory?.episodeId == orderId ||
                     cards.any((card) => card.episodeId == orderId)),
           ),
-          SizedBox(height: f2 ? 14 : 18),
+          const SizedBox(height: 14),
           Column(
             key: const ValueKey('main-preparations'),
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -104,9 +90,11 @@ class Preparations extends StatelessWidget {
                     app.mainMemoryCardIds,
                   ),
                   cardIds: app.mainMemoryCardIds,
+                  mainCards: app.mainMemoryCards,
                   onAcknowledge: app.acknowledgeMemory,
                 ),
-              if (orderId == null && memory == null) _RecentMemories(app: app),
+              if (orderId == null && memory == null && recent)
+                _RecentMemories(app: app),
               for (final card in cards)
                 if (app.isMemory(card))
                   MemorySheet(
@@ -115,6 +103,7 @@ class Preparations extends StatelessWidget {
                     episode: app.episodes[card.episodeId],
                     startsAt: card.startsAt,
                     cardIds: [card.cardId],
+                    mainCards: [card],
                   )
                 else
                   LivePreparation(app: app, card: card),
@@ -140,13 +129,13 @@ class _OrderPanel extends StatefulWidget {
     required this.app,
     required this.orderId,
     required this.collapsible,
-    required this.f2,
+    required this.showIntro,
   });
 
   final AppController app;
   final String? orderId;
   final bool collapsible;
-  final bool f2;
+  final bool showIntro;
 
   @override
   State<_OrderPanel> createState() => _OrderPanelState();
@@ -163,57 +152,62 @@ class _OrderPanelState extends State<_OrderPanel> {
     final images = orderId == null
         ? const <Uint8List>[]
         : app.orderImages(orderId);
-    final theme = Theme.of(context);
+    final rationale = orderId == null ? null : app.rationaleFor(orderId);
+    final cues = {
+      for (final intent in rationale?.intents ?? const <wire.IntentElement>[])
+        if (intent.cardId != null &&
+            (order?.cardIds.contains(intent.cardId) ?? false))
+          ...intent.basis.intent,
+    };
+    void viewPhoto(int index) => showDialog<void>(
+      context: context,
+      useSafeArea: false,
+      builder: (context) => _OrderScreenshots(images, index),
+    );
+
+    final select = app.pickingImages || app.hasPendingSelection
+        ? null
+        : app.chooseOrderImages;
+    final compactEntry = Align(
+      alignment: Alignment.centerLeft,
+      child: TextButton(
+        style: f2ButtonStyle(),
+        onPressed: select,
+        child: const KoreanText('주문 분석하기'),
+      ),
+    );
     return Column(
       key: const ValueKey('main-order'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: DesignTokens.space8,
+      spacing: 12,
       children: [
         if (widget.collapsible)
-          if (widget.f2)
-            _F2OrderSummary(
-              order: order,
-              cues: [
-                for (final intent
-                    in orderId == null
-                        ? const <wire.IntentElement>[]
-                        : app.rationaleFor(orderId)?.intents ??
-                              const <wire.IntentElement>[])
-                  if (intent.cardId != null &&
-                      (order?.cardIds.contains(intent.cardId) ?? false))
-                    ...intent.basis.intent,
-              ],
-              images: images,
-              expanded: _expanded,
-              onTap: () => setState(() => _expanded = !_expanded),
-            )
-          else
-            _OrderSummary(
-              order: order,
-              images: images,
-              expanded: _expanded,
-              onTap: () => setState(() => _expanded = !_expanded),
-            ),
+          _OrderSummary(
+            order: order,
+            cues: cues,
+            thumbnail: _expanded ? null : images.firstOrNull,
+            expanded: _expanded,
+            onTap: () => setState(() => _expanded = !_expanded),
+            onOpenPhoto: () => viewPhoto(0),
+          ),
         if (!widget.collapsible || _expanded) ...[
-          if (!widget.collapsible)
-            KoreanText('주문', style: theme.textTheme.headlineMedium),
-          if (app.pickImages != null && orderId == null)
-            _UploadBox(app: app)
-          else if (app.pickImages != null)
-            Align(
-              alignment: Alignment.centerLeft,
-              child: _galleryButton(app, secondary: widget.collapsible),
-            ),
+          if (app.pickImages != null && !widget.collapsible)
+            if (orderId == null)
+              _UploadBox(app: app, select: select)
+            else
+              compactEntry,
           if (app.galleryError case final error?) StatusMessage(error),
           if (app.hasPendingSelection && !app.pickingImages)
             Wrap(
               spacing: 8,
               children: [
-                OutlinedButton(
+                TextButton(
+                  style: f2ButtonStyle(),
                   onPressed: app.retryGallery,
                   child: const KoreanText('다시 보내기'),
                 ),
                 TextButton(
+                  style: f2ButtonStyle(),
                   onPressed: app.discardGallery,
                   child: const KoreanText('선택 취소'),
                 ),
@@ -224,95 +218,114 @@ class _OrderPanelState extends State<_OrderPanel> {
               key: ValueKey(orderId),
               episode: order,
               images: images,
-              rationale: app.rationaleFor(orderId),
-              // An order shared elsewhere (another device or the presenter)
-              // shows the same staged wait while the Server reads it.
+              rationale: rationale,
+              expanded: _expanded,
+              cues: cues,
+              onOpenPhoto: viewPhoto,
               processing:
                   !widget.collapsible &&
                   (app.isSharedOrder(orderId) ||
                       order?.status == wire.EpisodeStatus.RECEIVED ||
                       order?.status == wire.EpisodeStatus.READING),
               received:
-                  app.accepted.contains(orderId) ||
-                  app.orderImages(orderId).isNotEmpty,
+                  app.isSharedOrder(orderId) ||
+                  order?.status == wire.EpisodeStatus.RECEIVED,
             )
-          else if (app.pickImages != null)
-            const SizedBox.shrink()
-          else if (app.platform != null) ...[
-            const KoreanText('쇼핑 앱에서 주문 화면을 공유하면, 그 주문에 맞춰 집을 준비해요.'),
-            const KoreanText('주문 화면을 캡처하고 공유 메뉴에서 SPIRA를 선택해 주세요.'),
-          ] else
-            const KoreanText('주문 화면을 보내면 필요한 준비를 찾아드려요.'),
+          else if (app.pickImages == null)
+            for (final instruction
+                in app.platform != null
+                    ? const [
+                        '쇼핑 앱에서 주문 화면을 공유하면, 그 주문에 맞춰 집을 준비해요.',
+                        '주문 화면을 캡처하고 공유 메뉴에서 SPIRA를 선택해 주세요.',
+                      ]
+                    : const ['주문 화면을 보내면 필요한 준비를 찾아드려요.'])
+              KoreanText(instruction, style: f2Text(F2Tokens.typeBody)),
+          if (orderId == null && widget.showIntro && app.pickImages != null)
+            const _OrderIntro(),
+          if (widget.collapsible && app.pickImages != null) compactEntry,
         ],
       ],
     );
   }
-
-  Widget _galleryButton(AppController app, {required bool secondary}) {
-    final select = app.pickingImages || app.hasPendingSelection
-        ? null
-        : app.chooseOrderImages;
-    const icon = Icon(Icons.photo_library_outlined);
-    const label = KoreanText('주문 분석하기');
-    return secondary
-        ? OutlinedButton.icon(onPressed: select, icon: icon, label: label)
-        : FilledButton.icon(onPressed: select, icon: icon, label: label);
-  }
 }
 
-// Before an order: a large box to send the order screenshots (gallery on Android, file picker on the web).
 class _UploadBox extends StatelessWidget {
-  const _UploadBox({required this.app});
+  const _UploadBox({required this.app, required this.select});
 
   final AppController app;
+  final VoidCallback? select;
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colors = theme.colorScheme;
-    final select = app.pickingImages || app.hasPendingSelection
-        ? null
-        : app.chooseOrderImages;
-    return Semantics(
-      button: true,
-      label: '주문 분석하기',
+    final ink = select == null ? F2Tokens.muted : F2Tokens.ink;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: f2Panel,
+        boxShadow: select == null ? null : const [f2RaisedShadow],
+      ),
       child: Material(
         key: const ValueKey('upload-box'),
-        color: colors.surfaceContainerLow,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(DesignTokens.radius8 * 2),
-          side: BorderSide(color: colors.primary, width: 1.5),
-        ),
+        color: F2Tokens.raised,
+        borderRadius: f2Panel,
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: select,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(
-              vertical: DesignTokens.space32,
-              horizontal: DesignTokens.space20,
-            ),
-            child: Column(
-              spacing: DesignTokens.space12,
-              children: [
-                CircleAvatar(
-                  radius: 32,
-                  backgroundColor: colors.primary,
-                  foregroundColor: colors.onPrimary,
-                  child: app.pickingImages
-                      ? const SizedBox.square(
-                          dimension: 24,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
-                      : const Icon(Icons.add, size: 36),
-                ),
-                KoreanText('주문 분석하기', style: theme.textTheme.titleLarge),
-                KoreanText(
-                  '온라인 주문 화면 캡처를 올려 주세요 (1~3장)',
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    color: colors.onSurfaceVariant,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 148),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 22, horizontal: 20),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisAlignment: MainAxisAlignment.center,
+                spacing: 8,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 4),
+                    child: CircleAvatar(
+                      radius: 20,
+                      backgroundColor: ink,
+                      foregroundColor: F2Tokens.raised,
+                      child: app.pickingImages
+                          ? const SizedBox.square(
+                              dimension: 24,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: F2Tokens.raised,
+                              ),
+                            )
+                          : ExcludeSemantics(
+                              child: Text(
+                                '+',
+                                style: f2Text(
+                                  F2Tokens.typeTitle,
+                                  color: F2Tokens.raised,
+                                  weight: FontWeight.w700,
+                                  height: 1,
+                                  numbers: true,
+                                ),
+                              ),
+                            ),
+                    ),
                   ),
-                ),
-              ],
+                  KoreanText(
+                    '주문 분석하기',
+                    style: f2Text(
+                      F2Tokens.typeTitle,
+                      color: ink,
+                      weight: FontWeight.w800,
+                      height: 1.18,
+                      tracking: -.035,
+                    ),
+                  ),
+                  KoreanText(
+                    '온라인 주문 화면 캡처를 올려 주세요 (1~3장)',
+                    style: f2Text(
+                      F2Tokens.typeSupport,
+                      color: select == null ? F2Tokens.muted : F2Tokens.inkSoft,
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         ),
@@ -321,8 +334,51 @@ class _UploadBox extends StatelessWidget {
   }
 }
 
-// Below the upload box: this home's recent memories as cards. Preparation memories (closed orders with cards,
-// as on Calendar) first, then recent orders without cards, five at most.
+class _OrderIntro extends StatelessWidget {
+  const _OrderIntro();
+
+  @override
+  Widget build(BuildContext context) => Container(
+    margin: const EdgeInsets.only(top: 2),
+    padding: const EdgeInsets.only(top: 14),
+    decoration: const BoxDecoration(
+      border: Border(top: BorderSide(color: F2Tokens.line)),
+    ),
+    child: Column(
+      spacing: 10,
+      children: [
+        for (final (index, step) in const [
+          '온라인 주문 화면 캡처를 올려요',
+          'SPIRA가 그날에 맞는 준비를 정해요',
+          '그날 집이 알아서 맞춰 움직여요',
+        ].indexed)
+          Row(
+            spacing: 10,
+            crossAxisAlignment: CrossAxisAlignment.baseline,
+            textBaseline: TextBaseline.alphabetic,
+            children: [
+              KoreanText(
+                '${index + 1}.',
+                style: f2Text(
+                  F2Tokens.typeSupport,
+                  color: F2Tokens.muted,
+                  weight: FontWeight.w800,
+                  numbers: true,
+                ),
+              ),
+              Expanded(
+                child: KoreanText(
+                  step,
+                  style: f2Text(F2Tokens.typeSupport, color: F2Tokens.inkSoft),
+                ),
+              ),
+            ],
+          ),
+      ],
+    ),
+  );
+}
+
 class _RecentMemories extends StatelessWidget {
   const _RecentMemories({required this.app});
 
@@ -330,85 +386,119 @@ class _RecentMemories extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colors = theme.colorScheme;
-    final muted = theme.textTheme.bodySmall?.copyWith(
-      color: colors.onSurfaceVariant,
-    );
     final prepared = app.memoryDates.toList()
       ..sort((a, b) => b.startsAt.compareTo(a.startsAt));
-    final shown = prepared.take(5).toList();
-    final memoryIds = {for (final m in prepared) m.episodeId};
+    final shown = prepared.take(5);
+    final memoryIds = {for (final memory in prepared) memory.episodeId};
     final orders = app.recentHistory
         .where((row) => !memoryIds.contains(row.episodeId))
-        .take(5 - shown.length)
-        .toList();
+        .take(5 - shown.length);
+    if (shown.isEmpty && orders.isEmpty) return const SizedBox.shrink();
+
     String day(String raw) {
-      final d = seoulDay(raw);
-      return '${d.month}월 ${d.day}일';
+      final date = seoulDay(raw);
+      return '${date.month}월 ${date.day}일';
     }
 
     Widget tile({
       required Key key,
-      required IconData icon,
       required String title,
       required String subtitle,
       VoidCallback? onTap,
-    }) => Card(
+    }) => Container(
       key: key,
-      margin: EdgeInsets.zero,
-      elevation: 0,
-      color: colors.surfaceContainerLow,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(DesignTokens.radius8 * 1.5),
-        side: BorderSide(color: colors.outlineVariant),
+      padding: const EdgeInsets.symmetric(vertical: 9),
+      decoration: const BoxDecoration(
+        border: Border(bottom: BorderSide(color: F2Tokens.line)),
       ),
-      child: ListTile(
-        leading: Icon(icon, color: colors.primary),
-        title: KoreanText(title),
-        subtitle: KoreanText(subtitle),
-        trailing: onTap == null ? null : const Icon(Icons.chevron_right),
-        onTap: onTap,
+      child: Material(
+        borderRadius: f2Tile,
+        color: F2Tokens.surface,
+        child: InkWell(
+          borderRadius: f2Tile,
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: 5,
+              children: [
+                KoreanText(
+                  title,
+                  style: f2Text(
+                    F2Tokens.typeSupport,
+                    weight: FontWeight.w700,
+                    height: 1.38,
+                  ),
+                ),
+                KoreanText(
+                  subtitle,
+                  style: f2Text(F2Tokens.typeSupport, color: F2Tokens.muted),
+                ),
+              ],
+            ),
+          ),
+        ),
       ),
     );
 
-    return Column(
+    return Container(
       key: const ValueKey('recent-memories'),
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: DesignTokens.space8,
-      children: [
-        KoreanText('최근 이 집의 기억', style: theme.textTheme.titleMedium),
-        if (shown.isEmpty && orders.isEmpty) ...[
-          KoreanText('1. 온라인 주문 화면 캡처를 올려요', style: muted),
-          KoreanText('2. SPIRA가 그날에 맞는 준비를 정해요', style: muted),
-          KoreanText('3. 그날 집이 알아서 맞춰 움직여요', style: muted),
-        ],
-        for (final memory in shown)
-          tile(
-            key: ValueKey('recent-memory-${memory.episodeId}'),
-            icon: Icons.event_available_outlined,
-            title: '${day(memory.startsAt)} · 준비 기억',
-            subtitle: '그날의 준비와 집의 반응',
-            onTap: () => showModalBottomSheet<void>(
-              context: context,
-              isScrollControlled: true,
-              useSafeArea: true,
-              showDragHandle: true,
-              builder: (context) => MemoryDetailSheet(app, memory),
+      padding: const EdgeInsets.only(top: 12),
+      decoration: const BoxDecoration(
+        border: Border(top: BorderSide(color: F2Tokens.line)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: KoreanText(
+              '최근 이 집의 기억',
+              style: f2Text(
+                F2Tokens.typeBody,
+                weight: FontWeight.w800,
+                tracking: -.02,
+              ),
             ),
           ),
-        for (final row in orders)
-          tile(
-            key: ValueKey('recent-order-${row.episodeId}'),
-            icon: Icons.shopping_bag_outlined,
-            title: '${day(row.sharedAt)} · 주문',
-            subtitle: switch (app.episodes[row.episodeId]) {
-              final episode? when episode.items.isNotEmpty =>
-                episode.items.map((item) => item.type).take(4).join(', '),
-              _ => '품목 ${row.itemCount}개',
-            },
-          ),
-      ],
+          for (final memory in shown)
+            tile(
+              key: ValueKey('recent-memory-${memory.episodeId}'),
+              title:
+                  app
+                      .rationaleFor(memory.episodeId)
+                      ?.intents
+                      .where((intent) => intent.cardId == memory.cardId)
+                      .firstOrNull
+                      ?.intentText ??
+                  '${day(memory.startsAt)} · 준비 기억',
+              subtitle: switch (app.episodes[memory.episodeId]) {
+                final order? when order.items.isNotEmpty =>
+                  order.items.map((item) => item.type).join(', '),
+                _ => '그날의 준비와 집의 반응',
+              },
+              onTap: () => showModalBottomSheet<void>(
+                context: context,
+                backgroundColor: F2Tokens.paper,
+                isScrollControlled: true,
+                useSafeArea: true,
+                showDragHandle: true,
+                builder: (context) => MemoryDetailSheet(app, memory),
+              ),
+            ),
+          for (final row in orders)
+            tile(
+              key: ValueKey('recent-order-${row.episodeId}'),
+              title: '${day(row.sharedAt)} · 주문',
+              subtitle: switch (app.episodes[row.episodeId]) {
+                final episode? when episode.items.isNotEmpty =>
+                  episode.items.map((item) => item.type).take(4).join(', '),
+                _ => '품목 ${row.itemCount}개',
+              },
+            ),
+        ],
+      ),
     );
   }
 }
@@ -416,62 +506,61 @@ class _RecentMemories extends StatelessWidget {
 class _OrderSummary extends StatelessWidget {
   const _OrderSummary({
     required this.order,
-    required this.images,
+    required this.cues,
+    required this.thumbnail,
     required this.expanded,
     required this.onTap,
+    required this.onOpenPhoto,
   });
 
   final wire.Episode? order;
-  final List<Uint8List> images;
+  final Set<String> cues;
+  final Uint8List? thumbnail;
   final bool expanded;
   final VoidCallback onTap;
+  final VoidCallback onOpenPhoto;
 
   @override
   Widget build(BuildContext context) {
-    final count = order?.itemCount ?? 0;
-    final first = order?.items.firstOrNull?.name;
-    final summary = [
-      '주문 $count개',
-      if (first != null) '$first${count > 1 ? ' 외 ${count - 1}개' : ''}',
-      if (first == null && (order?.maskedCount ?? 0) > 0)
-        '가린 품목 ${order!.maskedCount}개',
-    ].join(' · ');
-    final colors = Theme.of(context).colorScheme;
-    final thumbnail = images.firstOrNull;
-    const receipt = Icon(Icons.receipt_long_outlined, size: 20);
+    final episode = order;
+    if (episode == null && thumbnail == null) return const SizedBox.shrink();
+    final items = episode?.items ?? const <wire.EpisodeItem>[];
+    final names = cues
+        .where((type) => items.any((item) => item.type == type))
+        .take(3)
+        .toList();
+    if (names.isEmpty && items.isNotEmpty) names.add(items.first.name);
+    final count = episode?.itemCount;
+    final caption = [
+      if (count != null) '주문 $count개' else '주문',
+      if (names.isNotEmpty)
+        '${names.join(', ')}${count != null && count > names.length ? ' 외 ${count - names.length}개' : ''}'
+      else if ((episode?.maskedCount ?? 0) > 0)
+        '가린 품목 ${episode!.maskedCount}개',
+    ].join(' ');
     return Material(
       key: const ValueKey('order-scan-line'),
-      color: colors.surfaceContainerHighest,
-      borderRadius: BorderRadius.circular(DesignTokens.radius12),
-      clipBehavior: Clip.antiAlias,
+      type: MaterialType.transparency,
       child: Row(
         children: [
-          if (thumbnail != null)
-            Padding(
-              padding: const EdgeInsets.all(DesignTokens.space8),
-              child: Tooltip(
-                message: '주문 사진 크게 보기',
-                child: Material(
-                  color: colors.surface,
-                  borderRadius: BorderRadius.circular(DesignTokens.radius8),
-                  clipBehavior: Clip.antiAlias,
-                  child: Semantics(
-                    button: true,
-                    child: InkWell(
-                      onTap: () => showDialog<void>(
-                        context: context,
-                        useSafeArea: false,
-                        builder: (context) => _OrderScreenshots(images),
-                      ),
-                      child: SizedBox.square(
-                        dimension: DesignTokens.space48,
-                        child: Image.memory(
-                          thumbnail,
-                          fit: BoxFit.cover,
-                          cacheWidth: 144,
-                          excludeFromSemantics: true,
-                          errorBuilder: (_, _, _) => receipt,
-                        ),
+          if (thumbnail case final photo?)
+            Tooltip(
+              message: '주문 사진 크게 보기',
+              child: Semantics(
+                button: true,
+                child: InkWell(
+                  focusColor: F2Tokens.nowHalo,
+                  borderRadius: f2Tile,
+                  onTap: onOpenPhoto,
+                  child: SizedBox.square(
+                    dimension: f2TapSize,
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: OrderPicture(
+                        photo,
+                        width: 32,
+                        height: 40,
+                        thumbnail: true,
                       ),
                     ),
                   ),
@@ -484,32 +573,30 @@ class _OrderSummary extends StatelessWidget {
               button: true,
               child: InkWell(
                 onTap: onTap,
-                child: Container(
-                  constraints: BoxConstraints(
-                    minHeight: thumbnail == null
-                        ? DesignTokens.space48
-                        : DesignTokens.space48 + 2 * DesignTokens.space8,
-                  ),
-                  padding: const EdgeInsets.all(DesignTokens.space8),
+                borderRadius: f2Tile,
+                focusColor: F2Tokens.nowHalo,
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: f2TapSize),
                   child: Row(
-                    spacing: DesignTokens.space8,
+                    spacing: F2Tokens.space8,
                     children: [
-                      if (thumbnail == null)
-                        const SizedBox.square(
-                          dimension: DesignTokens.space32,
-                          child: receipt,
-                        ),
                       Expanded(
                         child: KoreanText(
-                          summary,
+                          caption,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: Theme.of(context).textTheme.titleSmall,
+                          style: f2Text(
+                            F2Tokens.typeSupport,
+                            color: expanded ? F2Tokens.ink : F2Tokens.inkSoft,
+                            weight: expanded
+                                ? FontWeight.w700
+                                : FontWeight.w600,
+                          ),
                         ),
                       ),
-                      Icon(
-                        expanded ? Icons.expand_less : Icons.expand_more,
-                        color: colors.onSurfaceVariant,
+                      CustomPaint(
+                        size: const Size.square(F2Tokens.typeBody),
+                        painter: _SummaryChevron(expanded),
                       ),
                     ],
                   ),
@@ -518,133 +605,6 @@ class _OrderSummary extends StatelessWidget {
             ),
           ),
         ],
-      ),
-    );
-  }
-}
-
-class _F2OrderSummary extends StatelessWidget {
-  const _F2OrderSummary({
-    required this.order,
-    required this.cues,
-    required this.images,
-    required this.expanded,
-    required this.onTap,
-  });
-
-  final wire.Episode? order;
-  final List<String> cues;
-  final List<Uint8List> images;
-  final bool expanded;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final episode = order;
-    if (episode == null && images.isEmpty) return const SizedBox.shrink();
-    final items = episode?.items ?? const <wire.EpisodeItem>[];
-    final cuedNames = cues.where(
-      (type) => items.any((item) => item.type == type),
-    );
-    final names = cuedNames.toSet().take(3).toList();
-    if (names.isEmpty && items.isNotEmpty) names.add(items.first.name);
-    final count = episode?.itemCount;
-    final caption = [
-      if (count != null) '주문 $count개' else '주문',
-      if (names.isNotEmpty)
-        '${names.join(', ')}${count != null && count > names.length ? ' 외 ${count - names.length}개' : ''}'
-      else if ((episode?.maskedCount ?? 0) > 0)
-        '가린 품목 ${episode!.maskedCount}개',
-    ].join(' ');
-    return Material(
-      key: const ValueKey('order-scan-line'),
-      color: F2Tokens.surface,
-      borderRadius: f2Tile,
-      clipBehavior: Clip.antiAlias,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-        child: Row(
-          children: [
-            if (images.firstOrNull case final thumbnail?)
-              Tooltip(
-                message: '주문 사진 크게 보기',
-                child: Semantics(
-                  button: true,
-                  child: InkWell(
-                    focusColor: F2Tokens.nowHalo,
-                    borderRadius: f2Tile,
-                    onTap: () => showDialog<void>(
-                      context: context,
-                      useSafeArea: false,
-                      builder: (context) => _OrderScreenshots(images),
-                    ),
-                    child: SizedBox.square(
-                      dimension: f2TapSize,
-                      child: Align(
-                        alignment: Alignment.centerLeft,
-                        child: ClipRRect(
-                          borderRadius: f2Tile,
-                          child: Image.memory(
-                            thumbnail,
-                            width: 32,
-                            height: 40,
-                            fit: BoxFit.cover,
-                            excludeFromSemantics: true,
-                            errorBuilder: (_, _, _) => const SizedBox(
-                              width: 32,
-                              height: 40,
-                              child: Icon(
-                                Icons.receipt_long_outlined,
-                                size: 20,
-                                color: F2Tokens.muted,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            Expanded(
-              child: Semantics(
-                expanded: expanded,
-                button: true,
-                child: InkWell(
-                  onTap: onTap,
-                  borderRadius: f2Tile,
-                  focusColor: F2Tokens.nowHalo,
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(minHeight: f2TapSize),
-                    child: Row(
-                      spacing: F2Tokens.space8,
-                      children: [
-                        Expanded(
-                          child: KoreanText(
-                            caption,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: f2Text(
-                              F2Tokens.typeSupport,
-                              color: expanded ? F2Tokens.ink : F2Tokens.inkSoft,
-                              weight: expanded
-                                  ? FontWeight.w700
-                                  : FontWeight.w600,
-                            ),
-                          ),
-                        ),
-                        CustomPaint(
-                          size: const Size.square(F2Tokens.typeBody),
-                          painter: _SummaryChevron(expanded),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ],
-        ),
       ),
     );
   }
@@ -679,66 +639,116 @@ class _SummaryChevron extends CustomPainter {
 }
 
 class _OrderScreenshots extends StatefulWidget {
-  const _OrderScreenshots(this.images);
+  const _OrderScreenshots(this.images, this.initialIndex);
 
   final List<Uint8List> images;
+  final int initialIndex;
 
   @override
   State<_OrderScreenshots> createState() => _OrderScreenshotsState();
 }
 
 class _OrderScreenshotsState extends State<_OrderScreenshots> {
-  int _index = 0;
+  late int _index = widget.initialIndex;
 
   @override
   Widget build(BuildContext context) {
     final count = widget.images.length;
+    final control = f2ButtonStyle(
+      background: F2Tokens.nightControl,
+      foreground: F2Tokens.paper,
+      disabledBackground: F2Tokens.night,
+      disabledForeground: F2Tokens.controlIdle,
+      padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 6),
+    );
     return Dialog.fullscreen(
+      backgroundColor: F2Tokens.night,
       child: SafeArea(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Row(
-              children: [
-                IconButton(
-                  tooltip: '닫기',
-                  onPressed: () => Navigator.of(context).pop(),
-                  icon: const Icon(Icons.close),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: 12,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(4, 8, 4, 4),
+                child: Row(
+                  spacing: 4,
+                  children: [
+                    Expanded(
+                      child: KoreanText(
+                        '주문 사진',
+                        style: f2Text(
+                          F2Tokens.typeSupport,
+                          color: F2Tokens.paper,
+                          weight: FontWeight.w700,
+                          tracking: -.02,
+                        ),
+                      ),
+                    ),
+                    Tooltip(
+                      message: '닫기',
+                      excludeFromSemantics: true,
+                      child: TextButton(
+                        style: control,
+                        onPressed: () => Navigator.of(context).pop(),
+                        child: const KoreanText('닫기'),
+                      ),
+                    ),
+                    if (count > 1) ...[
+                      Tooltip(
+                        message: '이전 사진',
+                        child: TextButton(
+                          style: control,
+                          onPressed: _index == 0
+                              ? null
+                              : () => setState(() => _index--),
+                          child: const Text('‹'),
+                        ),
+                      ),
+                      Tooltip(
+                        message: '다음 사진',
+                        child: TextButton(
+                          style: control,
+                          onPressed: _index == count - 1
+                              ? null
+                              : () => setState(() => _index++),
+                          child: const Text('›'),
+                        ),
+                      ),
+                    ],
+                  ],
                 ),
-                const Expanded(child: KoreanText('주문 사진')),
-                if (count > 1) ...[
-                  IconButton(
-                    tooltip: '이전 사진',
-                    onPressed: _index == 0
-                        ? null
-                        : () => setState(() => _index--),
-                    icon: const Icon(Icons.chevron_left),
-                  ),
-                  KoreanText('${_index + 1} / $count'),
-                  IconButton(
-                    tooltip: '다음 사진',
-                    onPressed: _index == count - 1
-                        ? null
-                        : () => setState(() => _index++),
-                    icon: const Icon(Icons.chevron_right),
-                  ),
-                ],
-              ],
-            ),
-            Expanded(
-              child: InteractiveViewer(
-                key: ValueKey(_index),
-                child: Image.memory(
-                  widget.images[_index],
-                  fit: BoxFit.contain,
-                  semanticLabel: '주문 사진 ${_index + 1}',
-                  errorBuilder: (_, _, _) => const Center(
-                    child: Icon(Icons.image_not_supported_outlined),
+              ),
+              Flexible(
+                child: SizedBox(
+                  height: 620,
+                  child: ClipRRect(
+                    borderRadius: f2Tile,
+                    child: InteractiveViewer(
+                      key: ValueKey(_index),
+                      child: OrderPicture(
+                        widget.images[_index],
+                        label: '주문 사진 ${_index + 1}',
+                        dark: true,
+                      ),
+                    ),
                   ),
                 ),
               ),
-            ),
-          ],
+              if (count > 1)
+                KoreanText(
+                  '${_index + 1}/$count',
+                  textAlign: TextAlign.center,
+                  style: f2Text(
+                    F2Tokens.typeSupport,
+                    color: F2Tokens.lineStrong,
+                    weight: FontWeight.w700,
+                    numbers: true,
+                  ),
+                ),
+            ],
+          ),
         ),
       ),
     );

@@ -80,7 +80,10 @@ class LivePreparation extends StatelessWidget {
     final preStart = !finished && !inProgress && !held;
     final lead = switch ((finished, inProgress, held, waiting, _nextStart())) {
       _ when card.stopped || held => card.text,
-      (true, _, _, _, _) => '집이 ${summary.done}가지를 해 뒀어요',
+      (true, _, _, _, _) =>
+        card.lines.any((line) => line.state == wire.LineState.FAILED)
+            ? '집이 ${summary.done}가지를\n해 뒀어요'
+            : '집이 ${summary.done}가지를 해 뒀어요',
       (_, true, _, _, _) => running.firstOrNull?.text,
       (_, _, _, final event?, _) => waitingLabel(event),
       (_, _, _, _, final start?) => '${seoulDateTime(start)} 시작',
@@ -304,6 +307,7 @@ class _StopButton extends StatelessWidget {
         minimumSize: const Size.square(f2TapSize),
         padding: EdgeInsets.zero,
         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        visualDensity: VisualDensity.standard,
         side: BorderSide.none,
         shape: const StadiumBorder(),
       ),

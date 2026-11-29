@@ -11,102 +11,127 @@ import 'f2_style.dart';
 
 const demoHomePlanAsset = 'assets/demo-home-plan.json';
 
-typedef _PlanDevice = ({wire.Device device, String? label});
+typedef DemoPlanDevice = ({
+  wire.Device device,
+  String? label,
+  List<String> never,
+});
+
+Future<Map<String?, List<DemoPlanDevice>>> readDemoHomePlan(
+  AssetBundle bundle,
+) async {
+  final json = await bundle.loadString(demoHomePlanAsset);
+  final rows = (jsonDecode(json) as List).cast<Map<String, dynamic>>();
+  final rooms = <String?, List<DemoPlanDevice>>{};
+  for (final row in rows) {
+    final device = wire.Device.fromJson(row);
+    (rooms[device.room] ??= []).add((
+      device: device,
+      label: row['label'] as String?,
+      never: (row['never'] as List<dynamic>? ?? const []).cast<String>(),
+    ));
+  }
+  return rooms;
+}
+
+String demoDeviceName(DemoPlanDevice entry) =>
+    entry.label ??
+    deviceNames[entry.device.type] ??
+    switch (entry.device.type) {
+      'washer' => '세탁기',
+      'dishwasher' => '식기세척기',
+      'rice_cooker' => '밥솥',
+      _ => '기기',
+    };
 
 class HousePlan extends StatefulWidget {
-  const HousePlan({super.key, required this.targets, required this.outlined});
+  const HousePlan({
+    super.key,
+    required this.targets,
+    required this.outlined,
+    this.inventory,
+  });
 
   final Set<String> targets;
   final bool outlined;
+  final Map<String?, List<DemoPlanDevice>>? inventory;
 
   @override
   State<HousePlan> createState() => _HousePlanState();
 }
 
 class _HousePlanState extends State<HousePlan> {
-  late final _inventory = _loadInventory();
-
-  Future<Map<String?, List<_PlanDevice>>> _loadInventory() async {
-    final json = await DefaultAssetBundle.of(context)
-        .loadString(demoHomePlanAsset);
-    final rows = (jsonDecode(json) as List).cast<Map<String, dynamic>>();
-    final rooms = <String?, List<_PlanDevice>>{};
-    for (final row in rows) {
-      final device = wire.Device.fromJson(row);
-      (rooms[device.room] ??= []).add((
-        device: device,
-        label: row['label'] as String?,
-      ));
-    }
-    return rooms;
-  }
+  late final _inventory = readDemoHomePlan(DefaultAssetBundle.of(context));
 
   @override
-  Widget build(BuildContext context) => FutureBuilder(
-    future: _inventory,
-    builder: (context, snapshot) {
-      final inventory = snapshot.data;
-      if (inventory == null || inventory.isEmpty) {
-        return const SizedBox.shrink();
-      }
-      final firstRooms = [
-        roomNames['entrance']!,
-        roomNames['living_room']!,
-        roomNames['kitchen']!,
-      ];
-      final rooms = [
-        ...firstRooms.where(inventory.containsKey),
-        ...inventory.keys.where(
-          (room) => room != null && !firstRooms.contains(room),
-        ),
-        if (inventory.containsKey(null)) null,
-      ];
-      final split = rooms.length < 4 ? rooms.length : (rooms.length + 1) ~/ 2;
-      final rows = [
-        rooms.take(split).toList(),
-        if (split < rooms.length) rooms.skip(split).toList(),
-      ];
-      final standardThree =
-          rooms.length == 3 && rooms.every(firstRooms.contains);
-      final weights = [
-        for (final row in rows)
-          [
-            for (final room in row)
-              if (rows.length > 1)
-                inventory[room]!.length <= 2 ? 1.0 : 3.0
-              else
-                1.0,
+  Widget build(BuildContext context) {
+    if (widget.inventory case final inventory?) return _plan(inventory);
+    return FutureBuilder(
+      future: _inventory,
+      builder: (context, snapshot) => snapshot.data == null
+          ? const SizedBox.shrink()
+          : _plan(snapshot.data!),
+    );
+  }
+
+  Widget _plan(Map<String?, List<DemoPlanDevice>> inventory) {
+    if (inventory.isEmpty) return const SizedBox.shrink();
+    final firstRooms = [
+      roomNames['entrance']!,
+      roomNames['living_room']!,
+      roomNames['kitchen']!,
+    ];
+    final rooms = [
+      ...firstRooms.where(inventory.containsKey),
+      ...inventory.keys.where(
+        (room) => room != null && !firstRooms.contains(room),
+      ),
+      if (inventory.containsKey(null)) null,
+    ];
+    final split = rooms.length < 4 ? rooms.length : (rooms.length + 1) ~/ 2;
+    final rows = [
+      rooms.take(split).toList(),
+      if (split < rooms.length) rooms.skip(split).toList(),
+    ];
+    final standardThree = rooms.length == 3 && rooms.every(firstRooms.contains);
+    final weights = [
+      for (final row in rows)
+        [
+          for (final room in row)
+            if (rows.length > 1)
+              inventory[room]!.length <= 2 ? 1.0 : 3.0
+            else
+              1.0,
+        ],
+    ];
+    final columns = weights.map(_sum).reduce((a, b) => a > b ? a : b);
+    return Semantics(
+      container: true,
+      label: '우리 집 평면',
+      child: LayoutBuilder(
+        builder: (context, constraints) => Column(
+          spacing: 6,
+          children: [
+            for (final (index, row) in rows.indexed)
+              _buildRow(
+                row,
+                weights[index],
+                columns,
+                inventory,
+                constraints.maxWidth,
+                standardThree: standardThree,
+              ),
           ],
-      ];
-      final columns = weights.map(_sum).reduce((a, b) => a > b ? a : b);
-      return Semantics(
-        container: true,
-        label: '우리 집 평면',
-        child: LayoutBuilder(
-          builder: (context, constraints) => Column(
-            spacing: 6,
-            children: [
-              for (final (index, row) in rows.indexed)
-                _buildRow(
-                  row,
-                  weights[index],
-                  columns,
-                  inventory,
-                  constraints.maxWidth,
-                  standardThree: standardThree,
-                ),
-            ],
-          ),
         ),
-      );
-    },
-  );
+      ),
+    );
+  }
 
   Widget _buildRow(
     List<String?> rooms,
     List<double> weights,
     double columns,
-    Map<String?, List<_PlanDevice>> inventory,
+    Map<String?, List<DemoPlanDevice>> inventory,
     double width, {
     required bool standardThree,
   }) {
@@ -159,7 +184,7 @@ class _Room extends StatelessWidget {
   });
 
   final String? room;
-  final List<_PlanDevice> devices;
+  final List<DemoPlanDevice> devices;
   final Set<String> targets;
   final bool outlined;
 
@@ -202,7 +227,7 @@ class _Room extends StatelessWidget {
                 ? null
                 : Opacity(
                     opacity: .78,
-                    child: _PlanArt('room-$art', width: 32, height: 16),
+                    child: PlanArt('room-$art', width: 32, height: 16),
                   ),
           ),
           const SizedBox(height: 5),
@@ -236,21 +261,13 @@ class _Room extends StatelessWidget {
 class _DevicePin extends StatelessWidget {
   const _DevicePin(this.entry, {required this.target});
 
-  final _PlanDevice entry;
+  final DemoPlanDevice entry;
   final bool target;
 
   @override
   Widget build(BuildContext context) {
     final type = entry.device.type;
-    final label =
-        entry.label ??
-        deviceNames[type] ??
-        switch (type) {
-          'washer' => '세탁기',
-          'dishwasher' => '식기세척기',
-          'rice_cooker' => '밥솥',
-          _ => '기기',
-        };
+    final label = demoDeviceName(entry);
     final art = target && (type == 'light' || type == 'display')
         ? '$type-lit'
         : type;
@@ -265,7 +282,7 @@ class _DevicePin extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         spacing: 2,
         children: [
-          _PlanArt('device-$art', width: 20, height: 20),
+          PlanArt('device-$art', width: 20, height: 20),
           KoreanText(
             label,
             semanticsLabel: target ? '$label, 준비 대상 기기' : null,
@@ -283,8 +300,13 @@ class _DevicePin extends StatelessWidget {
   }
 }
 
-class _PlanArt extends StatelessWidget {
-  const _PlanArt(this.name, {required this.width, required this.height});
+class PlanArt extends StatelessWidget {
+  const PlanArt(
+    this.name, {
+    super.key,
+    required this.width,
+    required this.height,
+  });
 
   final String name;
   final double width;
