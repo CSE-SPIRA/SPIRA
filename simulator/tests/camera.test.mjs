@@ -237,6 +237,7 @@ test("a first journal reading without a before value opens one numbered ring", t
 for (const [device, beforeContent, afterContent, expected] of [
   ["oven_01", "170° · 25분 · 열풍 · 대기", "180° · 20분 · 열풍 · 대기", "170° · 25분 → 180° · 20분"],
   ["speaker_01", "생일 축하 노래 · 볼륨 40", "생일 축하 노래 · 볼륨 60", "볼륨 40 → 볼륨 60"],
+  ["aircon_01", "공기청정 · 30℃ · 바람 강 · 절전 꺼짐", "공기청정 · 30℃ · 바람 강 · 절전", "절전 꺼짐 → 절전"],
   ["display_01", "배경화면 · A", "배경화면 · B", "A → B"],
   ["light_01", "꺼짐", "따뜻한 빛", "꺼짐 → 따뜻한 빛"],
   ["oven_01", "170° · 25분 · 열풍 · 대기", "170° · 열풍 · 굽는 중", "25분 · 대기 → 굽는 중"],

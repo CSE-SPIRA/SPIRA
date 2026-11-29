@@ -80,7 +80,7 @@ def test_live_home_inventory_renders_room_labels_and_appliance_states(demo_devic
             assert card.get("data-scene-zone") == zone
         assert cards["speaker_01"][1].get("data-device-name") == "스피커"
         assert cards["washer_01"][1].findtext(".//p[@class='device-value']") == "이불 코스 대기"
-        assert cards["aircon_01"][1].findtext(".//p[@class='device-value']") == "공기청정 · 24℃ · 바람 자동"
+        assert cards["aircon_01"][1].findtext(".//p[@class='device-value']") == "공기청정 · 24℃ · 바람 자동 · 절전 꺼짐"
 
 
 def test_new_ids_use_their_own_command_values(demo_devices):
@@ -216,6 +216,8 @@ def test_live_hub_actions_project_their_observed_values_and_tile_wording(demo_de
             assert active[device].findtext(".//p[@class='device-value']") == label
             assert active[device].get("data-change-order")
         assert active["light_01"].get("data-display-brightness") == "70"
+        assert active["aircon_01"].get("data-before-content") == "냉방 · 25℃ · 바람 중 · 절전 꺼짐"
+        assert active["aircon_01"].get("data-after-content") == expected["aircon_01"]
         assert active["fridge_01"].get("data-observed-content") == "차갑게 두세요. · 급속 냉동"
         assert json.loads(active["speaker_01"].get("data-values")) == {
             "play_music": "가족 모임 음악", "power": True, "percent": 65,

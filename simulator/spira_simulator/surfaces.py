@@ -264,9 +264,10 @@ def household_content(tile: dict, *, household_light: bool = False) -> str | Non
                 return mode
             temp = values.get("target_temp", values.get("celsius"))
             wind = WIND_LEVELS.get(values.get("level"))
+            power_save = {True: "절전", False: "절전 꺼짐"}.get(values.get("power_save"))
             return " · ".join(filter(None, [
                 mode, f"{number_text(temp)}℃" if temp is not None else None,
-                f"바람 {wind}" if wind else None, "절전" if values.get("power_save") else None,
+                f"바람 {wind}" if wind else None, power_save,
             ]))
         case "styler" | "washer" | "dishwasher" | "rice_cooker":
             preset = values.get("course_standby") or {}
