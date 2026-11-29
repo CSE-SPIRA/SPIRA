@@ -15,17 +15,23 @@ export { personActionClient } from "./person-actions.js";
 
 export const TV_SCENES = { kids_party: "어린이 파티", party: "파티", calm: "차분한 분위기", cinema: "영화" };
 const OVERVIEW = { eye: [8.5, 10.6, 17.4], aim: [1.50, 0.76, 0], zoom: 1 };
-// Inset widths are in scene units. The smaller displays need a crop of the control panel.
-const INSET_DISPLAYS = {
-  air_conditioner: ["aircon_display", .96],
-  dishwasher: ["dishwasher_display", .77],
-  display: ["tv_screen", 2.5],
-  fridge: ["fridge_notice", 1.70],
-  oven: ["oven_screen", 1.42, -.20],
-  rice_cooker: ["rice_cooker_display", .69],
-  styler: ["styler_display", .90],
-  washer: ["washer_display", .80],
+// Inset widths are in scene units. Bring low control panels in front of the standing resident.
+const CONTROL_PANEL_EYE = [0, .06, .26];
+const INSET_VIEWS = {
+  air_conditioner: { anchor: "aircon_display", width: .96 },
+  cooktop: { anchor: "cooktop_lock", width: 3.10, eyeOffset: [-3, 6.5, 10], aimOffset: [0, 0, -.27] },
+  dishwasher: { anchor: "dishwasher_display", width: .77, eyeOffset: CONTROL_PANEL_EYE },
+  // Face the screen squarely in x and look down over the resident and below the pendant.
+  display: { anchor: "tv_screen", width: 2.35, eyeOffset: [0, 3.3, 3] },
+  fridge: { anchor: "fridge_notice", width: 1.70, eyeOffset: [0, 3.5, 5] },
+  oven: { anchor: "oven_screen", width: 1.42, eyeOffset: CONTROL_PANEL_EYE, aimOffset: [0, -.20, 0] },
+  purifier: { anchor: "purifier_ring", width: 3.10, eyeOffset: [4, 6, 5], aimOffset: [0, -.29, .02] },
+  rice_cooker: { anchor: "rice_cooker_display", width: .69 },
+  smart_plug: { anchor: "plug_indicator", width: 2.10, eyeOffset: [-3, 4, 12], aimOffset: [.09, .01, .16] },
+  styler: { anchor: "styler_display", width: .90 },
+  washer: { anchor: "washer_display", width: .80, eyeOffset: CONTROL_PANEL_EYE },
 };
+const FREEZER_INSET = { anchor: "freezer_display", width: .85, eyeOffset: [1.5, 1.8, 5] };
 export const HOUSE_ROOM_VIEWS = {
   entrance: { eye: [-0.72, 6.48, 10.68], aim: [-5.72, 1.08, -1.32], zoom: 2.1 },
   living_room: { eye: [1.1, 7.70, 11.8], aim: [-1.55, 1.32, -1.2], zoom: 1.85 },
@@ -897,6 +903,7 @@ export function createHouse(stage, {
   safetyGlow.visible = false;
   cooktop.add(safetyGlow);
   const lockIcon=box(.12,.012,.096,lockMaterial,2.25,1.128,-2.755,.010,cooktop);
+  lockIcon.name = "cooktop_lock";
   const lockShackle=ring(.039,.011,lockMaterial,2.25,1.13,-2.807,cooktop);
 
   const oven=group(0,0,0,scene);
@@ -929,7 +936,9 @@ export function createHouse(stage, {
   const kettle=group(0,0,0,scene);
   box(.21,.27,.12,ivory,5.14,1.27,-3.53,.027,kettle);
   const plugLed=material("#778875",{emissive:"#78d6ae",emissiveIntensity:0});
-  disk(.025,.012,plugLed,5.14,1.29,-3.452,kettle).rotation.x=Math.PI/2;
+  const plugIndicator = disk(.025,.012,plugLed,5.14,1.29,-3.452,kettle);
+  plugIndicator.name = "plug_indicator";
+  plugIndicator.rotation.x = Math.PI / 2;
   tube([[5.14,1.17,-3.45],[5.23,1.08,-3.40],[5.38,1.11,-3.28]],.022,dark,kettle);
   disk(.203,.059,dark,5.43,1.10,-3.16,kettle);
   disk(.154,.39,material("#d1a37c"),5.43,1.32,-3.16,kettle,.176);
@@ -1953,13 +1962,12 @@ export function createHouse(stage, {
       const type = placements.get(id)?.type;
       const reading = observedValues.get(id);
       const freezerOnly = type === "fridge" && reading?.super_freeze && !reading.show_notice;
-      const displayView = freezerOnly ? ["freezer_display", .85] : Object.hasOwn(INSET_DISPLAYS, type) && INSET_DISPLAYS[type];
-      const screen = displayView && models.get(id)?.getObjectByName(displayView[0]);
-      if (screen) {
-        const [, framingWidth, yOffset = 0] = displayView;
-        const aim = screen.getWorldPosition(new THREE.Vector3());
-        aim.y += yOffset;
-        const eye = aim.clone().add(new THREE.Vector3(.35, 1.35, 12));
+      const framing = freezerOnly ? FREEZER_INSET : Object.hasOwn(INSET_VIEWS, type) && INSET_VIEWS[type];
+      const anchor = framing && models.get(id)?.getObjectByName(framing.anchor);
+      if (anchor) {
+        const { width: framingWidth, aimOffset = [0, 0, 0], eyeOffset = [.35, 1.35, 12] } = framing;
+        const aim = anchor.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(...aimOffset));
+        const eye = aim.clone().add(new THREE.Vector3(...eyeOffset));
         const zoom = 2 * Math.max(5.35 * aspect, 7.56) / framingWidth;
         orientHouseCamera(insetCamera, eye, aim, zoom, aspect);
       } else {

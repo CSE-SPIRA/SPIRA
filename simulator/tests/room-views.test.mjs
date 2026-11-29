@@ -14,16 +14,42 @@ const smallHome = JSON.parse(readFileSync(new URL(
   "../spira_simulator/profiles/ep_9120.json", import.meta.url))).devices;
 const zones = ["entrance", "living_room", "kitchen"];
 
-function showProfile(view, devices, entrance = true, readings = {}, revision = 1) {
+function showProfile(view, devices, entrance = true, readings = {}, revision = 1, person) {
   view.markers(Object.fromEntries(devices.map(({ logical_id }) => [logical_id, readings[logical_id] ?? {}])), {
     inventory: Object.fromEntries(devices.map(({ logical_id, device_type, room }) =>
       [logical_id, { deviceType: device_type, sceneZone: room }])),
-    dataset: { worldEpoch: "profile", worldRevision: String(revision) }, entrance,
+    dataset: { worldEpoch: "profile", worldRevision: String(revision) }, entrance, person,
   });
 }
 
 const geometry = (view, zone) => view.scene.getObjectByName(`house_room_${zone}`);
 const buttons = view => view.stage.children.find(node => node.className === "room-key").children;
+const residentAt = id => ({ [id]: { personAt: "change", personFigure: "adult" } });
+
+function assertInFrame(bounds, margin = 0) {
+  for (const axis of ["x", "y", "z"]) {
+    assert.ok(bounds.min[axis] > -1 + margin && bounds.max[axis] < 1 - margin,
+      `${axis} ranges from ${bounds.min[axis]} to ${bounds.max[axis]}`);
+  }
+}
+
+function assertVisiblePoints({ scene, camera }, mesh, points, sameGroup = false) {
+  const opaque = [];
+  scene.traverseVisible(node => { if (node.isMesh && !node.material.transparent) opaque.push(node); });
+  const ray = new Raycaster(undefined, undefined, camera.near, camera.far);
+  for (const point of points) {
+    const { x, y } = point.clone().project(camera);
+    ray.setFromCamera(new Vector2(x, y), camera);
+    const hit = ray.intersectObjects(opaque)[0]?.object;
+    assert.ok(hit === mesh || (sameGroup && hit?.parent === mesh.parent),
+      `${mesh.name || mesh.parent.name} is covered at ${point.toArray()} by ${hit?.name || hit?.parent.name || "no hit"}`);
+  }
+}
+
+function screenPoints(screen, columns, rows) {
+  const { width, height } = screen.geometry.parameters;
+  return columns.flatMap(x => rows.map(y => screen.localToWorld(new Vector3(x * width, y * height, 0))));
+}
 
 test("the live demo's 14 appliances stand within their zones in one wide footprint", (t) => {
   const view = houseHarness(t);
@@ -134,6 +160,85 @@ for (const [width, height, expectedTops, expectedScale] of [
     assert.ok(textHeight >= 14, `oven text is ${textHeight}px`);
   });
 }
+
+const wallpaperFontSize = font => Number(/(\d+)px/.exec(font)[1]);
+// Approximate the Hangul advance and spaces for the test canvas.
+const wallpaperTextWidth = (line, font) => [...line].reduce((width, char) =>
+  width + (char === " " ? .25 : 1), 0) * wallpaperFontSize(font);
+
+test("the TV inset frames the full two-line wallpaper above the resident at both desktop sizes", t => {
+  const view = houseHarness(t, { viewer: true, width: 1534, height: 796, textWidth: wallpaperTextWidth });
+  showProfile(view, demoHome);
+  view.draw(100);
+  showProfile(view, demoHome, true, { display_01: { ai_wallpaper: "지우의 일곱 번째 생일" } },
+    2, residentAt("display_01"));
+
+  for (const [width, height, time] of [[1600, 950, 200], [1920, 1080, 300]]) {
+    Object.assign(view.stage, { clientWidth: width - 66, clientHeight: Math.round(height * .84) - 2 });
+    view.house.resize();
+    view.draw(time);
+    const inset = view.renders.at(-1);
+    const { camera, viewport, scissor } = inset;
+    assert.deepEqual(scissor, viewport);
+    assert.deepEqual(viewport.slice(2), [288, 149]);
+    const screen = view.scene.getObjectByName("tv_screen");
+    const resident = view.scene.getObjectByName("house_person_display_01");
+    assert.ok(resident.visible);
+    assert.equal(camera.position.x, screen.getWorldPosition(new Vector3()).x);
+    assert.ok(camera.position.y > new Box3().setFromObject(resident).max.y);
+
+    const bounds = projectedMeshes(screen, camera);
+    assertInFrame(bounds, .05);
+    const insetEdges = [-.499, 0, .499];
+    assertVisiblePoints(inset, screen, screenPoints(screen, insetEdges, insetEdges));
+    const texture = screen.material.map.image;
+    const lines = texture.textDraws.slice(-2);
+    assert.equal(lines.map(({ text }) => text).join(" "), "지우의 일곱 번째 생일");
+    for (const { text, font, x, y } of lines) {
+      const halfWidth = wallpaperTextWidth(text, font) / 2;
+      const size = wallpaperFontSize(font);
+      assert.ok((bounds.max.y - bounds.min.y) * viewport[3] / 2 * size / texture.height >= 14);
+      assertVisiblePoints(inset, screen, screenPoints(screen,
+        [x - halfWidth, x, x + halfWidth].map(u => u / texture.width - .5),
+        [y - size / 2, y, y + size / 2].map(v => .5 - v / texture.height)));
+    }
+  }
+});
+
+test("adjusted appliance insets keep their status surfaces visible next to a resident", async t => {
+  const cases = [
+    ["cooktop_01", { child_lock: true }, "cooktop_lock"],
+    ["dishwasher_01", { course: "표준" }, "dishwasher_display"],
+    ["fridge_01", { show_notice: "케이크는 냉장실에 있어요" }, "fridge_notice"],
+    ["fridge_01", { super_freeze: true }, "freezer_display"],
+    ["oven_01", { preset: { temp_c: 180, minutes: 20, cook_mode: "grill" } }, "oven_screen"],
+    ["purifier_01", { mode: "auto" }, "purifier_ring"],
+    ["plug_kettle", { power: true }, "plug_indicator"],
+    ["washer_01", { course: "표준" }, "washer_display"],
+  ];
+  const positions = [-.499, -.25, 0, .25, .499];
+  for (const [id, reading, name] of cases) await t.test(name, t => {
+    const view = houseHarness(t, { viewer: true, width: 1534, height: 796 });
+    showProfile(view, demoHome);
+    view.draw(100);
+    showProfile(view, demoHome, true, { [id]: reading }, 2, residentAt(id));
+    view.draw(200);
+    const inset = view.renders.at(-1);
+    assert.ok(inset.scissor);
+    const surface = view.scene.getObjectByName(name);
+    assertInFrame(projectedMeshes(surface, inset.camera));
+    const points = surface.geometry.type === "PlaneGeometry"
+      ? screenPoints(surface, positions, positions)
+      : [surface.getWorldPosition(new Vector3())];
+    if (name === "purifier_ring") {
+      const center = points.pop();
+      const { radius } = surface.geometry.parameters;
+      points.push(...[[radius, 0], [-radius, 0], [0, radius], [0, -radius]]
+        .map(([x, z]) => center.clone().add(new Vector3(x, 0, z))));
+    }
+    assertVisiblePoints(inset, surface, points);
+  });
+});
 
 test("the full demo house keeps the speaker LED and rising notes clear of the pendant", t => {
   const width = 1534, height = 796;
