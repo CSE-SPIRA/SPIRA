@@ -40,6 +40,8 @@ import 'contract_flow_test.dart'
         tapText;
 
 const _viewport = Size(400, 900);
+const _devicePixelRatio = 2.0;
+const _physicalSize = Size(800, 1800);
 const _writeShots = bool.fromEnvironment('SPIRA_WRITE_F2_SHOTS');
 const _cardStates = [
   'card-01-ready',
@@ -229,7 +231,7 @@ void main() {
 
       final app = controller(peer, platform: platform);
       final captureKey = GlobalKey();
-      await openApp(tester, app, size: _viewport, captureKey: captureKey);
+      await _openRenderApp(tester, app, captureKey);
 
       if (failed) {
         // The switch on this frame requires an observed start.
@@ -385,7 +387,7 @@ void main() {
         platform: platform,
         gallery: () async => const <GalleryImage>[],
       );
-      await openApp(tester, app, size: _viewport, captureKey: captureKey);
+      await _openRenderApp(tester, app, captureKey);
 
       if (id == 'order-01-fresh') {
         expect(find.byKey(const ValueKey('upload-box')), findsOneWidget);
@@ -460,11 +462,10 @@ void main() {
         app.householdTypes.addAll(['3~4인', '부부·커플', '영유아 자녀', '맞벌이']);
       }
       final captureKey = GlobalKey();
-      await openApp(
+      await _openRenderApp(
         tester,
         app,
-        size: _viewport,
-        captureKey: captureKey,
+        captureKey,
         assets: error ? _BrokenHomePlan() : null,
       );
       await tapTab(tester, '우리 집');
@@ -517,7 +518,7 @@ void main() {
         gallery: () async => const <GalleryImage>[],
       );
       final captureKey = GlobalKey();
-      await openApp(tester, app, size: _viewport, captureKey: captureKey);
+      await _openRenderApp(tester, app, captureKey);
       peer.birthday['status'] = 'closed';
       peer.cards = [];
       final rationale = fixture('rationale.json');
@@ -678,7 +679,7 @@ Future<void> _renderCalendar(WidgetTester tester, String id) async {
         : null,
   );
   final captureKey = GlobalKey();
-  await openApp(tester, app, size: _viewport, captureKey: captureKey);
+  await _openRenderApp(tester, app, captureKey);
   if (readsGoogle) {
     peer.failCalendar = id == 'calendar-10-sync-failed';
     await app.connectGoogle();
@@ -801,11 +802,10 @@ Future<void> _renderSetup(WidgetTester tester, String id) async {
           },
   );
   final captureKey = GlobalKey();
-  await openApp(
+  await _openRenderApp(
     tester,
     app,
-    size: _viewport,
-    captureKey: captureKey,
+    captureKey,
     assets: waiting
         ? loadingPlan
         : broken
@@ -926,8 +926,8 @@ Future<void> _renderSetup(WidgetTester tester, String id) async {
 Future<void> _renderException(WidgetTester tester, String id) async {
   final captureKey = GlobalKey();
   if (id.startsWith('exceptions-01')) {
-    tester.view.devicePixelRatio = 1;
-    tester.view.physicalSize = _viewport;
+    tester.view.devicePixelRatio = _devicePixelRatio;
+    tester.view.physicalSize = _physicalSize;
     addTearDown(tester.view.resetDevicePixelRatio);
     addTearDown(tester.view.resetPhysicalSize);
     await tester.pumpWidget(
@@ -1019,7 +1019,7 @@ Future<void> _renderException(WidgetTester tester, String id) async {
       _ => const <GalleryImage>[],
     },
   );
-  await openApp(tester, app, size: _viewport, captureKey: captureKey);
+  await _openRenderApp(tester, app, captureKey);
   if (number == 7) {
     peer.unavailable = true;
     await app.sync();
@@ -1139,12 +1139,28 @@ class _BrokenHomePlan extends TestAppAssets {
       : super.load(key);
 }
 
+Future<void> _openRenderApp(
+  WidgetTester tester,
+  AppController app,
+  GlobalKey captureKey, {
+  AssetBundle? assets,
+}) => openApp(
+  tester,
+  app,
+  size: _viewport,
+  devicePixelRatio: _devicePixelRatio,
+  captureKey: captureKey,
+  assets: assets,
+);
+
 Future<void> _capture(
   WidgetTester tester,
   GlobalKey captureKey,
   String id,
 ) async {
   expect(tester.getSize(find.byKey(captureKey)), _viewport);
+  expect(tester.view.devicePixelRatio, _devicePixelRatio);
+  expect(tester.view.physicalSize, _physicalSize);
   expect(tester.takeException(), isNull);
   if (!_writeShots) return;
   await tester.runAsync(() async {
@@ -1161,8 +1177,10 @@ Future<void> _capture(
   final boundary =
       captureKey.currentContext!.findRenderObject()! as RenderRepaintBoundary;
   await tester.runAsync(() async {
-    final image = await boundary.toImage();
+    final image = await boundary.toImage(pixelRatio: _devicePixelRatio);
     try {
+      expect(image.width, _physicalSize.width);
+      expect(image.height, _physicalSize.height);
       final png = (await image.toByteData(format: ui.ImageByteFormat.png))!;
       final folder = Directory('/private/tmp/app-f2-shots')
         ..createSync(recursive: true);

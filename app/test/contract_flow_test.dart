@@ -322,6 +322,7 @@ Future<void> openApp(
   WidgetTester tester,
   AppController app, {
   Size size = const Size(850, 1700),
+  double devicePixelRatio = 1,
   bool reducedMotion = true,
   bool devTools = false,
   GlobalKey? captureKey,
@@ -332,8 +333,8 @@ Future<void> openApp(
   addTearDown(
     tester.binding.platformDispatcher.clearAccessibilityFeaturesTestValue,
   );
-  tester.view.devicePixelRatio = 1;
-  tester.view.physicalSize = size;
+  tester.view.devicePixelRatio = devicePixelRatio;
+  tester.view.physicalSize = size * devicePixelRatio;
   addTearDown(tester.view.resetDevicePixelRatio);
   addTearDown(tester.view.resetPhysicalSize);
   final root = DefaultAssetBundle(
