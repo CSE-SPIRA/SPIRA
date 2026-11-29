@@ -270,8 +270,8 @@ for (const [device, beforeContent, afterContent, beforeStart, afterStart] of [
   ["fridge_01", "딸기는 씻지 말고 냉장 보관\n먹기 직전에 씻어 주세요",
     "과일은 겉에 묻은 물기를 닦아 아래 칸에 넣고 ".repeat(40), "딸기는 씻지 말고", "과일은 겉에 묻은"],
 ]) {
-  test(`${device} inset fits two lines at the regular font size with both reading prefixes`, t => {
-    const view = houseHarness(t, { insetValueHeight: text => Math.ceil(Array.from(text).length / 22) * 18 });
+  test(`${device} inset fits one value line at the regular font size with both reading prefixes`, t => {
+    const view = houseHarness(t, { width: 1600, height: 950, insetTextWidth: text => Array.from(text).length * 8 });
     view.markers({ [device]: {} }, { dataset: { worldEpoch: "world", worldRevision: "1" } });
     view.markers({ [device]: {} }, {
       dataset: { worldEpoch: "world", worldRevision: "2" },
@@ -284,9 +284,56 @@ for (const [device, beforeContent, afterContent, beforeStart, afterStart] of [
     assert.ok(before.startsWith(beforeStart));
     assert.ok(after.startsWith(afterStart));
     assert.ok(after.endsWith("…"));
-    assert.equal(value.clientHeight, 36);
+    assert.ok(value.scrollWidth <= value.clientWidth);
     assert.equal(value.style.fontSize, undefined);
     assert.ok(inset.title.includes(afterContent.replace(/^배경화면 · /, "").trim()));
+  });
+}
+
+for (const [device, beforeContent, afterContent, clip] of [
+  ["light_01", "따뜻한 빛", "흰 빛", false],
+  ["speaker_01", "정지", "가족 모임 음악 · 볼륨 50", true],
+  ["oven_01", "꺼짐", "250° · 180분 · 에어프라이 · 대기", true],
+  ["aircon_01", "꺼짐", "공기청정 · 30℃ · 바람 강 · 절전 꺼짐", true],
+  ["cleaner_01", "대기 중", "청소 중 · 드레스룸 · 집중", true],
+  ["purifier_01", "꺼짐", "탈취 · 바람 강", false],
+  ["cooktop_01", "잠금 해제", "어린이 잠금", true],
+  ["styler_01", "대기 설정 없음", "패딩 코스 · 12시간 후 완료", true],
+  ["washer_01", "대기 설정 없음", "울 코스 · 12시간 후 완료", true],
+  ["dishwasher_01", "대기 설정 없음", "절약 코스 · 12시간 후 시작", true],
+  ["rice_cooker_01", "대기 설정 없음", "현미 코스 · 12시간 후 완료", true],
+]) {
+  test(`${device} keeps its value and detail inside a compact inset`, t => {
+    const insetTextWidth = text => Array.from(text).reduce((width, char) =>
+      width + (char === " " ? 4 : /[\p{Script=Hangul}℃]/u.test(char) ? 14 : 9), 0);
+    const view = houseHarness(t, { width: 520, height: 500, insetTextWidth });
+    const observe = (revision, text, transition) => view.markers({ [device]: {} }, {
+      dataset: { worldEpoch: "world", worldRevision: String(revision) },
+      captions: { [device]: text }, inventory: { [device]: transition },
+      namedChanges: { [device]: "엄마 · 가전 앱" },
+    });
+    observe(1, beforeContent);
+    observe(2, afterContent, { changeOrder: "2", beforeContent, afterContent });
+    view.draw(200);
+
+    const [inset] = view.stage.children.find(node => node.className === "house-insets").children;
+    const [value, detail] = inset.children[0].children;
+    const full = `${beforeContent} → ${afterContent}`;
+    assert.ok(value.scrollWidth <= value.clientWidth);
+    assert.match(detail.textContent, /엄마 · 가전 앱/u);
+    assert.equal(inset.title.split("\n")[0], full);
+    assert.ok(inset.getAttribute("aria-label").includes(full));
+    if (clip) {
+      assert.match(value.textContent, /…/u);
+      assert.ok(value.textContent.startsWith(beforeContent[0]));
+      assert.ok(value.textContent.split(" → ")[1].startsWith(afterContent[0]));
+    } else {
+      assert.equal(value.textContent, full);
+    }
+
+    inset.onclick();
+    const selection = view.stage.children.find(node => node.className === "house-change-detail");
+    assert.ok(selection.textContent.includes(afterContent));
   });
 }
 

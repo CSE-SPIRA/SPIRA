@@ -17,7 +17,7 @@ test("body text uses one measured line and truncates at a grapheme boundary", ()
   assert.equal(shortDisplayText(ctx, "가나다", 0), "");
 });
 
-test("a long course fits the appliance display and stays complete in the inset", t => {
+test("a long course fits the appliance display and stays complete in the inset title", t => {
   const view = houseHarness(t, { textWidth: value => [...value].length * 40 });
   const course = "시간을 조절하는 섬세한 의류 세탁 코스";
   const caption = `${course} 코스 · 대기`;
@@ -33,7 +33,7 @@ test("a long course fits the appliance display and stays complete in the inset",
   assert.deepEqual(screen(view, "washer_display").filter(([kind]) => kind === "text"),
     [["text", "시간을 조절하는…"]]);
   const [inset] = view.stage.children.find(node => node.className === "house-insets").children;
-  assert.equal(inset.children[0].children[0].textContent, `대기 설정 없음 → ${caption}`);
+  assert.equal(inset.title.split("\n")[0], `대기 설정 없음 → ${caption}`);
 });
 
 test("light reads World brightness independently from tint and respects power", t => {
@@ -96,7 +96,7 @@ test("the standalone TV renders mood and wallpaper through the same templates, t
   assert.equal(shader.uniforms.tvLevel.value, 0);
 });
 
-test("a long wallpaper label ends in an ellipsis and the inset carries the full prompt", t => {
+test("a long wallpaper label ends in an ellipsis and the inset title carries the full prompt", t => {
   const textWidth = (value, font) => value.length * Number(/(\d+)px/.exec(font)?.[1]);
   const view = houseHarness(t, { textWidth });
   const wallpaper = "주방과 거실에서 함께 보내는\n느긋하고 따뜻한 가족의 저녁 시간 🌙";
@@ -112,7 +112,7 @@ test("a long wallpaper label ends in an ellipsis and the inset carries the full 
   assert.match(text, /^주방과 거실에서[^\n]*…$/u);
   assert.ok(textWidth(text, font) <= texture.width * .46);
   const [inset] = view.stage.children.find(node => node.className === "house-insets").children;
-  assert.equal(inset.children[0].children[0].textContent, caption);
+  assert.equal(inset.title.split("\n")[0], caption);
 });
 
 test("speaker lights its indicator and scales static reduced-motion notes with volume", t => {

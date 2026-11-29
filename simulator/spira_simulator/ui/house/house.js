@@ -1866,9 +1866,9 @@ export function createHouse(stage, {
   });
 
   function fitInsetValue(line, parts) {
-    const height = 36;
     line.textContent = parts.join(CAPTION_ARROW);
-    if (!(line.clientHeight > height)) return;
+    const overflows = () => line.scrollWidth > line.clientWidth;
+    if (!overflows()) return;
 
     // Keep both sides of a transition visible when either reading is long.
     const characters = parts.map(part => Array.from(part));
@@ -1877,10 +1877,15 @@ export function createHouse(stage, {
       return letters.length > limit ? `${letters.slice(0, limit).join("").trimEnd()}…` : part;
     }).join(CAPTION_ARROW);
     let fits = 1, exceeds = Math.max(...characters.map(part => part.length));
+    line.textContent = shorten(fits);
+    if (overflows()) {
+      line.textContent = "…";
+      return;
+    }
     while (exceeds - fits > 1) {
       const limit = Math.floor((fits + exceeds) / 2);
       line.textContent = shorten(limit);
-      if (line.clientHeight > height) exceeds = limit;
+      if (overflows()) exceeds = limit;
       else fits = limit;
     }
     line.textContent = shorten(fits);

@@ -183,7 +183,7 @@ lets a person change their values. A change from it MUST travel the
 **E5-R10.** Each device's body MUST show only what the real appliance can show
 (its own display or screen, light, motion). Text on the body MUST fit on one
 short line, shortened with `…` when needed. The full observed value is
-available in the inset caption and the device tile.
+available in the device tile.
 The Server decides which scene or text to send. The Simulator renders the
 observed `play_mood` or `ai_wallpaper` value from existing TV templates by rule.
 A recognized scene or mood code takes precedence over text keywords, with
@@ -207,8 +207,9 @@ prior observation is unknown, show the new wording. When all pieces match,
 show the changed value in household wording if available (such as the light's
 Kelvin setting), or show the observed wording. For TV power-off, use the
 previous screen label and `꺼짐`. Shorten long readings at the end with `…`
-to fit at most two lines while keeping both sides of the transition visible.
-The smaller line names the device, room, and actor and path when available.
+to fit the value on one line, keeping both sides of the transition visible
+where space permits. The smaller line names the device, room, and actor and
+path when available. The whole caption uses at most two lines.
 Visible insets are numbered from top to bottom, and from left to right when
 they share a height. New entries go last. At most three insets stay visible,
 and the first leaves when a fourth arrives. Repeated changes update their
@@ -347,7 +348,7 @@ passing claim until an implementation change supplies bounded evidence.
 | SIM-AT-19 | Open both households' viewers during the birthday scene | Each shows one open 3D space with devices on their profile's floor zones and home events at the entrance. Tiles show household wording, the weekday and wall-clock time are visible, and a link reaches the other home | E5-R4, E5-R5, E5-R7 | PC-4 | Required |
 | SIM-AT-20 | Inspect the viewer page and its data during an active plan | Order details, intent, rationale, card text, Hub `by` and judge verdict stay private. Overlays show the planned action and trigger, including any guest window. Fridge notice labels come from observed device values. | E5-R6 | PC-4, PC-5 | Required |
 | SIM-AT-21 | Use a named person control, then change the same device from the appliance-app page | The control emits the panel path with the person's name; the appliance-app change uses `other_app` with `local_operation=false`; both are in the truth journal | E5-R8, E5-R9, E6-R2 | PC-5, PC-6 | **Provisional for the Class A panel signal, pending PQ-01** |
-| SM-AT-1 | Guests arrive and multiple device values change in World | The overview stays fitted. The same scene shows entrance and device close-up insets with changed pieces of observed values in at most two lines and available person attribution on a smaller line below | SM-1 | PC-4 | Required |
+| SM-AT-1 | Guests arrive and multiple device values change in World | The overview stays fitted. The same scene shows entrance and device close-up insets with changed pieces of observed values on one line and available person attribution on a smaller line below | SM-1 | PC-4 | Required |
 | SM-AT-2 | Select an inset by mouse or keyboard, then press Escape | The close-up and applicable person-action panel open together. Escape restores the overview, closes the panel, and returns focus to the inset if it is still present | SM-2, D-5-R1 | PC-4 | Required |
 | SM-AT-3 | A person switches off the running cleaner | The cleaner stops in World, the Hub reports `cleaner.stopped` with `by: user`, and the interrupted run has an `unknown` result | SM-3 | PC-5 | **Provisional for the Class A panel signal, pending PQ-01** |
 | SM-AT-4 | Inspect Simulator screens and World state | Server judgment text is absent | E5-R6, SM-5 | PC-4, PC-5 | Required |

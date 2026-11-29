@@ -15,7 +15,7 @@ export function projectedMeshes(model, camera) {
 }
 
 export function houseHarness(t, { width = 680, height = 450, reducedMotion = false,
-  textWidth = text => text.length * 14, insetValueHeight, ...options } = {}) {
+  textWidth = text => text.length * 14, insetTextWidth, ...options } = {}) {
   let now = 1, nextTimer = 0, frame, scene, camera;
   const canvases = [], images = [], renders = [], timers = new Map();
   const noop = () => {};
@@ -42,8 +42,11 @@ export function houseHarness(t, { width = 680, height = 450, reducedMotion = fal
       style: { setProperty: noop },
       offsetWidth: 210,
       offsetHeight: 100,
-      get clientHeight() {
-        return this.className === "house-inset-value" ? insetValueHeight?.(this.textContent) : undefined;
+      get clientWidth() {
+        if (this.className === "house-inset-value") return parseFloat(this.parent.parent.style.width) - 18;
+      },
+      get scrollWidth() {
+        if (this.className === "house-inset-value") return insetTextWidth?.(this.textContent);
       },
     };
   };
