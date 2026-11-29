@@ -34,9 +34,9 @@ Source: [main.dart](lib/main.dart), [app_controller.dart](lib/app_controller.dar
 | Condition | What shows | Controls |
 | --- | --- | --- |
 | `SPIRA_BASE_URL` missing or invalid | Centered `서버 주소를 설정해 주세요.` | None. |
-| Restoring stored state | `앱 시작 중` | None. |
-| Server answers 401 | Quiet text button `서버 연결에 필요한 접속 토큰 입력` below the top bar in the default build. Dialog title `서버 접속 토큰` with field `접속 토큰`. | `취소`, `연결`. Saving failure: `접속 정보를 저장하지 못했어요.` |
-| Server unreachable | Banner `서버에 연결할 수 없어요`, after a first success `서버에 연결할 수 없어요 · 마지막 확인 {HH:MM}`. The last view stays readable. | Pull to refresh. |
+| Restoring stored state | `저장된 정보를 불러오는 중이에요` | None. |
+| Server answers 401 | Primary button `서버 연결에 필요한 접속 토큰 입력` below the top bar in the default build. Dialog title `서버 접속 토큰` with field `접속 토큰`. | `취소`, `연결`. Saving failure: `접속 정보를 저장하지 못했어요.` |
+| Server unreachable | Banner `서버에 연결할 수 없어요`, after a first success `서버에 연결할 수 없어요. 마지막 확인 {HH:MM}`. The last view stays readable. | Pull to refresh. |
 | Stored state unreadable | `저장된 정보를 불러오지 못했어요.` | Retry by restarting. |
 | Refresh failed for another reason | `새로 불러오지 못했어요. 다시 시도해 주세요.` | Pull to refresh. |
 
@@ -54,9 +54,9 @@ One step per screen, one primary button per step. After Welcome, the body shows 
 | --- | --- | --- | --- |
 | Welcome | Larger `SpiraMark` and `온라인 주문을 보고, 그날에 맞춰 집을 미리 준비해요.` | `시작하기` | None. |
 | 1. Google | `Google 계정으로 시작` and `앞으로 14일의 일정을 참고해 준비할게요.` With no client, `Google 캘린더` and `Google 연결 없이 시작할 수 있어요.` | `Google로 계속` with secondary `건너뛰기`. With no client, `건너뛰기` is the only action. | Google sign-in and calendar read on the phone. |
-| 2. Household types | `가구 유형` with groups `인원`, `구성`, `생활 단계`, `근무 형태`, and `반려동물`. Options and pick limits come from the bundled contract catalog. Selected chips use green fill, border, and text and retain their size. | `우리 집 만들기` is disabled when the selection is empty or blocked. | `POST /v1/households {household_types}` and `PUT …/profile`. A 422 shows the Server's Korean reason when available or `함께 선택할 수 없는 가구 유형이에요.` |
+| 2. Household types | `가구 유형` with groups `인원`, `구성`, `생활 단계`, `근무 형태`, and `반려동물`. Options and pick limits come from the bundled contract catalog. Selected chips use F2 ink fill and paper text and retain their size. | `우리 집 만들기` is disabled when the selection is empty or blocked. | `POST /v1/households {household_types}` and `PUT …/profile`. A 422 shows the Server's Korean reason when available or `함께 선택할 수 없는 가구 유형이에요.` |
 | 3. Connection code | `집 허브 연결 코드`; `이 코드를 집 허브에 입력하세요`; the `hub_api_key` from the creation response, shown once | `연결 코드 복사` → `연결 코드를 복사했어요`; `다음` | None. The code is entered on the Hub by a person. |
-| 4. Devices | `집 기기 확인`; `기기별로 맡길지는 집 허브가 연결되면 고를 수 있어요.` beneath the heading, followed by the read-only sample device list (see 우리 집) | `저장` | Calendar sync after the household exists (see Calendar). |
+| 4. Devices | `집 기기 확인`; `기기별로 맡길지는 집 허브가 연결되면 고를 수 있어요.` beneath the heading, followed by the read-only fixed demo home device list and its delegation exceptions (see 우리 집). | `저장` stays disabled during inventory load and if loading fails. | Calendar sync after the household exists (see Calendar). |
 
 After step 4 the App opens Main.
 
@@ -180,9 +180,9 @@ Source: [calendar.dart](lib/features/calendar.dart), [sample_calendar.dart](lib/
 | --- | --- | --- |
 | Month row | `{YYYY}년 {M}월`; `이전 달`, `다음 달`, `오늘` | Local. |
 | Sample label | `예시 일정` while samples are shown | Sample calendar. |
-| Grid | Weekdays `일 … 토`; today marked. Each day shows up to one event dot with its title and time in the label. `+N` on its own line counts additional events. Memory dates keep their dots. | Events from Google or the samples; memories from closed episodes (date = the card's `starts_at` the App saw, else `shared_at`). |
+| Grid | Weekdays `일 … 토`; today marked. Each day shows up to one event dot with its title and time in the label. The accessible label counts additional events. Memory dates keep their dots. | Events from Google or the samples; memories from closed episodes (date = the card's `starts_at` the App saw, else `shared_at`). |
 | Day agenda | `M월 D일`; every event's full title with `종일` or times; `준비 기억` for each memory; `이날의 일정과 기억이 없어요.` when empty. | Same. |
-| Memory open | Memory sheet below the agenda with rationale line states and feedback. `기억 불러오는 중`; failure `기억을 불러오지 못했어요` with `다시 시도` | `GET /v1/episodes/{id}`, `…/rationale`. |
+| Memory open | Memory sheet below the agenda with rationale line states and feedback. `기억을 불러오는 중이에요`; failure `기억을 불러오지 못했어요.` with `다시 시도` | `GET /v1/episodes/{id}`, `…/rationale`. |
 
 **Which events**: Google events when connected (they replace the samples, even when empty). Without Google: in a fixture or preview build, the replay's sample (생일 파티 on the replay's Saturday 14:00–18:00, plus ordinary events); against the real Server, the same sample anchored to Server time (the birthday starts 20 minutes after the `server_time` of a cards read and lasts one hour; ordinary events on later days). The anchor is stored and survives restarts; a new one is made only when the birthday has ended or is under 10 minutes away and no card is open.
 

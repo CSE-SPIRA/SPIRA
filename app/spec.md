@@ -72,7 +72,7 @@ KB comparisons, unusual items, unbundled items, and explanatory prose.
 
 Calendar MUST show a month grid with month navigation and a today marker.
 Each day MUST show at most one event dot with its title and time available
-through its label, a count of additional events, and dots for memories.
+through its label, an accessible count of additional events, and dots for memories.
 Selecting a day MUST list its events with full titles and its memories.
 Selecting a memory MUST open the sheet below the agenda, with purchased items,
 masked count, and the card start when available. Main's memory sheet includes
@@ -110,7 +110,7 @@ Our Home MUST match open card lines to devices through
 and its `devices` identifiers, types, and rooms. The row MUST display the card
 line's timing, text, state, and matched target devices. `이 준비 끄기` uses the
 card's `line_off` reaction when available.
-Onboarding MUST show the device list read-only. `SPIRA_HOUSEHOLD_ID` MUST
+Onboarding MUST show the fixed example device list read-only. `SPIRA_HOUSEHOLD_ID` MUST
 open an existing household directly, including one created by the Server's demo
 home script. `SPIRA_FIRST_RUN=1` MUST start at Welcome with no household,
 even when a household is configured or setup was previously completed. Opening
@@ -120,10 +120,10 @@ a household MUST require only the Server connection.
 | --- | --- |
 | ON-1 | First-run Setup MUST open with the larger SPIRA mark, `온라인 주문을 보고, 그날에 맞춰 집을 미리 준비해요.` and `시작하기`. The next four steps MUST show progress from `1 / 4` (Google) through `가구 유형`, the connection code and `집 기기 확인` (`4 / 4`). |
 | ON-1a | With a Google client, step 1 MUST show `Google 계정으로 시작`, `앞으로 14일의 일정을 참고해 준비할게요.`, `Google로 계속` and `건너뛰기`. Without a client, step 1 MUST offer only `건너뛰기`. Canceling MUST leave the Google step visible with no error. Other sign-in or authorization failures MUST show `Google에 연결하지 못했어요. 건너뛰고 나중에 우리 집에서 연결할 수 있어요.` Calendar read and sync failures MUST use calendar messages. Setup save failures MUST use the setup save message. Connected events MUST sync to `PUT …/calendar` after the household exists. |
-| ON-2 | The user MUST be able to select multiple household types. Chips MUST keep their size. Setup uses green selection styling, and Our Home uses the F2 selection styling. During Setup, a blocked combination from the household type contract MUST disable `우리 집 만들기` and show a reason above it. Rare combinations MUST remain selectable with no message. A 422 `household_types_invalid` response MUST show the Server's Korean reason inline when available, with a generic Korean fallback. (APP-12) |
+| ON-2 | The user MUST be able to select multiple household types. Chips MUST keep their size. Setup and Our Home use F2 selection styling. During Setup, a blocked combination from the household type contract MUST disable `우리 집 만들기` and show a reason above it. Rare combinations MUST remain selectable with no message. A 422 `household_types_invalid` response MUST show the Server's Korean reason inline when available, with a generic Korean fallback. (APP-12) |
 | ON-3 | Household creation MUST display the returned `hub_api_key` as a copyable connection code, with instructions for entering it on the Hub. |
-| ON-4, ON-5 | The device step MUST show the grouped sample inventory from the example Hub installation and a delegation hint while the delegation route is unavailable. |
-| ON-6 | Saving MUST complete onboarding and open Main. |
+| ON-4, ON-5 | The device step MUST show the grouped fixed demo home inventory with its delegation exceptions and a delegation hint while the delegation route is unavailable. |
+| ON-6 | Save MUST stay disabled while the inventory is loading or unavailable. A successful save MUST complete onboarding and open Main. A save error MUST leave the review open. |
 
 ### A4. The three ways to turn something off
 
@@ -136,11 +136,10 @@ Stop. The App MUST provide no Stop All control.
 
 ### A5. Presentation
 
-Main, Calendar, Our Home, and the photo and memory sheets MUST use F2 tokens
-and Noto Sans KR. Card timing stays on the left and state on the right. F2
-controls MUST have hit areas of at least 44 × 44 logical pixels. Setup uses the
-shared design tokens and IBM Plex Sans KR. Each screen MUST distinguish one
-primary action when available.
+Main, Calendar, Our Home, Setup, connection notices, and the photo and memory
+sheets MUST use F2 tokens and Noto Sans KR. Card timing stays on the left and
+state on the right. F2 controls MUST have hit areas of at least 44 × 44 logical
+pixels. Each screen MUST distinguish one primary action when available.
 Developer builds connected to the fixture MUST use a small qualifier on
 the numbered Setup steps and after Setup.
 User-facing copy MUST use concise, natural Korean and omit internal diagnostics.

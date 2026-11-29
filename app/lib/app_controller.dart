@@ -103,6 +103,7 @@ class AppController extends ChangeNotifier {
   bool needsToken = false;
   bool refreshed = false;
   bool sharingExample = false;
+  String? restoreError;
   String? setupError;
   String? refreshError;
   String? uploadError;
@@ -269,7 +270,7 @@ class AppController extends ChangeNotifier {
     try {
       await _restore();
     } catch (_) {
-      setupError = '저장된 정보를 불러오지 못했어요.';
+      restoreError = '저장된 정보를 불러오지 못했어요.';
     }
     if (_disposed) return;
     starting = false;
@@ -708,8 +709,8 @@ class AppController extends ChangeNotifier {
   Future<void> finishDevices() async {
     if (busy) return;
     await _setup(() async {
+      await _saveSetup(nextStep: SetupStep.ready);
       step = SetupStep.ready;
-      await _saveSetup();
     });
     if (step == SetupStep.ready) {
       _requestNotificationPermission();

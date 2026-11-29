@@ -35,33 +35,49 @@ class Preparations extends StatelessWidget {
             ? null
             : current);
     final recent = app.recentHistory.isNotEmpty;
+    final notices = [
+      if (app.refreshError case final error? when devTools || !app.needsToken)
+        F2Notice(error, weight: F2NoticeWeight.lead, error: true),
+      if (app.uploadError case final error?)
+        F2Notice(error, weight: F2NoticeWeight.body, error: true),
+      if (app.shareIssue case final issue?)
+        F2Notice(
+          switch (issue) {
+            'count' => '주문 화면을 한 번에 1~3장 공유해 주세요.',
+            'size' => '이미지 한 장은 5MB 이하여야 해요.',
+            'format' => 'JPG 또는 PNG 주문 화면을 공유해 주세요.',
+            'rejected' => '서버가 이미지를 읽을 수 없어요. 새 캡처를 공유해 주세요.',
+            _ => '공유한 이미지를 열 수 없어요. 주문 화면을 다시 공유해 주세요.',
+          },
+          weight: F2NoticeWeight.body,
+          error: true,
+        ),
+      if (app.uploadDeferred)
+        const F2Notice('연결되면 공유한 주문을 보낼게요.', weight: F2NoticeWeight.body)
+      else if (app.queuedShares > 0 && app.uploadError == null)
+        const F2Notice('공유한 주문을 보내는 중이에요…', weight: F2NoticeWeight.body),
+    ];
     final main = RefreshIndicator(
       onRefresh: app.sync,
       child: ListView(
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.fromLTRB(20, 10, 20, 20),
         children: [
-          if (app.refreshError case final error?) StatusMessage(error),
-          if (app.uploadError case final error?) StatusMessage(error),
-          if (app.shareIssue case final issue?)
-            StatusMessage(switch (issue) {
-              'count' => '주문 화면을 한 번에 1~3장 공유해 주세요.',
-              'size' => '이미지 한 장은 5MB 이하여야 해요.',
-              'format' => 'JPG 또는 PNG 주문 화면을 공유해 주세요.',
-              'rejected' => '서버가 이미지를 읽을 수 없어요. 새 캡처를 공유해 주세요.',
-              _ => '공유한 이미지를 열 수 없어요. 주문 화면을 다시 공유해 주세요.',
-            }),
-          if (app.uploadDeferred)
-            const StatusMessage('연결되면 공유한 주문을 보낼게요.')
-          else if (app.queuedShares > 0 && app.uploadError == null)
-            const StatusMessage('공유한 주문을 보내는 중이에요…'),
+          for (final notice in notices) ...[notice, const SizedBox(height: 14)],
           if ((app.refreshError != null || app.uploadError != null) &&
               !app.needsToken)
-            Align(
-              alignment: Alignment.centerLeft,
-              child: OutlinedButton(
-                onPressed: app.sync,
-                child: const KoreanText('다시 시도'),
+            Padding(
+              padding: const EdgeInsets.only(bottom: 14),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: OutlinedButton(
+                  style: f2ButtonStyle(
+                    shape: const RoundedRectangleBorder(borderRadius: f2Tile),
+                    side: const BorderSide(color: F2Tokens.lineStrong),
+                  ),
+                  onPressed: app.sync,
+                  child: const KoreanText('다시 시도'),
+                ),
               ),
             ),
           _OrderPanel(
@@ -165,7 +181,9 @@ class _OrderPanelState extends State<_OrderPanel> {
       builder: (context) => _OrderScreenshots(images, index),
     );
 
-    final select = app.pickingImages || app.hasPendingSelection
+    final sending =
+        app.queuedShares > 0 && !app.uploadDeferred && app.uploadError == null;
+    final select = app.pickingImages || app.hasPendingSelection || sending
         ? null
         : app.chooseOrderImages;
     final compactEntry = Align(
@@ -196,7 +214,8 @@ class _OrderPanelState extends State<_OrderPanel> {
               _UploadBox(app: app, select: select)
             else
               compactEntry,
-          if (app.galleryError case final error?) StatusMessage(error),
+          if (app.galleryError case final error?)
+            F2Notice(error, weight: F2NoticeWeight.body, error: true),
           if (app.hasPendingSelection && !app.pickingImages)
             Wrap(
               spacing: 8,
@@ -265,7 +284,7 @@ class _UploadBox extends StatelessWidget {
       ),
       child: Material(
         key: const ValueKey('upload-box'),
-        color: F2Tokens.raised,
+        color: select == null ? F2Tokens.surfaceDisabled : F2Tokens.raised,
         borderRadius: f2Panel,
         clipBehavior: Clip.antiAlias,
         child: InkWell(

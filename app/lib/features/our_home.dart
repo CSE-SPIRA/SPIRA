@@ -9,6 +9,7 @@ import 'f2_style.dart';
 import 'house_plan.dart';
 import 'preparation_line.dart';
 import 'setup.dart';
+import 'sample_devices.dart';
 import 'status_badge.dart';
 
 class OurHome extends StatefulWidget {
@@ -80,7 +81,6 @@ class _OurHomeState extends State<OurHome> {
             title: '가구 유형',
             button: '가구 유형 저장',
             onSave: app.updateHousehold,
-            f2: true,
           ),
           const SizedBox(height: 14),
           const Divider(height: 1, color: F2Tokens.line),
@@ -175,7 +175,7 @@ class _HomeInventory extends StatelessWidget {
         ),
         HousePlan(targets: const {}, outlined: false, inventory: inventory),
         for (final MapEntry(:key, :value) in inventory.entries)
-          _HomeRoom(key ?? '방 미지정', value),
+          DemoDeviceRoom(key ?? '방 미지정', value),
         if (active.isNotEmpty) ...[
           const SizedBox(height: 14),
           const Divider(height: 1, color: F2Tokens.line),
@@ -185,111 +185,6 @@ class _HomeInventory extends StatelessWidget {
       ],
     );
   }
-}
-
-class _HomeRoom extends StatelessWidget {
-  const _HomeRoom(this.room, this.devices);
-
-  final String room;
-  final List<DemoPlanDevice> devices;
-
-  @override
-  Widget build(BuildContext context) {
-    final art = switch (room) {
-      '현관' => 'entrance',
-      '거실' => 'living_room',
-      '주방' => 'kitchen',
-      '다용도실' => 'utility',
-      _ => null,
-    };
-    return Container(
-      key: ValueKey('device-room-$room'),
-      margin: const EdgeInsets.only(top: 14),
-      padding: const EdgeInsets.only(top: 14),
-      decoration: const BoxDecoration(
-        border: Border(top: BorderSide(color: F2Tokens.line)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: 6,
-        children: [
-          Padding(
-            padding: const EdgeInsets.only(bottom: 2),
-            child: Row(
-              spacing: 8,
-              children: [
-                if (art != null) PlanArt('room-$art', width: 34, height: 18),
-                KoreanText(
-                  room,
-                  style: f2Text(F2Tokens.typeBody, weight: FontWeight.w800),
-                ),
-              ],
-            ),
-          ),
-          for (final entry in devices)
-            _HomeDevice(
-              key: ValueKey('sample-device-${entry.device.id}'),
-              entry: entry,
-            ),
-        ],
-      ),
-    );
-  }
-}
-
-class _HomeDevice extends StatelessWidget {
-  const _HomeDevice({super.key, required this.entry});
-
-  final DemoPlanDevice entry;
-
-  @override
-  Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-    decoration: const BoxDecoration(
-      color: F2Tokens.surface,
-      borderRadius: f2Tile,
-    ),
-    child: Row(
-      spacing: 8,
-      children: [
-        DecoratedBox(
-          decoration: const BoxDecoration(
-            color: F2Tokens.paper,
-            borderRadius: f2Tile,
-          ),
-          child: Padding(
-            padding: const EdgeInsets.all(4),
-            child: PlanArt(
-              'device-${entry.device.type}',
-              width: 20,
-              height: 20,
-            ),
-          ),
-        ),
-        Expanded(
-          child: KoreanText(
-            demoDeviceName(entry),
-            style: f2Text(F2Tokens.typeBody, weight: FontWeight.w700),
-          ),
-        ),
-        if (entry.never.isNotEmpty)
-          Expanded(
-            child: KoreanText(
-              "${entry.never.map(_commandName).join('·')} 안 맡김",
-              textAlign: TextAlign.end,
-              style: f2Text(F2Tokens.typeSupport, color: F2Tokens.muted),
-            ),
-          ),
-      ],
-    ),
-  );
-
-  static String _commandName(String command) => switch (command) {
-    'purchase' => '구매',
-    'heat' => '가열',
-    'start' => '시작',
-    _ => command,
-  };
 }
 
 class _HomeLine extends StatelessWidget {

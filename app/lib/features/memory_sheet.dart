@@ -33,14 +33,7 @@ class MemorySheet extends StatelessWidget {
       for (final intent in rationale?.intents ?? const <wire.IntentElement>[])
         if (cardIds.contains(intent.cardId)) ...intent.basis.intent,
     };
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 20),
-      decoration: BoxDecoration(
-        color: F2Tokens.raised,
-        borderRadius: f2Panel,
-        border: Border.all(color: F2Tokens.line),
-        boxShadow: const [f2RaisedShadow],
-      ),
+    return MemoryPanel(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: 16,
@@ -75,6 +68,24 @@ class MemorySheet extends StatelessWidget {
       ),
     );
   }
+}
+
+class MemoryPanel extends StatelessWidget {
+  const MemoryPanel({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 20),
+    decoration: BoxDecoration(
+      color: F2Tokens.raised,
+      borderRadius: f2Panel,
+      border: Border.all(color: F2Tokens.line),
+      boxShadow: const [f2RaisedShadow],
+    ),
+    child: child,
+  );
 }
 
 class _MemoryRecord extends StatelessWidget {

@@ -8,7 +8,7 @@ import '../korean_text.dart';
 import 'f2_style.dart';
 import 'labels.dart';
 import 'memory_sheet.dart';
-import 'status_badge.dart';
+import '../platform/google_calendar.dart';
 
 class PreparationCalendar extends StatefulWidget {
   const PreparationCalendar(this.app, {super.key});
@@ -47,10 +47,9 @@ class _PreparationCalendarState extends State<PreparationCalendar> {
     final firstColumn = month.weekday % 7;
     final days = DateTime.utc(month.year, month.month + 1, 0).day;
     final rows = (firstColumn + days + 6) ~/ 7;
-    final events = [...calendar.events]
-      ..sort(
-        (a, b) => DateTime.parse(a.start).compareTo(DateTime.parse(b.start)),
-      );
+    final events = [
+      ...calendar.events,
+    ]..sort((a, b) => _eventInstant(a.start).compareTo(_eventInstant(b.start)));
     final dayEvents = <DateTime, List<wire.EventElement>>{};
     for (var number = 1; number <= days; number++) {
       final day = DateTime.utc(month.year, month.month, number);
@@ -59,8 +58,8 @@ class _PreparationCalendarState extends State<PreparationCalendar> {
       dayEvents[day] = events
           .where(
             (event) =>
-                DateTime.parse(event.start).isBefore(tomorrow) &&
-                DateTime.parse(event.end).isAfter(midnight),
+                _eventInstant(event.start).isBefore(tomorrow) &&
+                _eventInstant(event.end).isAfter(midnight),
           )
           .toList();
     }
@@ -132,7 +131,6 @@ class _PreparationCalendarState extends State<PreparationCalendar> {
               '예시 일정',
               style: f2Text(F2Tokens.typeSupport, color: F2Tokens.muted),
             ),
-          if (app.calendarError case final error?) StatusMessage(error),
           const SizedBox(height: 10),
           LayoutBuilder(
             builder: (context, constraints) {
@@ -197,6 +195,10 @@ class _PreparationCalendarState extends State<PreparationCalendar> {
               _memory = _memory == entry ? null : entry;
             }),
           ),
+          if (app.calendarError case final error?) ...[
+            const SizedBox(height: 14),
+            F2Notice(error, error: true),
+          ],
           if (opened) ...[
             const SizedBox(height: 14),
             MemoryDetailSheet(
@@ -242,10 +244,19 @@ String _eventTitle(wire.EventElement event) =>
 String _eventLabel(wire.EventElement event) =>
     '${_eventTitle(event)} ${_eventTime(event)}';
 
+final _dateOnly = RegExp(r'^\d{4}-\d{2}-\d{2}$');
+
+DateTime _eventInstant(String value) => DateTime.parse(
+  _dateOnly.hasMatch(value) ? '${value}T00:00:00+09:00' : value,
+);
+
 String _eventTime(wire.EventElement event) {
-  final start = seoulClock(event.start);
-  final end = seoulClock(event.end);
-  return start == '00:00' && end == '00:00' ? '종일' : '$start–$end';
+  final allDay = switch (event) {
+    GoogleCalendarEvent(:final allDay) => allDay,
+    _ => _dateOnly.hasMatch(event.start) && _dateOnly.hasMatch(event.end),
+  };
+  if (allDay) return '종일';
+  return '${seoulClock(event.start)}~${seoulClock(event.end)}';
 }
 
 class _MonthDay extends StatelessWidget {
@@ -273,8 +284,13 @@ class _MonthDay extends StatelessWidget {
     return Semantics(
       selected: selected,
       button: true,
-      label:
-          '${today ? '오늘, ' : ''}$date · 일정 ${events.length}개 · 기억 ${memories.length}개',
+      label: [
+        if (today) '오늘',
+        date,
+        if (events.firstOrNull case final event?) _eventLabel(event),
+        if (events.length > 1) '일정 ${events.length - 1}개 더',
+        if (memories.isNotEmpty) '준비 기억 ${memories.length}개',
+      ].join(' · '),
       child: Material(
         color: selected ? F2Tokens.ink : Colors.transparent,
         borderRadius: f2Tile,
@@ -311,17 +327,10 @@ class _MonthDay extends StatelessWidget {
                 if (events.firstOrNull case final event?)
                   Tooltip(
                     message: _eventLabel(event),
+                    excludeFromSemantics: true,
                     child: _CalendarDot(
                       key: ValueKey('event-${event.id}'),
                       color: ink,
-                    ),
-                  ),
-                if (events.length > 1)
-                  FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: KoreanText(
-                      '+${events.length - 1}',
-                      style: f2Text(F2Tokens.typeAside, color: ink),
                     ),
                   ),
                 if (memories.isNotEmpty)
@@ -399,14 +408,17 @@ class _DayAgenda extends StatelessWidget {
               color: F2Tokens.surface,
               borderRadius: f2Tile,
             ),
-            child: Wrap(
-              alignment: WrapAlignment.spaceBetween,
-              crossAxisAlignment: WrapCrossAlignment.center,
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              crossAxisAlignment: CrossAxisAlignment.baseline,
+              textBaseline: TextBaseline.alphabetic,
               spacing: 8,
               children: [
-                KoreanText(
-                  _eventTitle(event),
-                  style: f2Text(F2Tokens.typeBody, weight: FontWeight.w700),
+                Flexible(
+                  child: KoreanText(
+                    _eventTitle(event),
+                    style: f2Text(F2Tokens.typeBody, weight: FontWeight.w700),
+                  ),
                 ),
                 KoreanText(
                   _eventTime(event),
@@ -469,21 +481,14 @@ class _MemoryDetailSheetState extends State<MemoryDetailSheet> {
           ),
           cardIds: data.cardIds,
         ),
-        AsyncSnapshot(hasError: true) => Column(
-          children: [
-            const StatusMessage('기억을 불러오지 못했어요'),
-            TextButton(
-              style: f2ButtonStyle(),
-              onPressed: () => setState(() {
-                _read = widget.app.readMemory(widget.memory.episodeId);
-              }),
-              child: const KoreanText('다시 시도'),
-            ),
-          ],
-        ),
-        _ => const Center(
-          child: CircularProgressIndicator(semanticsLabel: '기억 불러오는 중'),
-        ),
+        AsyncSnapshot(hasError: true, connectionState: ConnectionState.done) =>
+          _MemoryReadStatus(
+            '기억을 불러오지 못했어요.',
+            onRetry: () => setState(() {
+              _read = widget.app.readMemory(widget.memory.episodeId);
+            }),
+          ),
+        _ => const _MemoryReadStatus('기억을 불러오는 중이에요'),
       },
     );
     if (widget.embedded) return content;
@@ -494,4 +499,51 @@ class _MemoryDetailSheetState extends State<MemoryDetailSheet> {
       ),
     );
   }
+}
+
+class _MemoryReadStatus extends StatelessWidget {
+  const _MemoryReadStatus(this.message, {this.onRetry});
+
+  final String message;
+  final VoidCallback? onRetry;
+
+  @override
+  Widget build(BuildContext context) => MemoryPanel(
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 16,
+      children: [
+        KoreanText(
+          '준비 기억',
+          style: f2Text(
+            F2Tokens.typeHero,
+            weight: FontWeight.w800,
+            height: 1.16,
+            tracking: -.04,
+          ),
+        ),
+        F2Notice(
+          message,
+          error: onRetry != null,
+          action: onRetry == null
+              ? null
+              : Align(
+                  alignment: Alignment.centerLeft,
+                  child: TextButton(
+                    style: f2ButtonStyle(
+                      shape: const RoundedRectangleBorder(borderRadius: f2Tile),
+                      side: const BorderSide(color: F2Tokens.lineStrong),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 8,
+                      ),
+                    ),
+                    onPressed: onRetry,
+                    child: const KoreanText('다시 시도'),
+                  ),
+                ),
+        ),
+      ],
+    ),
+  );
 }

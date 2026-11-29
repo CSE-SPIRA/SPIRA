@@ -2,6 +2,7 @@
 import 'package:flutter/material.dart';
 
 import '../f2_tokens.g.dart';
+import '../korean_text.dart';
 
 const f2Font = 'packages/spira_fonts/${F2Tokens.font}';
 const f2TapSize = 44.0;
@@ -56,3 +57,83 @@ ButtonStyle f2ButtonStyle({
   disabledForegroundColor: disabledForeground,
   textStyle: f2Text(fontSize, weight: FontWeight.w700),
 );
+
+ButtonStyle f2ActionStyle({bool primary = true}) => f2ButtonStyle(
+  background: primary ? F2Tokens.ink : F2Tokens.surface,
+  foreground: primary ? F2Tokens.paper : F2Tokens.ink,
+  shape: const RoundedRectangleBorder(borderRadius: f2Tile),
+  padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 13),
+  fontSize: F2Tokens.typeBody,
+);
+
+enum F2NoticeWeight { lead, body, support }
+
+class F2Notice extends StatelessWidget {
+  const F2Notice(
+    this.text, {
+    super.key,
+    this.weight = F2NoticeWeight.support,
+    this.error = false,
+    this.action,
+  });
+
+  final String? text;
+  final F2NoticeWeight weight;
+  final bool error;
+  final Widget? action;
+
+  @override
+  Widget build(BuildContext context) {
+    final (padding, spacing, style) = switch (weight) {
+      F2NoticeWeight.lead => (
+        const EdgeInsets.symmetric(horizontal: 16, vertical: 18),
+        12.0,
+        f2Text(
+          F2Tokens.typeTitle,
+          color: error ? F2Tokens.error : F2Tokens.ink,
+          weight: FontWeight.w800,
+          height: 1.28,
+        ),
+      ),
+      F2NoticeWeight.body => (
+        const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        8.0,
+        f2Text(
+          F2Tokens.typeBody,
+          color: F2Tokens.error,
+          weight: FontWeight.w700,
+        ),
+      ),
+      F2NoticeWeight.support => (
+        const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        8.0,
+        f2Text(
+          F2Tokens.typeSupport,
+          color: error ? F2Tokens.error : F2Tokens.inkSoft,
+          weight: FontWeight.w600,
+        ),
+      ),
+    };
+    return Container(
+      padding: padding,
+      decoration: BoxDecoration(
+        color: error || weight != F2NoticeWeight.support
+            ? F2Tokens.errorSoft
+            : F2Tokens.surface,
+        borderRadius: f2Tile,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: spacing,
+        children: [
+          if (text case final message?)
+            Semantics(
+              liveRegion: true,
+              child: KoreanText(message, style: style),
+            ),
+          ?action,
+        ],
+      ),
+    );
+  }
+}

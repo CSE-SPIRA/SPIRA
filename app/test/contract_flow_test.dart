@@ -1069,7 +1069,7 @@ void main() {
       peer.unavailable = true;
       await app.sync();
       await tester.pumpAndSettle();
-      expect(find.text('서버에 연결할 수 없어요 · 마지막 확인 01:02'), findsOneWidget);
+      expect(find.text('서버에 연결할 수 없어요. 마지막 확인 01:02'), findsOneWidget);
       expect(tester.widget<OutlinedButton>(stopButton.first).onPressed, isNull);
     },
   );
@@ -1611,7 +1611,7 @@ void main() {
       configuredHousehold: 'h_042',
     );
     await openApp(tester, app);
-    expect(find.text('서버에 연결할 수 없어요'), findsOneWidget);
+    expect(find.text('서버에 연결할 수 없어요.'), findsOneWidget);
     expect(find.textContaining('마지막 확인'), findsNothing);
     expect(find.byType(AlertDialog), findsNothing);
     expect(find.text('준비를 불러오는 중이에요…'), findsNothing);
@@ -1630,7 +1630,7 @@ void main() {
       peer.cards = [card];
       AppController open() =>
           controller(peer, store: store, platform: platform);
-      const offline = '서버에 연결할 수 없어요 · 마지막 확인 01:02';
+      const offline = '서버에 연결할 수 없어요. 마지막 확인 01:02';
       const queued = '연결되면 공유한 주문을 보낼게요.';
       await openApp(tester, open(), size: const Size(412, 1350));
       await tapTab(tester, '우리 집');
@@ -2651,7 +2651,7 @@ void main() {
     await tapTab(tester, '캘린더');
     final birthday = find.byKey(const ValueKey('2026-10-17'));
     final bar = find.byKey(const ValueKey('event-c1'));
-    const label = '생일 파티 14:00–18:00';
+    const label = '생일 파티 14:00~18:00';
     expect(find.descendant(of: birthday, matching: bar), findsOneWidget);
     expect(tester.getSize(bar), const Size.square(6));
     expect(find.byTooltip(label), findsOneWidget);
@@ -2668,7 +2668,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('10월 20일'), findsOneWidget);
     expect(find.text('예방접종'), findsOneWidget);
-    expect(find.text('09:30–10:00'), findsOneWidget);
+    expect(find.text('09:30~10:00'), findsOneWidget);
     await tapText(tester, '오늘');
     final date = seoulDay(DateTime.now().toIso8601String());
     expect(
@@ -2711,30 +2711,31 @@ void main() {
       await tester.ensureVisible(day);
       await tester.pumpAndSettle();
       final chip = find.byKey(const ValueKey('event-event0'));
-      final count = find.descendant(of: day, matching: find.text('+2'));
+      final label = find.descendant(
+        of: day,
+        matching: find.byWidgetPredicate(
+          (widget) =>
+              widget is Semantics &&
+              (widget.properties.label?.contains('일정 2개 더') ?? false),
+        ),
+      );
+      expect(label, findsOneWidget);
+      expect(find.text('+2'), findsNothing);
       expect(tester.getSize(chip), const Size.square(6));
-      expect(find.byTooltip('예방접종 09:00–10:00'), findsOneWidget);
+      expect(find.byTooltip('예방접종 09:00~10:00'), findsOneWidget);
       expect(tester.getSize(day).width, greaterThanOrEqualTo(f2TapSize));
       expect(tester.getSize(day).height, greaterThanOrEqualTo(f2TapSize));
       expect(find.byKey(const ValueKey('event-event1')), findsNothing);
       expect(find.byKey(const ValueKey('event-event2')), findsNothing);
-      expect(
-        tester.getTopLeft(count).dy,
-        greaterThanOrEqualTo(tester.getBottomLeft(chip).dy),
-      );
-      expect(
-        tester.getBottomLeft(count).dy,
-        lessThanOrEqualTo(tester.getBottomLeft(day).dy),
-      );
 
       await tester.tap(day);
       await tester.pumpAndSettle();
       expect(find.text('예방접종'), findsOneWidget);
-      expect(find.text('09:00–10:00'), findsOneWidget);
+      expect(find.text('09:00~10:00'), findsOneWidget);
       expect(find.text('가족 저녁'), findsOneWidget);
-      expect(find.text('10:00–11:00'), findsOneWidget);
+      expect(find.text('10:00~11:00'), findsOneWidget);
       expect(find.text('병원 예약'), findsOneWidget);
-      expect(find.text('11:00–12:00'), findsOneWidget);
+      expect(find.text('11:00~12:00'), findsOneWidget);
       expect(tester.takeException(), isNull);
     },
   );
@@ -2750,7 +2751,7 @@ void main() {
     expect(find.text('예시 일정'), findsOneWidget);
     expect(find.text('2026년 12월'), findsOneWidget);
     expect(find.text('생일 파티'), findsOneWidget);
-    expect(find.text('00:13–01:13'), findsOneWidget);
+    expect(find.text('00:13~01:13'), findsOneWidget);
     final sample = peer.calendars.single;
     final birthday = sample.events.first;
     final start = DateTime.parse(birthday.start);
@@ -3131,7 +3132,7 @@ void main() {
       await tapText(tester, '우리 집 만들기');
       await tapText(tester, '다음');
       expect(find.text('집 기기 확인'), findsOneWidget);
-      expect(find.byType(Switch), findsNWidgets(7));
+      expect(find.byType(Switch), findsNWidgets(14));
       expect(find.text('맡기기'), findsOneWidget);
       expect(find.text(delegationHint), findsNothing);
 

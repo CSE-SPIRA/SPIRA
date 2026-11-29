@@ -15,6 +15,20 @@ class GoogleAuthorizationException implements Exception {
   final Object cause;
 }
 
+// Keep the source's date-only distinction for the agenda. The generated
+// serializer still sends the contract's two offset timestamps to the Server.
+class GoogleCalendarEvent extends wire.EventElement {
+  GoogleCalendarEvent({
+    required super.id,
+    required super.title,
+    required super.start,
+    required super.end,
+    required this.allDay,
+  });
+
+  final bool allDay;
+}
+
 const _calendarScopes = [
   'https://www.googleapis.com/auth/calendar.events.readonly',
 ];
@@ -95,12 +109,15 @@ class GoogleCalendarReader {
         for (final item
             in (result['items'] as List? ?? const [])
                 .cast<Map<String, dynamic>>()) {
+          final start = item['start'] as Map<String, dynamic>;
+          final end = item['end'] as Map<String, dynamic>;
           events.add(
-            wire.EventElement(
+            GoogleCalendarEvent(
               id: item['id'] as String,
               title: item['summary'] as String? ?? '',
-              start: _timestamp(item['start'] as Map<String, dynamic>),
-              end: _timestamp(item['end'] as Map<String, dynamic>),
+              start: _timestamp(start),
+              end: _timestamp(end),
+              allDay: start['dateTime'] == null && end['dateTime'] == null,
             ),
           );
         }

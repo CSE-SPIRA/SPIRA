@@ -5,14 +5,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../app_controller.dart';
-import '../design_tokens.g.dart';
 import '../household_types.dart';
 import '../korean_text.dart';
 import '../f2_tokens.g.dart';
 import 'f2_style.dart';
 import 'brand.dart';
 import 'sample_devices.dart';
-import 'status_badge.dart';
+import 'house_plan.dart';
 
 class SetupScreen extends StatelessWidget {
   const SetupScreen(this.app, {super.key});
@@ -21,24 +20,21 @@ class SetupScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (app.step == SetupStep.welcome) return _welcome(context);
-    if (app.step == SetupStep.devices) return _devices(context);
+    final step = app.step;
+    if (step == SetupStep.devices) return _DeviceReview(app);
     return ListView(
-      key: ValueKey(app.step),
-      padding: const EdgeInsets.fromLTRB(
-        DesignTokens.space20,
-        DesignTokens.space16,
-        DesignTokens.space20,
-        DesignTokens.space32,
-      ),
+      key: ValueKey(step),
+      padding: const EdgeInsets.fromLTRB(20, 10, 20, 20),
       children: [
-        _progress(context),
-        const SizedBox(height: DesignTokens.space12),
+        if (step != SetupStep.welcome) _SetupProgress(step),
         if (app.setupError case final error?
-            when app.step != SetupStep.household)
-          StatusMessage(error),
-        switch (app.step) {
-          SetupStep.calendar => _calendar(context),
+            when step != SetupStep.household) ...[
+          F2Notice(error, error: true),
+          const SizedBox(height: 14),
+        ],
+        switch (step) {
+          SetupStep.welcome => _welcome(),
+          SetupStep.calendar => _calendar(),
           SetupStep.household => HouseholdTypesForm(
             app,
             title: '가구 유형',
@@ -53,155 +49,238 @@ class SetupScreen extends StatelessWidget {
     );
   }
 
-  Widget _welcome(BuildContext context) => CustomScrollView(
-    slivers: [
-      SliverPadding(
-        padding: const EdgeInsets.all(DesignTokens.space20),
-        sliver: SliverFillRemaining(
-          hasScrollBody: false,
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: DesignTokens.space24,
-            children: [
-              const Center(
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: SpiraMark(large: true),
-                ),
-              ),
-              KoreanText(
-                '온라인 주문을 보고, 그날에 맞춰 집을 미리 준비해요.',
-                textAlign: TextAlign.center,
-                style: Theme.of(context).textTheme.titleLarge,
-              ),
-              if (app.setupError case final error?) StatusMessage(error),
-              FilledButton(
-                onPressed: app.busy ? null : app.startSetup,
-                child: const KoreanText('시작하기'),
-              ),
-            ],
+  Widget _welcome() => LayoutBuilder(
+    builder: (context, constraints) => Padding(
+      padding: EdgeInsets.fromLTRB(4, constraints.maxWidth * .28, 4, 0),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: 14,
+        children: [
+          const SpiraMark(large: true, f2: true),
+          KoreanText(
+            '온라인 주문을 보고, 그날에 맞춰 집을 미리 준비해요.',
+            style: f2Text(
+              F2Tokens.typeHero,
+              weight: FontWeight.w800,
+              height: 1.28,
+            ),
           ),
-        ),
+          FilledButton(
+            style: f2ActionStyle(),
+            onPressed: app.busy ? null : app.startSetup,
+            child: const KoreanText('시작하기'),
+          ),
+        ],
       ),
-    ],
+    ),
   );
 
-  Widget _progress(BuildContext context) {
-    final current = app.step.index;
-    final total = SetupStep.devices.index;
-    return KoreanText(
-      '$current / $total',
-      semanticsLabel: '전체 $total단계 중 $current단계',
-      style: Theme.of(context).textTheme.bodySmall
-          ?.copyWith(color: DesignTokens.green),
+  Widget _calendar() {
+    final canConnect = app.readCalendar != null;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 14,
+      children: [
+        _setupTitle(canConnect ? 'Google 계정으로 시작' : 'Google 캘린더'),
+        KoreanText(
+          canConnect ? '앞으로 14일의 일정을 참고해 준비할게요.' : 'Google 연결 없이 시작할 수 있어요.',
+          style: f2Text(
+            F2Tokens.typeBody,
+            color: F2Tokens.inkSoft,
+            height: 1.5,
+          ),
+        ),
+        if (app.calendarError case final error?) F2Notice(error, error: true),
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: 8,
+          children: [
+            if (canConnect)
+              FilledButton(
+                style: f2ActionStyle(),
+                onPressed: app.busy
+                    ? null
+                    : () => app.finishCalendar(connect: true),
+                child: const KoreanText('Google로 계속'),
+              ),
+            FilledButton(
+              style: f2ActionStyle(primary: !canConnect),
+              onPressed: app.busy
+                  ? null
+                  : () => app.finishCalendar(connect: false),
+              child: const KoreanText('건너뛰기'),
+            ),
+          ],
+        ),
+      ],
     );
   }
 
-  Widget _calendar(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    spacing: DesignTokens.space12,
-    children: [
-      KoreanText(
-        app.readCalendar == null ? 'Google 캘린더' : 'Google 계정으로 시작',
-        style: Theme.of(context).textTheme.headlineMedium,
-      ),
-      if (app.readCalendar != null) ...[
-        const KoreanText('앞으로 14일의 일정을 참고해 준비할게요.'),
-        if (app.calendarError case final error?) StatusMessage(error),
-        FilledButton(
-          onPressed: app.busy ? null : () => app.finishCalendar(connect: true),
-          child: const KoreanText('Google로 계속'),
-        ),
-        TextButton(
-          onPressed: app.busy ? null : () => app.finishCalendar(connect: false),
-          child: const KoreanText('건너뛰기'),
-        ),
-      ] else ...[
-        const KoreanText('Google 연결 없이 시작할 수 있어요.'),
-        FilledButton(
-          onPressed: app.busy ? null : () => app.finishCalendar(connect: false),
-          child: const KoreanText('건너뛰기'),
-        ),
-      ],
-    ],
-  );
-
   Widget _connection(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
-    spacing: 12,
+    spacing: 14,
     children: [
-      KoreanText(
-        '집 허브 연결 코드',
-        style: Theme.of(context).textTheme.headlineMedium,
-      ),
-      const KoreanText('이 코드를 집 허브에 입력하세요'),
+      _setupTitle('집 허브 연결 코드'),
       if (app.connectionCode case final code?) ...[
-        DecoratedBox(
+        KoreanText(
+          '이 코드를 집 허브에 입력하세요',
+          style: f2Text(F2Tokens.typeBody, color: F2Tokens.inkSoft),
+        ),
+        Container(
+          padding: const EdgeInsets.all(16),
+          constraints: const BoxConstraints(minHeight: 72),
+          alignment: Alignment.center,
           decoration: BoxDecoration(
-            color: DesignTokens.greenSoft,
-            borderRadius: BorderRadius.circular(DesignTokens.radius12),
+            color: F2Tokens.surface,
+            borderRadius: f2Tile,
+            border: Border.all(color: F2Tokens.lineStrong, width: 1.5),
           ),
-          child: Padding(
-            padding: const EdgeInsets.all(DesignTokens.space16),
-            child: SelectableText(
-              code,
-              style: Theme.of(context).textTheme.titleMedium,
+          child: SelectableText(
+            code,
+            style: f2Text(
+              F2Tokens.typeBody,
+              weight: FontWeight.w700,
+              numbers: true,
             ),
           ),
         ),
-        OutlinedButton.icon(
-          icon: const Icon(Icons.copy_rounded),
-          label: const KoreanText('연결 코드 복사'),
+        TextButton(
+          style: f2ActionStyle(primary: false),
           onPressed: () async {
             await Clipboard.setData(ClipboardData(text: code));
             if (!context.mounted) return;
-            ScaffoldMessenger.of(
-              context,
-            ).showSnackBar(const SnackBar(content: KoreanText('연결 코드를 복사했어요')));
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                backgroundColor: F2Tokens.ink,
+                content: KoreanText(
+                  '연결 코드를 복사했어요',
+                  style: f2Text(F2Tokens.typeSupport, color: F2Tokens.paper),
+                ),
+              ),
+            );
           },
+          child: const KoreanText('연결 코드 복사'),
         ),
       ],
       FilledButton(
+        style: f2ActionStyle(),
         onPressed: app.busy ? null : app.completeConnection,
         child: const KoreanText('다음'),
       ),
     ],
   );
+}
 
-  Widget _devices(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      Expanded(
-        child: ListView(
-          padding: const EdgeInsets.all(DesignTokens.space20),
-          children: [
-            _progress(context),
-            const SizedBox(height: DesignTokens.space12),
+Widget _setupTitle(String text) => KoreanText(
+  text,
+  style: f2Text(
+    F2Tokens.typeTitle,
+    weight: FontWeight.w800,
+    tracking: -.035,
+    height: 1.22,
+  ),
+);
+
+class _SetupProgress extends StatelessWidget {
+  const _SetupProgress(this.step);
+
+  final SetupStep step;
+
+  @override
+  Widget build(BuildContext context) {
+    final current = step.index;
+    final total = SetupStep.devices.index;
+    return KoreanText(
+      '$current / $total',
+      semanticsLabel: '전체 $total단계 중 $current단계',
+      style: f2Text(
+        F2Tokens.typeSupport,
+        weight: FontWeight.w800,
+        numbers: true,
+      ),
+    );
+  }
+}
+
+class _DeviceReview extends StatefulWidget {
+  const _DeviceReview(this.app);
+
+  final AppController app;
+
+  @override
+  State<_DeviceReview> createState() => _DeviceReviewState();
+}
+
+class _DeviceReviewState extends State<_DeviceReview> {
+  late final _inventory = readDemoHomePlan(DefaultAssetBundle.of(context));
+
+  @override
+  Widget build(BuildContext context) => FutureBuilder(
+    future: _inventory,
+    builder: (context, snapshot) {
+      final app = widget.app;
+      final inventory = snapshot.data;
+      final ready = inventory?.isNotEmpty == true;
+      final save = FilledButton(
+        style: f2ActionStyle(),
+        onPressed: app.busy || !ready ? null : app.finishDevices,
+        child: const KoreanText('저장'),
+      );
+      final review = ListView(
+        padding: const EdgeInsets.fromLTRB(20, 10, 20, 20),
+        children: [
+          const _SetupProgress(SetupStep.devices),
+          _setupTitle('집 기기 확인'),
+          const SizedBox(height: 14),
+          if (ready) ...[
             KoreanText(
-              '집 기기 확인',
-              style: Theme.of(context).textTheme.headlineMedium,
+              '예시 집',
+              style: f2Text(F2Tokens.typeSupport, color: F2Tokens.muted),
             ),
-            const SizedBox(height: DesignTokens.space8),
-            if (!app.hasDelegationRoute) const DeviceDelegationHint(),
-            SampleDevices(showDelegation: app.hasDelegationRoute),
-            if (app.setupError case final error?) StatusMessage(error),
-          ],
-        ),
-      ),
-      Padding(
-        padding: const EdgeInsets.fromLTRB(
-          DesignTokens.space20,
-          DesignTokens.space8,
-          DesignTokens.space20,
-          DesignTokens.space16,
-        ),
-        child: FilledButton(
-          onPressed: app.busy ? null : app.finishDevices,
-          child: const KoreanText('저장'),
-        ),
-      ),
-    ],
+            if (app.hasDelegationRoute)
+              KoreanText('맡기기', style: f2Text(F2Tokens.typeSupport))
+            else
+              KoreanText(
+                '기기별로 맡길지는 집 허브가 연결되면 고를 수 있어요.',
+                style: f2Text(F2Tokens.typeSupport, color: F2Tokens.muted),
+              ),
+            KoreanText(
+              'SPIRA가 하지 않는 일',
+              style: f2Text(F2Tokens.typeSupport, color: F2Tokens.muted),
+            ),
+            for (final MapEntry(:key, :value) in inventory!.entries)
+              DemoDeviceRoom(
+                key ?? '방 미지정',
+                value,
+                showDelegation: app.hasDelegationRoute,
+              ),
+          ] else if (snapshot.connectionState == ConnectionState.done)
+            const F2Notice('집 기기를 불러오지 못했어요.', error: true)
+          else
+            const F2Notice('집 기기를 불러오는 중이에요'),
+          if (!ready) ...[const SizedBox(height: 22), save],
+        ],
+      );
+      if (!ready) return review;
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Expanded(child: review),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: 8,
+              children: [
+                if (app.setupError case final error?)
+                  F2Notice(error, error: true),
+                save,
+              ],
+            ),
+          ),
+        ],
+      );
+    },
   );
 }
 
@@ -213,7 +292,6 @@ class HouseholdTypesForm extends StatefulWidget {
     required this.button,
     required this.onSave,
     this.validateCombinations = false,
-    this.f2 = false,
   });
 
   final AppController app;
@@ -221,7 +299,6 @@ class HouseholdTypesForm extends StatefulWidget {
   final String button;
   final Future<void> Function(Set<String>) onSave;
   final bool validateCombinations;
-  final bool f2;
 
   @override
   State<HouseholdTypesForm> createState() => _HouseholdTypesFormState();
@@ -250,24 +327,15 @@ class _HouseholdTypesFormState extends State<HouseholdTypesForm> {
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      KoreanText(
-        widget.title,
-        style: widget.f2
-            ? f2Text(
-                F2Tokens.typeTitle,
-                weight: FontWeight.w800,
-                tracking: -.025,
-              )
-            : Theme.of(context).textTheme.headlineMedium,
-      ),
+      _setupTitle(widget.title),
       FutureBuilder(
         future: _catalog,
         builder: (context, snapshot) {
           if (snapshot.hasError) {
-            return const StatusMessage('가구 유형을 불러오지 못했어요.');
+            return const F2Notice('가구 유형을 불러오지 못했어요.', error: true);
           }
           if (snapshot.data case final catalog?) return _form(context, catalog);
-          return const Center(child: CircularProgressIndicator());
+          return const F2Notice('가구 유형을 불러오는 중이에요');
         },
       ),
     ],
@@ -275,7 +343,6 @@ class _HouseholdTypesFormState extends State<HouseholdTypesForm> {
 
   Widget _form(BuildContext context, HouseholdTypeCatalog catalog) {
     final app = widget.app;
-    final theme = Theme.of(context);
     final blockedReason = widget.validateCombinations
         ? catalog.blockedReason(_types)
         : null;
@@ -286,55 +353,50 @@ class _HouseholdTypesFormState extends State<HouseholdTypesForm> {
           const SizedBox(height: 14),
           KoreanText(
             _axisLabels[axis.key]!,
-            style: widget.f2
-                ? f2Text(
-                    F2Tokens.typeSupport,
-                    color: F2Tokens.muted,
-                    weight: FontWeight.w800,
-                  )
-                : theme.textTheme.titleMedium,
+            style: f2Text(
+              F2Tokens.typeSupport,
+              color: F2Tokens.muted,
+              weight: FontWeight.w800,
+            ),
           ),
-          if (widget.f2) const SizedBox(height: 8),
+          const SizedBox(height: 8),
           Wrap(
-            spacing: DesignTokens.space8,
-            runSpacing: DesignTokens.space4,
+            spacing: 7,
+            runSpacing: 4,
             children: [
               for (final type in axis.value.types)
                 FilterChip(
-                  label: KoreanText(type),
+                  label: _HouseholdChipLabel(
+                    type,
+                    selected: _types.contains(type),
+                  ),
                   selected: _types.contains(type),
+                  labelStyle: f2Text(
+                    F2Tokens.typeSupport,
+                    color: _types.contains(type)
+                        ? F2Tokens.paper
+                        : F2Tokens.ink,
+                    weight: _types.contains(type)
+                        ? FontWeight.w700
+                        : FontWeight.w600,
+                    height: 1.3,
+                  ),
                   showCheckmark: false,
-                  backgroundColor: widget.f2 ? F2Tokens.paper : null,
-                  selectedColor: widget.f2
-                      ? F2Tokens.ink
-                      : DesignTokens.greenSoft,
-                  shape: widget.f2 ? const StadiumBorder() : null,
-                  materialTapTargetSize: widget.f2
-                      ? MaterialTapTargetSize.padded
-                      : null,
-                  visualDensity: widget.f2 ? VisualDensity.standard : null,
-                  side: widget.f2
-                      ? BorderSide(
-                          color: _types.contains(type)
-                              ? F2Tokens.ink
-                              : F2Tokens.lineStrong,
-                        )
-                      : _types.contains(type)
-                      ? const BorderSide(color: DesignTokens.greenLine)
-                      : null,
-                  labelStyle: widget.f2
-                      ? f2Text(
-                          F2Tokens.typeSupport,
-                          color: _types.contains(type)
-                              ? F2Tokens.paper
-                              : F2Tokens.ink,
-                          weight: _types.contains(type)
-                              ? FontWeight.w700
-                              : FontWeight.w600,
-                        )
-                      : _types.contains(type)
-                      ? const TextStyle(color: DesignTokens.greenDeep)
-                      : null,
+                  backgroundColor: F2Tokens.paper,
+                  selectedColor: F2Tokens.ink,
+                  shape: const StadiumBorder(),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 9,
+                    vertical: 7,
+                  ),
+                  labelPadding: const EdgeInsets.symmetric(horizontal: 4),
+                  materialTapTargetSize: MaterialTapTargetSize.padded,
+                  visualDensity: VisualDensity.standard,
+                  side: BorderSide(
+                    color: _types.contains(type)
+                        ? F2Tokens.ink
+                        : F2Tokens.lineStrong,
+                  ),
                   onSelected: app.busy
                       ? null
                       : (selected) => setState(() {
@@ -353,20 +415,12 @@ class _HouseholdTypesFormState extends State<HouseholdTypesForm> {
           ),
         ],
         const SizedBox(height: 10),
-        if (blockedReason ?? _error case final error?) StatusMessage(error),
+        if (blockedReason ?? _error case final error?) ...[
+          F2Notice(error, error: true),
+          const SizedBox(height: 8),
+        ],
         FilledButton(
-          style: widget.f2
-              ? f2ButtonStyle(
-                  background: F2Tokens.ink,
-                  foreground: F2Tokens.paper,
-                  shape: const RoundedRectangleBorder(borderRadius: f2Tile),
-                  fontSize: F2Tokens.typeBody,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 18,
-                    vertical: 13,
-                  ),
-                )
-              : null,
+          style: f2ActionStyle(),
           onPressed: app.busy || _types.isEmpty || blockedReason != null
               ? null
               : () async {
@@ -378,4 +432,39 @@ class _HouseholdTypesFormState extends State<HouseholdTypesForm> {
       ],
     );
   }
+}
+
+class _HouseholdChipLabel extends StatelessWidget {
+  const _HouseholdChipLabel(this.type, {required this.selected});
+
+  final String type;
+  final bool selected;
+
+  @override
+  Widget build(BuildContext context) => Stack(
+    alignment: Alignment.center,
+    children: [
+      for (final weight in [FontWeight.w600, FontWeight.w700])
+        // Reserve space for both weights so a tap never changes the wrapping.
+        if (weight == (selected ? FontWeight.w700 : FontWeight.w600))
+          KoreanText(type)
+        else
+          IgnorePointer(
+            child: ExcludeSemantics(
+              child: RichText(
+                textScaler: MediaQuery.textScalerOf(context),
+                text: TextSpan(
+                  text: type,
+                  style: f2Text(
+                    F2Tokens.typeSupport,
+                    color: Colors.transparent,
+                    weight: weight,
+                    height: 1.3,
+                  ),
+                ),
+              ),
+            ),
+          ),
+    ],
+  );
 }

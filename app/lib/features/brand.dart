@@ -8,12 +8,37 @@ import 'f2_style.dart';
 import 'labels.dart';
 
 class SpiraMark extends StatelessWidget {
-  const SpiraMark({super.key, this.large = false});
+  const SpiraMark({super.key, this.large = false, this.f2 = false});
 
   final bool large;
+  final bool f2;
 
   @override
   Widget build(BuildContext context) {
+    if (f2 && large) {
+      return Row(
+        mainAxisSize: MainAxisSize.min,
+        spacing: 10,
+        children: [
+          const CustomPaint(
+            size: Size(44, 48),
+            painter: _SpiraLogoPainter(f2: true),
+          ),
+          Flexible(
+            child: KoreanText(
+              'SPIRA',
+              maxLines: 1,
+              style: f2Text(
+                F2Tokens.typeHero,
+                weight: FontWeight.w800,
+                tracking: .04,
+                numbers: true,
+              ),
+            ),
+          ),
+        ],
+      );
+    }
     final wordmarkSize = large ? DesignTokens.size34 : DesignTokens.size22;
     final markScale = wordmarkSize / DesignTokens.size22;
     return Row(
