@@ -116,6 +116,8 @@ class _MemoryRecord extends StatelessWidget {
       for (final line in card?.lines ?? const <wire.LineElement>[])
         line.taskId: line,
     };
+    final start = card?.startsAt ?? startsAt;
+    final dateAndTime = start == null ? null : seoulDateAndTime(start);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: 16,
@@ -155,10 +157,22 @@ class _MemoryRecord extends StatelessWidget {
                   height: 1.48,
                 ),
               ),
-            if (card?.startsAt ?? startsAt case final start?)
-              KoreanText(
-                seoulDateTime(start, fullDate: true),
-                style: f2Text(F2Tokens.typeSupport, color: F2Tokens.muted),
+            if (dateAndTime case (final date, final time))
+              KoreanText.rich(
+                TextSpan(
+                  children: [
+                    TextSpan(
+                      text: date,
+                      style: const TextStyle(fontWeight: FontWeight.w800),
+                    ),
+                    TextSpan(text: ' $time'),
+                  ],
+                ),
+                style: f2Text(
+                  F2Tokens.typeSupport,
+                  color: F2Tokens.muted,
+                  tracking: -.01,
+                ),
               ),
           ],
         ),
@@ -206,7 +220,6 @@ class _MemoryLine extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final timing = line == null ? null : lineTimingLabel(line!, card!);
     final outcome = endLabel(line?.endState);
     final off = state == wire.LineState.OFF;
     final changed = state == wire.LineState.USER_CHANGED;
@@ -236,16 +249,8 @@ class _MemoryLine extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 spacing: 2,
                 children: [
-                  if (timing != null)
-                    KoreanText(
-                      timing,
-                      style: f2Text(
-                        F2Tokens.typeSupport,
-                        color: F2Tokens.muted,
-                        weight: FontWeight.w600,
-                        numbers: true,
-                      ),
-                    ),
+                  if (line case final timedLine?)
+                    ?lineTimingText(timedLine, card!),
                   KoreanText(
                     normalizeKelvin(text),
                     style: f2Text(

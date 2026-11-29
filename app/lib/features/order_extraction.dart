@@ -450,9 +450,17 @@ class _ItemGuidance extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: 5,
         children: [
-          KoreanText(
-            '${task.item} $kind',
-            style: f2Text(F2Tokens.typeSupport, weight: FontWeight.w800),
+          KoreanText.rich(
+            TextSpan(
+              children: [
+                TextSpan(
+                  text: task.item,
+                  style: const TextStyle(fontWeight: FontWeight.w800),
+                ),
+                TextSpan(text: ' $kind'),
+              ],
+            ),
+            style: f2Text(F2Tokens.typeSupport, tracking: -.01),
           ),
           if (task.text case final text? when text.isNotEmpty)
             KoreanText(

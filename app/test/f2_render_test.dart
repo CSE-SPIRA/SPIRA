@@ -305,6 +305,48 @@ void main() {
           findsOneWidget,
         );
       }
+      if (id == 'card-05-running') {
+        final summaryText = tester.widget<Text>(caption);
+        final summarySpans = (summaryText.textSpan! as TextSpan).children!;
+        expect(summarySpans.first.toPlainText(), '주문 9개');
+        expect(summarySpans.first.style?.fontWeight, FontWeight.w800);
+        expect(summaryText.style?.fontWeight, FontWeight.w500);
+
+        final timing = tester.widget<Text>(find.text('토 12:30 파티 전'));
+        final timingSpans = (timing.textSpan! as TextSpan).children!;
+        expect(timingSpans.first.toPlainText(), '토 12:30');
+        expect(timingSpans.first.style?.fontWeight, FontWeight.w800);
+        expect(timingSpans.first.style?.color, F2Tokens.nowInk);
+        expect(timing.style?.fontWeight, FontWeight.w500);
+        expect(timing.style?.color, F2Tokens.muted);
+
+        final progress = tester.getRect(find.text('0/4'));
+        final intent = tester.getRect(find.text(data['text'] as String));
+        final stop = tester.getRect(
+          find.descendant(of: stopButton, matching: find.byType(Ink)),
+        );
+        final rows = find.byType(PreparationLine);
+        final divider = tester.getTopLeft(
+          find.ancestor(
+            of: rows.first,
+            matching: find.byWidgetPredicate(
+              (widget) =>
+                  widget is Container &&
+                  widget.decoration is BoxDecoration &&
+                  (widget.decoration! as BoxDecoration).border != null,
+            ),
+          ),
+        );
+        expect(intent.top - progress.bottom, closeTo(F2Tokens.space12, .01));
+        expect(stop.top - intent.bottom, closeTo(F2Tokens.space12, .01));
+        expect(divider.dy - stop.bottom, closeTo(F2Tokens.space12, .01));
+        final firstRow = tester.getRect(rows.first);
+        expect(firstRow.top - divider.dy, closeTo(11, .01));
+        expect(
+          tester.getTopLeft(rows.at(1)).dy - firstRow.bottom,
+          closeTo(F2Tokens.space4, .01),
+        );
+      }
       if (id == 'card-07-partial') {
         final fill = find.byWidgetPredicate(
           (widget) =>

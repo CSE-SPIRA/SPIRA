@@ -102,6 +102,7 @@ class LivePreparation extends StatelessWidget {
     final stop = !card.stopped && card.buttons.contains(wire.CardButton.STOP)
         ? _StopButton(
             label: stopUncertain ? '멈추기 다시 요청' : '멈추기',
+            sectionSpacing: inProgress ? F2Tokens.space12 : 0,
             onPressed: !app.canControl || (stopPending && !stopUncertain)
                 ? null
                 : () => _confirmStop(context),
@@ -127,86 +128,94 @@ class LivePreparation extends StatelessWidget {
         tracking: preStart ? -.025 : -.015,
       ),
     );
+    final sections = <Widget>[
+      if (preStart || lead != null)
+        DecoratedBox(
+          decoration: const BoxDecoration(
+            color: F2Tokens.raised,
+            borderRadius: f2Panel,
+          ),
+          child: Padding(
+            padding: EdgeInsets.fromLTRB(
+              18,
+              waiting != null || finished ? 22 : 24,
+              18,
+              waiting != null || finished ? 20 : 22,
+            ),
+            child: preStart
+                ? Row(
+                    crossAxisAlignment: CrossAxisAlignment.baseline,
+                    textBaseline: TextBaseline.alphabetic,
+                    spacing: F2Tokens.space12,
+                    children: [
+                      Expanded(
+                        child: _Lead(
+                          lead,
+                          height: waiting == null ? 1.12 : 1.18,
+                        ),
+                      ),
+                      _Progress(summary, bar: false),
+                    ],
+                  )
+                : Column(
+                    spacing: F2Tokens.space16,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      if (lead != null)
+                        _Lead(lead, height: inProgress ? 1.16 : 1.18),
+                      if (inProgress && running.isNotEmpty) plan,
+                    ],
+                  ),
+          ),
+        ),
+      if (inProgress) _Progress(summary, bar: true),
+      if (!finished && !held) intent,
+      ?stop,
+      if (notice != null) _CardNotice(notice),
+      if (app.controlErrors[card.cardId] case final error?) _CardNotice(error),
+      if (finished && !card.stopped && !held) intent,
+      if (preStart) plan,
+      if (card.lines.isNotEmpty)
+        Container(
+          decoration: BoxDecoration(
+            border: preStart || held
+                ? null
+                : const Border(top: BorderSide(color: F2Tokens.line)),
+          ),
+          padding: EdgeInsets.only(top: preStart || held ? 2 : 10),
+          child: Column(
+            spacing: preStart || held ? 7 : F2Tokens.space4,
+            children: [
+              for (final line in card.lines)
+                PreparationLine(
+                  key: ValueKey((card.cardId, line.taskId)),
+                  card: card,
+                  line: line,
+                  tiled: preStart || held,
+                  echoed: line.text == lead,
+                  pending: app.linePending(card, line),
+                  canSwitch: app.canSwitch(card, line),
+                  onToggle: () => app.switchLine(card, line),
+                ),
+            ],
+          ),
+        ),
+    ];
     return Card(
       semanticContainer: false,
       color: Colors.transparent,
       margin: EdgeInsets.zero,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: F2Tokens.space12,
         children: [
-          if (preStart || lead != null)
-            DecoratedBox(
-              decoration: const BoxDecoration(
-                color: F2Tokens.raised,
-                borderRadius: f2Panel,
-              ),
-              child: Padding(
-                padding: EdgeInsets.fromLTRB(
-                  18,
-                  waiting != null || finished ? 22 : 24,
-                  18,
-                  waiting != null || finished ? 20 : 22,
-                ),
-                child: preStart
-                    ? Row(
-                        crossAxisAlignment: CrossAxisAlignment.baseline,
-                        textBaseline: TextBaseline.alphabetic,
-                        spacing: F2Tokens.space12,
-                        children: [
-                          Expanded(
-                            child: _Lead(
-                              lead,
-                              height: waiting == null ? 1.12 : 1.18,
-                            ),
-                          ),
-                          _Progress(summary, bar: false),
-                        ],
-                      )
-                    : Column(
-                        spacing: F2Tokens.space16,
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          if (lead != null)
-                            _Lead(lead, height: inProgress ? 1.16 : 1.18),
-                          if (inProgress && running.isNotEmpty) plan,
-                        ],
-                      ),
-              ),
-            ),
-          if (inProgress) _Progress(summary, bar: true),
-          if (!finished && !held) intent,
-          ?stop,
-          if (notice != null) _CardNotice(notice),
-          if (app.controlErrors[card.cardId] case final error?)
-            _CardNotice(error),
-          if (finished && !card.stopped && !held) intent,
-          if (preStart) plan,
-          if (card.lines.isNotEmpty)
-            Container(
-              decoration: BoxDecoration(
-                border: preStart || held
-                    ? null
-                    : const Border(top: BorderSide(color: F2Tokens.line)),
-              ),
-              padding: EdgeInsets.only(top: preStart || held ? 2 : 10),
-              child: Column(
-                spacing: preStart || held ? 7 : 4,
-                children: [
-                  for (final line in card.lines)
-                    PreparationLine(
-                      key: ValueKey((card.cardId, line.taskId)),
-                      card: card,
-                      line: line,
-                      tiled: preStart || held,
-                      echoed: line.text == lead,
-                      pending: app.linePending(card, line),
-                      canSwitch: app.canSwitch(card, line),
-                      onToggle: () => app.switchLine(card, line),
-                    ),
-                ],
-              ),
-            ),
+          for (final (index, section) in sections.indexed) ...[
+            // The running Stop target already extends into the section gaps.
+            if (index > 0 &&
+                (!inProgress ||
+                    (section != stop && sections[index - 1] != stop)))
+              const SizedBox(height: F2Tokens.space12),
+            section,
+          ],
         ],
       ),
     );
@@ -296,9 +305,14 @@ class _Progress extends StatelessWidget {
 }
 
 class _StopButton extends StatelessWidget {
-  const _StopButton({required this.label, this.onPressed});
+  const _StopButton({
+    required this.label,
+    required this.sectionSpacing,
+    this.onPressed,
+  });
 
   final String label;
+  final double sectionSpacing;
   final VoidCallback? onPressed;
 
   @override
@@ -307,7 +321,7 @@ class _StopButton extends StatelessWidget {
     child: OutlinedButton(
       style: OutlinedButton.styleFrom(
         minimumSize: const Size.square(f2TapSize),
-        padding: EdgeInsets.zero,
+        padding: EdgeInsets.symmetric(vertical: sectionSpacing),
         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
         visualDensity: VisualDensity.standard,
         side: BorderSide.none,
@@ -328,6 +342,7 @@ class _StopButton extends StatelessWidget {
             F2Tokens.typeSupport,
             color: onPressed == null ? F2Tokens.muted : F2Tokens.inkSoft,
             weight: FontWeight.w600,
+            height: sectionSpacing > 0 ? 1.3 : 1.45,
           ),
         ),
       ),

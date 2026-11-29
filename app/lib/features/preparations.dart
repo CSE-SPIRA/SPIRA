@@ -421,7 +421,7 @@ class _RecentMemories extends StatelessWidget {
 
     Widget tile({
       required Key key,
-      required String title,
+      required TextSpan title,
       required String subtitle,
       VoidCallback? onTap,
     }) => Container(
@@ -442,7 +442,7 @@ class _RecentMemories extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               spacing: 5,
               children: [
-                KoreanText(
+                KoreanText.rich(
                   title,
                   style: f2Text(
                     F2Tokens.typeSupport,
@@ -484,14 +484,16 @@ class _RecentMemories extends StatelessWidget {
           for (final memory in shown)
             tile(
               key: ValueKey('recent-memory-${memory.episodeId}'),
-              title:
-                  app
-                      .rationaleFor(memory.episodeId)
-                      ?.intents
-                      .where((intent) => intent.cardId == memory.cardId)
-                      .firstOrNull
-                      ?.intentText ??
-                  '${day(memory.startsAt)} · 준비 기억',
+              title: TextSpan(
+                text:
+                    app
+                        .rationaleFor(memory.episodeId)
+                        ?.intents
+                        .where((intent) => intent.cardId == memory.cardId)
+                        .firstOrNull
+                        ?.intentText ??
+                    '${day(memory.startsAt)} · 준비 기억',
+              ),
               subtitle: switch (app.episodes[memory.episodeId]) {
                 final order? when order.items.isNotEmpty =>
                   order.items.map((item) => item.type).join(', '),
@@ -509,7 +511,19 @@ class _RecentMemories extends StatelessWidget {
           for (final row in orders)
             tile(
               key: ValueKey('recent-order-${row.episodeId}'),
-              title: '${day(row.sharedAt)} · 주문',
+              title: TextSpan(
+                style: const TextStyle(
+                  color: F2Tokens.muted,
+                  fontWeight: FontWeight.w500,
+                ),
+                children: [
+                  TextSpan(
+                    text: day(row.sharedAt),
+                    style: const TextStyle(fontWeight: FontWeight.w800),
+                  ),
+                  const TextSpan(text: ' · 주문'),
+                ],
+              ),
               subtitle: switch (app.episodes[row.episodeId]) {
                 final episode? when episode.items.isNotEmpty =>
                   episode.items.map((item) => item.type).take(4).join(', '),
@@ -550,13 +564,13 @@ class _OrderSummary extends StatelessWidget {
         .toList();
     if (names.isEmpty && items.isNotEmpty) names.add(items.first.name);
     final count = episode?.itemCount;
-    final caption = [
-      if (count != null) '주문 $count개' else '주문',
-      if (names.isNotEmpty)
-        '${names.join(', ')}${count != null && count > names.length ? ' 외 ${count - names.length}개' : ''}'
-      else if ((episode?.maskedCount ?? 0) > 0)
-        '가린 품목 ${episode!.maskedCount}개',
-    ].join(' ');
+    final countLabel = count == null ? '주문' : '주문 $count개';
+    final maskedCount = episode?.maskedCount ?? 0;
+    final details = names.isNotEmpty
+        ? ' ${names.join(', ')}${count != null && count > names.length ? ' 외 ${count - names.length}개' : ''}'
+        : maskedCount > 0
+        ? ' 가린 품목 $maskedCount개'
+        : null;
     return Material(
       key: const ValueKey('order-scan-line'),
       type: MaterialType.transparency,
@@ -600,16 +614,23 @@ class _OrderSummary extends StatelessWidget {
                     spacing: F2Tokens.space8,
                     children: [
                       Expanded(
-                        child: KoreanText(
-                          caption,
+                        child: KoreanText.rich(
+                          TextSpan(
+                            children: [
+                              TextSpan(
+                                text: countLabel,
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
+                              if (details != null) TextSpan(text: details),
+                            ],
+                          ),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: f2Text(
                             F2Tokens.typeSupport,
                             color: expanded ? F2Tokens.ink : F2Tokens.inkSoft,
-                            weight: expanded
-                                ? FontWeight.w700
-                                : FontWeight.w600,
                           ),
                         ),
                       ),

@@ -242,9 +242,10 @@ class _HomeState extends State<_Home> with WidgetsBindingObserver {
               if (ready && app.serverUnavailable)
                 _ConnectionNotice(
                   app,
-                  lastCheck == null
-                      ? '서버에 연결할 수 없어요.'
-                      : '서버에 연결할 수 없어요. 마지막 확인 ${seoulClock(lastCheck)}',
+                  '서버에 연결할 수 없어요.',
+                  detail: lastCheck == null
+                      ? null
+                      : '마지막 확인 ${seoulClock(lastCheck)}',
                 ),
               Expanded(
                 child: app.starting
@@ -277,11 +278,12 @@ class _HomeState extends State<_Home> with WidgetsBindingObserver {
 }
 
 class _ConnectionNotice extends StatelessWidget {
-  const _ConnectionNotice(this.app, this.message, {this.action});
+  const _ConnectionNotice(this.app, this.message, {this.action, this.detail});
 
   final AppController app;
   final String? message;
   final Widget? action;
+  final String? detail;
 
   @override
   Widget build(BuildContext context) {
@@ -293,6 +295,7 @@ class _ConnectionNotice extends StatelessWidget {
         weight: F2NoticeWeight.lead,
         error: message != null,
         action: action,
+        detail: detail,
       ),
     );
   }

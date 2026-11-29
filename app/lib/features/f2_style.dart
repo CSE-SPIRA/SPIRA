@@ -75,12 +75,14 @@ class F2Notice extends StatelessWidget {
     this.weight = F2NoticeWeight.support,
     this.error = false,
     this.action,
+    this.detail,
   });
 
   final String? text;
   final F2NoticeWeight weight;
   final bool error;
   final Widget? action;
+  final String? detail;
 
   @override
   Widget build(BuildContext context) {
@@ -129,7 +131,20 @@ class F2Notice extends StatelessWidget {
           if (text case final message?)
             Semantics(
               liveRegion: true,
-              child: KoreanText(message, style: style),
+              child: detail == null
+                  ? KoreanText(message, style: style)
+                  : KoreanText.rich(
+                      TextSpan(
+                        children: [
+                          TextSpan(text: message),
+                          TextSpan(
+                            text: ' $detail',
+                            style: const TextStyle(fontWeight: FontWeight.w500),
+                          ),
+                        ],
+                      ),
+                      style: style.copyWith(color: F2Tokens.ink),
+                    ),
             ),
           ?action,
         ],

@@ -44,10 +44,11 @@ DateTime seoulDay(String raw) {
   return DateTime.utc(time.year, time.month, time.day);
 }
 
-String seoulDateTime(String raw, {bool fullDate = false}) {
+String seoulDateTime(String raw) => _lineClock(_seoulTime(raw));
+
+(String, String) seoulDateAndTime(String raw) {
   final dt = _seoulTime(raw);
-  if (!fullDate) return _lineClock(dt);
-  return '${dt.month}월 ${dt.day}일 (${_weekday(dt)}) ${_hourMinute(dt)}';
+  return ('${dt.month}월 ${dt.day}일', '(${_weekday(dt)}) ${_hourMinute(dt)}');
 }
 
 String seoulClock(String raw) => _hourMinute(_seoulTime(raw));
@@ -68,14 +69,6 @@ String? triggerLabel(wire.TriggerEvent? event) => switch (event) {
   wire.TriggerEvent.PACKAGE_BROUGHT_IN => '택배가 들어오면',
   null => null,
 };
-
-String? lineTimingLabel(wire.LineElement line, wire.Card card) {
-  final time = line.when?.time;
-  if (time == null) return triggerLabel(line.when?.event);
-  final timing = seoulDateTime(time);
-  final relation = lineRelationLabel(line, card);
-  return relation == null ? timing : '$timing $relation';
-}
 
 String? lineRelationLabel(wire.LineElement? line, wire.Card card) {
   final time = line?.when?.time;

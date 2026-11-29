@@ -35,7 +35,6 @@ class PreparationLine extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final timing = lineTimingLabel(line, card);
     final outcome = endLabel(line.endState);
     final state = line.state;
     final running = state == wire.LineState.RUNNING;
@@ -65,6 +64,11 @@ class PreparationLine extends StatelessWidget {
         : off
         ? F2Tokens.muted
         : F2Tokens.inkSoft;
+    final noteColor = failure
+        ? F2Tokens.error
+        : changed
+        ? F2Tokens.inkSoft
+        : F2Tokens.muted;
     final (background, border) = switch (state) {
       _ when pending => (F2Tokens.paper, BorderSide.none),
       wire.LineState.RUNNING => (F2Tokens.nowSoft, BorderSide.none),
@@ -120,21 +124,7 @@ class PreparationLine extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   spacing: 2,
                   children: [
-                    if (timing != null)
-                      KoreanText(
-                        timing,
-                        style: f2Text(
-                          F2Tokens.typeSupport,
-                          color: running ? F2Tokens.nowInk : F2Tokens.muted,
-                          weight: echoed
-                              ? FontWeight.w800
-                              : running
-                              ? FontWeight.w700
-                              : FontWeight.w600,
-                          tracking: -.01,
-                          numbers: true,
-                        ),
-                      ),
+                    ?lineTimingText(line, card, echoed: echoed),
                     KoreanText(
                       normalizeKelvin(line.text),
                       style:
@@ -151,12 +141,17 @@ class PreparationLine extends StatelessWidget {
                           ),
                     ),
                     if (targetDevices case final targets?)
-                      KoreanText(
-                        '대상 기기 $targets',
-                        style: f2Text(
-                          F2Tokens.typeSupport,
-                          color: F2Tokens.muted,
+                      KoreanText.rich(
+                        TextSpan(
+                          children: [
+                            const TextSpan(
+                              text: '대상 기기',
+                              style: TextStyle(fontWeight: FontWeight.w800),
+                            ),
+                            TextSpan(text: ' $targets'),
+                          ],
                         ),
+                        style: f2Text(F2Tokens.typeSupport, color: noteColor),
                       ),
                     if (outcome != null)
                       Padding(
@@ -180,11 +175,7 @@ class PreparationLine extends StatelessWidget {
                         note,
                         style: f2Text(
                           F2Tokens.typeSupport,
-                          color: failure
-                              ? F2Tokens.error
-                              : changed
-                              ? F2Tokens.inkSoft
-                              : F2Tokens.muted,
+                          color: noteColor,
                           weight: failure || changed
                               ? FontWeight.w600
                               : FontWeight.w500,
@@ -228,6 +219,44 @@ class PreparationLine extends StatelessWidget {
       ),
     );
   }
+}
+
+Widget? lineTimingText(
+  wire.LineElement line,
+  wire.Card card, {
+  bool echoed = false,
+}) {
+  final time = line.when?.time;
+  final relation = lineRelationLabel(line, card);
+  final label = time == null ? relation : seoulDateTime(time);
+  if (label == null) return null;
+
+  final running = line.state == wire.LineState.RUNNING;
+  final style = f2Text(
+    F2Tokens.typeSupport,
+    color: running || echoed ? F2Tokens.nowInk : F2Tokens.muted,
+    weight: echoed
+        ? FontWeight.w800
+        : running
+        ? FontWeight.w700
+        : FontWeight.w600,
+    tracking: -.01,
+    numbers: true,
+  );
+  if (time == null || relation == null) return KoreanText(label, style: style);
+
+  return KoreanText.rich(
+    TextSpan(
+      children: [
+        TextSpan(
+          text: label,
+          style: TextStyle(color: style.color, fontWeight: FontWeight.w800),
+        ),
+        TextSpan(text: ' $relation'),
+      ],
+    ),
+    style: style.copyWith(color: F2Tokens.muted, fontWeight: FontWeight.w500),
+  );
 }
 
 class _PendingBadge extends StatelessWidget {
