@@ -202,8 +202,12 @@ def guest_windows(body: dict) -> dict:
     return windows
 
 
+def simulator_url() -> str:
+    return (os.getenv("DEMO_SIMULATOR_URL") or "").rstrip("/")
+
+
 async def simulator_read(path: str, headers=None):
-    simulator = (os.getenv("DEMO_SIMULATOR_URL") or "").rstrip("/")
+    simulator = simulator_url()
     if not simulator:
         raise HTTPException(503, "DEMO_SIMULATOR_URL is not set")
     try:
@@ -439,17 +443,26 @@ def create_app():
                 raise HTTPException(503, "Server reset is unavailable") from error
             if upstream.status_code != 200:
                 raise HTTPException(503, "Server could not reset the demo home")
-        if not url or not token:
-            return Response(status_code=204)
-        try:
-            async with httpx.AsyncClient(timeout=httpx.Timeout(5, read=180), trust_env=False) as client:
-                upstream = await client.post(url, headers={"Authorization": f"Bearer {token}"})
-        except httpx.RequestError as error:
-            raise HTTPException(503, "Launcher reset is unavailable") from error
-        if upstream.status_code == 409:
-            raise HTTPException(409, "A reset is already in progress")
-        if upstream.status_code != 204:
-            raise HTTPException(503, "Launcher could not restart the local peers")
+        if url and token:
+            try:
+                async with httpx.AsyncClient(timeout=httpx.Timeout(5, read=180), trust_env=False) as client:
+                    upstream = await client.post(url, headers={"Authorization": f"Bearer {token}"})
+            except httpx.RequestError as error:
+                raise HTTPException(503, "Launcher reset is unavailable") from error
+            if upstream.status_code == 409:
+                raise HTTPException(409, "A reset is already in progress")
+            if upstream.status_code != 204:
+                raise HTTPException(503, "Launcher could not restart the local peers")
+        elif simulator := simulator_url():
+            operator_token = os.getenv("DEMO_OPERATOR_TOKEN")
+            auth = ("operator", operator_token) if operator_token else None
+            try:
+                async with httpx.AsyncClient(timeout=5) as client:
+                    upstream = await client.post(f"{simulator}/operator/reset", auth=auth)
+            except httpx.RequestError as error:
+                raise HTTPException(503, "Simulator reset is unavailable") from error
+            if upstream.status_code != 200:
+                raise HTTPException(503, "Simulator could not reset the house")
         return Response(status_code=204)
 
     @application.post("/demo/api/keep/{episode}")
@@ -614,7 +627,7 @@ def create_app():
         same_origin(request)
         if action not in HOME_ACTIONS:
             raise HTTPException(404, "No such home event")
-        simulator = (os.getenv("DEMO_SIMULATOR_URL") or "").rstrip("/")
+        simulator = simulator_url()
         token = os.getenv("DEMO_OPERATOR_TOKEN")
         if not simulator or not token:
             raise HTTPException(503, "Simulator operator is not configured")
@@ -690,7 +703,7 @@ def create_app():
         same_origin(request)
         if action not in PERSON_ACTIONS:
             raise HTTPException(404, "No such person action")
-        simulator = (os.getenv("DEMO_SIMULATOR_URL") or "").rstrip("/")
+        simulator = simulator_url()
         token = os.getenv("DEMO_OPERATOR_TOKEN")
         if not simulator or not token:
             raise HTTPException(503, "Simulator operator is not configured")

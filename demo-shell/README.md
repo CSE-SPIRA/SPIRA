@@ -189,6 +189,13 @@ uv run --no-project --python 3.12 \
   uvicorn demo:app --app-dir demo-shell --host 127.0.0.1 --port 8733
 ```
 
+With a live Server and no launcher reset configured, **새로 시작** resets the
+Server demo home first, then calls `POST /operator/reset` at `DEMO_SIMULATOR_URL`
+when set. The Simulator restores its profile's initial values and clears its
+observation history before the page reloads. For a Simulator that requires
+operator authentication, set `DEMO_OPERATOR_TOKEN` to its `WORLD_OPERATOR_TOKEN`.
+A loopback Simulator with its operator enabled can allow reset without a token.
+
 Fixture runs save to `demo-shell/recordings/` by default. When launched with
 `--server`, the shell saves recordings inside that launcher's run directory.
 Each JSON file
@@ -350,8 +357,8 @@ Rules the demo keeps:
 
 | Variable | Meaning |
 | --- | --- |
-| `DEMO_SIMULATOR_URL` | Simulator origin for house assets, snapshot and viewer fragment |
-| `DEMO_OPERATOR_TOKEN` | Simulator operator credential for presenter controls |
+| `DEMO_SIMULATOR_URL` | Simulator origin for house assets, snapshot, viewer fragment and house reset |
+| `DEMO_OPERATOR_TOKEN` | Simulator operator credential for presenter controls and house reset |
 | `DEMO_SERVER_URL`, `DEMO_APP_TOKEN` | Server for the contract reads and the order share |
 | `DEMO_HOUSEHOLD` | Household for contract reads and shares (default `h_042`) |
 | `DEMO_FIXTURE_EPISODE` | Enables fixture scene selection, request logging, and quiet-window fast-forward |

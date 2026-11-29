@@ -21,6 +21,9 @@ def client(monkeypatch, tmp_path):
     monkeypatch.setenv("DEMO_TAGGER", "off")
     monkeypatch.setenv("DEMO_SERVER_URL", "http://server.test")
     monkeypatch.setenv("DEMO_APP_TOKEN", "t")
+    monkeypatch.delenv("DEMO_RESET_URL", raising=False)
+    monkeypatch.delenv("DEMO_RESET_TOKEN", raising=False)
+    monkeypatch.delenv("DEMO_OPERATOR_TOKEN", raising=False)
     monkeypatch.delenv("DEMO_HUB_URL", raising=False)
     monkeypatch.delenv("DEMO_NUMBERS_PATH", raising=False)
     monkeypatch.delenv("DEMO_FIXTURE_EPISODE", raising=False)
@@ -61,6 +64,7 @@ def test_reset_requires_loopback_and_same_origin_and_forwards_launcher_status(cl
     url = "http://127.0.0.1:8729/reset"
     monkeypatch.setenv("DEMO_RESET_URL", url)
     monkeypatch.setenv("DEMO_RESET_TOKEN", "test-reset-token")
+    monkeypatch.setenv("DEMO_OPERATOR_TOKEN", "test-operator-token")
     forwarded = []
     statuses = iter([204, 409, 503])
 
@@ -86,8 +90,43 @@ def test_reset_requires_loopback_and_same_origin_and_forwards_launcher_status(cl
         server_call = (server_reset, {"Authorization": "Bearer t"})
         assert forwarded == [server_call, (url, {"Authorization": "Bearer test-reset-token"})] * 3
         monkeypatch.delenv("DEMO_RESET_URL")
-        assert local.post(path).status_code == 204                      # Server only, no launcher
+        monkeypatch.delenv("DEMO_SIMULATOR_URL")
+        assert local.post(path).status_code == 204                      # Server only, no local peers
         assert forwarded[-1] == server_call and len(forwarded) == 7
+
+
+@pytest.mark.parametrize(("operator_token", "server_status", "simulator_status", "expected"), [
+    ("test-operator-token", 200, 200, 204),
+    (None, 200, 200, 204),
+    ("test-operator-token", 503, 200, 503),
+    ("test-operator-token", 200, 401, 503),
+    ("test-operator-token", 200, None, 503),
+], ids=["basic-auth", "loopback-operator", "server-failure", "operator-rejected", "simulator-unreachable"])
+def test_live_reset_without_launcher(client, monkeypatch, operator_token, server_status, simulator_status, expected):
+    monkeypatch.setenv("DEMO_SIMULATOR_URL", "http://sim.test/")
+    if operator_token:
+        monkeypatch.setenv("DEMO_OPERATOR_TOKEN", operator_token)
+    calls = []
+    server_reset = "http://server.test/v1/demo/households/h_042/reset"
+    simulator_reset = "http://sim.test/operator/reset"
+
+    async def post(self, url, *, headers=None, auth=None):
+        calls.append((url, headers, auth))
+        if url == server_reset:
+            return httpx.Response(server_status)
+        assert url == simulator_reset
+        if simulator_status is None:
+            raise httpx.ConnectError("Simulator unavailable")
+        return httpx.Response(simulator_status, json={"world_epoch": "new-world"})
+
+    monkeypatch.setattr(httpx.AsyncClient, "post", post)
+    with TestClient(client.app, base_url="http://localhost", client=("127.0.0.1", 12345)) as local:
+        response = local.post("/demo/api/reset", headers={"Origin": "http://localhost"})
+    assert response.status_code == expected
+    expected_calls = [(server_reset, {"Authorization": "Bearer t"}, None)]
+    if server_status == 200:
+        expected_calls.append((simulator_reset, None, ("operator", operator_token) if operator_token else None))
+    assert calls == expected_calls
 
 
 def test_keep_for_replay_forwards_on_loopback_only(client, monkeypatch):
