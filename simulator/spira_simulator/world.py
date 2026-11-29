@@ -50,7 +50,14 @@ class World:
             self.store.save_control("commands_recorded_since", self.clock().isoformat())
         old_light = self.store.control("legacy_light")
         for target, device in self.devices.items():
-            if self.store.state(target) is not None:
+            state = self.store.state(target)
+            if state is not None:
+                missing = [key for key in device.properties if key not in state["values"]]
+                if missing:
+                    for key in missing:
+                        state["values"][key] = device.properties[key].initial
+                        state["revisions"][key] = identity("pr")
+                    self.store.save_state(target, state)
                 continue
             state = {
                 "values": {

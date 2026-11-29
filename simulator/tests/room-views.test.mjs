@@ -13,11 +13,16 @@ for (const [width, height] of [[1470, 824], [1226, 662], [372, 261]]) {
   test(`the Simulator room links frame their devices at ${width}×${height}`, async (t) => {
     const view = houseHarness(t, { width, height, viewer: true });
     const links = rooms.map(room => ({ hash: `#viewer-room-${room}`, setAttribute() {}, removeAttribute() {} }));
-    const sections = rooms.map(room => ({ id: `viewer-room-${room}`, dataset: { room }, toggleAttribute() {} }));
+    const sections = rooms.map(room => ({ id: `viewer-room-${room}`, dataset: { room, sceneZone: room }, toggleAttribute() {} }));
+    const markers = profile.devices.map(device => ({
+      dataset: { device: device.logical_id, deviceType: device.device_type, sceneZone: device.room, values: "{}" },
+      classList: { toggle() {} },
+      hasAttribute: () => false,
+    }));
     const events = new Map();
     document.getElementById = (id) => ({
       "viewer-world": {}, "viewer-house": { classList: { add() {} } },
-      "viewer-markers": { querySelectorAll: () => [], querySelector: () => null },
+      "viewer-markers": { querySelectorAll: () => markers, querySelector: () => null },
     }[id]);
     document.querySelectorAll = (selector) => ({ ".viewer-room": sections, ".room-key a": links }[selector] ?? []);
     document.querySelector = () => null;

@@ -1,0 +1,728 @@
+{
+  "household_id": "h_test",
+  "display_name": "지아네",
+  "demo_people": [
+    {
+      "name": "엄마",
+      "role": "resident"
+    },
+    {
+      "name": "아빠",
+      "role": "resident"
+    },
+    {
+      "name": "지아",
+      "role": "child"
+    },
+    {
+      "name": "손님",
+      "role": "guest"
+    }
+  ],
+  "devices": [
+    {
+      "target": "mqtt:cleaner_01",
+      "logical_id": "cleaner_01",
+      "device_type": "cleaner",
+      "room": "living_room",
+      "substrate": "virtual",
+      "available": true,
+      "local_operation_reporting": true,
+      "assumption": "Virtual LG local-operation reporting",
+      "commands": [
+        "clean"
+      ],
+      "properties": {
+        "clean": {
+          "initial": null,
+          "schema": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "room": {
+                    "enum": [
+                      "거실",
+                      "주방"
+                    ]
+                  },
+                  "mode": {
+                    "enum": [
+                      "일반",
+                      "집중"
+                    ]
+                  }
+                },
+                "required": [
+                  "mode",
+                  "room"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "in_use": {
+          "initial": false,
+          "schema": {
+            "type": "boolean"
+          },
+          "hub_write": false,
+          "local_write": false
+        },
+        "job_status": {
+          "initial": "idle",
+          "schema": {
+            "enum": [
+              "idle",
+              "running",
+              "completed",
+              "stopped"
+            ]
+          },
+          "hub_write": false,
+          "local_write": false
+        }
+      },
+      "job": {
+        "trigger_property": "clean",
+        "duration_seconds": 30
+      }
+    },
+    {
+      "target": "mqtt:light_01",
+      "logical_id": "light_01",
+      "device_type": "light",
+      "room": "living_room",
+      "substrate": "virtual",
+      "available": true,
+      "local_operation_reporting": true,
+      "assumption": "Virtual light panel local-operation reporting",
+      "commands": [
+        "color",
+        "color_temp",
+        "brightness",
+        "off"
+      ],
+      "properties": {
+        "color": {
+          "initial": {
+            "kelvin": 3000
+          },
+          "schema": {
+            "oneOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "hue": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 360
+                  },
+                  "saturation": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 100
+                  },
+                  "brightness": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 100
+                  }
+                },
+                "required": [
+                  "brightness",
+                  "hue",
+                  "saturation"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "kelvin": {
+                    "type": "integer",
+                    "minimum": 2700,
+                    "maximum": 6500
+                  }
+                },
+                "required": [
+                  "kelvin"
+                ],
+                "additionalProperties": false
+              }
+            ]
+          }
+        },
+        "power": {
+          "initial": true,
+          "schema": {
+            "type": "boolean"
+          }
+        },
+        "percent": {
+          "initial": 70,
+          "schema": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100
+          }
+        }
+      },
+      "label": "Virtual light panel"
+    },
+    {
+      "target": "mqtt:display_01",
+      "logical_id": "display_01",
+      "device_type": "display",
+      "room": "living_room",
+      "substrate": "virtual",
+      "available": true,
+      "local_operation_reporting": true,
+      "assumption": "Virtual LG local-operation reporting",
+      "commands": [
+        "play_mood",
+        "ai_wallpaper",
+        "off"
+      ],
+      "properties": {
+        "play_mood": {
+          "initial": null,
+          "schema": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "scene": {
+                    "enum": [
+                      "kids_party",
+                      "party",
+                      "calm",
+                      "cinema"
+                    ]
+                  },
+                  "theme": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "scene"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "ai_wallpaper": {
+          "initial": "",
+          "schema": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    {
+      "target": "mqtt:cooktop_01",
+      "logical_id": "cooktop_01",
+      "device_type": "cooktop",
+      "room": "kitchen",
+      "substrate": "virtual",
+      "available": true,
+      "local_operation_reporting": true,
+      "assumption": "Virtual LG local-operation reporting",
+      "commands": [
+        "child_lock"
+      ],
+      "properties": {
+        "child_lock": {
+          "initial": false,
+          "schema": {
+            "type": "boolean"
+          }
+        },
+        "in_use": {
+          "initial": false,
+          "schema": {
+            "type": "boolean"
+          },
+          "hub_write": false
+        }
+      },
+      "prohibited_properties": [
+        "heat"
+      ]
+    },
+    {
+      "target": "mqtt:oven_01",
+      "logical_id": "oven_01",
+      "device_type": "oven",
+      "room": "kitchen",
+      "substrate": "virtual",
+      "available": true,
+      "local_operation_reporting": true,
+      "assumption": "Virtual LG local-operation reporting",
+      "commands": [
+        "set_cook_standby"
+      ],
+      "properties": {
+        "preset": {
+          "initial": null,
+          "schema": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "temp_c": {
+                    "type": "integer",
+                    "minimum": 40,
+                    "maximum": 250
+                  },
+                  "minutes": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 180
+                  },
+                  "cook_mode": {
+                    "enum": [
+                      "convection",
+                      "air_fry",
+                      "grill",
+                      "bake"
+                    ]
+                  }
+                },
+                "required": [
+                  "cook_mode",
+                  "minutes",
+                  "temp_c"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "in_use": {
+          "initial": false,
+          "schema": {
+            "type": "boolean"
+          },
+          "hub_write": false,
+          "local_write": false
+        },
+        "job_status": {
+          "initial": "idle",
+          "schema": {
+            "enum": [
+              "idle",
+              "running",
+              "completed",
+              "stopped"
+            ]
+          },
+          "hub_write": false,
+          "local_write": false
+        }
+      },
+      "job": {
+        "duration_seconds": 1200,
+        "minutes_property": "preset"
+      },
+      "prohibited_properties": [
+        "start",
+        "in_use"
+      ]
+    },
+    {
+      "target": "mqtt:fridge_01",
+      "logical_id": "fridge_01",
+      "device_type": "fridge",
+      "room": "kitchen",
+      "substrate": "virtual",
+      "available": true,
+      "local_operation_reporting": true,
+      "assumption": "Virtual LG local-operation reporting",
+      "commands": [
+        "show_notice",
+        "super_freeze"
+      ],
+      "properties": {
+        "show_notice": {
+          "initial": null,
+          "schema": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "door_open": {
+          "initial": false,
+          "schema": {
+            "type": "boolean"
+          },
+          "hub_write": false,
+          "event_type": "fridge.door_opened"
+        },
+        "super_freeze": {
+          "initial": false,
+          "schema": {
+            "type": "boolean"
+          }
+        }
+      }
+    },
+    {
+      "target": "mqtt:plug_kettle",
+      "logical_id": "plug_kettle",
+      "device_type": "smart_plug",
+      "room": "kitchen",
+      "substrate": "virtual",
+      "available": true,
+      "local_operation_reporting": false,
+      "commands": [
+        "off"
+      ],
+      "properties": {
+        "power": {
+          "initial": true,
+          "schema": {
+            "type": "boolean"
+          }
+        }
+      },
+      "label": "Kettle plug"
+    },
+    {
+      "target": "mqtt:purifier_01",
+      "logical_id": "purifier_01",
+      "device_type": "purifier",
+      "room": "living_room",
+      "substrate": "virtual",
+      "available": true,
+      "local_operation_reporting": true,
+      "assumption": "Virtual LG local-operation reporting",
+      "commands": [
+        "mode",
+        "wind_strength",
+        "off"
+      ],
+      "properties": {
+        "mode": {
+          "initial": "auto",
+          "schema": {
+            "enum": [
+              "auto",
+              "sleep",
+              "deodorize"
+            ]
+          }
+        },
+        "level": {
+          "initial": "auto",
+          "schema": {
+            "enum": [
+              "auto",
+              "low",
+              "mid",
+              "high"
+            ]
+          }
+        },
+        "power": {
+          "initial": true,
+          "schema": {
+            "type": "boolean"
+          }
+        }
+      }
+    },
+    {
+      "target": "mqtt:styler_01",
+      "logical_id": "styler_01",
+      "device_type": "styler",
+      "room": "entrance",
+      "substrate": "virtual",
+      "available": true,
+      "local_operation_reporting": true,
+      "assumption": "Virtual LG local-operation reporting",
+      "commands": [
+        "set_course_standby"
+      ],
+      "properties": {
+        "course_standby": {
+          "initial": null,
+          "schema": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "course": {
+                "enum": [
+                  "표준",
+                  "울케어",
+                  "셔츠",
+                  "패딩"
+                ]
+              },
+              "finish_in_hours": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 12
+              }
+            },
+            "required": [
+              "course",
+              "finish_in_hours"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "prohibited_properties": [
+        "start"
+      ]
+    },
+    {
+      "target": "mqtt:aircon_01",
+      "logical_id": "aircon_01",
+      "device_type": "air_conditioner",
+      "room": "living_room",
+      "substrate": "virtual",
+      "available": true,
+      "local_operation_reporting": true,
+      "assumption": "Virtual LG local-operation reporting",
+      "commands": [
+        "mode",
+        "temperature",
+        "wind_strength",
+        "power_save"
+      ],
+      "properties": {
+        "mode": {
+          "initial": "off",
+          "schema": {
+            "enum": [
+              "off",
+              "cool",
+              "heat",
+              "auto",
+              "air_clean"
+            ]
+          }
+        },
+        "target_temp": {
+          "initial": 24,
+          "schema": {
+            "type": "number",
+            "minimum": 18,
+            "maximum": 30
+          }
+        },
+        "level": {
+          "initial": "auto",
+          "schema": {
+            "enum": [
+              "auto",
+              "low",
+              "mid",
+              "high"
+            ]
+          }
+        },
+        "power_save": {
+          "initial": false,
+          "schema": {
+            "type": "boolean"
+          }
+        }
+      }
+    },
+    {
+      "target": "mqtt:speaker_01",
+      "logical_id": "speaker_01",
+      "device_type": "speaker",
+      "room": "living_room",
+      "label": "ThinQ ON 스피커",
+      "substrate": "virtual",
+      "available": true,
+      "local_operation_reporting": false,
+      "commands": [
+        "play_music",
+        "volume",
+        "off"
+      ],
+      "properties": {
+        "play_music": {
+          "initial": "",
+          "schema": {
+            "type": "string"
+          }
+        },
+        "percent": {
+          "initial": 40,
+          "schema": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100
+          }
+        },
+        "power": {
+          "initial": true,
+          "schema": {
+            "type": "boolean"
+          }
+        }
+      }
+    },
+    {
+      "target": "mqtt:washer_01",
+      "logical_id": "washer_01",
+      "device_type": "washer",
+      "room": "kitchen",
+      "label": null,
+      "substrate": "virtual",
+      "available": true,
+      "local_operation_reporting": false,
+      "commands": [
+        "set_course_standby"
+      ],
+      "properties": {
+        "course": {
+          "initial": "표준",
+          "schema": {
+            "enum": [
+              "표준",
+              "이불",
+              "울"
+            ]
+          }
+        },
+        "finish_in_hours": {
+          "initial": 0,
+          "schema": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 12
+          }
+        }
+      }
+    },
+    {
+      "target": "mqtt:dishwasher_01",
+      "logical_id": "dishwasher_01",
+      "device_type": "dishwasher",
+      "room": "kitchen",
+      "label": null,
+      "substrate": "virtual",
+      "available": true,
+      "local_operation_reporting": false,
+      "commands": [
+        "set_course_standby"
+      ],
+      "properties": {
+        "course": {
+          "initial": "표준",
+          "schema": {
+            "enum": [
+              "표준",
+              "강력",
+              "절약"
+            ]
+          }
+        },
+        "start_in_hours": {
+          "initial": 0,
+          "schema": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 12
+          }
+        }
+      }
+    },
+    {
+      "target": "mqtt:rice_cooker_01",
+      "logical_id": "rice_cooker_01",
+      "device_type": "rice_cooker",
+      "room": "kitchen",
+      "label": null,
+      "substrate": "virtual",
+      "available": true,
+      "local_operation_reporting": false,
+      "commands": [
+        "set_cook_standby"
+      ],
+      "properties": {
+        "menu": {
+          "initial": "백미",
+          "schema": {
+            "enum": [
+              "백미",
+              "잡곡",
+              "현미"
+            ]
+          }
+        },
+        "finish_in_hours": {
+          "initial": 0,
+          "schema": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 12
+          }
+        }
+      }
+    }
+  ],
+  "home_signals": {
+    "delivery": [
+      {
+        "target": "mqtt:sim_camera",
+        "event_type": "camera.package_removed",
+        "payload": {
+          "removed_count": 1,
+          "remaining_count": 0
+        }
+      }
+    ],
+    "guests_arrive": [
+      {
+        "target": "mqtt:sim_doorbell",
+        "event_type": "doorbell.pressed",
+        "payload": {}
+      },
+      {
+        "target": "mqtt:sim_door_lock",
+        "event_type": "door_lock.opened",
+        "payload": {}
+      },
+      {
+        "target": "mqtt:sim_presence",
+        "event_type": "presence.room_occupied",
+        "payload": {}
+      }
+    ],
+    "event_end": [
+      {
+        "target": "mqtt:sim_presence",
+        "event_type": "presence.room_empty",
+        "payload": {}
+      }
+    ]
+  }
+}

@@ -101,10 +101,10 @@ export function houseHarness(t, { width = 680, height = 450, ...options } = {}) 
       frame = undefined;
       next?.(at);
     },
-    markers(values, { guests, person, planned = false, dataset, controls } = {}) {
+    markers(values, { guests, person, planned = false, dataset, controls, inventory } = {}) {
       const nodes = Object.entries(values).map(([device, reading]) => ({
         ...element(), dataset: {
-          device, values: JSON.stringify(reading), ...person?.[device], ...controls?.[device],
+          device, values: JSON.stringify(reading), ...inventory?.[device], ...person?.[device], ...controls?.[device],
         },
         hasAttribute: name => planned && name === "data-planned",
         querySelector: () => null,

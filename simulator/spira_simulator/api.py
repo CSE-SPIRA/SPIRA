@@ -240,10 +240,21 @@ def create_app(
         display = viewer_world(world)
         names = {tile["id"]: tile["name"] for tile in display["tiles"]}
         planned, restores = viewer_plan(overlay_data, names)
-        rooms = {}
+        groups = {}
         for tile in display["tiles"]:
             tile["planned"] = planned.pop(tile["id"], [])
-            rooms.setdefault(tile["room"], []).append(tile)
+            groups.setdefault((tile["room"], tile["room_label"]), []).append(tile)
+        entrance = groups.pop(("entrance", ROOM_NAMES["entrance"]), [])
+        rooms = []
+        room_links = {"entrance": "entrance"}
+        for index, ((room, label), devices) in enumerate(groups.items()):
+            section = room if label == ROOM_NAMES.get(room) else f"{room}-{index}"
+            zone = devices[0]["scene_zone"]
+            rooms.append((section, room, label, zone, devices))
+            if section == zone:
+                room_links[zone] = section
+            else:
+                room_links.setdefault(zone, section)
         mqtt = mqtt_status(request) or {}
         gap = mqtt.get("last_gap_at")
         return templates.TemplateResponse(
@@ -271,6 +282,8 @@ def create_app(
                 "home": world.profile.display_name or "우리 집",
                 "peers": request.app.state.peer_viewers,
                 "rooms": rooms,
+                "room_links": room_links,
+                "entrance_devices": entrance,
                 "room_names": ROOM_NAMES,
                 "unplaced": planned.items(),
                 "has_preparation": overlay_data["has_preparation"],

@@ -141,6 +141,7 @@ PYTHONPATH=contracts/generated/python uv run --no-project --python 3.12 \
 | Change | File |
 | --- | --- |
 | Installed devices, bindings and home signals | [`installation.example.json`](installation.example.json) |
+| Live demo installation and command bindings | [`spira_hub/installation_build.py`](spira_hub/installation_build.py) |
 | Shared design and vocabulary | [`demo-shell/design/`](../demo-shell/design/README.md) |
 | Runtime and dashboard implementation | [`spira_hub/`](spira_hub) |
 | Fixture Server replay | [`tests/fixture_server/`](tests/fixture_server) |
