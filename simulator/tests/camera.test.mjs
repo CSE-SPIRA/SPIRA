@@ -232,3 +232,26 @@ test("a first journal reading without a before value opens one numbered ring", t
   assert.equal(marks.children[0].hidden, false);
   assert.equal(view.scene.getObjectByName("house_floor_rings").children[0].visible, true);
 });
+
+for (const [device, beforeContent, afterContent, expected] of [
+  ["oven_01", "170° · 25분 · 열풍 · 대기", "180° · 20분 · 열풍 · 대기", "170° · 25분 → 180° · 20분"],
+  ["speaker_01", "생일 축하 노래 · 볼륨 40", "생일 축하 노래 · 볼륨 60", "볼륨 40 → 볼륨 60"],
+  ["display_01", "배경화면 · A", "배경화면 · B", "A → B"],
+  ["light_01", "꺼짐", "따뜻한 빛", "꺼짐 → 따뜻한 빛"],
+  ["oven_01", "170° · 25분 · 열풍 · 대기", "170° · 열풍 · 굽는 중", "25분 · 대기 → 굽는 중"],
+  ["speaker_01", "생일 축하 노래", "생일 축하 노래 · 볼륨 60", "→ 볼륨 60"],
+  ["light_01", "따뜻한 빛", "따뜻한 빛", ""],
+]) {
+  test(`inset caption for ${beforeContent} to ${afterContent} is ${JSON.stringify(expected)}`, t => {
+    const view = houseHarness(t);
+    const layer = view.stage.children.find(node => node.className === "house-insets");
+    view.markers({ [device]: {} }, { dataset: { worldEpoch: "world", worldRevision: "1" } });
+    view.markers({ [device]: {} }, {
+      dataset: { worldEpoch: "world", worldRevision: "2" },
+      inventory: { [device]: { changeOrder: "2", beforeContent, afterContent } },
+    });
+    view.draw(200);
+    const [inset] = layer.children;
+    assert.equal(inset.children[0].children[0].textContent ?? "", expected);
+  });
+}

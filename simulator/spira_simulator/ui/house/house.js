@@ -423,6 +423,21 @@ export function createFridgePanel(paint, invalidate, makeImage = () => new Image
   return { show, redraw };
 }
 
+function insetTransition(before, after) {
+  if (!before) return after;
+
+  const separator = " · ";
+  const afterPieces = after.split(separator);
+  const beforePieces = before.split(separator).filter(piece => {
+    const match = afterPieces.indexOf(piece);
+    if (match === -1) return true;
+    afterPieces.splice(match, 1);
+    return false;
+  });
+  if (!beforePieces.length && !afterPieces.length) return "";
+  return [beforePieces.join(separator), "→", afterPieces.join(separator)].filter(Boolean).join(" ");
+}
+
 // The shared cutaway uses one scene for the overview, insets, and manual selection.
 export function createHouse(stage, {
   decorateLabel, viewer = false, sampleReadings,
@@ -1735,7 +1750,7 @@ export function createHouse(stage, {
     insetQueue.add(observation.changes.map(change => {
       const { name, observed, room, roomLabel, person } = describeDevice(change.id);
       const after = change.after || observed || "상태가 바뀌었어요";
-      const value = change.before ? `${change.before} → ${after}` : after;
+      const value = insetTransition(change.before, after);
       const location = roomLabel || rooms.get(room)?.name;
       const detail = [name, location !== name && location, person].filter(Boolean).join(" · ");
       return { id: change.id, name, value, detail };
@@ -1981,8 +1996,8 @@ export function createHouse(stage, {
       inset.entry = entry;
       if (valueLine.textContent !== value) valueLine.textContent = value;
       if (personLine.textContent !== detail) personLine.textContent = detail;
-      button.title = [value, detail].join("\n");
-      button.setAttribute("aria-label", [detail, value, "자세히 보기"].join(" · "));
+      button.title = [value, detail].filter(Boolean).join("\n");
+      button.setAttribute("aria-label", [detail, value, "자세히 보기"].filter(Boolean).join(" · "));
     }
   }
 

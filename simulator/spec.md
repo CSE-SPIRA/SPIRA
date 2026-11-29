@@ -185,7 +185,7 @@ lets a person change their values. A change from it MUST travel the
 appear only in the inset caption and the device tile.
 The TV MUST render an observed `ai_wallpaper` value as centered text on a single
 muted background selected deterministically from the value. The wallpaper
-inset uses the same observed wording as the device tile.
+inset uses the same wording as the device tile for the observed pieces it shows.
 The speaker MUST show a lit LED and visible notes in the overview while it is
 playing. Notes scale with observed volume, rise with motion enabled, and stay
 static with reduced motion. Off leaves the LED dark and clears the notes.
@@ -193,8 +193,11 @@ static with reduced motion. Off leaves the LED dark and clears the notes.
 **SM-1.** The default camera MUST fit the space to the view and MUST stay
 on the same overview. Each observed device change or home event MUST open a close-up inset
 of that device or the entrance: a second view of the same scene with a caption.
-The caption MUST show the observed transition in the device tile's wording
-(`꺼짐 → 따뜻한 빛`), or the new value alone when the prior observation is unknown.
+The first caption line MUST show changed pieces of the device tile's observed
+wording, in their original order on each side of the arrow (`꺼짐 → 따뜻한 빛`).
+Split each reading on ` · ` and omit matching pieces from both sides. When
+the prior observation is unknown, show the full new wording. When all pieces
+match, leave the first line empty.
 The smaller line names the device, room, and actor and path when available.
 Visible insets are numbered from top to bottom, and from left to right when
 they share a height. New entries go last. At most three insets stay visible,
@@ -333,7 +336,7 @@ passing claim until an implementation change supplies bounded evidence.
 | SIM-AT-19 | Open both households' viewers during the birthday scene | Each shows one open 3D space with devices on their profile's floor zones and home events at the entrance. Tiles show household wording, the weekday and wall-clock time are visible, and a link reaches the other home | E5-R4, E5-R5, E5-R7 | PC-4 | Required |
 | SIM-AT-20 | Inspect the viewer page and its data during an active plan | Order details, intent, rationale, card text, Hub `by` and judge verdict stay private. Overlays show the planned action and trigger, including any guest window. Fridge notice labels come from observed device values. | E5-R6 | PC-4, PC-5 | Required |
 | SIM-AT-21 | Use a named person control, then change the same device from the appliance-app page | The control emits the panel path with the person's name; the appliance-app change uses `other_app` with `local_operation=false`; both are in the truth journal | E5-R8, E5-R9, E6-R2 | PC-5, PC-6 | **Provisional for the Class A panel signal, pending PQ-01** |
-| SM-AT-1 | Guests arrive and multiple device values change in World | The overview stays fitted. The same scene shows entrance and device close-up insets with complete observed values in at most two lines and available person attribution on a smaller line below | SM-1 | PC-4 | Required |
+| SM-AT-1 | Guests arrive and multiple device values change in World | The overview stays fitted. The same scene shows entrance and device close-up insets with changed pieces of observed values in at most two lines and available person attribution on a smaller line below | SM-1 | PC-4 | Required |
 | SM-AT-2 | Select an inset by mouse or keyboard, then press Escape | The close-up and applicable person-action panel open together. Escape restores the overview, closes the panel, and returns focus to the inset if it is still present | SM-2, D-5-R1 | PC-4 | Required |
 | SM-AT-3 | A person switches off the running cleaner | The cleaner stops in World, the Hub reports `cleaner.stopped` with `by: user`, and the interrupted run has an `unknown` result | SM-3 | PC-5 | **Provisional for the Class A panel signal, pending PQ-01** |
 | SM-AT-4 | Inspect Simulator screens and World state | Server judgment text is absent | E5-R6, SM-5 | PC-4, PC-5 | Required |
