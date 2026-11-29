@@ -121,6 +121,19 @@ test("the demo furniture and screens are placed for the fixed overview", t => {
   }
 });
 
+test("only the six LG appliances carry the LG wordmark", t => {
+  const view = houseHarness(t);
+  showProfile(view, demoHome);
+  view.draw(100);
+  const marked = [];
+  view.scene.traverseVisible(mesh => {
+    for (const { text } of mesh.material?.map?.image?.textDraws ?? []) {
+      if (/^LG\b/u.test(text)) marked.push(mesh.parent.name);
+    }
+  });
+  assert.deepEqual(marked.sort(), ["aircon_01", "dishwasher_01", "display_01", "fridge_01", "styler_01", "washer_01"]);
+});
+
 test("a smaller profile omits unused zones and additional zones join the same open floor", (t) => {
   const view = houseHarness(t);
   showProfile(view, smallHome);

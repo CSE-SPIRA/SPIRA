@@ -702,7 +702,6 @@ export function createHouse(stage, {
     for(let slat=0;slat<8;slat++) box(.024,.30,.021,oak,x-.26+slat*.072,.36,-2.818,.006);
   }
   for(const x of [-1.52,.13]) box(.16,.11,.40,wood,x,.12,-3.14,.03);
-  // Brand marks on the appliances (the demo house is an LG home), printed as plain words.
   function wordmark(text, w, h, color, x, y, z, parent = scene, weight = 700) {
     const mark = canvasTexture(256, Math.round(256 * h / w), (ctx, cw, ch) => {
       ctx.clearRect(0, 0, cw, ch);
@@ -726,12 +725,11 @@ export function createHouse(stage, {
   const airconScreen = applianceDisplay("aircon_display", .275, .115, [.098, .018, .113], aircon);
   wordmark("LG", .09, .04, "#8a8378", .36, .07, .1125, aircon);
 
-  // LG ThinQ home hub on the TV console: the place the Home Hub stands for.
+  // Home Hub on the TV console.
   const thinq = group(.08, .59, -3.02);
   box(.26, .13, .12, ivory, 0, .065, 0, .03, thinq);
   const thinqLed = new THREE.MeshBasicMaterial({ color: "#2fd1b5", toneMapped: false });
   disk(.012, .004, thinqLed, -.095, .09, .062, thinq).rotation.x = Math.PI / 2;
-  wordmark("LG ThinQ", .17, .05, "#5d5850", .025, .065, .0605, thinq, 600);
 
   const tvTexture=canvasTexture(1024,576);
   const display=group(0,0,0,scene);
@@ -810,6 +808,7 @@ export function createHouse(stage, {
   const dishwasherScreen = applianceDisplay("dishwasher_display", .40,.082,[-.032,.745,.514], dishwasher);
   const dishwasherLed = new THREE.MeshBasicMaterial({ color: "#514a47", toneMapped: false });
   sphere(.017,.017,.010,dishwasherLed,.223,.745,.519,dishwasher).name = "dishwasher_led";
+  wordmark("LG", .078, .035, "#bdb6aa", -.276, .745, .515, dishwasher);
   const dishwasherSpot = disk(.13,.003,new THREE.MeshBasicMaterial({
     color: "#fa6e52", toneMapped: false,
   }),0,.005,.75,dishwasher);
