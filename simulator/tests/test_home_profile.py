@@ -46,6 +46,11 @@ def test_live_profile_retains_the_previous_hub_bindings(demo_devices):
         if old.device_type == "speaker":
             volume = expected["percent"]
             expected["percent"] = volume.model_copy(update={"schema_": {**volume.schema_, "type": "number"}})
+        if old.device_type == "fridge":
+            notice = expected["show_notice"]
+            expected["show_notice"] = notice.model_copy(update={
+                "schema_": {"anyOf": [{"type": "string"}, {"type": "null"}]},
+            })
         assert {key: new.properties[key] for key in expected} == expected
 
 

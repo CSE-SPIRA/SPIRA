@@ -9,6 +9,7 @@ import { createCleanerBody, roundedGeometry } from "./geometry.js";
 import { createHousePeople } from "./people.js";
 import { createPersonPanel, keepSpaceForButton, optimisticReading } from "./person-actions.js";
 import { createSceneLayer, validateScene } from "./scene.js";
+import { fridgeIconArt, fridgeIconGlyph, fridgeNoticeIcon } from "./fridge-notice.js";
 import { renderTv, tvReading, tvValues } from "./artwork/tv.js";
 
 export { validateScene };
@@ -430,7 +431,7 @@ export function createHouse(stage, {
     const texture = canvasTexture(384, Math.round(384 * height / width));
     const screen = emissiveScreen(width, height, texture.texture, location, parent);
     screen.name = name;
-    let text = "", icon;
+    let text = "", icon, image, glyph;
     const redraw = () => texture.paint((ctx, w, h) => {
       ctx.fillStyle = "#202421";
       ctx.fillRect(0, 0, w, h);
@@ -450,14 +451,33 @@ export function createHouse(stage, {
         ctx.stroke();
         ctx.restore();
       }
-      const textWidth = w - (icon ? h : 0);
+      if (image?.naturalWidth) {
+        const size = h * .84;
+        ctx.drawImage(image, w - h * .98, (h - size) / 2, size, size);
+      } else if (glyph) {
+        ctx.fillText(glyph, w - h * .54, h / 2);
+      }
+      const textWidth = w - (icon || image?.naturalWidth || glyph ? h : 0);
       const line = shortDisplayText(ctx, text, textWidth - 16);
       if (line) ctx.fillText(line, textWidth / 2, h / 2);
     });
     deviceDisplays.push(redraw);
-    return (value, symbol) => {
+    return (value, symbol, art, character) => {
       text = value;
       icon = symbol;
+      glyph = character;
+      if (art !== image?.src) {
+        image = art ? new Image() : undefined;
+        if (image) {
+          const pending = image;
+          pending.onload = () => {
+            if (image !== pending) return;
+            redraw();
+            queue();
+          };
+          pending.src = art;
+        }
+      }
       redraw();
     };
   }
@@ -1317,7 +1337,8 @@ export function createHouse(stage, {
     },
     fridge({ show_notice, super_freeze }) {
       const notice = typeof show_notice === "string" ? show_notice.trim() : "";
-      noticeScreen(notice);
+      const item = fridgeNoticeIcon(notice);
+      noticeScreen(notice, undefined, fridgeIconArt(item), fridgeIconGlyph(item));
       noticeLed.color.set(notice ? "#edc178" : "#514a47");
       freezerScreen("", super_freeze === true ? snowflake : undefined);
     },

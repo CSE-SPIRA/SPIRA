@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { shortDisplayText } from "../spira_simulator/ui/house/appliance-state.js";
+import { fridgeNoticeIcon } from "../spira_simulator/ui/house/fridge-notice.js";
 import { houseHarness, projectedMeshes } from "./house-fixture.mjs";
 
 const model = (view, name) => view.scene.getObjectByName(name);
@@ -276,6 +277,16 @@ test("oven and fridge pair their observed displays with a mode or freeze icon", 
   assert.deepEqual(freezer.at(-1), ["stroke"]);
 });
 
+test("fridge notice matches food names from the item vocabulary with common suffixes", () => {
+  assert.equal(fridgeNoticeIcon("딸기는 씻지 마세요."), "strawberry");
+  assert.equal(fridgeNoticeIcon("동물성 휘핑크림을 냉장 보관해요."), "cream");
+  assert.equal(fridgeNoticeIcon("컵케이크믹스는 건조한 곳에 두세요."), "cake_mix");
+  assert.equal(fridgeNoticeIcon("설향 딸기와 우유를 보관해요."), "strawberry");
+  assert.equal(fridgeNoticeIcon("바지락은 냉장 보관해요."), "fish");
+  assert.equal(fridgeNoticeIcon("세탁 세제와 산딸기향 가공품"), undefined);
+  assert.equal(fridgeNoticeIcon("냉장고에 넣어요."), undefined);
+});
+
 test("a fridge notice lights the door and fits one short line while the inset keeps the notice", t => {
   const view = houseHarness(t, { textWidth: value => [...value].length * 40 });
   const notice = "딸기는 씻지 말고\n냉장고에 넣어 주세요.";
@@ -293,6 +304,13 @@ test("a fridge notice lights the door and fits one short line while the inset ke
   assert.deepEqual(screen(view, "fridge_notice").filter(([kind]) => kind === "text"),
     [["text", "딸기는 씻지 말…"]]);
   assert.equal(color(view, "fridge_notice_led"), "edc178");
+  const icon = view.images.at(-1);
+  assert.match(decodeURIComponent(icon.src), /viewBox="107 229 146 146"/);
+  const beforeIcon = screen(view, "fridge_notice").length;
+  view.load(icon);
+  const withIcon = screen(view, "fridge_notice").slice(beforeIcon);
+  assert.deepEqual(withIcon.filter(([kind]) => kind === "image"), [["image", icon.src]]);
+  assert.equal(withIcon.filter(([kind]) => kind === "text").length, 1);
   const [inset] = view.stage.children.find(node => node.className === "house-insets").children;
   assert.equal(inset.children[0].children[0].textContent, "평소 화면 → 딸기는 씻지 말고 냉장고에 넣어 주세요.");
 

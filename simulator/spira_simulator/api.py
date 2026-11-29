@@ -51,9 +51,13 @@ class HouseAssets(StaticFiles):
     async def get_response(self, path, scope):
         if path == "three.module.min.js":
             path = "vendor/three.module.min.js"
-        if path in {"artwork/tv.js", "artwork/palettes.js", "artwork/motifs.js"}:
-            # These packaged modules link to the artwork source in the checkout.
-            return FileResponse(UI / "house" / path, media_type="text/javascript")
+        if path in {"artwork/tv.js", "artwork/palettes.js", "artwork/motifs.js",
+                    "fridge-artwork.js", "palettes.js", "item-types.json"}:
+            # These packaged assets link to shared sources in the checkout.
+            return FileResponse(
+                UI / "house" / path,
+                media_type="application/json" if path.endswith(".json") else "text/javascript",
+            )
         return await super().get_response(path, scope)
 
 
