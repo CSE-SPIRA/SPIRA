@@ -1,0 +1,1501 @@
+{
+ "TUNE-01": [
+  {
+   "name": "동그랑땡 냉동 1kg",
+   "type": "동그랑땡",
+   "grp": "음·식료품",
+   "qty": 1,
+   "attributes": [
+    {
+     "key": "가공",
+     "value": "냉동",
+     "source": "냉동"
+    },
+    {
+     "key": "보관",
+     "value": "냉동",
+     "source": "냉동"
+    }
+   ],
+   "label": "care",
+   "masked": false
+  },
+  {
+   "name": "부침가루 1kg",
+   "type": "부침가루",
+   "grp": "음·식료품",
+   "qty": 1,
+   "attributes": [],
+   "label": "care",
+   "masked": false
+  },
+  {
+   "name": "제수용 사과 배 세트",
+   "type": "제수용 과일 세트",
+   "grp": "농축수산물",
+   "qty": 1,
+   "attributes": [],
+   "label": "care",
+   "masked": false
+  },
+  {
+   "name": "산적용 소고기 600g",
+   "type": "산적용 소고기",
+   "grp": "농축수산물",
+   "qty": 1,
+   "attributes": [],
+   "label": "care",
+   "masked": false
+  },
+  {
+   "name": "송편 냉동 1kg",
+   "type": "송편",
+   "grp": "음·식료품",
+   "qty": 1,
+   "attributes": [
+    {
+     "key": "가공",
+     "value": "냉동",
+     "source": "냉동"
+    },
+    {
+     "key": "보관",
+     "value": "냉동",
+     "source": "냉동"
+    }
+   ],
+   "label": "care",
+   "masked": false
+  }
+ ],
+ "TUNE-02": [
+  {
+   "name": "크리스마스 트리 120cm",
+   "type": "크리스마스 트리",
+   "grp": "생활용품 – 휴지·위생, 파티용품",
+   "qty": 1,
+   "attributes": [
+    {
+     "key": "테마",
+     "value": "크리스마스",
+     "source": "크리스마스"
+    }
+   ],
+   "label": "clue",
+   "masked": false
+  },
+  {
+   "name": "LED 전구 줄조명 10m",
+   "type": "줄조명",
+   "grp": "가전·전자",
+   "qty": 1,
+   "attributes": [],
+   "label": "clue",
+   "masked": false
+  },
+  {
+   "name": "트리 오너먼트 세트",
+   "type": "트리 오너먼트",
+   "grp": "생활용품 – 휴지·위생, 파티용품",
+   "qty": 1,
+   "attributes": [],
+   "label": "clue",
+   "masked": false
+  },
+  {
+   "name": "로스트 치킨 냉동",
+   "type": "로스트 치킨",
+   "grp": "음·식료품",
+   "qty": 1,
+   "attributes": [
+    {
+     "key": "가공",
+     "value": "냉동",
+     "source": "냉동"
+    },
+    {
+     "key": "보관",
+     "value": "냉동",
+     "source": "냉동"
+    }
+   ],
+   "label": "care",
+   "masked": false
+  },
+  {
+   "name": "샴페인 무알콜 750ml",
+   "type": "무알콜 샴페인",
+   "grp": "음·식료품",
+   "qty": 2,
+   "attributes": [],
+   "label": "care",
+   "masked": false
+  }
+ ],
+ "TUNE-03": [
+  {
+   "name": "손님용 차렵이불 퀸",
+   "type": "손님용 차렵이불",
+   "grp": "생활용품 – 침구·패브릭",
+   "qty": 1,
+   "attributes": [],
+   "label": "clue",
+   "masked": false
+  },
+  {
+   "name": "베개 솜 2개입",
+   "type": "베개 솜",
+   "grp": "생활용품 – 침구·패브릭",
+   "qty": 1,
+   "attributes": [
+    {
+     "key": "포장",
+     "value": "2개입",
+     "source": "2개입"
+    }
+   ],
+   "label": "clue",
+   "masked": false
+  },
+  {
+   "name": "호텔 수건 40수 5장",
+   "type": "호텔 수건",
+   "grp": "생활용품 – 침구·패브릭",
+   "qty": 1,
+   "attributes": [
+    {
+     "key": "포장",
+     "value": "5장",
+     "source": "5장"
+    }
+   ],
+   "label": "clue",
+   "masked": false
+  },
+  {
+   "name": "일회용 칫솔 치약 세트 10개",
+   "type": "일회용 칫솔 치약 세트",
+   "grp": "생활용품 – 휴지·위생, 파티용품",
+   "qty": 1,
+   "attributes": [
+    {
+     "key": "포장",
+     "value": "10개",
+     "source": "10개"
+    }
+   ],
+   "label": "clue",
+   "masked": false
+  }
+ ],
+ "TUNE-04": [
+  {
+   "name": "생크림 홀케이크 1호",
+   "type": "케이크",
+   "grp": "음·식료품",
+   "qty": 1,
+   "attributes": [],
+   "label": "care",
+   "masked": false
+  },
+  {
+   "name": "레드와인 750ml",
+   "type": "와인",
+   "grp": "음·식료품",
+   "qty": 1,
+   "attributes": [],
+   "label": "care",
+   "masked": false
+  },
+  {
+   "name": "생화 꽃다발 장미 혼합",
+   "type": "꽃다발",
+   "grp": "농축수산물",
+   "qty": 1,
+   "attributes": [
+    {
+     "key": "테마",
+     "value": "장미 혼합",
+     "source": "장미 혼합"
+    }
+   ],
+   "label": "care",
+   "masked": false
+  },
+  {
+   "name": "스테이크용 채끝 400g",
+   "type": "스테이크 채끝",
+   "grp": "농축수산물",
+   "qty": 1,
+   "attributes": [],
+   "label": "care",
+   "masked": false
+  },
+  {
+   "name": "우유 900ml",
+   "type": "우유",
+   "grp": "음·식료품",
+   "qty": 1,
+   "attributes": [],
+   "label": "care",
+   "masked": false
+  },
+  {
+   "name": "두루마리 휴지 30롤",
+   "type": "휴지",
+   "grp": "생활용품 – 휴지·위생, 파티용품",
+   "qty": 1,
+   "attributes": [
+    {
+     "key": "포장",
+     "value": "30롤",
+     "source": "30롤"
+    }
+   ],
+   "label": "clue",
+   "masked": false
+  }
+ ],
+ "TUNE-05": [
+  {
+   "name": "생크림 홀케이크 1호",
+   "type": "케이크",
+   "grp": "음·식료품",
+   "qty": 1,
+   "attributes": [],
+   "label": "care",
+   "masked": false
+  },
+  {
+   "name": "레드와인 750ml",
+   "type": "와인",
+   "grp": "음·식료품",
+   "qty": 1,
+   "attributes": [],
+   "label": "care",
+   "masked": false
+  },
+  {
+   "name": "생화 꽃다발 장미 혼합",
+   "type": "꽃다발",
+   "grp": "농축수산물",
+   "qty": 1,
+   "attributes": [
+    {
+     "key": "테마",
+     "value": "장미 혼합",
+     "source": "장미 혼합"
+    }
+   ],
+   "label": "care",
+   "masked": false
+  },
+  {
+   "name": "스테이크용 채끝 400g",
+   "type": "스테이크 채끝",
+   "grp": "농축수산물",
+   "qty": 1,
+   "attributes": [],
+   "label": "care",
+   "masked": false
+  },
+  {
+   "name": "우유 900ml",
+   "type": "우유",
+   "grp": "음·식료품",
+   "qty": 1,
+   "attributes": [],
+   "label": "care",
+   "masked": false
+  },
+  {
+   "name": "두루마리 휴지 30롤",
+   "type": "휴지",
+   "grp": "생활용품 – 휴지·위생, 파티용품",
+   "qty": 1,
+   "attributes": [
+    {
+     "key": "포장",
+     "value": "30롤",
+     "source": "30롤"
+    }
+   ],
+   "label": "clue",
+   "masked": false
+  }
+ ],
+ "TUNE-06": [
+  {
+   "name": "초코 케이크 2호",
+   "type": "케이크",
+   "grp": "음·식료품",
+   "qty": 1,
+   "attributes": [
+    {
+     "key": "테마",
+     "value": "초코",
+     "source": "초코 케이크 2호"
+    }
+   ],
+   "label": "care",
+   "masked": false
+  },
+  {
+   "name": "생일초 롱초 12개",
+   "type": "생일 초",
+   "grp": "생활용품 – 휴지·위생, 파티용품",
+   "qty": 1,
+   "attributes": [
+    {
+     "key": "포장",
+     "value": "12개",
+     "source": "롱초 12개"
+    }
+   ],
+   "label": "clue",
+   "masked": false
+  },
+  {
+   "name": "파티 풍선 세트 30개",
+   "type": "파티 풍선",
+   "grp": "생활용품 – 휴지·위생, 파티용품",
+   "qty": 1,
+   "attributes": [
+    {
+     "key": "포장",
+     "value": "30개",
+     "source": "풍선 세트 30개"
+    }
+   ],
+   "label": "clue",
+   "masked": false
+  },
+  {
+   "name": "과자 종합 선물세트",
+   "type": "과자 선물세트",
+   "grp": "음·식료품",
+   "qty": 1,
+   "attributes": [
+    {
+     "key": "테마",
+     "value": "선물세트",
+     "source": "종합 선물세트"
+    }
+   ],
+   "label": "care",
+   "masked": false
+  },
+  {
+   "name": "계란 15구",
+   "type": "계란",
+   "grp": "농축수산물",
+   "qty": 1,
+   "attributes": [
+    {
+     "key": "포장",
+     "value": "15구",
+     "source": "15구"
+    }
+   ],
+   "label": "care",
+   "masked": false
+  },
+  {
+   "name": "물티슈 100매",
+   "type": "물티슈",
+   "grp": "생활용품 – 휴지·위생, 파티용품",
+   "qty": 1,
+   "attributes": [
+    {
+     "key": "포장",
+     "value": "100매",
+     "source": "100매"
+    }
+   ],
+   "label": "clue",
+   "masked": false
+  }
+ ],
+ "TUNE-07": [
+  {
+   "name": "초코 케이크 2호",
+   "type": "케이크",
+   "grp": "음·식료품",
+   "qty": 1,
+   "attributes": [
+    {
+     "key": "테마",
+     "value": "초코",
+     "source": "초코 케이크 2호"
+    }
+   ],
+   "label": "care",
+   "masked": false
+  },
+  {
+   "name": "생일초 롱초 12개",
+   "type": "생일 초",
+   "grp": "생활용품 – 휴지·위생, 파티용품",
+   "qty": 1,
+   "attributes": [
+    {
+     "key": "포장",
+     "value": "12개",
+     "source": "롱초 12개"
+    }
+   ],
+   "label": "clue",
+   "masked": false
+  },
+  {
+   "name": "파티 풍선 세트 30개",
+   "type": "파티 풍선",
+   "grp": "생활용품 – 휴지·위생, 파티용품",
+   "qty": 1,
+   "attributes": [
+    {
+     "key": "포장",
+     "value": "30개",
+     "source": "풍선 세트 30개"
+    }
+   ],
+   "label": "clue",
+   "masked": false
+  },
+  {
+   "name": "과자 종합 선물세트",
+   "type": "과자 선물세트",
+   "grp": "음·식료품",
+   "qty": 1,
+   "attributes": [
+    {
+     "key": "테마",
+     "value": "선물세트",
+     "source": "종합 선물세트"
+    }
+   ],
+   "label": "care",
+   "masked": false
+  },
+  {
+   "name": "계란 15구",
+   "type": "계란",
+   "grp": "농축수산물",
+   "qty": 1,
+   "attributes": [
+    {
+     "key": "포장",
+     "value": "15구",
+     "source": "15구"
+    }
+   ],
+   "label": "care",
+   "masked": false
+  },
+  {
+   "name": "물티슈 100매",
+   "type": "물티슈",
+   "grp": "생활용품 – 휴지·위생, 파티용품",
+   "qty": 1,
+   "attributes": [
+    {
+     "key": "포장",
+     "value": "100매",
+     "source": "100매"
+    }
+   ],
+   "label": "clue",
+   "masked": false
+  }
+ ],
+ "TUNE-08": [
+  {
+   "name": "일회용 접시 파티용 30개",
+   "type": "파티 접시",
+   "grp": "생활용품 – 휴지·위생, 파티용품",
+   "qty": 1,
+   "attributes": [
+    {
+     "key": "포장",
+     "value": "30개",
+     "source": "30개"
+    }
+   ],
+   "label": "clue",
+   "masked": false
+  },
+  {
+   "name": "크래커 치즈 플레이트 세트",
+   "type": "치즈 플레이트",
+   "grp": "음·식료품",
+   "qty": 1,
+   "attributes": [],
+   "label": "care",
+   "masked": false
+  },
+  {
+   "name": "하이볼 캔 6개입",
+   "type": "하이볼",
+   "grp": "음·식료품",
+   "qty": 2,
+   "attributes": [
+    {
+     "key": "포장",
+     "value": "6개입",
+     "source": "6개입"
+    }
+   ],
+   "label": "care",
+   "masked": false
+  },
+  {
+   "name": "핑거푸드 냉동 미니 피자",
+   "type": "미니 피자",
+   "grp": "음·식료품",
+   "qty": 1,
+   "attributes": [
+    {
+     "key": "가공",
+     "value": "냉동",
+     "source": "냉동"
+    },
+    {
+     "key": "보관",
+     "value": "냉동",
+     "source": "냉동"
+    }
+   ],
+   "label": "care",
+   "masked": false
+  },
+  {
+   "name": "주방세제 1L",
+   "type": "주방세제",
+   "grp": "생활용품 – 세제·청소용품",
+   "qty": 1,
+   "attributes": [],
+   "label": "clue",
+   "masked": false
+  },
+  {
+   "name": "계란 15구",
+   "type": "계란",
+   "grp": "농축수산물",
+   "qty": 1,
+   "attributes": [
+    {
+     "key": "포장",
+     "value": "15구",
+     "source": "15구"
+    }
+   ],
+   "label": "care",
+   "masked": false
+  }
+ ],
+ "TUNE-09": [
+  {
+   "name": "한우 찜갈비 1.5kg",
+   "type": "찜갈비",
+   "grp": "농축수산물",
+   "qty": 1,
+   "attributes": [],
+   "label": "care",
+   "masked": false
+  },
+  {
+   "name": "잡채용 당면 500g",
+   "type": "당면",
+   "grp": "음·식료품",
+   "qty": 1,
+   "attributes": [],
+   "label": "care",
+   "masked": false
+  },
+  {
+   "name": "과일 선물 바구니",
+   "type": "과일 선물 바구니",
+   "grp": "농축수산물",
+   "qty": 1,
+   "attributes": [],
+   "label": "care",
+   "masked": false
+  },
+  {
+   "name": "시금치 1단",
+   "type": "시금치",
+   "grp": "농축수산물",
+   "qty": 2,
+   "attributes": [],
+   "label": "care",
+   "masked": false
+  },
+  {
+   "name": "우유 900ml",
+   "type": "우유",
+   "grp": "음·식료품",
+   "qty": 1,
+   "attributes": [],
+   "label": "care",
+   "masked": false
+  },
+  {
+   "name": "두루마리 휴지 30롤",
+   "type": "두루마리 휴지",
+   "grp": "생활용품 – 휴지·위생, 파티용품",
+   "qty": 1,
+   "attributes": [
+    {
+     "key": "포장",
+     "value": "30롤",
+     "source": "30롤"
+    }
+   ],
+   "label": "clue",
+   "masked": false
+  }
+ ],
+ "TUNE-10": [
+  {
+   "name": "소프트 아이스박스 25L",
+   "type": "아이스박스",
+   "grp": "스포츠·레저용품",
+   "qty": 1,
+   "attributes": [],
+   "label": "clue",
+   "masked": false
+  },
+  {
+   "name": "휴대용 보조배터리 10000mAh",
+   "type": "보조배터리",
+   "grp": "가전·전자",
+   "qty": 1,
+   "attributes": [],
+   "label": "clue",
+   "masked": false
+  },
+  {
+   "name": "생수 2L 6병",
+   "type": "생수",
+   "grp": "음·식료품",
+   "qty": 1,
+   "attributes": [
+    {
+     "key": "포장",
+     "value": "6병",
+     "source": "6병"
+    }
+   ],
+   "label": "care",
+   "masked": false
+  },
+  {
+   "name": "컵라면 6개입",
+   "type": "컵라면",
+   "grp": "음·식료품",
+   "qty": 1,
+   "attributes": [
+    {
+     "key": "포장",
+     "value": "6개입",
+     "source": "6개입"
+    }
+   ],
+   "label": "care",
+   "masked": false
+  },
+  {
+   "name": "바나나 1송이",
+   "type": "바나나",
+   "grp": "농축수산물",
+   "qty": 1,
+   "attributes": [],
+   "label": "care",
+   "masked": false
+  },
+  {
+   "name": "계란 15구",
+   "type": "계란",
+   "grp": "농축수산물",
+   "qty": 1,
+   "attributes": [
+    {
+     "key": "포장",
+     "value": "15구",
+     "source": "15구"
+    }
+   ],
+   "label": "care",
+   "masked": false
+  },
+  {
+   "name": "우유 900ml",
+   "type": "우유",
+   "grp": "음·식료품",
+   "qty": 1,
+   "attributes": [],
+   "label": "care",
+   "masked": false
+  }
+ ],
+ "TUNE-11": [
+  {
+   "name": "소프트 아이스박스 25L",
+   "type": "아이스박스",
+   "grp": "스포츠·레저용품",
+   "qty": 1,
+   "attributes": [],
+   "label": "clue",
+   "masked": false
+  },
+  {
+   "name": "휴대용 보조배터리 10000mAh",
+   "type": "보조배터리",
+   "grp": "가전·전자",
+   "qty": 1,
+   "attributes": [],
+   "label": "clue",
+   "masked": false
+  },
+  {
+   "name": "생수 2L 6병",
+   "type": "생수",
+   "grp": "음·식료품",
+   "qty": 1,
+   "attributes": [
+    {
+     "key": "포장",
+     "value": "6병",
+     "source": "6병"
+    }
+   ],
+   "label": "care",
+   "masked": false
+  },
+  {
+   "name": "컵라면 6개입",
+   "type": "컵라면",
+   "grp": "음·식료품",
+   "qty": 1,
+   "attributes": [
+    {
+     "key": "포장",
+     "value": "6개입",
+     "source": "6개입"
+    }
+   ],
+   "label": "care",
+   "masked": false
+  },
+  {
+   "name": "바나나 1송이",
+   "type": "바나나",
+   "grp": "농축수산물",
+   "qty": 1,
+   "attributes": [],
+   "label": "care",
+   "masked": false
+  },
+  {
+   "name": "계란 15구",
+   "type": "계란",
+   "grp": "농축수산물",
+   "qty": 1,
+   "attributes": [
+    {
+     "key": "포장",
+     "value": "15구",
+     "source": "15구"
+    }
+   ],
+   "label": "care",
+   "masked": false
+  },
+  {
+   "name": "우유 900ml",
+   "type": "우유",
+   "grp": "음·식료품",
+   "qty": 1,
+   "attributes": [],
+   "label": "care",
+   "masked": false
+  }
+ ],
+ "TUNE-12": [
+  {
+   "name": "응원 클래퍼 막대풍선 10쌍",
+   "type": "응원 막대풍선",
+   "grp": "생활용품 – 휴지·위생, 파티용품",
+   "qty": 1,
+   "attributes": [
+    {
+     "key": "포장",
+     "value": "10쌍",
+     "source": "10쌍"
+    }
+   ],
+   "label": "clue",
+   "masked": false
+  },
+  {
+   "name": "캔맥주 500ml 6개입",
+   "type": "캔맥주",
+   "grp": "음·식료품",
+   "qty": 2,
+   "attributes": [
+    {
+     "key": "포장",
+     "value": "6개입",
+     "source": "6개입"
+    }
+   ],
+   "label": "care",
+   "masked": false
+  },
+  {
+   "name": "냉동 순살치킨 1kg",
+   "type": "순살치킨",
+   "grp": "음·식료품",
+   "qty": 1,
+   "attributes": [
+    {
+     "key": "가공",
+     "value": "냉동",
+     "source": "냉동"
+    }
+   ],
+   "label": "care",
+   "masked": false
+  },
+  {
+   "name": "양파 1.5kg",
+   "type": "양파",
+   "grp": "농축수산물",
+   "qty": 1,
+   "attributes": [],
+   "label": "care",
+   "masked": false
+  },
+  {
+   "name": "두부 300g",
+   "type": "두부",
+   "grp": "음·식료품",
+   "qty": 2,
+   "attributes": [],
+   "label": "care",
+   "masked": false
+  },
+  {
+   "name": "쌀 10kg",
+   "type": "쌀",
+   "grp": "농축수산물",
+   "qty": 1,
+   "attributes": [],
+   "label": "care",
+   "masked": false
+  }
+ ],
+ "TUNE-13": [
+  {
+   "name": "말랑 클레이 12색",
+   "type": "클레이",
+   "grp": "아동·유아용품",
+   "qty": 1,
+   "attributes": [
+    {
+     "key": "포장",
+     "value": "12색",
+     "source": "12색"
+    }
+   ],
+   "label": "clue",
+   "masked": false
+  },
+  {
+   "name": "어린이 보드게임",
+   "type": "보드게임",
+   "grp": "아동·유아용품",
+   "qty": 1,
+   "attributes": [],
+   "label": "clue",
+   "masked": false
+  },
+  {
+   "name": "우유 200ml 24팩",
+   "type": "우유",
+   "grp": "음·식료품",
+   "qty": 1,
+   "attributes": [
+    {
+     "key": "포장",
+     "value": "24팩",
+     "source": "24팩"
+    }
+   ],
+   "label": "care",
+   "masked": false
+  },
+  {
+   "name": "식빵 660g",
+   "type": "식빵",
+   "grp": "음·식료품",
+   "qty": 1,
+   "attributes": [],
+   "label": "care",
+   "masked": false
+  },
+  {
+   "name": "계란 30구",
+   "type": "계란",
+   "grp": "농축수산물",
+   "qty": 1,
+   "attributes": [
+    {
+     "key": "포장",
+     "value": "30구",
+     "source": "30구"
+    }
+   ],
+   "label": "care",
+   "masked": false
+  },
+  {
+   "name": "감자 2kg",
+   "type": "감자",
+   "grp": "농축수산물",
+   "qty": 1,
+   "attributes": [],
+   "label": "care",
+   "masked": false
+  }
+ ],
+ "TUNE-14": [
+  {
+   "name": "생일 숫자초 7",
+   "type": "생일 초",
+   "grp": "생활용품 – 휴지·위생, 파티용품",
+   "qty": 1,
+   "attributes": [
+    {
+     "key": "테마",
+     "value": "생일 숫자초 7",
+     "source": "생일 숫자초 7"
+    }
+   ],
+   "label": "clue",
+   "masked": false
+  },
+  {
+   "name": "어린이 파티 고깔모자 10개입",
+   "type": "파티 고깔모자",
+   "grp": "생활용품 – 휴지·위생, 파티용품",
+   "qty": 1,
+   "attributes": [
+    {
+     "key": "포장",
+     "value": "10개입",
+     "source": "10개입"
+    },
+    {
+     "key": "테마",
+     "value": "어린이 파티",
+     "source": "어린이 파티 고깔모자"
+    }
+   ],
+   "label": "clue",
+   "masked": false
+  },
+  {
+   "name": "우유 900ml 2입",
+   "type": "우유",
+   "grp": "음·식료품",
+   "qty": 1,
+   "attributes": [
+    {
+     "key": "포장",
+     "value": "2입",
+     "source": "2입"
+    }
+   ],
+   "label": "care",
+   "masked": false
+  },
+  {
+   "name": "대파 1단",
+   "type": "대파",
+   "grp": "농축수산물",
+   "qty": 1,
+   "attributes": [],
+   "label": "care",
+   "masked": false
+  },
+  {
+   "name": "두부 300g",
+   "type": "두부",
+   "grp": "음·식료품",
+   "qty": 1,
+   "attributes": [],
+   "label": "care",
+   "masked": false
+  },
+  {
+   "name": "키친타월 6롤",
+   "type": "키친타월",
+   "grp": "생활용품 – 주방용품",
+   "qty": 1,
+   "attributes": [
+    {
+     "key": "포장",
+     "value": "6롤",
+     "source": "6롤"
+    }
+   ],
+   "label": "clue",
+   "masked": false
+  },
+  {
+   "name": "바나나 1송이",
+   "type": "바나나",
+   "grp": "농축수산물",
+   "qty": 1,
+   "attributes": [],
+   "label": "care",
+   "masked": false
+  }
+ ],
+ "TUNE-15": [
+  {
+   "name": "파티용 일회용 접시 20개",
+   "type": "파티 접시",
+   "grp": "생활용품 – 휴지·위생, 파티용품",
+   "qty": 1,
+   "attributes": [
+    {
+     "key": "포장",
+     "value": "20개",
+     "source": "20개"
+    }
+   ],
+   "label": "clue",
+   "masked": false
+  },
+  {
+   "name": "화이트와인 750ml",
+   "type": "와인",
+   "grp": "음·식료품",
+   "qty": 1,
+   "attributes": [],
+   "label": "care",
+   "masked": false
+  },
+  {
+   "name": "돼지고기 앞다리살 600g",
+   "type": "돼지고기",
+   "grp": "농축수산물",
+   "qty": 1,
+   "attributes": [],
+   "label": "care",
+   "masked": false
+  },
+  {
+   "name": "양배추 1통",
+   "type": "양배추",
+   "grp": "농축수산물",
+   "qty": 1,
+   "attributes": [],
+   "label": "care",
+   "masked": false
+  },
+  {
+   "name": "계란 15구",
+   "type": "계란",
+   "grp": "농축수산물",
+   "qty": 1,
+   "attributes": [
+    {
+     "key": "포장",
+     "value": "15구",
+     "source": "15구"
+    }
+   ],
+   "label": "care",
+   "masked": false
+  },
+  {
+   "name": "세탁세제 3L",
+   "type": "세탁세제",
+   "grp": "생활용품 – 세제·청소용품",
+   "qty": 1,
+   "attributes": [],
+   "label": "clue",
+   "masked": false
+  }
+ ],
+ "TUNE-16": [
+  {
+   "name": "우유 900ml 2입",
+   "type": "우유",
+   "grp": "음·식료품",
+   "qty": 1,
+   "attributes": [
+    {
+     "key": "포장",
+     "value": "2입",
+     "source": "2입"
+    }
+   ],
+   "label": "care",
+   "masked": false
+  },
+  {
+   "name": "식빵 660g",
+   "type": "식빵",
+   "grp": "음·식료품",
+   "qty": 1,
+   "attributes": [],
+   "label": "care",
+   "masked": false
+  },
+  {
+   "name": "계란 15구",
+   "type": "계란",
+   "grp": "농축수산물",
+   "qty": 1,
+   "attributes": [
+    {
+     "key": "포장",
+     "value": "15구",
+     "source": "15구"
+    }
+   ],
+   "label": "care",
+   "masked": false
+  },
+  {
+   "name": "양파 1.5kg",
+   "type": "양파",
+   "grp": "농축수산물",
+   "qty": 1,
+   "attributes": [],
+   "label": "care",
+   "masked": false
+  },
+  {
+   "name": "두부 300g",
+   "type": "두부",
+   "grp": "음·식료품",
+   "qty": 2,
+   "attributes": [],
+   "label": "care",
+   "masked": false
+  },
+  {
+   "name": "즉석밥 12개",
+   "type": "즉석밥",
+   "grp": "음·식료품",
+   "qty": 1,
+   "attributes": [
+    {
+     "key": "포장",
+     "value": "12개",
+     "source": "12개"
+    }
+   ],
+   "label": "care",
+   "masked": false
+  },
+  {
+   "name": "바나나 1송이",
+   "type": "바나나",
+   "grp": "농축수산물",
+   "qty": 1,
+   "attributes": [],
+   "label": "care",
+   "masked": false
+  }
+ ],
+ "TUNE-17": [
+  {
+   "name": "세탁세제 3L",
+   "type": "세탁세제",
+   "grp": "생활용품 – 세제·청소용품",
+   "qty": 1,
+   "attributes": [],
+   "label": "clue",
+   "masked": false
+  },
+  {
+   "name": "섬유유연제 2.5L",
+   "type": "섬유유연제",
+   "grp": "생활용품 – 세제·청소용품",
+   "qty": 1,
+   "attributes": [],
+   "label": "clue",
+   "masked": false
+  },
+  {
+   "name": "치약 120g 5개",
+   "type": "치약",
+   "grp": "생활용품 – 휴지·위생, 파티용품",
+   "qty": 1,
+   "attributes": [
+    {
+     "key": "포장",
+     "value": "5개",
+     "source": "5개"
+    }
+   ],
+   "label": "clue",
+   "masked": false
+  },
+  {
+   "name": "샴푸 1000ml",
+   "type": "샴푸",
+   "grp": "화장품",
+   "qty": 1,
+   "attributes": [],
+   "label": "clue",
+   "masked": false
+  },
+  {
+   "name": "키친타월 6롤",
+   "type": "키친타월",
+   "grp": "생활용품 – 휴지·위생, 파티용품",
+   "qty": 1,
+   "attributes": [
+    {
+     "key": "포장",
+     "value": "6롤",
+     "source": "6롤"
+    }
+   ],
+   "label": "clue",
+   "masked": false
+  }
+ ],
+ "TUNE-18": [
+  {
+   "name": "냉동 만두 1.2kg",
+   "type": "만두",
+   "grp": "음·식료품",
+   "qty": 1,
+   "attributes": [
+    {
+     "key": "가공",
+     "value": "냉동",
+     "source": "냉동"
+    },
+    {
+     "key": "보관",
+     "value": "냉동",
+     "source": "냉동"
+    }
+   ],
+   "label": "care",
+   "masked": false
+  },
+  {
+   "name": "쌀 10kg",
+   "type": "쌀",
+   "grp": "농축수산물",
+   "qty": 1,
+   "attributes": [],
+   "label": "care",
+   "masked": false
+  },
+  {
+   "name": "참치캔 8개",
+   "type": "참치캔",
+   "grp": "음·식료품",
+   "qty": 1,
+   "attributes": [
+    {
+     "key": "포장",
+     "value": "8개",
+     "source": "8개"
+    }
+   ],
+   "label": "care",
+   "masked": false
+  },
+  {
+   "name": "요거트 4개입",
+   "type": "요거트",
+   "grp": "음·식료품",
+   "qty": 2,
+   "attributes": [
+    {
+     "key": "포장",
+     "value": "4개입",
+     "source": "4개입"
+    }
+   ],
+   "label": "care",
+   "masked": false
+  },
+  {
+   "name": "사과 2kg",
+   "type": "사과",
+   "grp": "농축수산물",
+   "qty": 1,
+   "attributes": [],
+   "label": "care",
+   "masked": false
+  },
+  {
+   "name": "휴지 30롤",
+   "type": "휴지",
+   "grp": "생활용품 – 휴지·위생, 파티용품",
+   "qty": 1,
+   "attributes": [
+    {
+     "key": "포장",
+     "value": "30롤",
+     "source": "30롤"
+    }
+   ],
+   "label": "clue",
+   "masked": false
+  }
+ ],
+ "TUNE-19": [
+  {
+   "name": "돼지고기 찌개용 600g",
+   "type": "돼지고기",
+   "grp": "농축수산물",
+   "qty": 1,
+   "attributes": [],
+   "label": "care",
+   "masked": false
+  },
+  {
+   "name": "포기김치 2kg",
+   "type": "포기김치",
+   "grp": "음·식료품",
+   "qty": 1,
+   "attributes": [],
+   "label": "care",
+   "masked": false
+  },
+  {
+   "name": "대파 1단",
+   "type": "대파",
+   "grp": "농축수산물",
+   "qty": 1,
+   "attributes": [
+    {
+     "key": "포장",
+     "value": "1단",
+     "source": "1단"
+    }
+   ],
+   "label": "care",
+   "masked": false
+  },
+  {
+   "name": "라면 5개입",
+   "type": "라면",
+   "grp": "음·식료품",
+   "qty": 1,
+   "attributes": [
+    {
+     "key": "포장",
+     "value": "5개입",
+     "source": "5개입"
+    }
+   ],
+   "label": "care",
+   "masked": false
+  },
+  {
+   "name": "우유 900ml",
+   "type": "우유",
+   "grp": "음·식료품",
+   "qty": 1,
+   "attributes": [],
+   "label": "care",
+   "masked": false
+  },
+  {
+   "name": "생수 2L 6병",
+   "type": "생수",
+   "grp": "음·식료품",
+   "qty": 1,
+   "attributes": [
+    {
+     "key": "포장",
+     "value": "6병",
+     "source": "6병"
+    }
+   ],
+   "label": "care",
+   "masked": false
+  }
+ ],
+ "TUNE-20": [
+  {
+   "name": "냉동 볶음밥 4봉",
+   "type": "볶음밥",
+   "grp": "음·식료품",
+   "qty": 1,
+   "attributes": [
+    {
+     "key": "포장",
+     "value": "4봉",
+     "source": "4봉"
+    },
+    {
+     "key": "가공",
+     "value": "냉동",
+     "source": "냉동"
+    },
+    {
+     "key": "보관",
+     "value": "냉동",
+     "source": "냉동"
+    }
+   ],
+   "label": "care",
+   "masked": false
+  },
+  {
+   "name": "컵라면 6개입",
+   "type": "컵라면",
+   "grp": "음·식료품",
+   "qty": 1,
+   "attributes": [
+    {
+     "key": "포장",
+     "value": "6개입",
+     "source": "6개입"
+    }
+   ],
+   "label": "care",
+   "masked": false
+  },
+  {
+   "name": "우유 900ml",
+   "type": "우유",
+   "grp": "음·식료품",
+   "qty": 1,
+   "attributes": [],
+   "label": "care",
+   "masked": false
+  },
+  {
+   "name": "계란 10구",
+   "type": "계란",
+   "grp": "농축수산물",
+   "qty": 1,
+   "attributes": [
+    {
+     "key": "포장",
+     "value": "10구",
+     "source": "10구"
+    }
+   ],
+   "label": "care",
+   "masked": false
+  }
+ ]
+}

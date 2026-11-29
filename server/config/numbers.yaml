@@ -13,8 +13,8 @@ spike: 2.0
 type_sim: 0.85
 sim_floor: 0.70         # tuned (R48: 0.70 ~ a third of an 8-item basket shared)
 min_similar: 5          # tuned
-w_cal: 0.05             # tuned
-w_house: 0.03           # tuned
+w_cal: 0                # tuned (R66)
+w_house: 0              # tuned (R66)
 search_limit: 200
 max_use: 50
 search_record_top: 10

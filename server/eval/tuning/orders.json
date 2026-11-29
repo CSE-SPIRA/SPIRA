@@ -1,0 +1,1187 @@
+{
+ "set": "tuning",
+ "version": 2,
+ "status": "draft",
+ "kb_version": "kb-v3",
+ "intents_version": 2,
+ "homes": {
+  "demo": "server/dev/home.demo.yaml (14대)",
+  "basic": "contracts/fixtures/ep_9031/devices.json (7대)",
+  "small": "basic 중 light_01 · fridge_01 · plug_kettle (3대)"
+ },
+ "orders": [
+  {
+   "test_id": "TUNE-01",
+   "type": "의도 명확",
+   "context_matters": "없음",
+   "pair_id": null,
+   "home": "demo",
+   "split": "dev",
+   "shared_at": "2026-11-24T20:10:00+09:00",
+   "items_raw": [
+    {
+     "name": "동그랑땡 냉동 1kg",
+     "qty": 1
+    },
+    {
+     "name": "부침가루 1kg",
+     "qty": 1
+    },
+    {
+     "name": "제수용 사과 배 세트",
+     "qty": 1
+    },
+    {
+     "name": "산적용 소고기 600g",
+     "qty": 1
+    },
+    {
+     "name": "송편 냉동 1kg",
+     "qty": 1
+    }
+   ],
+   "home_context": {
+    "household_types": [
+     "5인 이상",
+     "3대 함께"
+    ],
+    "calendar": [
+     {
+      "start": "+4d 08:00",
+      "end": "+4d 14:00",
+      "tags": [
+       "설날"
+      ]
+     }
+    ]
+   },
+   "answer": {
+    "core": "설 차례상과 명절 음식 준비",
+    "event": "설날",
+    "guests": "가족·친척",
+    "activity": "전 부치기·차례상 차리기",
+    "theme": "없음",
+    "when": "나흘 뒤 설날 아침",
+    "intent_id": "holiday_feast"
+   },
+   "reason": "",
+   "review": "pending"
+  },
+  {
+   "test_id": "TUNE-02",
+   "type": "의도 명확",
+   "context_matters": "없음",
+   "pair_id": null,
+   "home": "demo",
+   "split": "check",
+   "shared_at": "2026-11-27T21:30:00+09:00",
+   "items_raw": [
+    {
+     "name": "크리스마스 트리 120cm",
+     "qty": 1
+    },
+    {
+     "name": "LED 전구 줄조명 10m",
+     "qty": 1
+    },
+    {
+     "name": "트리 오너먼트 세트",
+     "qty": 1
+    },
+    {
+     "name": "로스트 치킨 냉동",
+     "qty": 1
+    },
+    {
+     "name": "샴페인 무알콜 750ml",
+     "qty": 2
+    }
+   ],
+   "home_context": {
+    "household_types": [
+     "3~4인",
+     "부부·커플",
+     "영유아 자녀"
+    ],
+    "calendar": [
+     {
+      "start": "+6d 18:00",
+      "end": "+6d 22:00",
+      "tags": [
+       "크리스마스"
+      ]
+     }
+    ]
+   },
+   "answer": {
+    "core": "크리스마스 파티 준비",
+    "event": "크리스마스",
+    "guests": "가족",
+    "activity": "트리 꾸미기·파티 저녁",
+    "theme": "크리스마스",
+    "when": "엿새 뒤 저녁",
+    "intent_id": "christmas_party"
+   },
+   "reason": "",
+   "review": "pending"
+  },
+  {
+   "test_id": "TUNE-03",
+   "type": "의도 명확",
+   "context_matters": "없음",
+   "pair_id": null,
+   "home": "demo",
+   "split": "check",
+   "shared_at": "2026-11-22T19:00:00+09:00",
+   "items_raw": [
+    {
+     "name": "손님용 차렵이불 퀸",
+     "qty": 1
+    },
+    {
+     "name": "베개 솜 2개입",
+     "qty": 1
+    },
+    {
+     "name": "호텔 수건 40수 5장",
+     "qty": 1
+    },
+    {
+     "name": "일회용 칫솔 치약 세트 10개",
+     "qty": 1
+    }
+   ],
+   "home_context": {
+    "household_types": [
+     "2인",
+     "부부·커플",
+     "직장인"
+    ],
+    "calendar": []
+   },
+   "answer": {
+    "core": "손님이 묵을 잠자리 준비",
+    "event": "없음",
+    "guests": "손님",
+    "activity": "하룻밤 이상 재우기",
+    "theme": "없음",
+    "when": "없음",
+    "intent_id": "guest_overnight"
+   },
+   "reason": "",
+   "review": "pending"
+  },
+  {
+   "test_id": "TUNE-04",
+   "type": "혼합 · 의도 우세",
+   "context_matters": "캘린더",
+   "pair_id": "P1",
+   "home": "demo",
+   "split": "dev",
+   "shared_at": "2026-11-26T20:00:00+09:00",
+   "items_raw": [
+    {
+     "name": "생크림 홀케이크 1호",
+     "qty": 1
+    },
+    {
+     "name": "레드와인 750ml",
+     "qty": 1
+    },
+    {
+     "name": "생화 꽃다발 장미 혼합",
+     "qty": 1
+    },
+    {
+     "name": "스테이크용 채끝 400g",
+     "qty": 1
+    },
+    {
+     "name": "우유 900ml",
+     "qty": 1
+    },
+    {
+     "name": "두루마리 휴지 30롤",
+     "qty": 1
+    }
+   ],
+   "home_context": {
+    "household_types": [
+     "2인",
+     "부부·커플",
+     "직장인"
+    ],
+    "calendar": [
+     {
+      "start": "+2d 18:00",
+      "end": "+2d 22:00",
+      "tags": [
+       "생일"
+      ]
+     }
+    ]
+   },
+   "answer": {
+    "core": "배우자 생일을 집에서 축하",
+    "event": "어른 생일",
+    "guests": "없음",
+    "activity": "집에서 저녁",
+    "theme": "없음",
+    "when": "모레 저녁",
+    "intent_id": "adult_birthday"
+   },
+   "reason": "물건만으로는 생일과 기념일이 갈리지 않음",
+   "review": "pending"
+  },
+  {
+   "test_id": "TUNE-05",
+   "type": "혼합 · 의도 우세",
+   "context_matters": "캘린더",
+   "pair_id": "P1",
+   "home": "demo",
+   "split": "dev",
+   "shared_at": "2026-11-26T20:00:00+09:00",
+   "items_raw": [
+    {
+     "name": "생크림 홀케이크 1호",
+     "qty": 1
+    },
+    {
+     "name": "레드와인 750ml",
+     "qty": 1
+    },
+    {
+     "name": "생화 꽃다발 장미 혼합",
+     "qty": 1
+    },
+    {
+     "name": "스테이크용 채끝 400g",
+     "qty": 1
+    },
+    {
+     "name": "우유 900ml",
+     "qty": 1
+    },
+    {
+     "name": "두루마리 휴지 30롤",
+     "qty": 1
+    }
+   ],
+   "home_context": {
+    "household_types": [
+     "2인",
+     "부부·커플",
+     "직장인"
+    ],
+    "calendar": [
+     {
+      "start": "+2d 18:00",
+      "end": "+2d 22:00",
+      "tags": [
+       "기념일"
+      ]
+     }
+    ]
+   },
+   "answer": {
+    "core": "결혼기념일 둘만의 저녁",
+    "event": "결혼기념일",
+    "guests": "없음",
+    "activity": "집에서 저녁",
+    "theme": "없음",
+    "when": "모레 저녁",
+    "intent_id": "anniversary_dinner"
+   },
+   "reason": "물건만으로는 생일과 기념일이 갈리지 않음",
+   "review": "pending"
+  },
+  {
+   "test_id": "TUNE-06",
+   "type": "혼합 · 의도 우세",
+   "context_matters": "가구",
+   "pair_id": "P3",
+   "home": "demo",
+   "split": "dev",
+   "shared_at": "2026-11-28T21:00:00+09:00",
+   "items_raw": [
+    {
+     "name": "초코 케이크 2호",
+     "qty": 1
+    },
+    {
+     "name": "생일초 롱초 12개",
+     "qty": 1
+    },
+    {
+     "name": "파티 풍선 세트 30개",
+     "qty": 1
+    },
+    {
+     "name": "과자 종합 선물세트",
+     "qty": 1
+    },
+    {
+     "name": "계란 15구",
+     "qty": 1
+    },
+    {
+     "name": "물티슈 100매",
+     "qty": 1
+    }
+   ],
+   "home_context": {
+    "household_types": [
+     "3~4인",
+     "부부·커플",
+     "초등 자녀",
+     "맞벌이"
+    ],
+    "calendar": [
+     {
+      "start": "+3d 14:00",
+      "end": "+3d 17:00",
+      "tags": [
+       "생일"
+      ]
+     }
+    ]
+   },
+   "answer": {
+    "core": "아이 생일을 집에서 축하",
+    "event": "아이 생일",
+    "guests": "가족",
+    "activity": "없음",
+    "theme": "없음",
+    "when": "사흘 뒤 오후",
+    "intent_id": "kid_birthday_party"
+   },
+   "reason": "물건과 캘린더가 같고 가구만 다름",
+   "review": "pending"
+  },
+  {
+   "test_id": "TUNE-07",
+   "type": "혼합 · 의도 우세",
+   "context_matters": "가구",
+   "pair_id": "P3",
+   "home": "demo",
+   "split": "dev",
+   "shared_at": "2026-11-28T21:00:00+09:00",
+   "items_raw": [
+    {
+     "name": "초코 케이크 2호",
+     "qty": 1
+    },
+    {
+     "name": "생일초 롱초 12개",
+     "qty": 1
+    },
+    {
+     "name": "파티 풍선 세트 30개",
+     "qty": 1
+    },
+    {
+     "name": "과자 종합 선물세트",
+     "qty": 1
+    },
+    {
+     "name": "계란 15구",
+     "qty": 1
+    },
+    {
+     "name": "물티슈 100매",
+     "qty": 1
+    }
+   ],
+   "home_context": {
+    "household_types": [
+     "2인",
+     "부부·커플",
+     "직장인"
+    ],
+    "calendar": [
+     {
+      "start": "+3d 14:00",
+      "end": "+3d 17:00",
+      "tags": [
+       "생일"
+      ]
+     }
+    ]
+   },
+   "answer": {
+    "core": "어른 생일을 집에서 축하",
+    "event": "어른 생일",
+    "guests": "없음",
+    "activity": "없음",
+    "theme": "없음",
+    "when": "사흘 뒤 오후",
+    "intent_id": "adult_birthday"
+   },
+   "reason": "물건과 캘린더가 같고 가구만 다름",
+   "review": "pending"
+  },
+  {
+   "test_id": "TUNE-08",
+   "type": "혼합 · 의도 우세",
+   "context_matters": "없음",
+   "pair_id": null,
+   "home": "demo",
+   "split": "check",
+   "shared_at": "2026-11-25T22:10:00+09:00",
+   "items_raw": [
+    {
+     "name": "일회용 접시 파티용 30개",
+     "qty": 1
+    },
+    {
+     "name": "크래커 치즈 플레이트 세트",
+     "qty": 1
+    },
+    {
+     "name": "하이볼 캔 6개입",
+     "qty": 2
+    },
+    {
+     "name": "핑거푸드 냉동 미니 피자",
+     "qty": 1
+    },
+    {
+     "name": "주방세제 1L",
+     "qty": 1
+    },
+    {
+     "name": "계란 15구",
+     "qty": 1
+    }
+   ],
+   "home_context": {
+    "household_types": [
+     "1인",
+     "직장인"
+    ],
+    "calendar": [
+     {
+      "start": "+2d 07:00",
+      "end": "+3d 20:00",
+      "tags": [
+       "출장"
+      ]
+     }
+    ]
+   },
+   "answer": {
+    "core": "친구들을 불러 집에서 홈파티",
+    "event": "친구 모임",
+    "guests": "친구들",
+    "activity": "술과 핑거푸드 대접",
+    "theme": "없음",
+    "when": "없음",
+    "intent_id": "home_party"
+   },
+   "reason": "출장 일정은 주문과 관계없음",
+   "review": "pending"
+  },
+  {
+   "test_id": "TUNE-09",
+   "type": "혼합 · 의도 우세",
+   "context_matters": "없음",
+   "pair_id": null,
+   "home": "basic",
+   "split": "dev",
+   "shared_at": "2026-11-23T19:40:00+09:00",
+   "items_raw": [
+    {
+     "name": "한우 찜갈비 1.5kg",
+     "qty": 1
+    },
+    {
+     "name": "잡채용 당면 500g",
+     "qty": 1
+    },
+    {
+     "name": "과일 선물 바구니",
+     "qty": 1
+    },
+    {
+     "name": "시금치 1단",
+     "qty": 2
+    },
+    {
+     "name": "우유 900ml",
+     "qty": 1
+    },
+    {
+     "name": "두루마리 휴지 30롤",
+     "qty": 1
+    }
+   ],
+   "home_context": {
+    "household_types": [
+     "2인",
+     "부부·커플",
+     "직장인"
+    ],
+    "calendar": []
+   },
+   "answer": {
+    "core": "부모님을 모시고 집에서 식사 대접",
+    "event": "가족 모임",
+    "guests": "부모님",
+    "activity": "손님상 차리기",
+    "theme": "없음",
+    "when": "없음",
+    "intent_id": "family_gathering"
+   },
+   "reason": "",
+   "review": "pending"
+  },
+  {
+   "test_id": "TUNE-10",
+   "type": "혼합 · 장보기 우세",
+   "context_matters": "캘린더",
+   "pair_id": "P2",
+   "home": "demo",
+   "split": "dev",
+   "shared_at": "2026-11-21T22:30:00+09:00",
+   "items_raw": [
+    {
+     "name": "소프트 아이스박스 25L",
+     "qty": 1
+    },
+    {
+     "name": "휴대용 보조배터리 10000mAh",
+     "qty": 1
+    },
+    {
+     "name": "생수 2L 6병",
+     "qty": 1
+    },
+    {
+     "name": "컵라면 6개입",
+     "qty": 1
+    },
+    {
+     "name": "바나나 1송이",
+     "qty": 1
+    },
+    {
+     "name": "계란 15구",
+     "qty": 1
+    },
+    {
+     "name": "우유 900ml",
+     "qty": 1
+    }
+   ],
+   "home_context": {
+    "household_types": [
+     "3~4인",
+     "부부·커플",
+     "초등 자녀",
+     "맞벌이"
+    ],
+    "calendar": [
+     {
+      "start": "+5d 14:00",
+      "end": "+6d 11:00",
+      "tags": [
+       "캠핑"
+      ]
+     }
+    ]
+   },
+   "answer": {
+    "core": "캠핑 준비",
+    "event": "캠핑",
+    "guests": "가족",
+    "activity": "1박 캠핑",
+    "theme": "없음",
+    "when": "다음 주말",
+    "intent_id": "camping_trip"
+   },
+   "reason": "캠핑 장비가 없어 물건만으로는 여행과 갈리지 않음",
+   "review": "pending"
+  },
+  {
+   "test_id": "TUNE-11",
+   "type": "혼합 · 장보기 우세",
+   "context_matters": "캘린더",
+   "pair_id": "P2",
+   "home": "demo",
+   "split": "dev",
+   "shared_at": "2026-11-21T22:30:00+09:00",
+   "items_raw": [
+    {
+     "name": "소프트 아이스박스 25L",
+     "qty": 1
+    },
+    {
+     "name": "휴대용 보조배터리 10000mAh",
+     "qty": 1
+    },
+    {
+     "name": "생수 2L 6병",
+     "qty": 1
+    },
+    {
+     "name": "컵라면 6개입",
+     "qty": 1
+    },
+    {
+     "name": "바나나 1송이",
+     "qty": 1
+    },
+    {
+     "name": "계란 15구",
+     "qty": 1
+    },
+    {
+     "name": "우유 900ml",
+     "qty": 1
+    }
+   ],
+   "home_context": {
+    "household_types": [
+     "3~4인",
+     "부부·커플",
+     "초등 자녀",
+     "맞벌이"
+    ],
+    "calendar": [
+     {
+      "start": "+5d 09:00",
+      "end": "+7d 18:00",
+      "tags": [
+       "여행"
+      ]
+     }
+    ]
+   },
+   "answer": {
+    "core": "가족 여행으로 집을 비움",
+    "event": "여행",
+    "guests": "가족",
+    "activity": "2박 여행",
+    "theme": "없음",
+    "when": "다음 주말",
+    "intent_id": "trip_away"
+   },
+   "reason": "캠핑 장비가 없어 물건만으로는 캠핑과 갈리지 않음",
+   "review": "pending"
+  },
+  {
+   "test_id": "TUNE-12",
+   "type": "혼합 · 장보기 우세",
+   "context_matters": "없음",
+   "pair_id": null,
+   "home": "demo",
+   "split": "dev",
+   "shared_at": "2026-11-24T18:30:00+09:00",
+   "items_raw": [
+    {
+     "name": "응원 클래퍼 막대풍선 10쌍",
+     "qty": 1
+    },
+    {
+     "name": "캔맥주 500ml 6개입",
+     "qty": 2
+    },
+    {
+     "name": "냉동 순살치킨 1kg",
+     "qty": 1
+    },
+    {
+     "name": "양파 1.5kg",
+     "qty": 1
+    },
+    {
+     "name": "두부 300g",
+     "qty": 2
+    },
+    {
+     "name": "쌀 10kg",
+     "qty": 1
+    }
+   ],
+   "home_context": {
+    "household_types": [
+     "3~4인",
+     "부부·커플",
+     "직장인"
+    ],
+    "calendar": [
+     {
+      "start": "+1d 19:30",
+      "end": "+1d 22:30",
+      "tags": [
+       "경기 관람"
+      ]
+     }
+    ]
+   },
+   "answer": {
+    "core": "경기를 여럿이 함께 보며 응원",
+    "event": "경기 관람",
+    "guests": "친구·가족",
+    "activity": "응원하며 야식",
+    "theme": "없음",
+    "when": "내일 저녁",
+    "intent_id": "watch_party"
+   },
+   "reason": "",
+   "review": "pending"
+  },
+  {
+   "test_id": "TUNE-13",
+   "type": "혼합 · 장보기 우세",
+   "context_matters": "없음",
+   "pair_id": null,
+   "home": "small",
+   "split": "dev",
+   "shared_at": "2026-11-27T21:50:00+09:00",
+   "items_raw": [
+    {
+     "name": "말랑 클레이 12색",
+     "qty": 1
+    },
+    {
+     "name": "어린이 보드게임",
+     "qty": 1
+    },
+    {
+     "name": "우유 200ml 24팩",
+     "qty": 1
+    },
+    {
+     "name": "식빵 660g",
+     "qty": 1
+    },
+    {
+     "name": "계란 30구",
+     "qty": 1
+    },
+    {
+     "name": "감자 2kg",
+     "qty": 1
+    }
+   ],
+   "home_context": {
+    "household_types": [
+     "2인",
+     "초등 자녀",
+     "직장인"
+    ],
+    "calendar": [
+     {
+      "start": "+4d 10:00",
+      "end": "+4d 11:00",
+      "tags": [
+       "대청소"
+      ]
+     }
+    ]
+   },
+   "answer": {
+    "core": "아이 친구들이 놀러 오는 준비",
+    "event": "없음",
+    "guests": "아이 친구들",
+    "activity": "집에서 놀이",
+    "theme": "없음",
+    "when": "없음",
+    "intent_id": "kids_playdate"
+   },
+   "reason": "대청소 일정은 주문과 관계없음",
+   "review": "pending"
+  },
+  {
+   "test_id": "TUNE-14",
+   "type": "혼합 · 장보기 우세",
+   "context_matters": "없음",
+   "pair_id": null,
+   "home": "demo",
+   "split": "check",
+   "shared_at": "2026-11-20T20:40:00+09:00",
+   "items_raw": [
+    {
+     "name": "생일 숫자초 7",
+     "qty": 1
+    },
+    {
+     "name": "어린이 파티 고깔모자 10개입",
+     "qty": 1
+    },
+    {
+     "name": "우유 900ml 2입",
+     "qty": 1
+    },
+    {
+     "name": "대파 1단",
+     "qty": 1
+    },
+    {
+     "name": "두부 300g",
+     "qty": 1
+    },
+    {
+     "name": "키친타월 6롤",
+     "qty": 1
+    },
+    {
+     "name": "바나나 1송이",
+     "qty": 1
+    }
+   ],
+   "home_context": {
+    "household_types": [
+     "3~4인",
+     "부부·커플",
+     "초등 자녀",
+     "맞벌이"
+    ],
+    "calendar": []
+   },
+   "answer": {
+    "core": "아이 생일 축하 준비",
+    "event": "아이 생일",
+    "guests": "없음",
+    "activity": "없음",
+    "theme": "없음",
+    "when": "없음",
+    "intent_id": "kid_birthday_party"
+   },
+   "reason": "",
+   "review": "pending"
+  },
+  {
+   "test_id": "TUNE-15",
+   "type": "혼합 · 장보기 우세",
+   "context_matters": "없음",
+   "pair_id": null,
+   "home": "demo",
+   "split": "dev",
+   "shared_at": "2026-11-25T19:10:00+09:00",
+   "items_raw": [
+    {
+     "name": "파티용 일회용 접시 20개",
+     "qty": 1
+    },
+    {
+     "name": "화이트와인 750ml",
+     "qty": 1
+    },
+    {
+     "name": "돼지고기 앞다리살 600g",
+     "qty": 1
+    },
+    {
+     "name": "양배추 1통",
+     "qty": 1
+    },
+    {
+     "name": "계란 15구",
+     "qty": 1
+    },
+    {
+     "name": "세탁세제 3L",
+     "qty": 1
+    }
+   ],
+   "home_context": {
+    "household_types": [
+     "2인",
+     "룸메이트·셰어하우스",
+     "직장인"
+    ],
+    "calendar": []
+   },
+   "answer": {
+    "core": "지인을 불러 집에서 대접",
+    "event": "손님 초대",
+    "guests": "지인",
+    "activity": "없음",
+    "theme": "없음",
+    "when": "없음",
+    "intent_id": "home_party"
+   },
+   "reason": "",
+   "review": "pending"
+  },
+  {
+   "test_id": "TUNE-16",
+   "type": "의도 없음",
+   "context_matters": "없음",
+   "pair_id": null,
+   "home": "demo",
+   "split": "dev",
+   "shared_at": "2026-11-24T08:50:00+09:00",
+   "items_raw": [
+    {
+     "name": "우유 900ml 2입",
+     "qty": 1
+    },
+    {
+     "name": "식빵 660g",
+     "qty": 1
+    },
+    {
+     "name": "계란 15구",
+     "qty": 1
+    },
+    {
+     "name": "양파 1.5kg",
+     "qty": 1
+    },
+    {
+     "name": "두부 300g",
+     "qty": 2
+    },
+    {
+     "name": "즉석밥 12개",
+     "qty": 1
+    },
+    {
+     "name": "바나나 1송이",
+     "qty": 1
+    }
+   ],
+   "home_context": {
+    "household_types": [
+     "3~4인",
+     "부부·커플",
+     "초등 자녀",
+     "맞벌이"
+    ],
+    "calendar": []
+   },
+   "answer": {
+    "core": "없음",
+    "event": "없음",
+    "guests": "없음",
+    "activity": "없음",
+    "theme": "없음",
+    "when": "없음",
+    "intent_id": "none"
+   },
+   "reason": "",
+   "review": "pending"
+  },
+  {
+   "test_id": "TUNE-17",
+   "type": "의도 없음",
+   "context_matters": "없음",
+   "pair_id": null,
+   "home": "demo",
+   "split": "check",
+   "shared_at": "2026-11-20T23:10:00+09:00",
+   "items_raw": [
+    {
+     "name": "세탁세제 3L",
+     "qty": 1
+    },
+    {
+     "name": "섬유유연제 2.5L",
+     "qty": 1
+    },
+    {
+     "name": "치약 120g 5개",
+     "qty": 1
+    },
+    {
+     "name": "샴푸 1000ml",
+     "qty": 1
+    },
+    {
+     "name": "키친타월 6롤",
+     "qty": 1
+    }
+   ],
+   "home_context": {
+    "household_types": [
+     "3~4인",
+     "부부·커플",
+     "중학생 자녀"
+    ],
+    "calendar": []
+   },
+   "answer": {
+    "core": "없음",
+    "event": "없음",
+    "guests": "없음",
+    "activity": "없음",
+    "theme": "없음",
+    "when": "없음",
+    "intent_id": "none"
+   },
+   "reason": "",
+   "review": "pending"
+  },
+  {
+   "test_id": "TUNE-18",
+   "type": "의도 없음",
+   "context_matters": "없음",
+   "pair_id": null,
+   "home": "basic",
+   "split": "dev",
+   "shared_at": "2026-11-23T12:40:00+09:00",
+   "items_raw": [
+    {
+     "name": "냉동 만두 1.2kg",
+     "qty": 1
+    },
+    {
+     "name": "쌀 10kg",
+     "qty": 1
+    },
+    {
+     "name": "참치캔 8개",
+     "qty": 1
+    },
+    {
+     "name": "요거트 4개입",
+     "qty": 2
+    },
+    {
+     "name": "사과 2kg",
+     "qty": 1
+    },
+    {
+     "name": "휴지 30롤",
+     "qty": 1
+    }
+   ],
+   "home_context": {
+    "household_types": [
+     "2인",
+     "부부·커플",
+     "직장인"
+    ],
+    "calendar": []
+   },
+   "answer": {
+    "core": "없음",
+    "event": "없음",
+    "guests": "없음",
+    "activity": "없음",
+    "theme": "없음",
+    "when": "없음",
+    "intent_id": "none"
+   },
+   "reason": "",
+   "review": "pending"
+  },
+  {
+   "test_id": "TUNE-19",
+   "type": "의도 없음",
+   "context_matters": "없음",
+   "pair_id": null,
+   "home": "demo",
+   "split": "dev",
+   "shared_at": "2026-11-27T18:20:00+09:00",
+   "items_raw": [
+    {
+     "name": "돼지고기 찌개용 600g",
+     "qty": 1
+    },
+    {
+     "name": "포기김치 2kg",
+     "qty": 1
+    },
+    {
+     "name": "대파 1단",
+     "qty": 1
+    },
+    {
+     "name": "라면 5개입",
+     "qty": 1
+    },
+    {
+     "name": "우유 900ml",
+     "qty": 1
+    },
+    {
+     "name": "생수 2L 6병",
+     "qty": 1
+    }
+   ],
+   "home_context": {
+    "household_types": [
+     "1인",
+     "직장인"
+    ],
+    "calendar": [
+     {
+      "start": "+2d 19:00",
+      "end": "+2d 22:00",
+      "tags": [
+       "친구 모임"
+      ]
+     }
+    ]
+   },
+   "answer": {
+    "core": "없음",
+    "event": "없음",
+    "guests": "없음",
+    "activity": "없음",
+    "theme": "없음",
+    "when": "없음",
+    "intent_id": "none"
+   },
+   "reason": "친구 모임은 밖에서 하는 일정",
+   "review": "pending"
+  },
+  {
+   "test_id": "TUNE-20",
+   "type": "의도 없음",
+   "context_matters": "없음",
+   "pair_id": null,
+   "home": "small",
+   "split": "dev",
+   "shared_at": "2026-11-23T12:00:00+09:00",
+   "items_raw": [
+    {
+     "name": "냉동 볶음밥 4봉",
+     "qty": 1
+    },
+    {
+     "name": "컵라면 6개입",
+     "qty": 1
+    },
+    {
+     "name": "우유 900ml",
+     "qty": 1
+    },
+    {
+     "name": "계란 10구",
+     "qty": 1
+    }
+   ],
+   "home_context": {
+    "household_types": [
+     "1인",
+     "대학생"
+    ],
+    "calendar": [
+     {
+      "start": "+1d 12:00",
+      "end": "+1d 13:00",
+      "tags": [
+       "생일"
+      ]
+     }
+    ]
+   },
+   "answer": {
+    "core": "없음",
+    "event": "없음",
+    "guests": "없음",
+    "activity": "없음",
+    "theme": "없음",
+    "when": "없음",
+    "intent_id": "none"
+   },
+   "reason": "생일 일정이 있지만 주문에 생일 물건이 없음",
+   "review": "pending"
+  }
+ ]
+}

@@ -87,7 +87,14 @@ def test_masked_items_are_left_out():
     assert _unusual("ep_9031") == {"status": "all_usual"}
 
 
-def test_kb_neighbours_counts_and_examples(kb):
+def test_kb_neighbours_counts_and_examples(kb, monkeypatch):
+    from dataclasses import replace
+
+    from spira_server.config import Numbers, get_config
+
+    cfg = get_config()
+    monkeypatch.setattr(s2_context, "get_config",
+                        lambda: replace(cfg, numbers=Numbers({**cfg.numbers.as_dict(), "w_cal": 0.05})))
     kb.seed_birthday_neighbours()
     ep = ep9031()
     ctx = s2_context.build_context(ep)
