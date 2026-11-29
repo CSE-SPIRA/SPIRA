@@ -49,7 +49,8 @@ def test_live_home_inventory_renders_room_labels_and_appliance_states(demo_devic
     devices = {device.logical_id: device for device in profile.devices}
     assert set(devices) == {device["id"] for device in demo_devices["devices"]}
     washer, aircon = devices["washer_01"], devices["aircon_01"]
-    assert (washer.device_type, washer.room) == ("washer", "kitchen")
+    assert (washer.device_type, washer.room) == ("washer", "utility")
+    assert devices["styler_01"].room == "entrance"
     assert washer.commands == ["set_course_standby"]
     assert washer.properties["course"].accepts("울")
     assert not washer.properties["course"].accepts("헹굼+탈수")

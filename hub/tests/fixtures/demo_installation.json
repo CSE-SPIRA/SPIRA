@@ -143,7 +143,7 @@
       {
         "id": "styler_01",
         "type": "styler",
-        "room": "거실",
+        "room": "현관",
         "substrate": "virtual",
         "commands": [
           {
@@ -414,7 +414,7 @@
       {
         "id": "washer_01",
         "type": "washer",
-        "room": "주방",
+        "room": "다용도실",
         "substrate": "virtual",
         "commands": [
           {

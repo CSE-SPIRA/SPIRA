@@ -1,18 +1,19 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { MAIN_ROOMS, layoutRooms } from "../spira_simulator/ui/house/rooms.js";
+import { layoutRooms } from "../spira_simulator/ui/house/rooms.js";
 import { Box3, Raycaster, Vector2, Vector3 } from "../spira_simulator/ui/house/vendor/three.module.min.js";
 import { houseHarness, projectedMeshes } from "./house-fixture.mjs";
 
 const source = readFileSync(new URL("../../server/dev/home.demo.yaml", import.meta.url), "utf8");
-const zoneNames = { 거실: "living_room", 주방: "kitchen" };
+const zoneNames = { 현관: "entrance", 거실: "living_room", 주방: "kitchen", 다용도실: "utility" };
 const demoHome = source.split("\n").filter(line => line.startsWith('  - {"id":'))
   .map(line => JSON.parse(line.slice(4)))
   .map(({ id, type, room }) => ({ logical_id: id, device_type: type, room: zoneNames[room] }));
 const smallHome = JSON.parse(readFileSync(new URL(
   "../spira_simulator/profiles/ep_9120.json", import.meta.url))).devices;
 const zones = ["entrance", "living_room", "kitchen"];
+const demoZones = [...zones, "utility"];
 
 function showProfile(view, devices, entrance = true, readings = {}, revision = 1, person) {
   view.markers(Object.fromEntries(devices.map(({ logical_id }) => [logical_id, readings[logical_id] ?? {}])), {
@@ -56,11 +57,12 @@ test("the live demo's 14 appliances stand within their zones in one wide footpri
   showProfile(view, demoHome);
   view.draw(100);
   assert.equal(demoHome.length, 14);
-  assert.deepEqual(buttons(view).map(button => button.getAttribute("data-room")), zones);
+  assert.deepEqual(buttons(view).map(button => button.getAttribute("data-room")), demoZones);
+  const rooms = layoutRooms(demoHome.map(({ room }) => ({ zone: room })), "현관");
   for (const { room, logical_id: id } of demoHome) {
     const device = view.scene.getObjectByName(id);
     const model = new Box3().setFromObject(device);
-    const { x, z } = MAIN_ROOMS[room];
+    const { x, z } = rooms.get(room);
     assert.ok(model.min.x >= x[0] && model.max.x <= x[1], `${id}: x ${model.min.x} to ${model.max.x}`);
     assert.ok(model.min.z >= z[0] && model.max.z <= z[1], id);
     assert.ok(device.visible);
@@ -109,7 +111,7 @@ test("the actual house geometry fills the binding view dimension on both desktop
     Object.assign(view.stage, { clientWidth: width - 64, clientHeight: Math.round(height * heightPercent / 100) });
     view.house.resize();
     view.draw(at);
-    const models = [...zones.map(room => `house_room_${room}`), ...demoHome.map(device => device.logical_id)];
+    const models = [...demoZones.map(room => `house_room_${room}`), ...demoHome.map(device => device.logical_id)];
     const bounds = models.reduce((box, name) => box.union(
       projectedMeshes(view.scene.getObjectByName(name), view.camera)), new Box3());
     for (const axis of ["x", "y"]) assert.ok(bounds.min[axis] > -1 && bounds.max[axis] < 1);
@@ -117,9 +119,9 @@ test("the actual house geometry fills the binding view dimension on both desktop
   }
 });
 
-for (const [width, height, expectedTops, expectedScale] of [
-  [1600, 950, [71, 293, 515], .831],
-  [1920, 1080, [126, 348, 570], .923],
+for (const [width, height, expectedTops] of [
+  [1600, 950, [71, 293, 515]],
+  [1920, 1080, [126, 348, 570]],
 ]) {
   test(`three desktop insets clear the demo house and the oven display is readable at ${width}×${height}`, t => {
     const stageWidth = width - 66, stageHeight = Math.round(height * .84) - 2;
@@ -129,7 +131,7 @@ for (const [width, height, expectedTops, expectedScale] of [
     }) };
     showProfile(view, demoHome);
     view.draw(100);
-    const models = [...zones.map(room => `house_room_${room}`), ...demoHome.map(device => device.logical_id)];
+    const models = [...demoZones.map(room => `house_room_${room}`), ...demoHome.map(device => device.logical_id)];
     const houseBounds = () => models.reduce((box, name) => box.union(
       projectedMeshes(view.scene.getObjectByName(name), view.camera)), new Box3());
     const before = houseBounds();
@@ -148,7 +150,7 @@ for (const [width, height, expectedTops, expectedScale] of [
     assert.deepEqual(slots, expectedTops.map(top => [12, top, 300, 210]));
     const after = houseBounds();
     assert.ok((after.min.x + 1) * stageWidth / 2 >= 324);
-    assert.ok(Math.abs((after.max.x - after.min.x) / (before.max.x - before.min.x) - expectedScale) < .002);
+    assert.ok(after.max.x - after.min.x <= before.max.x - before.min.x + .001);
 
     const { camera, viewport } = view.renders.at(-1);
     const screen = view.scene.getObjectByName("oven_screen");

@@ -70,7 +70,7 @@ The source files are [viewer.html](spira_simulator/ui/viewer.html) and [home.htm
 
 [design_vocabulary.py](spira_simulator/design_vocabulary.py) supplies the shared vocabulary used by [surfaces.py](spira_simulator/surfaces.py). The [birthday profile](spira_simulator/profiles/ep_9031.json) names the house `지아네` and people `엄마`, `아빠`, `지아`, `손님`. The [family profile](spira_simulator/profiles/ep_9120.json) names the house `부모님 댁` and people `할머니`, `할아버지`, `손님`.
 
-The [live demo home](../server/dev/home.demo.yaml) uses the entrance for home events. The living zone has the robot cleaner, light, TV, styler, purifier, air conditioner, and speaker. The kitchen has the cooktop, oven, fridge, kettle plug, washer, dishwasher, and rice cooker. The family profile places the cleaner and speaker in the living zone and the oven and fridge in the kitchen zone.
+The [live demo home](../server/dev/home.demo.yaml) uses the entrance for home events. The entrance also has the styler. The living zone has the robot cleaner, light, TV, purifier, air conditioner, and speaker. The kitchen has the cooktop, oven, fridge, kettle plug, dishwasher, and rice cooker. The washer is in 다용도실. The family profile places the cleaner and speaker in the living zone and the oven and fridge in the kitchen zone.
 
 | Region | Exact words or format |
 | --- | --- |
