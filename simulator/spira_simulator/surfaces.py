@@ -1,11 +1,13 @@
 """Presentation data and device controls for the Simulator's household pages."""
 
+import json
 from collections import defaultdict
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from math import ceil
 
 from pydantic import HttpUrl, ValidationError
+from spira_contracts.plan import Plan
 
 from .design_vocabulary import DEVICE_NAMES, ROOM_NAMES, STATE_WORDS
 from .home_profile import scene_zone
@@ -21,6 +23,9 @@ AIRCON_MODES = {
     "off": "꺼짐", "cool": "냉방", "dry": "제습", "heat": "난방", "auto": "자동", "air_clean": "공기청정",
 }
 STYLER_COURSES = {"standard": "표준", "wool_care": "울케어"}
+DEVICE_FALLBACK_NAMES = {"washer": "세탁기", "dishwasher": "식기세척기", "rice_cooker": "밥솥"}
+WIND_LEVELS = {"auto": "자동", "low": "약", "mid": "중", "high": "강"}
+COOK_MODES = {"convection": "열풍", "air_fry": "에어프라이", "grill": "그릴", "bake": "베이크"}
 COMMAND_NAMES = {
     "clean": "청소",
     "color": "조명 색상 변경",
@@ -73,17 +78,7 @@ ENTRANCE_EVENTS = {
     "presence.room_occupied": ("presence", "손님 있음"),
     "presence.room_empty": ("empty", "손님 나감"),
 }
-HOUSE_VISUAL_PROPERTIES = {
-    "cleaner": ("job_status", "in_use"),
-    "light": ("power", "color"),
-    "display": ("play_mood",),
-    "cooktop": ("child_lock", "in_use"),
-    "oven": ("preset", "in_use", "job_status"),
-    "fridge": ("show_notice",),
-    "smart_plug": ("power",),
-    "speaker": ("play",),
-    "air_conditioner": ("mode", "target_temp"),
-}
+
 
 def peer_viewers(setting: str) -> list[tuple[str, str]]:
     peers = []
@@ -172,13 +167,14 @@ def home_event_controls(world: World) -> list[dict]:
 
 
 def device_name(device: Device) -> str:
-    if device.label:
-        return {"Kettle plug": "포트 플러그", "Virtual light panel": DEVICE_NAMES["light"]}.get(
-            device.label, device.label
-        )
-    if device.device_type == "washer":
-        return "세탁기"
-    return DEVICE_NAMES.get(device.device_type, device.logical_id)
+    name = DEVICE_NAMES.get(device.device_type) or DEVICE_FALLBACK_NAMES.get(device.device_type)
+    if device.label and (name or any("가" <= char <= "힣" for char in device.label)):
+        return {
+            "Kettle plug": "포트 플러그",
+            "Virtual light panel": DEVICE_NAMES["light"],
+            "ThinQ ON 스피커": DEVICE_NAMES["speaker"],
+        }.get(device.label, device.label)
+    return name or "가전 기기"
 
 
 def number_text(value: int | float) -> str:
@@ -194,72 +190,112 @@ def household_content(tile: dict, *, household_light: bool = False) -> str | Non
             color = values.get("color") or {}
             if values.get("power") is False:
                 return STATE_WORDS["off"]
+            brightness = tile.get("display_brightness", color.get("brightness", values.get("percent")))
+            brightness_text = f"밝기 {number_text(brightness)}%" if "percent" in values and brightness is not None else None
             if "kelvin" in color:
-                if household_light:
-                    return planned_action("color_temp", color)[0]
-                return f"{number_text(color['kelvin'])}K"
+                color_text = planned_action("color_temp", color)[0] if household_light else f"{number_text(color['kelvin'])}K"
+                return " · ".join(filter(None, [color_text, brightness_text]))
             if all(key in color for key in ("hue", "saturation", "brightness")):
-                return planned_action(
-                    "color", {key: color[key] for key in ("hue", "saturation", "brightness")}
-                )[0]
+                return " · ".join(filter(None, [planned_action("color", color)[0], brightness_text]))
+            return brightness_text
         case "display":
+            if values.get("power") is False:
+                return STATE_WORDS["off"]
+            if wallpaper := values.get("ai_wallpaper"):
+                return f"배경화면 · {wallpaper}"
             scene = values.get("play_mood")
             return SCENES.get(scene.get("scene"), "화면 켜짐") if scene else STATE_WORDS["off"]
         case "oven":
             preset = values.get("preset") or {}
             content = [f"{number_text(preset['temp_c'])}°"] if preset else []
+            mode = [COOK_MODES[preset["cook_mode"]]] if preset.get("cook_mode") in COOK_MODES else []
             match values.get("job_status"):
                 case "running":
                     remaining = tile.get("job_remaining_seconds")
                     if remaining is not None:
                         minutes = max(0, ceil(remaining / 60))
                         content.append(f"{minutes}분 남음")
-                    return " · ".join([*content, "굽는 중"])
+                    return " · ".join([*content, *mode, "굽는 중"])
                 case "completed":
                     return "다 구움"
                 case "stopped":
                     return "굽기 중지"
             if content:
-                return " · ".join([*content, f"{number_text(preset['minutes'])}분", "대기"])
+                return " · ".join([*content, f"{number_text(preset['minutes'])}분", *mode, "대기"])
             return STATE_WORDS["off"]
         case "fridge":
             notice = values.get("show_notice")
-            return notice if notice is not None else STATE_WORDS["normal_screen"]
+            if values.get("super_freeze"):
+                return f"{notice} · 급속 냉동" if notice else "급속 냉동"
+            return notice or STATE_WORDS["normal_screen"]
         case "cleaner":
-            return {
+            status = {
                 "running": STATE_WORDS["cleaning"],
                 "completed": STATE_WORDS["cleaned"],
                 "stopped": STATE_WORDS["cleaning_stopped"],
                 "idle": STATE_WORDS["idle"],
             }.get(values.get("job_status"))
+            clean = values.get("clean") or {}
+            if status and clean.get("mode") in ("일반", "집중"):
+                room = ROOM_NAMES.get(clean.get("room"), clean.get("room"))
+                return " · ".join(filter(None, [status, room, clean["mode"]]))
+            return status
         case "cooktop":
             if values.get("in_use"):
                 return "사용 중"
             if "child_lock" in values:
                 return STATE_WORDS["locked"] if values["child_lock"] else STATE_WORDS["unlocked"]
         case "speaker":
-            play = values.get("play")
-            if play:
-                return f"{PLAYLISTS.get(play['playlist'], '음악 재생')} · 볼륨 {number_text(play['volume'])}"
-            return "재생 안 함"
+            play = values.get("play") or {}
+            music = values.get("play_music") or play.get("playlist")
+            volume = values.get("percent", play.get("volume"))
+            if music and values.get("power") is not False:
+                return " · ".join(filter(None, [
+                    PLAYLISTS.get(music, music), f"볼륨 {number_text(volume)}" if volume is not None else "",
+                ]))
+            return "정지"
         case "purifier":
             if values.get("power") is False:
                 return STATE_WORDS["off"]
-            return PURIFIER_MODES.get(values.get("mode"), values.get("mode"))
+            mode = PURIFIER_MODES.get(values.get("mode"))
+            wind = WIND_LEVELS.get(values.get("level"))
+            return " · ".join(filter(None, [mode, f"바람 {wind}" if wind else None])) or None
         case "air_conditioner":
-            mode = AIRCON_MODES.get(values.get("mode"), values.get("mode"))
+            mode = AIRCON_MODES.get(values.get("mode"))
             if values.get("mode") in (None, "off"):
                 return mode
-            temp = values.get("target_temp")
-            return f"{mode} · {number_text(temp)}℃" if temp is not None else mode
-        case "styler" | "washer":
+            temp = values.get("target_temp", values.get("celsius"))
+            wind = WIND_LEVELS.get(values.get("level"))
+            power_save = {True: "절전", False: "절전 꺼짐"}.get(values.get("power_save"))
+            return " · ".join(filter(None, [
+                mode, f"{number_text(temp)}℃" if temp is not None else None,
+                f"바람 {wind}" if wind else None, power_save,
+            ]))
+        case "styler" | "washer" | "dishwasher" | "rice_cooker":
             preset = values.get("course_standby") or {}
-            if course := values.get("course") or preset.get("course"):
-                return f"{STYLER_COURSES.get(course, course)} 코스 대기"
-            return "대기 설정 없음"
+            course = values.get("course") or preset.get("course") or values.get("menu")
+            status = {"running": "작동 중", "completed": "완료", "stopped": "중지"}.get(values.get("job_status"))
+            if not course:
+                return status or "대기 설정 없음"
+            name = STYLER_COURSES.get(course, course)
+            timing = None
+            if hours := values.get("start_in_hours"):
+                timing = f"{number_text(hours)}시간 후 시작"
+            elif hours := values.get("finish_in_hours", preset.get("finish_in_hours")):
+                timing = f"{number_text(hours)}시간 후 완료"
+            return " · ".join(filter(None, [f"{name} 코스", timing if status else None, status or timing or "대기"]))
     if "power" in values:
         return STATE_WORDS["on"] if values["power"] else STATE_WORDS["off"]
     return None
+
+
+def journal_content(device_type: str, fact: dict, side: str) -> str:
+    values = fact.get(side) or {}
+    reading = {"device_type": device_type, "values": values}
+    brightness = fact.get(f"{side}_display_brightness")
+    if brightness is not None:
+        reading["display_brightness"] = brightness
+    return household_content(reading, household_light=True) or ""
 
 
 def latest_change(fact: dict) -> tuple[str, str] | None:
@@ -332,53 +368,242 @@ def guest_presence(
     return guests
 
 
-def viewer_world(world: World) -> dict:
-    home_signals = world.profile.home_signals
-    arrivals = {(fact.target, fact.event_type) for fact in home_signals.get("guests_arrive", ())}
+def changed_device(fact: dict) -> bool:
+    return (fact["logical_id"] is not None and not fact["event_type"].endswith(".availability")
+            and (fact["before"] != fact["after"] or fact.get("display_brightness_changed")
+                 or fact["event_type"].endswith(".started")))
+
+
+def observe_viewer_episode(world: World, plans: list[Plan]) -> None:
+    with world.store.transaction():
+        episode = json.loads(world.store.control("viewer_episode") or "{}")
+        seen = set(episode.get("seen", []))
+        starts = {}
+        for plan in plans:
+            if plan.plan_id not in seen:
+                at = datetime.fromisoformat(plan.sent_at)
+                starts[plan.plan_id] = min(at, starts.get(plan.plan_id, at))
+        if starts:
+            latest = max(starts, key=starts.__getitem__)
+            # A new share can rewind story time. Keep prior observations behind
+            # the last known journal position as well as using the plan's time.
+            episode = {"id": latest, "at": starts[latest].isoformat(),
+                       "seen": sorted(seen | starts.keys()), "after": episode.get("through", 0)}
+        if episode and episode.get("through") != world.store.revision:
+            episode["through"] = world.store.revision
+            world.store.save_control("viewer_episode", json.dumps(episode))
+
+
+def episode_changes(world: World, arrivals: set, departures: set) -> dict:
+    episode = json.loads(world.store.control("viewer_episode") or "{}")
+    start = datetime.fromisoformat(episode["at"]) if episode else None
+    entries = []
+    for fact in world.store.truth(episode.get("after", 0)):
+        occurred = datetime.fromisoformat(fact["occurred_at"])
+        if start is not None and occurred < start:
+            continue
+        order = fact["sequence"]
+        at = occurred.astimezone(SEOUL).strftime("%H:%M")
+        if fact["logical_id"] is None:
+            if entry := entrance_reading(fact, arrivals, departures):
+                entries.append({"id": "entrance", "order": order, "at": at, "after": entry["label"]})
+        elif fact["target"] in world.devices and changed_device(fact):
+            kind = world.devices[fact["target"]].device_type
+            entry = {"id": fact["logical_id"], "order": order, "at": at,
+                     "before": journal_content(kind, fact, "before"),
+                     "after": journal_content(kind, fact, "after")}
+            if kind == "light":
+                for side in ("before", "after"):
+                    kelvin = ((fact[side] or {}).get("color") or {}).get("kelvin")
+                    if kelvin is not None:
+                        entry[f"{side}Kelvin"] = kelvin
+            elif kind == "fridge":
+                for side in ("before", "after"):
+                    if notice := (fact[side] or {}).get("show_notice"):
+                        entry[f"{side}Notice"] = notice
+            entries.append(entry)
+    return {"episode": episode.get("id"), "entries": entries}
+
+
+def entrance_roles(world: World) -> tuple[set, set]:
+    signals = world.profile.home_signals
+    arrivals = {(fact.target, fact.event_type) for fact in signals.get("guests_arrive", ())}
     departures = {
         (fact.target, fact.event_type)
         for action in ("event_end", "guests_depart")
-        for fact in home_signals.get(action, ())
+        for fact in signals.get(action, ())
     }
+    return arrivals, departures
+
+
+def entrance_reading(fact: dict, arrivals: set, departures: set) -> dict | None:
+    kind = fact["event_type"]
+    signal = (fact["target"], kind)
+    if kind in ENTRANCE_EVENTS:
+        sensor, label = ENTRANCE_EVENTS[kind]
+    elif signal in arrivals:
+        sensor, label = "presence", "손님 도착"
+    elif signal in departures:
+        sensor, label = "empty", "손님 나감"
+    else:
+        return None
+    at = fact["occurred_at"]
+    return {"signal": sensor, "label": label, "order": fact["sequence"],
+            "at": display_time(at), "occurred_at": at}
+
+
+def replay_reading(device_type: str, fact: dict, side: str) -> dict:
+    available = fact.get(f"{side}_available", True)
+    values = (fact.get(side) or {}) if available else {}
+    return {
+        "values": values,
+        "observation": "current" if values else "missing" if available else "unavailable",
+        "content": journal_content(device_type, fact, side) if values else "",
+        "display_brightness": fact.get(f"{side}_display_brightness") if values else None,
+    }
+
+
+def viewer_replay(world: World, epoch: str, boundary: datetime, *, story: bool = False) -> dict:
+    """Reconstruct the World at S5 and project subsequent observations in sequence."""
+    with world.store.lock:
+        if epoch != world.epoch:
+            raise ValueError("World changed")
+        snapshot = world.snapshot(for_display=True)
+        facts = world.store.truth()
+    if not story:
+        # Rows from before the wall timestamp was recorded are usable as prior
+        # state only when their position before the boundary can be established.
+        first_timed = next((datetime.fromisoformat(fact["recorded_at"]) for fact in facts
+                            if fact.get("recorded_at")), world.opened_at)
+        if boundary < min(first_timed, world.opened_at) and any(not fact.get("recorded_at") for fact in facts):
+            raise ValueError("The S5 boundary predates the journal's wall timestamps")
+    time_key = "occurred_at" if story else "recorded_at"
+    first = next((i for i, fact in enumerate(facts)
+                  if fact.get(time_key) and datetime.fromisoformat(fact[time_key]) > boundary), len(facts))
+    earlier, later = facts[:first], facts[first:]
+    arrivals, departures = entrance_roles(world)
+    home_before = [fact for fact in earlier if fact["logical_id"] is None]
+    entrance = [entry for fact in home_before if (entry := entrance_reading(fact, arrivals, departures))]
+    guests = guest_presence(home_before, arrivals, departures)
+    baseline = {"entrance": entrance, "guests": guests,
+                "has_entrance": bool(entrance or world.profile.home_signals)}
+    upcoming = {}
+    for fact in later:
+        if fact["logical_id"]:
+            upcoming.setdefault(fact["logical_id"], fact)
+    devices = {}
+    for tile, report in zip(tiles(world, snapshot, household_light=True), snapshot["devices"], strict=True):
+        device_id = tile["id"]
+        initial = {key: tile[key] for key in ("id", "name", "type", "room_label", "scene_zone", "content", "observation")}
+        initial.update(values=report["values"], display_brightness=report.get("display_brightness"), job_id=report["job_id"])
+        if fact := upcoming.get(device_id):
+            initial.update(replay_reading(tile["type"], fact, "before"), job_id=None)
+        devices[device_id] = initial
+    baseline["devices"] = list(devices.values())
+
+    steps = []
+    start = None
+    children = {person.name for person in world.profile.demo_people if person.role == "child"}
+    for fact in later:
+        if fact["logical_id"] is None:
+            entry = entrance_reading(fact, arrivals, departures)
+            if not entry:
+                continue
+            if entry["signal"] in {"presence", "empty"}:
+                guests = guest_presence([fact], arrivals, departures)
+            change = {"entrance": entry, "guests": guests}
+        elif (changed_device(fact) or fact["event_type"].endswith(".availability")) and fact["logical_id"] in devices:
+            device_id = fact["logical_id"]
+            device_type = devices[device_id]["type"]
+            person = latest_change(fact)
+            change = {"device": {
+                "id": device_id, **replay_reading(device_type, fact, "after"),
+                "before_content": journal_content(device_type, fact, "before") if fact.get("before_available", True) else "",
+                "job_id": fact.get("job_id"),
+                "changed": changed_device(fact),
+                "person": person[1] if person and person[0] == "person" else None,
+                "figure": "child" if fact.get("actor_name") in children else "adult",
+            }}
+        else:
+            continue
+        at = datetime.fromisoformat(fact.get("recorded_at") or fact["occurred_at"])
+        start = start or at
+        offset = max(steps[-1]["offset_ms"] if steps else 0, round((at - start).total_seconds() * 1000))
+        steps.append({**change, "sequence": fact["sequence"], "at": fact["occurred_at"], "offset_ms": offset})
+    return {"baseline": baseline, "steps": steps}
+
+
+def viewer_journal(world: World, after: int, epoch: str | None) -> dict:
+    """Public household changes in World order, without private attribution."""
+    signals = {
+        (fact.target, fact.event_type): event
+        for action, event in (("delivery", "package.brought_in"), ("guests_arrive", "guest_arrived"),
+                              ("event_end", "event_end"), ("guests_depart", "event_end"))
+        for fact in world.profile.home_signals.get(action, ())
+    }
+    events = {
+        "camera.package_removed": "package.brought_in",
+        "presence.room_occupied": "guest_arrived",
+        "presence.room_empty": "event_end",
+    }
+    with world.store.lock:
+        current_epoch = world.epoch
+        revision = world.store.revision
+        changes = []
+        for fact in world.store.truth(after if epoch == current_epoch else 0):
+            row = {"sequence": fact["sequence"], "at": fact["occurred_at"]}
+            if fact["logical_id"] is None:
+                event = events.get(fact["event_type"]) or signals.get((fact["target"], fact["event_type"]))
+                # Some profile actions also ring the bell or open the door.
+                # Only a package or presence sensor marks the corresponding story step.
+                if event and fact["event_type"] not in {"doorbell.pressed", "door_lock.opened"}:
+                    changes.append({**row, "event": event})
+                continue
+            if not changed_device(fact):
+                continue
+            changes.append({
+                **row, "device": fact["logical_id"], "operation": fact.get("operation_id"),
+                "values": fact["after"],
+                **({"event": "person"} if fact["actor"] in PEOPLE else {}),
+            })
+        return {"world_epoch": current_epoch, "world_revision": revision, "changes": changes}
+
+
+def viewer_world(world: World, *, history: bool = False) -> dict:
+    home_signals = world.profile.home_signals
+    arrivals, departures = entrance_roles(world)
     home_types = set(ENTRANCE_EVENTS) | {kind for _, kind in arrivals | departures}
     children = {person.name for person in world.profile.demo_people if person.role == "child"}
     with world.store.lock:
         now = world.clock()
         snapshot = world.snapshot(for_display=True)
         changes = {}
-        change_times = {}
+        latest = {}
+        inset_people = {}
         person_actions = {}
         for fact in world.store.latest_truth():
             target = fact["target"]
-            change_times[target] = fact["occurred_at"]
+            latest[target] = fact
+            change = latest_change(fact)
+            if change and change[0] == "person":
+                inset_people[target] = change[1]
             if fact["actor"] == "device_self" and fact["event_type"].endswith(".completed"):
                 fact = world.store.job_start(target, fact["job_id"]) or fact
-            change = changes[target] = latest_change(fact)
+                change = latest_change(fact)
+            changes[target] = change
             if change and change[0] == "person":
                 occurred_at = fact["occurred_at"]
                 if timedelta(0) <= now - datetime.fromisoformat(occurred_at) < PERSON_ACTION_DURATION:
                     kind = "child" if fact["actor"] == "child" and fact["actor_name"] in children else "adult"
                     person_actions[target] = {"at": occurred_at, "figure": kind}
         home_truth = world.store.home_truth(tuple(home_types))
+        timeline = episode_changes(world, arrivals, departures) if history else None
         notices = {
             report["target"]: world.store.fridge_notices(report["target"])
             for report in snapshot["devices"]
             if report["observation"] == "current" and report["values"].get("show_notice")
         }
-    entrance = []
-    for fact in home_truth:
-        if fact["event_type"] not in ENTRANCE_EVENTS:
-            continue
-        sensor, label = ENTRANCE_EVENTS[fact["event_type"]]
-        occurred_at = fact["occurred_at"]
-        entrance.append(
-            {
-                "signal": sensor,
-                "label": label,
-                "at": display_time(occurred_at),
-                "occurred_at": occurred_at,
-            }
-        )
+    entrance = [entry for fact in home_truth if (entry := entrance_reading(fact, arrivals, departures))]
     devices = tiles(world, snapshot, changes, household_light=True)
     for device, report in zip(devices, snapshot["devices"], strict=True):
         configured = world.devices[report["target"]]
@@ -386,13 +611,17 @@ def viewer_world(world: World) -> dict:
             key in report["values"] and report["values"][key] != prop.initial
             for key, prop in configured.properties.items()
         )
-        device["visual_values"] = {
-            key: report["values"][key]
-            for key in HOUSE_VISUAL_PROPERTIES.get(report["device_type"], ())
-            if key in report["values"]
-        }
+        device["observed_values"] = report["values"]
+        device["display_brightness"] = report.get("display_brightness")
         if report["observation"] == "current":
-            device["change_at"] = change_times.get(report["target"])
+            device["job_id"] = report["job_id"]
+            if fact := latest.get(report["target"]):
+                device["change_order"] = fact["sequence"]
+                device["before_content"] = journal_content(device["type"], fact, "before")
+                device["after_content"] = journal_content(device["type"], fact, "after")
+                if device["type"] == "light" and fact.get("before_available", True):
+                    device["before_kelvin"] = ((fact["before"] or {}).get("color") or {}).get("kelvin")
+            device["inset_person"] = inset_people.get(report["target"])
             device["person_action"] = person_actions.get(report["target"])
         notice = report["values"].get("show_notice")
         if notice:
@@ -404,6 +633,10 @@ def viewer_world(world: World) -> dict:
         "clock_at": now.isoformat(),
         "tiles": devices,
         "entrance": entrance,
+        "episode_changes": timeline,
+        "has_entrance": bool(entrance) or any(
+            fact.event_type in home_types for facts in home_signals.values() for fact in facts
+        ),
         "guests": guest_presence(home_truth, arrivals, departures),
     }
 
@@ -448,6 +681,24 @@ def planned_action(command: str, value) -> tuple[str, str | None]:
             return f"{PURIFIER_MODES.get(mode) or AIRCON_MODES.get(mode, mode)} 모드", None
         case "set_course_standby", {"course": str(course)}:
             return f"{STYLER_COURSES.get(course, course)} 코스 대기", None
+        case "set_cook_standby", {"menu": str(menu)}:
+            return f"{menu} 코스 대기", None
+        case "brightness", {"percent": (int() | float()) as percent}:
+            return f"밝기 {number_text(percent)}%", None
+        case "volume", {"percent": (int() | float()) as percent}:
+            return f"볼륨 {number_text(percent)}", None
+        case "temperature", {"celsius": (int() | float()) as temp}:
+            return f"{number_text(temp)}℃ 설정", None
+        case "wind_strength", {"level": str(level)} if level in WIND_LEVELS:
+            return f"바람 {WIND_LEVELS[level]}", None
+        case "play_music", str(music):
+            return f"{PLAYLISTS.get(music, music)} 재생", None
+        case "ai_wallpaper", str(wallpaper):
+            return "배경화면 켜기", wallpaper
+        case "power_save", _:
+            return "절전 켜기", None
+        case "super_freeze", _:
+            return "급속 냉동 켜기", None
     return COMMAND_NAMES.get(command, "기기 동작"), None
 
 
@@ -486,6 +737,31 @@ def viewer_plan(data: dict, device_names: dict) -> tuple[dict, list[dict]]:
         for row in sorted(data["restores"], key=lambda row: datetime.fromisoformat(row["at"]), reverse=True)
     ]
     return {device: list(entries.values()) for device, entries in planned.items()}, restores
+
+
+def house_observations(world: World, overlay: dict, *, history: bool = False) -> dict:
+    display = viewer_world(world, history=history)
+    names = {tile["id"]: tile["name"] for tile in display["tiles"]}
+    planned, restores = viewer_plan(overlay, names)
+    groups = {}
+    for tile in display["tiles"]:
+        tile["planned"] = planned.pop(tile["id"], [])
+        groups.setdefault((tile["room"], tile["room_label"]), []).append(tile)
+    entrance = groups.pop(("entrance", ROOM_NAMES["entrance"]), [])
+    rooms = []
+    for index, ((room, label), devices) in enumerate(groups.items()):
+        section = room if label == ROOM_NAMES.get(room) else f"{room}-{index}"
+        rooms.append((section, room, label, devices[0]["scene_zone"], devices))
+    return {
+        **display,
+        "rooms": rooms,
+        "entrance_devices": entrance,
+        "room_names": ROOM_NAMES,
+        "unplaced": planned.items(),
+        "has_preparation": overlay["has_preparation"],
+        "overlay_errors": overlay["errors"],
+        "restores": restores,
+    }
 
 
 @dataclass(frozen=True)
@@ -542,12 +818,18 @@ def device_controls(device: Device, *, appliance: bool) -> list[Control]:
             )
         )
     if "clean" in commands:
+        clean_value = {"room": device.room_label or ROOM_NAMES.get(device.room, device.room)}
+        clean_schema = device.properties.get("clean")
+        fields = next((branch["properties"] for branch in clean_schema.schema_.get("anyOf", ())
+                       if branch.get("type") == "object"), {}) if clean_schema else {}
+        if "mode" in fields:
+            clean_value["mode"] = fields["mode"].get("default", fields["mode"]["enum"][0])
         controls.extend(
             (
                 Control(
                     "clean",
                     "청소 시작",
-                    {"clean": {"room": device.room_label or ROOM_NAMES.get(device.room, device.room)}},
+                    {"clean": clean_value},
                 ),
                 Control("stop_clean", STATE_WORDS["cleaning_stopped"], {"clean": None}),
             )
@@ -570,12 +852,15 @@ def device_controls(device: Device, *, appliance: bool) -> list[Control]:
         controls.extend(Control(mode, f"에어컨 {label}", {"mode": mode}) for mode, label in AIRCON_MODES.items())
     course_standby = device.properties.get("course_standby")
     if "set_course_standby" in commands and course_standby:
-        course_schema = course_standby.schema_.get("properties", {}).get("course", {})
+        fields = course_standby.schema_.get("properties", {})
+        course_schema = fields.get("course", {})
+        timer = fields.get("finish_in_hours")
+        defaults = {"finish_in_hours": timer.get("default", timer["minimum"])} if timer else {}
         controls.extend(
             Control(
                 course if course in STYLER_COURSES else f"course_{index}",
                 f"{STYLER_COURSES.get(course, course)} 코스 대기",
-                {"course_standby": {"course": course}},
+                {"course_standby": {"course": course, **defaults}},
             )
             for index, course in enumerate(course_schema.get("enum", ()))
         )

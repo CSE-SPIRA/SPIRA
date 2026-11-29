@@ -3,20 +3,37 @@
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 
+from .design_vocabulary import ROOM_NAMES
+
 _BASE_PROFILE = Path(__file__).resolve().parent / "profiles" / "ep_9031.json"
+_LOCAL_CYCLE_SECONDS = {"styler": 1800, "washer": 3600, "dishwasher": 3600, "rice_cooker": 1800}
+
+
+def _add_local_cycle(device: dict, duration: int) -> None:
+    device["job"] = {"duration_seconds": duration}
+    if "start" not in device.get("prohibited_properties", []):
+        device.setdefault("prohibited_properties", []).append("start")
+    for name, initial, schema in (
+        ("in_use", False, {"type": "boolean"}),
+        ("job_status", "idle", {"enum": ["idle", "running", "completed", "stopped"]}),
+    ):
+        device["properties"][name] = {
+            "initial": initial, "schema": schema, "hub_write": False, "local_write": False,
+        }
+
 
 # Simulator room codes (demo-shell/design/vocabulary.json "rooms").
 ROOMS = {"현관": "entrance", "거실": "living_room", "주방": "kitchen", "침실": "bedroom",
-         "드레스룸": "dressing_room", "다용도실": "utility_room"}
+         "드레스룸": "dressing_room", "다용도실": "utility", "안방": "main_bedroom", "세탁실": "laundry"}
 
 
 def scene_zone(room: str) -> str:
     """Find the scene zone for a profile room code."""
-    if room in ("entrance", "kitchen", "living_room"):
-        return room
-    return "entrance" if room == "utility_room" else "living_room"
+    zone = ROOMS.get(room, room)
+    return zone if re.fullmatch(r"[a-z][a-z0-9_]*", zone) else f"room_{zone.encode().hex()}"
 
 
 def _field_schema(rule: dict) -> tuple[dict, object]:
@@ -57,26 +74,35 @@ def _properties(device: dict, bindings: dict) -> dict:
         else:
             for field, prop in mapping["properties"].items():
                 sch, initial = _field_schema(schema[field])
+                if device["type"] == "speaker" and cmd["cmd"] == "volume" and sch.get("type") == "integer":
+                    sch["type"] = "number"
                 props.setdefault(prop, {"initial": initial, "schema": sch})
     return props
 
 
 def build_profile(devices: dict, household_id: str, bindings: dict) -> dict:
-    """The Simulator's ep_9031 house with this household id. A device the house already has keeps its look and gets
-    the properties the demo home's commands need; a device it lacks is added (state and commands work; it has no
-    place in the 3D house until the Simulator draws one). Devices from the base profile without an inventory entry stay."""
+    """Build the live profile using the inventory's zones and Hub command mappings.
+
+    Devices from the base profile without an inventory entry stay available.
+    """
     out = json.loads(_BASE_PROFILE.read_text(encoding="utf-8"))
     out["household_id"] = household_id
     by_id = {dev["logical_id"]: dev for dev in out["devices"]}
     for d in devices["devices"]:
         need = _properties(d, bindings[d["id"]]["commands"])
+        room = scene_zone(d["room"])
         dev = by_id.get(d["id"])
         if dev is None:
             dev = {"target": bindings[d["id"]]["target"], "logical_id": d["id"], "device_type": d["type"],
-                   "room": ROOMS.get(d["room"], "other_room"),
+                   "room": room,
                    "label": d.get("label"), "substrate": "virtual", "available": True,
                    "local_operation_reporting": False, "commands": [], "properties": {}}
             out["devices"].append(dev)
+        dev["room"] = room
+        if d["room"] != ROOM_NAMES.get(room, room):
+            dev["room_label"] = d["room"]
+        else:
+            dev.pop("room_label", None)
         for name, prop in need.items():
             old = dev["properties"].get(name)
             if old is None:
@@ -90,4 +116,6 @@ def build_profile(devices: dict, household_id: str, bindings: dict) -> dict:
             if isinstance(mapping, str) and isinstance(c.get("value_schema"), dict) and mapping in dev["properties"]:
                 _widen(dev["properties"][mapping], c["value_schema"])
         dev["commands"] = [c["cmd"] for c in d["commands"]]
+        if d["type"] in _LOCAL_CYCLE_SECONDS and "start" in d.get("never", []) and not dev.get("job"):
+            _add_local_cycle(dev, _LOCAL_CYCLE_SECONDS[d["type"]])
     return out

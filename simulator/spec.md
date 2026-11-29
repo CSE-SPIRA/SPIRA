@@ -16,7 +16,7 @@ or physical-device equivalence. Those claims require separate evidence.
 The Simulator is an independent household with three roles:
 
 1. **Stage:** accept device commands, change device state, and show the observed
-   home by room and device.
+   home as one space with per-device close-ups.
 2. **People:** let a person act from the house or the operator act as a
    resident, child, guest, or external automation. The Hub observes device
    effects without receiving the actor identity.
@@ -113,6 +113,11 @@ judge to evaluate the corresponding received C-3 event.
 accepted-but-unchanged effect, and unavailable readback without manufacturing a
 Hub completion or changing Server result state.
 
+**E4-R4.** `POST /operator/reset` MUST restore all devices to their profile
+initial state, clear jobs, operator faults, and the viewer's truth and restore
+history, and return a new `world_epoch`. It MUST republish retained device state
+without emitting device or home events.
+
 **SM-3.** A person MUST be able to switch off a running cleaner at the house.
 World MUST stop the cleaner and expose the device change for Hub observation.
 The Hub reports a user-attributed stop and an `unknown` result for the
@@ -128,40 +133,44 @@ Hub observation path as other person changes.
 ### E5. Household viewer (PC-2, PC-4, PC-5, PC-6)
 
 **E5-R1.** The stage viewer MUST show observed device state, with provisional
-feedback for person actions as specified in D-5-R2. Planned or
-waiting work MUST be shown only as a visually faint, distinct overlay. Stale,
-missing, or unavailable observations MUST remain visibly so; disconnection MUST
+feedback for person actions as specified in D-5-R2. The operator's observation
+list MUST show planned or waiting work as visually faint, distinct rows. Stale,
+missing, or unavailable observations MUST remain visibly so. Disconnection MUST
 NOT change World state.
 
-**E5-R2.** The viewer MUST mark physical devices and display their qualification
-status. The operator MUST identify substrate per device and show Class A
-local-operation reporting as an explicit assumption. The viewer MUST avoid any
-aggregate claim that virtual success qualifies a physical device.
+**E5-R2.** The operator observation list MUST mark physical devices and display
+their qualification status. The operator MUST identify substrate per device
+and show Class A local-operation reporting as an explicit assumption.
 
 **E5-R3.** A no-preparation episode, such as ordinary groceries, MUST be able to
 show no planned or applied household preparation. Viewer controls MUST NOT create
 execution success. Faults and judge output MUST remain on the operator side.
 
-**E5-R4.** The household viewer MUST draw a 3D household with the
-profile's rooms, each device placed in its room, and the entrance as the place
-of home events (package, doorbell, door). A viewer MUST be able to
-link to the viewers of the other configured households, so the presenter can
-switch homes.
+**E5-R4.** The household viewer MUST draw the profile's devices in one open
+3D space. Floors mark each room and zones without devices are omitted.
+다용도실 is the only zone with a partition. It uses a narrow tiled strip at the
+kitchen's right end beside the refrigerator, within the same house footprint.
+The entrance zone is the place of home events.
+A viewer MUST be able to link to the viewers of the other configured households.
 
 **E5-R5.** Each device tile MUST state its observed value as household content,
 not raw fields: for example the oven's set temperature, remaining time and
 whether it is baking, the light's colour or colour temperature, the display's
 scene, and the fridge notices. Each observed fridge notice has its own row,
 with an item label when supplied by the device and the full notice available
-from the row. The same tile MUST still follow E5-R1 and E5-R2.
+from the row. When the current notice names a food in the shared vocabulary
+with an icon, the enlarged fridge door display shows the first matching icon
+and a short storage label. The fridge inset frames the whole appliance and
+both handles, with the full notice in the caption below. The same tile MUST
+still follow E5-R1 and E5-R2.
 
 **E5-R6.** The viewer MAY mark who made the latest change to a device from World
 truth (SPIRA, or a person's display name and path). It MUST NOT show the Hub's
 attribution, the judge's verdict, or SPIRA's reasoning, order details, intents,
-rationale or card text. Planned overlays show the device, the action with its
-device-level target value, and its trigger or time. The viewer and operator
-show the plan's guest trigger window. If the guest window passes without a
-matching trigger, the viewer shows that the action did not run.
+rationale or card text. The operator observation list shows the device,
+the action with its device-level target value, and its trigger or time.
+The operator shows the plan's guest trigger window. If the guest window passes
+without a matching trigger, the list shows that the action did not run.
 
 **E5-R7.** The viewer MUST show the wall-clock day of week and time (E9-R1).
 
@@ -174,16 +183,76 @@ openable on its own URL on another phone, that lists the household's devices and
 lets a person change their values. A change from it MUST travel the
 `other_app` path (no local-operation report), so it reads as Class B to the Hub.
 
-**SM-1.** The default camera MUST frame the entire house prominently. Devices
-changed in the same moment MUST receive simultaneously visible markers. A
-device starting a run MUST receive a marker. Off devices MUST remain free of
-device labels.
+**E5-R10.** Each device's body MUST show only what the real appliance can show
+(its own display or screen, light, motion). Text on the body MUST fit on one
+short line, shortened with `…` when needed. The full observed value is
+available in the device tile.
+The Server decides which scene or text to send. The Simulator renders the four observed `play_mood` scenes from existing TV
+templates. With Vertex configured, it queues two 16:9 illustrations for
+each exact `ai_wallpaper` text when a plan or execution supplies it.
+The slideshow starts when both cached slides are ready. During generation
+and after a failure, wallpaper uses the existing template rules.
+A recognized scene or mood code takes precedence over text keywords, with
+`calm` as the fallback. Calm wallpaper uses the daytime variant unless the text
+contains a night keyword. The calm `play_mood` scene keeps its nighttime art.
+Generated slides fill the TV without a caption, including in the close-up.
+The fallback templates and mood scenes may show a short label in a lower
+corner. The inset caption still shows the observed value below the picture.
+The TV is black when off. The Simulator makes no model calls by default.
+The speaker can resolve `play_music` text through Spotify search in market KR.
+On plan receipt or execution, it searches playlists using the shortened query
+first and the original text second. Each search requests up to 10 results. It
+scores playable results by matches to the shortened query's keywords, worth
+two points in the name and one in the description, ignoring whitespace and
+punctuation. It takes the highest positive score in the first query with a
+match, keeping Spotify's order for ties. If neither playlist query matches,
+it ranks tracks the same way, then falls back to the first playable playlist
+from the initial query if there is still no match. Rate limits and transient
+failures keep the search eligible for retry. Other 4xx search responses advance
+to the next query. The speaker playback state records the chosen query, name
+and cover URL. The search log records the query and name. The standalone
+viewer's connected Spotify player starts playback for the observed command,
+updates volume from 0 to 100, and pauses on off.
+The inset caption retains the Server text. The speaker MUST show a lit LED and
+visible notes in the overview while it is playing. Notes scale with observed volume, rise with motion enabled, and stay
+static with reduced motion. Off leaves the LED dark and clears the notes.
 
-**SM-2.** Selecting a change marker or its device MUST open a room or device
-close-up with a short explanation of the observed change. Selecting it again,
-pressing Escape, or advancing to another moment MUST restore the overview and
-hide the explanation. Markers MUST be keyboard-focusable buttons with Korean
-labels. Advancing MUST work without selecting a marker.
+**SM-1.** The default camera MUST fit the space to the view and MUST stay
+on the same overview. Each observed device change or home event MUST open a close-up inset
+of that device or the entrance: a second view of the same scene with a caption.
+The first caption line MUST show changed pieces of the device tile's observed
+wording, in their original order on each side of the arrow (`꺼짐 → 따뜻한 빛`).
+Split each reading on ` · ` and omit matching pieces from both sides. Show a
+single changed piece without an arrow when the other side is empty. When the
+prior observation is unknown, show the new wording. When all pieces match,
+show the changed value in household wording if available (such as the light's
+Kelvin setting), or show the observed wording. For TV power-off, use the
+previous screen label and `꺼짐`. Shorten long readings at the end with `…`
+to fit the value on one line, keeping both sides of the transition visible
+where space permits. The smaller line names the device, room, and actor and
+path when available. The whole caption uses at most two lines.
+The top edge of the house shows the episode's World observations in sequence,
+with Seoul time, household device names and the inset's change wording.
+The strip uses up to two rows and counts earlier entries as `+N` when it
+overflows. A device's floor ring and inset show its latest observation's
+number. New entries go last. At most three insets stay visible, and the first
+leaves when a fourth arrives. Repeated changes update their inset in place.
+Floor rings briefly glow and remain with the strip through scene end. The
+next episode or an operator reset clears them. Reduced motion shows a static
+ring. The cleaner inset follows the cleaner's current position
+and shows its observed cleaning zone while it is running. At 1600×950
+and 1920×1080, insets MUST clear the house silhouette and keep appliance display
+text readable, with 14 screen pixels as the target. If the large insets would
+overlap the house, stack them on the side with more open space and reduce the
+overview fit as needed while keeping its camera angle. A person's selection
+takes precedence. The demo shell house MUST use the same observation and selection behaviour.
+
+**SM-2.** Selecting an inset or its device MUST open a close-up with a short
+explanation of the observed change. Selecting it again, pressing Escape, or
+advancing to another moment MUST restore the overview and hide the explanation.
+Insets MUST be keyboard-focusable buttons with Korean labels. With reduced
+motion, insets MUST appear without animation. Advancing MUST work without
+selecting an inset.
 
 **D-5-R1.** In the Simulator viewer and demo shell house, selecting a device
 MUST open its SM-2 close-up and an adjacent person-action panel. The panel MUST
@@ -202,6 +271,19 @@ show the failure. The house MUST use actual data waits for action feedback.
 **SM-5.** The demo shell MUST keep the active card visible to the left of the
 house throughout the house stage. Server judgment text MUST stay out of
 Simulator screens and World state.
+
+**SM-6.** The viewer MUST give the house most of the first screen at common
+desktop sizes. The device observation list and restore history MUST appear
+on the operator page. The viewer title row MUST use one Spotify icon for
+playback activation when Spotify is configured. A grey icon indicates idle,
+a green icon indicates a connected speaker, and an error dot indicates
+attention. Error text MUST be available from the icon's tooltip and accessible
+description.
+While World reports that the speaker is playing, its house tag and inset MUST
+show the Spotify glyph, the selected item's name and its cover, with a larger
+cover in the inset. The cover comes from the smallest search image at least
+64 pixels across both dimensions. When there is no cover, the glyph is paired
+with the observed music text. Names and music text fit one line with ellipsis.
 
 <a id="e6"></a>
 
@@ -249,7 +331,7 @@ Judge results and truth details MUST be visible only on the operator side.
 command. It MUST NOT read Hub ownership or decide which properties should be
 restored.
 
-**E7-R2.** The viewer MUST show actual observed state separately from Hub-supplied
+**E7-R2.** The operator MUST show actual observed state separately from Hub-supplied
 restore outcomes, preserving the contract's `restore_item_status` distinctions,
 including `withheld_end_not_observed`. An unknown external change MUST NOT be
 displayed as a known user. Protective release follows
@@ -295,18 +377,25 @@ passing claim until an implementation change supplies bounded evidence.
 | SIM-AT-09 | Inject stale, missing, and unavailable readback after a command | Each condition is explicit while independent World state persists; none is shown as verified completion | E2-R1, E4-R3, E5-R1 | PC-4 | Required |
 | SIM-AT-10 | Open the stage for an active plan and an ordinary-groceries episode | Observed state is filled, waiting work is faint, stale state is marked, and the groceries episode adds no preparation; viewer interaction creates no effect | E5-R1, E5-R3 | PC-2, PC-4 | Required |
 | SIM-AT-14 | Send a multi-property command containing one invalid property | The command is rejected and every value and witness remains unchanged | E2-R3 | PC-4 | Required |
-| SIM-AT-16 | Compose physical Tapo, virtual Class A, and virtual Matter devices | The viewer marks physical devices; the operator identifies each device's substrate and reporting assumption; Tapo and Matter report `local_operation=false`; no physical qualification is inferred | E5-R2, E6-R2, E8-R1, E8-R2 | PC-4, PC-5, PC-6 | **Provisional only for the Class A comparison, pending PQ-01** |
+| SIM-AT-16 | Compose physical Tapo, virtual Class A, and virtual Matter devices | The operator marks physical devices and identifies each device's substrate and reporting assumption. Tapo and Matter report `local_operation=false` | E5-R2, E6-R2, E8-R1, E8-R2 | PC-4, PC-5, PC-6 | **Provisional only for the Class A comparison, pending PQ-01** |
 | SIM-AT-18 | Run the demo with Server `DEMO_MODE=1` | App/Hub/Simulator observations use offset wall-clock timestamps; shortened waits come from Server data and no virtual demo-clock control is present | E9-R1 | PC-4 | Required |
-| SIM-AT-19 | Open both households' viewers during the birthday scene | Each shows a 3D household with devices in their rooms and home events at the entrance; device labels read as content (oven temperature and time, light colour, display scene, fridge notice); weekday and wall-clock time are shown; a link reaches the other home | E5-R4, E5-R5, E5-R7 | PC-4 | Required |
-| SIM-AT-20 | Inspect the viewer page and its data during an active plan | Order details, intent, rationale, card text, Hub `by` and judge verdict stay private. Overlays show the planned action and trigger, including any guest window. Fridge notice labels come from observed device values. | E5-R6 | PC-4, PC-5 | Required |
+| SIM-AT-19 | Open both households' viewers during the birthday scene | Each shows one open 3D space with devices on their profile's floor zones and home events at the entrance. Tiles show household wording, the weekday and wall-clock time are visible, and a link reaches the other home | E5-R4, E5-R5, E5-R7 | PC-4 | Required |
+| SIM-AT-20 | Inspect the viewer page, its data, and the operator observations during an active plan | Order details, intent, rationale, card text, Hub `by` and judge verdict stay private. Operator rows show the planned action and trigger, including any guest window. Fridge notice labels come from observed device values. | E5-R6 | PC-4, PC-5 | Required |
 | SIM-AT-21 | Use a named person control, then change the same device from the appliance-app page | The control emits the panel path with the person's name; the appliance-app change uses `other_app` with `local_operation=false`; both are in the truth journal | E5-R8, E5-R9, E6-R2 | PC-5, PC-6 | **Provisional for the Class A panel signal, pending PQ-01** |
-| SM-AT-1 | Guests arrive and multiple devices change | The overview stays in place and all changed devices show markers together | SM-1 | PC-4 | Required |
-| SM-AT-2 | Select a marker, then select it again | The camera closes in and an explanation appears. The camera returns to the overview and the explanation disappears | SM-2 | PC-4 | Required |
+| SM-AT-1 | Guests arrive and multiple device values change in World | The overview stays fitted. The same scene shows entrance and device close-up insets with changed pieces of observed values on one line and available person attribution on a smaller line below | SM-1 | PC-4 | Required |
+| SM-AT-2 | Select an inset by mouse or keyboard, then press Escape | The close-up and applicable person-action panel open together. Escape restores the overview, closes the panel, and returns focus to the inset if it is still present | SM-2, D-5-R1 | PC-4 | Required |
 | SM-AT-3 | A person switches off the running cleaner | The cleaner stops in World, the Hub reports `cleaner.stopped` with `by: user`, and the interrupted run has an `unknown` result | SM-3 | PC-5 | **Provisional for the Class A panel signal, pending PQ-01** |
 | SM-AT-4 | Inspect Simulator screens and World state | Server judgment text is absent | E5-R6, SM-5 | PC-4, PC-5 | Required |
-| SM-AT-5 | Start the cleaner at its scheduled time | The running cleaner has a change marker in the house overview | SM-1 | PC-4 | Required |
+| SM-AT-5 | Start the cleaner at its scheduled time | The cleaner moves in its observed zone and its close-up inset appears while the overview stays fixed | SM-1, E5-R10 | PC-4 | Required |
+| SM-AT-6 | Open the demo and small home profiles | The demo has a styler against the entrance wall, a purifier in the living zone, the dishwasher beneath the kitchen sink, and a washer in the tiled utility zone next to the refrigerator. The small home draws only configured floor zones and its entrance | E5-R4 | PC-4 | Required |
+| SM-AT-7 | View the house at 1600×950 and 1920×1080, then show three observed insets including the oven and inspect restore records on the operator page | The house view is at least 70% of viewport height. The base fit fills at least 85% of the binding dimension. Insets clear the silhouette, using a side column and a reduced fit when needed. The oven display `180° · 20분` is readable. The operator lists current device state and restore outcomes | SM-1, SM-6 | PC-4 | Required |
+| SM-AT-8 | Observe four distinct changes, including a change to a device already shown, and let the scene end | One inset per device or entrance stays until replaced. Repeated changes update the same inset in place. A fourth distinct entry replaces the oldest. Planned actions never open an inset | SM-1, E5-R1 | PC-4 | Required |
+| SM-AT-9 | Select a close-up, deliver another World change, and repeat with reduced motion | The selection and its panel stay open while insets update. Escape returns to the overview with the latest insets. With reduced motion the insets appear without animation | SM-1, SM-2, D-5-R1 | PC-4 | Required |
+| SM-AT-10 | Observe the same World changes in the Simulator viewer and demo shell | Both keep the overview fixed and show the same inset entries and observed wording. The shell supplies no camera direction | SM-1, SM-5 | PC-4 | Required |
 | SIM-AT-22 | Select the light by mouse or keyboard and choose a person's yellow colour action | The close-up and its action panel open together. The house shows yellow immediately, then confirms yellow from World. Hub observes the change with `by: user`. Escape closes both views | D-5-R1, D-5-R2, SM-2, SM-4 | PC-4, PC-5 | **Provisional for the Class A panel signal, pending PQ-01** |
 | SIM-AT-23 | Choose a person action with an unavailable World read-back | The house shows pending feedback immediately, then restores the last observed value and reports the failure | D-5-R2 | PC-4 | Required |
+| SIM-AT-24 | Observe the live demo appliances in standby, running, and off states. Switch TV modes and play the speaker at two volumes with and without reduced motion | Appliances use their own displays, lights, or motion. Other values stay in the Korean tile and inset. Standby waits for a person to start it. The TV shows generated wallpaper without words, a template with a short corner label when applicable, or black when off. The speaker LED is lit during playback and the overview shows notes sized by volume. Reduced motion holds the notes still. Off darkens the LED and removes the notes | E5-R5, E5-R10 | PC-4 | Required |
+| SIM-AT-25 | Add a device type without a model to a configured zone | A plain appliance box bears its Korean display name or the Korean fallback `가전 기기`. No raw identifier is shown | E5-R4, E5-R5, E5-R10 | PC-4 | Required |
 
 ## 4. Open items
 

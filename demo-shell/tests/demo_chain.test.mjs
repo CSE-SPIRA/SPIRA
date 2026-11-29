@@ -32,8 +32,8 @@ const { OrthographicCamera, Vector3 } = await import(new URL("vendor/three.modul
 
 const shellScenes = JSON.parse(readFileSync(
   new URL("../ui/scenes.json", import.meta.url)));
-const { house: wording, cameras } = shellScenes;
-const { buildMoments, closeView } = await import("../ui/scene-rules.js");
+const { house: wording } = shellScenes;
+const { buildMoments } = await import("../ui/scene-rules.js");
 const { buildPresenterCues } = await import("../ui/presenter-cues.js");
 const itemTypes = JSON.parse(readFileSync(new URL("../ui/item-types.json", import.meta.url)));
 const shellHtml = readFileSync(new URL("../ui/index.html", import.meta.url), "utf8");
@@ -49,6 +49,20 @@ function birthday() {
 
 function receipt(episode, at = episode.shared_at) {
   return { kind: "plan", plan_id: episode.episode_id, at };
+}
+
+function stubJournal() {
+  const rows = new Map();
+  return (path, facts, observations = []) => {
+    if (!path.startsWith("/demo/api/sim/journal?")) return;
+    for (const fact of [...facts, ...observations]) {
+      const key = JSON.stringify([fact.event, fact.at, fact.device, fact.operation, fact.values]);
+      if (!rows.has(key)) rows.set(key, { ...fact, sequence: rows.size + 1 });
+    }
+    const after = Number(new URL("http://test" + path).searchParams.get("after"));
+    return Response.json({ world_epoch: "test", world_revision: rows.size,
+      changes: [...rows.values()].filter(row => row.sequence > after) });
+  };
 }
 
 let shellRun = 0;
@@ -86,9 +100,8 @@ async function openShell(t, query, reply, withHouse = false) {
     return elements.get(id);
   };
   const pageButtons = ["reason", "house"].map((page) => Object.assign(element(), { dataset: { page } }));
-  const roomButtons = [...shellHtml.matchAll(/<button[^>]+data-room="([^"]+)"/g)]
-    .map(([, room]) => Object.assign(element(), { dataset: { room } }));
-  const cameraMoves = [];
+  const worldMarkers = [];
+  const selectionCloses = [];
   const drawn = [];
   if (withHouse) byId("world").hasChildNodes = () => byId("world").children.length > 0;
   const frameDimensions = Object.fromEntries([...shellCss.matchAll(/--stage-(width|height): (\d+)px/g)]
@@ -105,7 +118,8 @@ async function openShell(t, query, reply, withHouse = false) {
     sceneRenderer: withHouse ? (stage) => {
       stage.append({});
       return {
-        resize() {}, focus(view) { cameraMoves.push(view); }, setMarkers() {}, setEntrance() {}, setPresentation() {}, clearScene() {},
+        resize() {}, closeSelection() { selectionCloses.push(true); },
+        setMarkers(markers) { worldMarkers.push(markers); }, setPresentation() {}, clearScene() {},
         setScene(scene) { drawn.push(scene); return { ok: true }; },
       };
     } : undefined,
@@ -122,7 +136,7 @@ async function openShell(t, query, reply, withHouse = false) {
         };
       },
       querySelectorAll: (selector) => ({
-        "[data-page]": pageButtons, ".room-key [data-room]": roomButtons,
+        "[data-page]": pageButtons,
       }[selector] ?? []),
       addEventListener(type, listener) { this[`on${type}`] = listener; },
     },
@@ -224,7 +238,7 @@ async function openShell(t, query, reply, withHouse = false) {
   await import(`../ui/demo.js?test=${++shellRun}`);
   await settle();
   return {
-    byId, pageButtons, roomButtons, cameraMoves, recordings, recordingPaths, drawn, confirmations, navigations,
+    byId, pageButtons, worldMarkers, selectionCloses, recordings, recordingPaths, drawn, confirmations, navigations,
     pressKey(key) {
       const event = { key, target: { closest: () => null }, preventDefault() { this.handled = true; } };
       document.onkeydown(event);
@@ -325,7 +339,7 @@ test("a second share warns before sending when the World still shows guests", as
   assert.equal((shellHtml.match(/id="stale-house"/g) ?? []).length, 1);
 });
 
-for (const control of ["reset-drawer", "reset-notice"]) {
+for (const control of ["reset-top", "reset-notice"]) {
   test(`${control} confirms, saves the reset entry, and returns to stage 1 after readiness`, async (t) => {
     const { episode, facts, viewer } = sceneFixture();
     const guests = facts.filter(({ event }) => event === "guest_arrived");
@@ -357,7 +371,7 @@ for (const control of ["reset-drawer", "reset-notice"]) {
     await settle();
     assert.match(shell.byId("reset-status").textContent, /돌리는 중/);
     assert.equal(shell.byId(control).textContent, "새로 시작");
-    assert.equal(shell.byId("reset-drawer").disabled, true);
+    assert.equal(shell.byId("reset-top").disabled, true);
     assert.equal(shell.byId("reset-notice").disabled, true);
     await shell.byId(control).onclick();
     assert.deepEqual(requests, ["POST"]);
@@ -378,16 +392,16 @@ test("a failed reset shows the local scope and leaves the current page available
     }
     return new Response(null, { status: 404 });
   });
-  assert.equal(shell.byId("reset-scope").hidden, false);
-  assert.match(shellHtml, /이 컴퓨터의 Hub와 집 상태만 초기화해요\./);
-  await shell.byId("reset-drawer").onclick();
+  assert.doesNotMatch(shellHtml, /id="reset-drawer"/);
+  assert.match(shellHtml, /id="house-replay"[^>]*>집 다시 보기<\/button>/);
+  await shell.byId("reset-top").onclick();
   assert.match(shell.byId("reset-status").textContent, /서버의 주문과 판단 기록, 녹화는 남아요\. 한 번 더 누르면 시작해요\./);
   assert.deepEqual(requests, []);
-  await shell.byId("reset-drawer").onclick();
+  await shell.byId("reset-top").onclick();
   assert.deepEqual(requests, ["POST"]);
   assert.match(shell.byId("reset-status").textContent, /새로 시작하지 못했어요/);
   assert.deepEqual(shell.navigations, []);
-  assert.equal(shell.byId("reset-drawer").disabled, false);
+  assert.equal(shell.byId("reset-top").disabled, false);
   assert.equal(shell.byId("phone-dock").inert, false);
 });
 
@@ -555,8 +569,10 @@ test("a real Server run shows missing stages and uses its own card and Hub recei
     lines: [{ ...base.lines[0], text: "서버가 보낸 준비" }] };
   const ledger = [{ kind: "plan", plan_id: id, plan_version: 1, at: liveCard.updated_at }];
   const writes = [];
+  const journal = stubJournal();
   const shell = await openShell(t, "?auto=0", (path, options) => {
     if (options?.method === "POST") writes.push(path);
+    if (path.startsWith("/demo/api/sim/journal?")) return journal(path, [{ event: "event_end", at: liveCard.updated_at }], []);
     if (path === "/demo/api/config") return Response.json({ server: true, hub: true, household_id: household });
     if (path === "/demo/api/hub") return Response.json({ ledger });
     if (path === "/demo/api/sim/viewer") {
@@ -1070,7 +1086,7 @@ test("the fixture fast-forwards the quiet window once for the active shared orde
   });
   await shell.runTimer(1000);
   await shell.runTimer(1000);
-  assert.deepEqual(advances, [{ advance_to: quietEnd, over_seconds: 4 }]);
+  assert.deepEqual(advances, [{ advance_to: quietEnd, over_seconds: 1 }]);
 });
 
 for (const missing of [404, 405, 501]) {
@@ -1129,10 +1145,10 @@ test("the live server advances its published moment through the next route", asy
   assert.equal(shell.byId("clock-unavailable").hidden, true);
   shell.byId("presenter-controls").onclick({ target: { closest: () => ({ dataset: { presenter: "clock" } }) } });
   await settle();
-  assert.deepEqual(writes, [[`/demo/api/clock/next?episode_id=${id}`, { over_seconds: 4 }]]);
+  assert.deepEqual(writes, [[`/demo/api/clock/next?episode_id=${id}`, { over_seconds: 1 }]]);
 });
 
-test("clock advances visit and record timed moments when Hub read-backs arrive", async (t) => {
+test("timed steps remain running until the Simulator journal records them", async (t) => {
   const { episode, rationale, hub, facts, viewer, devices, relations } = sceneFixture();
   const { episode_id: id } = episode;
   const { card } = birthday();
@@ -1148,7 +1164,10 @@ test("clock advances visit and record timed moments when Hub read-backs arrive",
   t.mock.method(Date, "now", () => Date.parse(start));
   const writes = [];
   const visible = [];
+  const worldChanges = [];
+  const journal = stubJournal();
   const shell = await openShell(t, `?episode=${id}&page=house&auto=0`, (path, options) => {
+    if (path.startsWith("/demo/api/sim/journal?")) return journal(path, visible, worldChanges);
     if (path === "/demo/api/config") return Response.json({ server: true, hub: true, fixture: true, household_id: "h_042" });
     if (path === "/demo/api/hub") return Response.json(hub);
     if (path === "/demo/api/sim/viewer") return new Response(viewer(visible));
@@ -1175,33 +1194,37 @@ test("clock advances visit and record timed moments when Hub read-backs arrive",
   });
   press("delivery", delivered.event);
   await settle();
-  assert.equal(shell.byId("home-title").textContent, "택배 들여옴");
+  assert.match(shell.byId("home-title").textContent, /택배 들여옴/);
 
   const advance = async (at) => {
     press("clock");
     await settle();
     assert.equal(writes.at(-1), new Date(Date.parse(at) - 5000).toISOString());
-    await shell.runTimer(4300);
     clock = { ...clock, story_at: new Date(Date.parse(at) + 10000).toISOString() };
     await shell.runTimer(800);
   };
   await advance(clean.trigger.time);
-  assert.equal(shell.byId("home-title").textContent, "택배 들여옴");
-  assert.match(shell.byId("timeline").innerHTML, /12:30<\/time>\s*<span>[^<]+<\/span><small>대기/);
+  assert.match(shell.byId("home-title").textContent, /택배 들여옴/);
+  assert.equal(shell.byId("home-running").textContent, "실행 중");
   clean.observed = [{
     device: "cleaner_01", cmd: "clean", at: "2026-10-17T12:30:00.038918+09:00",
     values: { job_status: "running" }, revisions: { job_status: "1" },
   }];
   await shell.runTimer(800);
-  assert.equal(shell.byId("home-time").textContent, "토 12:30");
-  assert.doesNotMatch(shell.byId("timeline").innerHTML, /12:30<\/time>\s*<span>[^<]+<\/span><small>대기/);
+  assert.match(shell.byId("home-title").textContent, /택배 들여옴/);
+  assert.equal(shell.byId("home-running").textContent, "실행 중");
+  worldChanges.push(...clean.observed);
+  await shell.runTimer(800);
+  assert.equal(shell.byId("home-title").textContent, "토 12:30 · 기기 상태 변화 · 1개 바뀜");
+  assert.equal(shell.byId("home-running").textContent, "");
 
   await advance(safe.trigger.time);
-  assert.equal(shell.byId("home-time").textContent, "토 12:30");
-  safe.observed = safetyReadBack;
+  assert.match(shell.byId("home-title").textContent, /^토 12:30/);
+  safe.operations = safetyReadBack.map(({ device, cmd }) => ({ device, cmd, operation: `op_${device}` }));
+  worldChanges.push(...safetyReadBack.map(row => ({ ...row, operation: `op_${row.device}` })));
   await shell.runTimer(800);
-  assert.equal(shell.byId("home-time").textContent, "토 13:30");
-  assert.doesNotMatch(shell.byId("timeline").innerHTML, /13:30<\/time>\s*<span>[^<]+<\/span><small>대기/);
+  assert.equal(shell.byId("home-title").textContent, "토 13:30 · 기기 상태 변화 · 2개 바뀜");
+  assert.equal(shell.byId("home-running").textContent, "");
   await shell.runTimer(800);
   const recorded = [...shell.recordings.values()][0];
   assert.deepEqual(recorded.filter(({ kind }) => kind === "house").map(({ data }) => data.moment.id),
@@ -1235,6 +1258,89 @@ test("without a clock, timed cues are absent and the schedule end still gates th
     "공유", "준비 카드", "집 보기", "택배 들이기", "손님 맞이", "일정 끝내기", "7 기록",
   ]);
   assert.equal(cues.find(({ id }) => id === "event_end").target, Date.parse("2026-10-17T17:00:00+09:00"));
+  const input = birthdayCues();
+  const shorterEnd = "2026-10-17T14:01:00+09:00";
+  input.guestWindows["t_mood#3"] = { ...input.guestWindows["t_mood#3"], to: shorterEnd };
+  const shorter = buildPresenterCues({ ...input, path: "house", clock: false });
+  assert.equal(shorter.find(({ id }) => id === "event_end").target, Date.parse(shorterEnd));
+});
+
+const GUEST_TASK = "t_mood#3";
+const GUEST_EVENT = "guest_arrived";
+
+function guestSteps({ chain, relations, guestWindows, published, facts, clock = true }) {
+  const timeline = buildMoments({ chain, relations, guestWindows, published: clock ? published : [], facts, wording });
+  const cues = buildPresenterCues({ path: "house", chain, guestWindows, published, timeline, clock });
+  return { timeline, cues };
+}
+
+test("the automatic guest cue and waiting step stay inside the window and before event end", () => {
+  const { chain, relations } = birthdayCues();
+  const end = "2026-10-17T17:00:00+09:00";
+  const from = "2026-10-17T13:30:00+09:00";
+  const afterEnd = "2026-10-17T18:00:00+09:00";
+  const guestWindows = { [GUEST_TASK]: { from, to: afterEnd } };
+  for (const [at, expected] of [["2026-10-17T13:00:00+09:00", Date.parse(from)],
+    [end, Date.parse(end) - 5000], [afterEnd, Date.parse(end) - 5000]]) {
+    const published = [{ event: GUEST_EVENT, at }, { event: "event_end", at: end }];
+    const { timeline, cues } = guestSteps({ chain, relations, guestWindows, published });
+    const guest = cues.find(({ id }) => id === GUEST_EVENT);
+    const endCue = cues.find(({ id }) => id === "event_end");
+    const waiting = timeline.find(({ id }) => id === `waiting:${GUEST_EVENT}`);
+    assert.equal(guest.label, "손님 맞이");
+    assert.equal(endCue.target, Date.parse(end));
+    assert.equal(guest.until, endCue.target);
+    assert.ok(guest.target >= Date.parse(from) && guest.target < endCue.target);
+    assert.equal(guest.target, expected);
+    assert.ok(cues.indexOf(guest) < cues.indexOf(endCue));
+    assert.equal(waiting.title, "손님 도착");
+    assert.equal(waiting.ready, false);
+    assert.equal(Date.parse(waiting.at), guest.target);
+    assert.ok(timeline.indexOf(waiting) < timeline.findIndex(({ kind }) => kind === "end"));
+  }
+});
+
+test("a guest line needs a valid trigger window that opens before event end", () => {
+  const { chain, published } = birthdayCues();
+  for (const window of [undefined,
+    { from: "2026-10-17T15:00:00+09:00", to: "2026-10-17T14:00:00+09:00" },
+    { from: "2026-10-17T17:00:00+09:00", to: "2026-10-17T18:00:00+09:00" }]) {
+    const guestWindows = { [GUEST_TASK]: window };
+    const { timeline, cues } = guestSteps({ chain, guestWindows, published });
+    assert.ok(!cues.some(({ id }) => id === GUEST_EVENT));
+    assert.ok(!timeline.some(({ event, kind }) => event === GUEST_EVENT || kind === "guests"));
+  }
+});
+
+function withoutGuestLine(chain) {
+  return { ...chain, cards: chain.cards.map((card) => ({
+    ...card, lines: card.lines.filter(({ when }) => when?.event !== GUEST_EVENT),
+  })) };
+}
+
+test("a published guest time and a leftover Hub window cannot create a guest step without a card line", () => {
+  const input = birthdayCues();
+  const { timeline, cues } = guestSteps({ ...input, chain: withoutGuestLine(input.chain), facts: [] });
+  assert.ok(!cues.some(({ id }) => id === GUEST_EVENT));
+  assert.ok(!timeline.some(({ event, kind }) => event === GUEST_EVENT || kind === "guests"));
+  assert.ok(cues.some(({ id }) => id === "event_end"));
+});
+
+test("an observed guest arrival with no guest line keeps its time even after event end", () => {
+  const input = birthdayCues();
+  const at = "2026-10-17T18:00:00+09:00";
+  const facts = [input.facts.find(({ event }) => event === "event_end"), { event: GUEST_EVENT, at }];
+  for (const clock of [true, false]) {
+    const { timeline, cues } = guestSteps({ ...input, chain: withoutGuestLine(input.chain), facts, clock });
+    const guests = timeline.filter(({ kind }) => kind === "guests");
+    assert.deepEqual(guests.map(({ at, ready, title }) => [at, ready, title]), [[at, true, "손님 도착"]]);
+    assert.ok(timeline.indexOf(guests[0]) > timeline.findIndex(({ kind }) => kind === "end"));
+    const guest = cues.find(({ id }) => id === GUEST_EVENT);
+    assert.equal(guest.at, Date.parse(at));
+    assert.equal(guest.label, "손님 도착");
+    assert.equal(guest.target, undefined);
+    assert.ok(cues.indexOf(guest) > cues.findIndex(({ id }) => id === "event_end"));
+  }
 });
 
 test("cue keys send once, wait for observations and reach the scheduled time before ending", async (t) => {
@@ -1245,6 +1351,7 @@ test("cue keys send once, wait for observations and reach the scheduled time bef
   t.mock.method(Date, "now", () => Date.parse(start));
   const commands = [];
   const visible = [];
+  const restores = [];
   const delivery = Promise.withResolvers();
   const [delivered, guests, , end] = facts;
   const observations = Object.fromEntries(Object.entries(relations).map(([id, line]) => [id, line.observed]));
@@ -1253,7 +1360,9 @@ test("cue keys send once, wait for observations and reach the scheduled time bef
     values: { job_status: "running" }, revisions: { job_status: "1" },
   }];
   for (const id of ["t_clean#1", "t_safe#2", "t_mood#3", "t_oven#4"]) relations[id].observed = [];
+  const journal = stubJournal();
   const shell = await openShell(t, `?episode=${id}&page=house&auto=0`, (path, options) => {
+    if (path.startsWith("/demo/api/sim/journal?")) return journal(path, visible, [...Object.values(relations).flatMap(line => line.observed), ...restores]);
     if (path === "/demo/api/config") return Response.json({ server: true, hub: true, fixture: true, household_id: "h_042" });
     if (path === "/demo/api/hub") return Response.json(hub);
     if (path === "/demo/api/sim/viewer") return new Response(viewer(visible));
@@ -1285,7 +1394,7 @@ test("cue keys send once, wait for observations and reach the scheduled time bef
   shell.pressKey(" ");
   shell.pressKey("ArrowRight");
   await settle();
-  assert.match(cue.textContent, /대기 · 택배 들이기 결과/);
+  assert.equal(shell.byId("home-running").textContent, "실행 중");
   assert.equal(cue.disabled, true);
   delivery.resolve(Response.json({ applied: true }));
   await settle();
@@ -1293,7 +1402,7 @@ test("cue keys send once, wait for observations and reach the scheduled time bef
   await settle();
   assert.deepEqual(commands, ["delivery"]);
   visible.push(delivered);
-  await shell.runTimer(800);
+  await shell.runFor(800);
 
   async function cueAt(label, at) {
     assert.equal(cue.textContent, `다음: ${label}`);
@@ -1301,12 +1410,12 @@ test("cue keys send once, wait for observations and reach the scheduled time bef
     await settle();
     assert.equal(commands.at(-1), new Date(at).toISOString());
     assert.equal(cue.disabled, true);
-    await shell.runTimer(4300);
+    if (label.includes("맞이") || label.includes("끝내기")) await shell.runTimer(1300);
   }
   async function timedLine(label, id) {
     const { trigger } = relations[id];
     await cueAt(label, trigger.time);
-    assert.equal(cue.textContent, `대기 · ${label} 기기 상태`);
+    assert.equal(shell.byId("home-running").textContent, "실행 중");
     const count = commands.length;
     shell.pressKey(" ");
     await settle();
@@ -1327,8 +1436,10 @@ test("cue keys send once, wait for observations and reach the scheduled time bef
   const display = devices.find(({ logical_id }) => logical_id === tv.device);
   display.values = { ...tv.values };
   await cueAt("17:50 일정 끝내기", end.at);
-  assert.equal(cue.textContent, "대기 · 17:50 일정 끝내기 결과");
+  assert.equal(shell.byId("home-running").textContent, "실행 중");
   display.values = { play_mood: null };
+  restores.push(...observations["t_mood#3"].map(row => ({ ...row, at: end.at,
+    values: Object.fromEntries(Object.keys(row.values).map(key => [key, null])) })));
   await shell.runTimer(800);
   assert.deepEqual(commands, [
     "delivery", ...["t_clean#1", "t_safe#2"].map((id) => new Date(relations[id].trigger.time).toISOString()),
@@ -1388,11 +1499,13 @@ test("the next cue shares once, opens the card and enters the observed house", a
 });
 
 test("read-only rehearsal crosses the observed house moments without posting actions", async (t) => {
-  const { episode, rationale, card, hub, viewer } = sceneFixture();
+  const { episode, rationale, card, hub, viewer, facts, relations } = sceneFixture();
   const { episode_id: id } = episode;
   const writes = [];
+  const journal = stubJournal();
   const shell = await openShell(t, `?episode=${id}&replay=1`, (path, options) => {
     if (options?.method === "POST") writes.push(path);
+    if (path.startsWith("/demo/api/sim/journal?")) return journal(path, facts, Object.values(relations).flatMap(line => line.observed));
     if (path === "/demo/api/config") return Response.json({ server: true, hub: true, household_id: "h_042" });
     if (path === "/demo/api/hub") return Response.json(hub);
     if (path === "/demo/api/sim/viewer") return new Response(viewer());
@@ -1414,11 +1527,11 @@ test("read-only rehearsal crosses the observed house moments without posting act
   await settle();
   assert.equal(shell.byId("home").hidden, false);
   assert.match(shell.byId("timeline").innerHTML, /<small>꺼짐<\/small>/);
-  for (const title of ["택배 들여옴", "인덕션 · 스마트 플러그", "손님 도착",
-    "TV · 조명", "오븐", "사람의 조작", "일정 종료"]) {
+  for (const title of ["택배 들여옴", "기기 상태 변화", "손님 도착",
+    "손님 도착", "기기 상태 변화", "사람의 조작", "일정 종료"]) {
     shell.byId("next").onclick();
     await settle();
-    assert.equal(shell.byId("home-title").textContent, title);
+    assert.equal(shell.byId("home-title").textContent.split(" · ")[1], title);
   }
   shell.byId("next").onclick();
   await settle();
@@ -1437,7 +1550,9 @@ test("a live guest moment follows the verified mood change without a room-button
   const readBack = moodLine.observed;
   moodLine.observed = [];
   const visible = [];
+  const journal = stubJournal();
   const shell = await openShell(t, `?episode=${episode.episode_id}&page=house&auto=0`, (path) => {
+    if (path.startsWith("/demo/api/sim/journal?")) return journal(path, visible, Object.values(relations).flatMap(line => line.observed));
     if (path === "/demo/api/config") return Response.json({ server: true, hub: true, household_id: "h_042" });
     if (path === "/demo/api/hub") return Response.json(hub);
     if (path === "/demo/api/sim/viewer") return new Response(viewer(visible));
@@ -1455,28 +1570,26 @@ test("a live guest moment follows the verified mood change without a room-button
     dataset: { presenter: "guests_arrive", event: "guest_arrived" },
   }) } });
   await settle();
-  assert.equal(shell.byId("home-title").textContent, "손님 도착");
-  assert.deepEqual(shell.cameraMoves.at(-1), HOUSE_ROOM_VIEWS.entrance);
+  assert.match(shell.byId("home-title").textContent, /손님 도착$/);
+  assert.equal(shell.worldMarkers.at(-1).querySelectorAll("[data-signal]").at(0).dataset.signal, "presence");
   await shell.runTimer(800);
-  assert.equal(shell.byId("home-title").textContent, "손님 도착");
+  assert.match(shell.byId("home-title").textContent, /손님 도착$/);
 
   moodLine.observed = readBack.slice(0, 1);
   await shell.runTimer(800);
   const chain = buildChain({ ...input, hubLedger: input.ledger });
   const moment = buildMoments({ ...input, chain, wording }).find(({ id }) => id === "line:t_mood#3");
-  assert.equal(shell.byId("home-title").textContent, moment.title);
+  assert.match(shell.byId("home-title").textContent, /손님 도착 · 1개 바뀜$/);
   assert.match(moment.title, /^TV · .*조명$/);
-  assert.equal(shell.byId("view").getAttribute("data-closeup"), "");
-  assert.deepEqual(shell.cameraMoves.at(-1), closeView(moment, chain.devices));
-  const moves = shell.cameraMoves.length;
+  const observations = shell.worldMarkers.length;
   moodLine.observed = readBack;
   await shell.runTimer(800);
-  assert.equal(shell.cameraMoves.length, moves);
+  assert.equal(shell.worldMarkers.length, observations);
 
   shell.byId("previous").onclick();
   await shell.runTimer(800);
-  assert.equal(shell.byId("home-title").textContent, "손님 도착");
-  assert.deepEqual(shell.cameraMoves.at(-1), HOUSE_ROOM_VIEWS.entrance);
+  assert.match(shell.byId("home-title").textContent, /손님 도착$/);
+  assert.equal(shell.worldMarkers.at(-1).querySelectorAll("[data-signal]").at(0).dataset.signal, "presence");
 });
 
 test("the presenter alone contacts the operator and each scene sent is recorded", async (t) => {
@@ -1486,8 +1599,10 @@ test("the presenter alone contacts the operator and each scene sent is recorded"
   const notice = relations["t_fridge#5"].observed[0];
   const visible = [];
   const writes = [];
+  const journal = stubJournal();
   const shell = await openShell(t, `?episode=${episode.episode_id}&step=5&page=house`, (path, options) => {
     if (options?.method === "POST") writes.push(path);
+    if (path.startsWith("/demo/api/sim/journal?")) return journal(path, visible, Object.values(relations).flatMap(line => line.observed));
     if (path === "/demo/api/config") return Response.json({ server: true, hub: true, household_id: "h_042" });
     if (path === "/demo/api/hub") return Response.json(hub);
     if (path === "/demo/api/sim/viewer") return new Response(viewer(visible).replace(/<\/div>$/,
@@ -1521,8 +1636,8 @@ test("the presenter alone contacts the operator and each scene sent is recorded"
   });
   presenter("delivery", "package.brought_in");
   await settle();
-  assert.equal(shell.byId("home-title").textContent, "택배 들여옴");
-  assert.match(shell.byId("home-time").textContent, /18:05/);
+  assert.match(shell.byId("home-title").textContent, /택배 들여옴/);
+  assert.match(shell.byId("home-title").textContent, /18:05/);
   const scene = shell.drawn.at(-1);
   assert.ok(scene.moment.endsWith(String(Date.parse(delivered.at))));
   assert.deepEqual(scene.slots.map(({ slot }) => slot), ["strawberry", "cream", "balloon", "balloon", "cake_topper", "party_hat"]);
@@ -1543,32 +1658,31 @@ test("the presenter alone contacts the operator and each scene sent is recorded"
   assert.deepEqual(sceneEntries.map(({ scene, artwork }) => withSceneArtwork(scene, artwork)), shell.drawn);
 });
 
-test("each shell room button selects its Simulator camera and holds it through observation polls", async (t) => {
-  const { episode, rationale, card, hub, viewer, devices } = sceneFixture();
+test("the shell passes World observations to the house and closes selection only on a person's advance", async (t) => {
+  const { episode, rationale, card, hub, viewer, devices, facts } = sceneFixture();
+  let visible = [];
+  const journal = stubJournal();
   const shell = await openShell(t, `?episode=${episode.episode_id}&page=house&auto=0`, (path) => {
+    if (path.startsWith("/demo/api/sim/journal?")) return journal(path, visible, []);
     if (path === "/demo/api/config") return Response.json({ server: true, hub: true, household_id: "h_042" });
     if (path === "/demo/api/hub") return Response.json(hub);
-    if (path === "/demo/api/sim/viewer") return new Response(viewer());
+    if (path === "/demo/api/sim/viewer") return new Response(viewer(visible));
     if (path === "/demo/api/sim/snapshot") return Response.json({ devices });
     if (path.includes("/cards")) return Response.json({ cards: [card] });
     if (path.endsWith("/rationale")) return Response.json(rationale);
     if (path.endsWith(episode.episode_id)) return Response.json(episode);
     return new Response(null, { status: 404 });
   }, true);
-  shell.byId("next").onclick();
-  assert.equal(shell.byId("view").getAttribute("data-closeup"), "");
-  assert.deepEqual(shell.roomButtons.map(({ textContent }) => textContent), ["현관", "거실", "주방"]);
-  for (const button of shell.roomButtons) {
-    button.onclick();
-    assert.deepEqual(shell.cameraMoves.at(-1), HOUSE_ROOM_VIEWS[button.dataset.room]);
-    assert.equal(button.getAttribute("aria-pressed"), "true");
-    assert.equal(shell.byId("view").getAttribute("data-closeup"), undefined);
-  }
-  const moves = shell.cameraMoves.length;
+  assert.ok(shell.worldMarkers.length > 0);
+  assert.equal(shell.worldMarkers.at(-1).querySelectorAll("[data-signal]").length, 0);
+  assert.equal(shellScenes.cameras, undefined);
+  assert.doesNotMatch(shellHtml, /class="room-key"/);
+  visible = [facts.find(({ event }) => event === "package.brought_in")];
   await shell.runTimer(800);
-  assert.equal(shell.cameraMoves.length, moves);
+  assert.equal(shell.worldMarkers.at(-1).querySelectorAll("[data-signal]").at(0).dataset.signal, "package");
+  assert.equal(shell.selectionCloses.length, 0);
   shell.byId("next").onclick();
-  assert.equal(shell.byId("view").getAttribute("data-closeup"), "");
+  assert.equal(shell.selectionCloses.length, 1);
 });
 
 test("a saved run replays the judgment, scene snapshots and ending with upstream fetch blocked", async (t) => {
@@ -1702,7 +1816,7 @@ test("house card reads update the phone without the Hub and ignore an older resp
 });
 
 test("the oven switch uses the App route and leaves the selected World moment in view", async (t) => {
-  const { episode, rationale, card, hub } = sceneFixture();
+  const { episode, rationale, card, hub, relations } = sceneFixture();
   episode.status = "notified";
   rationale.observations = [];
   const oven = card.lines.find(({ task_id }) => task_id.startsWith("t_oven#"));
@@ -1711,8 +1825,10 @@ test("the oven switch uses the App route and leaves the selected World moment in
   oven.end_state = null;
   const writes = [];
   let ignoreReaction = true;
+  const journal = stubJournal();
   const shell = await openShell(t, `?episode=${episode.episode_id}&step=5&page=house`, (path, options) => {
     if (options?.method === "POST") writes.push([path, JSON.parse(options.body)]);
+    if (path.startsWith("/demo/api/sim/journal?")) return journal(path, [], Object.values(relations).flatMap(line => line.observed));
     if (path === "/demo/api/config") return Response.json({ server: true, hub: true, household_id: "h_042" });
     if (path === "/demo/api/hub") return Response.json(hub);
     if (path === "/demo/api/reaction") {
@@ -1730,7 +1846,7 @@ test("the oven switch uses the App route and leaves the selected World moment in
   const next = () => shell.byId("next").onclick();
   next();
   next();
-  assert.equal(shell.byId("home-title").textContent, "오븐");
+  assert.match(shell.byId("home-title").textContent, /^토 14:00 · 기기 상태 변화/);
   assert.deepEqual(writes, []);
   const switchOven = () => shell.byId("phone-content").onclick({
     target: { closest: () => ({ dataset: { card: card.card_id, task: oven.task_id, reaction: "line_off" } }) },
@@ -1741,7 +1857,7 @@ test("the oven switch uses the App route and leaves the selected World moment in
   await switchOven();
   assert.deepEqual(writes, Array.from({ length: 2 }, () =>
     ["/demo/api/reaction", { card_id: card.card_id, task_id: oven.task_id, reaction: "line_off" }]));
-  assert.equal(shell.byId("home-title").textContent, "오븐");
+  assert.match(shell.byId("home-title").textContent, /^토 14:00 · 기기 상태 변화/);
   assert.match(shell.byId("phone-content").innerHTML, /꺼짐 · 원래대로 돌렸어요/);
 });
 
@@ -1749,10 +1865,12 @@ for (const status of [200, 503]) {
   test(`the replay record distinguishes a ${status} memory response from loading`, async (t) => {
     const { episode, rationale, card } = birthday();
     const memory = Promise.withResolvers();
+    const journal = stubJournal();
     const shell = await openShell(t, `?episode=${episode.episode_id}&step=7&replay=1`, (path) => {
+      if (path.startsWith("/demo/api/sim/journal?")) return journal(path, sceneFixture().facts, []);
       if (path === "/demo/api/config") return Response.json({ server: true, hub: true, household_id: "h_042" });
       if (path === "/demo/api/hub") return Response.json({ ledger: [receipt(episode)] });
-    if (path === "/demo/api/sim/viewer") return new Response(sceneFixture().viewer());
+      if (path === "/demo/api/sim/viewer") return new Response(sceneFixture().viewer());
       if (path.endsWith("/memory")) return memory.promise;
       if (path.endsWith("/rationale")) return Response.json(rationale);
       if (path.endsWith("/cards")) return Response.json({ cards: [card] });
@@ -1809,7 +1927,9 @@ test("the record shows both card observations in card order", async (t) => {
   rationale.observations.unshift({ card_id: second.card_id, verdict: "stopped", task_feedback: [
     { task_id: "t_second#7", user: "off", when: "during_run", actions: [] },
   ] });
+  const journal = stubJournal();
   const shell = await openShell(t, `?episode=${episode.episode_id}&step=7`, (path) => {
+    if (path.startsWith("/demo/api/sim/journal?")) return journal(path, sceneFixture().facts, []);
     if (path === "/demo/api/config") return Response.json({ server: true, hub: true, household_id: "h_042" });
     if (path === "/demo/api/hub") return Response.json({ ledger: [receipt(episode)] });
     if (path === "/demo/api/sim/viewer") return new Response(sceneFixture().viewer());
@@ -1829,7 +1949,9 @@ test("the right area waits for verdicts and a fresh memory read before opening t
   const observation = rationale.observations[0];
   rationale.observations = [];
   let memory = { household_id: "h_042", intents: [] };
+  const journal = stubJournal();
   const shell = await openShell(t, `?episode=${episode.episode_id}&step=7`, (path) => {
+    if (path.startsWith("/demo/api/sim/journal?")) return journal(path, sceneFixture().facts, []);
     if (path === "/demo/api/config") return Response.json({ server: true, hub: true, household_id: "h_042" });
     if (path === "/demo/api/hub") return Response.json({ ledger: [receipt(episode)] });
     if (path === "/demo/api/sim/viewer") return new Response(sceneFixture().viewer());
@@ -1991,7 +2113,7 @@ test("mood-line labels leave the TV, pendant and lit floor clear in the living-r
   const input = sceneFixture();
   const chain = buildChain({ ...input, hubLedger: input.ledger });
   const mood = buildMoments({ ...input, chain, wording }).find(({ id }) => id === "line:t_mood#3");
-  const { eye, aim, zoom } = cameras.living_room;
+  const { eye, aim, zoom } = HOUSE_ROOM_VIEWS.living_room;
   const camera = new OrthographicCamera();
   orientHouseCamera(camera, new Vector3(...eye), new Vector3(...aim), zoom, width / height);
   const { anchors, ...clearance } = projectHouseLabels(camera, width, height);
@@ -2295,3 +2417,75 @@ test("item icons and storage come from the prepared type table", async () => {
   assert.equal(itemTypes["딸기"].storage, "냉장");
   assert.equal(itemTypes.generic.storage, "미확인");
 });
+
+for (const speed of [1, 2]) {
+  test(`house replay replays the S5 baseline and journal at ${speed}× with only read requests`, async t => {
+    const { episode, rationale, card, hub, viewer, devices } = sceneFixture();
+    const journal = stubJournal();
+    const reads = [], writes = [];
+    const started = episode.shared_at;
+    const s5 = new Date(Date.parse(started) + 42000).toISOString();
+    const reading = { id: "light_01", type: "light", name: "거실 조명", scene_zone: "living_room",
+      room_label: "거실", observation: "current", values: { power: false }, content: "꺼짐" };
+    const baseline = { devices: [reading], entrance: [], guests: null, has_entrance: true };
+    const steps = [
+      { sequence: 11, offset_ms: 0, at: "2026-10-17T13:59:00+09:00",
+        device: { ...reading, changed: true, values: { power: true }, content: "따뜻한 빛", before_content: "꺼짐" } },
+      { sequence: 12, offset_ms: 1200, at: "2026-10-17T13:59:01+09:00",
+        device: { ...reading, changed: true, before_content: "따뜻한 빛" } },
+    ];
+    const shell = await openShell(t, `?episode=${episode.episode_id}&page=house&auto=0`, (path, options) => {
+      if (options?.method === "POST") writes.push(path);
+      else reads.push(path);
+      if (path === "/demo/api/config") return Response.json({ server: true, hub: true, reset: true, household_id: "h_042" });
+      if (path === "/demo/api/hub") return Response.json(hub);
+      if (path === "/demo/api/sim/viewer") return new Response(viewer([]));
+      if (path === "/demo/api/sim/snapshot") return Response.json({ devices });
+      if (path.startsWith("/demo/api/sim/journal?")) return journal(path, []);
+      if (path.startsWith("/demo/api/sim/replay?")) {
+        const query = new URL("http://test" + path).searchParams;
+        assert.deepEqual(Object.fromEntries(query), { at: s5, clock: "wall", epoch: "test" });
+        return Response.json({ baseline, steps });
+      }
+      if (path.endsWith("/trace")) return Response.json({ episode_id: episode.episode_id, started_at: started, finished: true,
+        stages: ["s1", "s2", "s3", "s4", "s5"].map(name => ({ name, state: "done", done_s: 42 })) });
+      if (path.endsWith("/rationale")) return Response.json(rationale);
+      if (path.includes("/cards")) return Response.json({ cards: [card] });
+      if (path.endsWith(episode.episode_id)) return Response.json(episode);
+      return new Response(null, { status: 404 });
+    }, true);
+    const replay = shell.byId("house-replay");
+    const live = shell.byId("house-replay-live");
+    const lastLight = () => shell.worldMarkers.at(-1).children.find(node => node.dataset.device === "light_01");
+    assert.equal(replay.disabled, false);
+    shell.byId("house-replay-speed").value = String(speed);
+    reads.length = writes.length = 0;
+    const playing = replay.onclick();
+    await settle();
+    assert.equal(reads.filter(path => path.startsWith("/demo/api/sim/replay?")).length, 1);
+    assert.equal(shell.byId("home-title").textContent, "계획 확정 직후");
+    assert.equal(lastLight().dataset.observedContent, "꺼짐");
+    assert.equal(shell.byId("phone-dock").inert, true);
+    assert.equal(live.hidden, false);
+    await shell.runTimer(600 / speed);
+    assert.equal(lastLight().dataset.beforeContent, "꺼짐");
+    assert.equal(lastLight().dataset.afterContent, "따뜻한 빛");
+    assert.match(shell.byId("home-title").textContent, /13:59 · 거실 조명$/);
+    shell.pressKey("ArrowRight");
+    shell.byId("presenter-controls").onclick({ target: { closest: () => ({
+      dataset: { presenter: "guests_arrive", event: "guest_arrived" },
+    }) } });
+    await shell.runTimer(1200 / speed);
+    await playing;
+    assert.equal(lastLight().dataset.beforeContent, "따뜻한 빛");
+    assert.equal(lastLight().dataset.afterContent, "꺼짐");
+    assert.equal(shell.byId("home-running").textContent, "다시 보기 완료");
+    assert.deepEqual(writes, []);
+    assert.ok(!reads.some(path => path.endsWith("/memory")));
+    live.onclick();
+    await settle();
+    assert.equal(shell.byId("phone-dock").inert, false);
+    assert.equal(live.hidden, true);
+    assert.equal(shell.byId("reset-top").disabled, false);
+  });
+}

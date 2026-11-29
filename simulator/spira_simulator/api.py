@@ -6,6 +6,7 @@ import os
 from contextlib import asynccontextmanager, suppress
 from pathlib import Path
 from secrets import compare_digest
+from typing import Literal
 from urllib.parse import urlencode
 
 import httpx
@@ -17,9 +18,12 @@ from fastapi.templating import Jinja2Templates
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
 
 from .design_vocabulary import ROOM_NAMES
+from .media_state import media_directory, plan_texts, prepare_directory
 from .mqtt import Broker, DeviceProtocol
 from .profile import DEFAULT_PROFILE, Profile, load_profile
-from .sources import JsonSource, Source, judge, stage_overlay
+from .sources import JsonSource, Source, judge, read_plans, stage_overlay
+from .spotify import Spotify
+from .spotify_routes import local_origin, router as spotify_router
 from .surfaces import (
     device_controls,
     device_name,
@@ -27,11 +31,14 @@ from .surfaces import (
     guest_window_status,
     home_event_controls,
     home_event_observation,
+    house_observations,
+    observe_viewer_episode,
     peer_viewers,
     tiles,
-    viewer_plan,
-    viewer_world,
+    viewer_journal,
+    viewer_replay,
 )
+from .wallpaper import Wallpaper
 from .world import LOCAL_ACTORS, ActionPath, InvalidMutation, World
 
 UI = Path(__file__).with_name("ui")
@@ -44,6 +51,13 @@ class HouseAssets(StaticFiles):
     async def get_response(self, path, scope):
         if path == "three.module.min.js":
             path = "vendor/three.module.min.js"
+        if path in {"artwork/tv.js", "artwork/palettes.js", "artwork/motifs.js",
+                    "fridge-artwork.js", "palettes.js", "item-types.json"}:
+            # These packaged assets link to shared sources in the checkout.
+            return FileResponse(
+                UI / "house" / path,
+                media_type="application/json" if path.endswith(".json") else "text/javascript",
+            )
         return await super().get_response(path, scope)
 
 
@@ -106,6 +120,14 @@ def create_app(
             await asyncio.sleep(0.2)
             protocol.dispatch(protocol.world.complete_due)
 
+    async def prefetch_plans(state):
+        while True:
+            try:
+                state.prefetch_media(await read_plans(state.world.profile.household_id, state.plans))
+            except (OSError, ValueError, httpx.HTTPError):
+                pass
+            await asyncio.sleep(2)
+
     @asynccontextmanager
     async def lifespan(app: FastAPI):
         enabled = (
@@ -128,7 +150,53 @@ def create_app(
         world = World(path, config)
         broker = None
         tasks = []
+        directory = media_directory(path)
+        artwork = Wallpaper.from_env(directory / "tv-artwork")
+        spotify_client = None
+        app.state.spotify = None
+        app.state.artwork = artwork
+        app.state.prefetch_media = None
         try:
+            services = {}
+            if artwork:
+                prepare_directory(directory)
+                services["ai_wallpaper"] = ("display", artwork.submit)
+                tasks.append(asyncio.create_task(artwork.run()))
+            spotify_id = os.getenv("SPOTIFY_CLIENT_ID", "").strip()
+            if spotify_id and any(d.device_type == "speaker" and "play_music" in d.properties for d in config.devices):
+                spotify_client = httpx.AsyncClient(timeout=8)
+                try:
+                    spotify = Spotify(spotify_id, directory, spotify_client)
+                except (OSError, ValueError):
+                    log.warning("Spotify speaker state is unavailable")
+                else:
+                    app.state.spotify = spotify
+                    services["play_music"] = ("speaker", spotify.submit)
+                    tasks.append(asyncio.create_task(spotify.run()))
+
+            if services:
+                loop = asyncio.get_running_loop()
+                devices = {
+                    command: {d.logical_id for d in config.devices
+                              if d.device_type == kind and command in d.properties}
+                    for command, (kind, _submit) in services.items()
+                }
+
+                def prefetch_media(plans):
+                    for command, (_kind, submit) in services.items():
+                        for text in plan_texts(plans, devices[command], command):
+                            submit(text)
+
+                def on_media_text(command, text):
+                    if command in services:
+                        loop.call_soon_threadsafe(services[command][1], text)
+
+                app.state.prefetch_media = prefetch_media
+                world.on_media_text = on_media_text
+                for device in world.snapshot()["devices"]:
+                    for command, (_kind, submit) in services.items():
+                        if device["logical_id"] in devices[command]:
+                            submit(device["values"].get(command) or "")
             if broker_enabled:
                 broker = Broker(
                     world,
@@ -163,6 +231,8 @@ def create_app(
             app.state.executions = hub_state or execution_source or env_source(
                 "WORLD_EXECUTIONS", "WORLD_EXECUTIONS_TOKEN"
             )
+            if app.state.prefetch_media and app.state.plans:
+                tasks.append(asyncio.create_task(prefetch_plans(app.state)))
             tasks.append(asyncio.create_task(jobs(protocol)))
             yield
         finally:
@@ -178,6 +248,10 @@ def create_app(
                         await asyncio.to_thread(broker.close)
                 finally:
                     world.store.close()
+                    if artwork:
+                        await artwork.generator.close()
+                    if spotify_client:
+                        await spotify_client.aclose()
 
     application = FastAPI(
         title="SPIRA Simulator",
@@ -186,6 +260,8 @@ def create_app(
         docs_url=None,
         redoc_url=None,
     )
+
+    application.include_router(spotify_router)
 
     def shell_origin():
         return os.getenv("WORLD_HOUSE_SHELL_ORIGIN", "").rstrip("/")
@@ -225,44 +301,58 @@ def create_app(
     @application.get("/sim/overlay")
     async def overlay(request: Request):
         state = request.app.state
+
+        def observe_plans(plans):
+            observe_viewer_episode(state.world, plans)
+            if state.prefetch_media:
+                state.prefetch_media(plans)
+
         return await stage_overlay(
             state.world.profile.household_id,
             state.plans,
             state.executions,
             now=state.world.clock(),
             from_hub=state.evidence_from_hub,
+            rehearsal_reset=state.world.rehearsal_reset(),
+            on_plans=observe_plans,
         )
+
+    @application.get("/sim/journal")
+    def journal(request: Request, after: int = Query(0, ge=0, le=2**63 - 1), epoch: str | None = None):
+        return viewer_journal(request.app.state.world, after, epoch)
+
+    @application.get("/sim/replay")
+    def replay(request: Request, epoch: str, at: AwareDatetime, clock: Literal["wall", "story"] = "wall"):
+        try:
+            return viewer_replay(request.app.state.world, epoch, at, story=clock == "story")
+        except ValueError as error:
+            raise HTTPException(409, str(error)) from error
 
     @application.get("/sim/viewer")
     async def viewer(request: Request, fragment: bool = False):
         world = request.app.state.world
-        overlay_data = await overlay(request)
-        display = viewer_world(world)
-        names = {tile["id"]: tile["name"] for tile in display["tiles"]}
-        planned, restores = viewer_plan(overlay_data, names)
-        groups = {}
-        for tile in display["tiles"]:
-            tile["planned"] = planned.pop(tile["id"], [])
-            groups.setdefault((tile["room"], tile["room_label"]), []).append(tile)
-        entrance = groups.pop(("entrance", ROOM_NAMES["entrance"]), [])
-        rooms = []
-        room_links = {"entrance": "entrance"}
-        for index, ((room, label), devices) in enumerate(groups.items()):
-            section = room if label == ROOM_NAMES.get(room) else f"{room}-{index}"
-            zone = devices[0]["scene_zone"]
-            rooms.append((section, room, label, zone, devices))
-            if section == zone:
-                room_links[zone] = section
-            else:
-                room_links.setdefault(zone, section)
+        observations = house_observations(world, await overlay(request), history=True)
+        artwork = request.app.state.artwork
+        spotify = request.app.state.spotify
+        for tile in observations["tiles"]:
+            values = tile["observed_values"]
+            if artwork and tile["type"] == "display":
+                if values.get("power") is not False and (text := values.get("ai_wallpaper")):
+                    tile["wallpaper_images"] = [
+                        f"/sim/assets/house/wallpaper-{name.replace('/', '-')}" for name in artwork.ready(text)
+                    ]
+            if spotify and tile["type"] == "speaker" and values.get("power") is not False:
+                if result := spotify.cache.get(values.get("play_music")):
+                    tile["speaker_track"] = {"name": result.name, "cover_url": result.cover_url}
         mqtt = mqtt_status(request) or {}
         gap = mqtt.get("last_gap_at")
         return templates.TemplateResponse(
             request,
             "home.html" if fragment else "viewer.html",
             {
-                **display,
+                **observations,
                 "fragment": fragment,
+                "spotify_enabled": bool(request.app.state.spotify and local_origin(request)),
                 "person_names": [person.name for person in world.profile.demo_people]
                 if request.app.state.operator_enabled else [],
                 "person_controls": {
@@ -281,18 +371,18 @@ def create_app(
                 "person_shell_origin": shell_origin() if fragment else "",
                 "home": world.profile.display_name or "우리 집",
                 "peers": request.app.state.peer_viewers,
-                "rooms": rooms,
-                "room_links": room_links,
-                "entrance_devices": entrance,
-                "room_names": ROOM_NAMES,
-                "unplaced": planned.items(),
-                "has_preparation": overlay_data["has_preparation"],
-                "overlay_errors": overlay_data["errors"],
-                "restores": restores,
                 "mqtt_online": mqtt.get("connected", False),
                 "mqtt_gap": display_time(gap) if gap else None,
             },
         )
+
+    @application.get("/sim/assets/house/wallpaper-{name}")
+    def wallpaper_image(request: Request, name: str):
+        artwork = request.app.state.artwork
+        image = artwork.file(name.replace("-", "/", 1)) if artwork else None
+        if image is None:
+            raise HTTPException(404)
+        return FileResponse(image, headers={"Cache-Control": "private, max-age=31536000, immutable"})
 
     @application.get("/sim/library")
     def library():
@@ -301,6 +391,10 @@ def create_app(
     @application.get("/sim/stage.js")
     def stage_js():
         return FileResponse(UI / "stage.js", media_type="text/javascript")
+
+    @application.get("/sim/spotify.js")
+    def spotify_js():
+        return FileResponse(UI / "spotify.js", media_type="text/javascript")
 
     @application.get("/sim/style.css")
     def style():
@@ -322,13 +416,17 @@ def create_app(
         return guest_window_status(request.app.state.world, data["guest_windows"])
 
     @application.get("/operator", dependencies=[Depends(require_operator)])
-    async def operator(request: Request):
+    async def operator(request: Request, fragment: bool = False):
         world = request.app.state.world
-        data = await operator_window(request)
+        data = await overlay(request)
+        observations = house_observations(world, data)
+        if fragment:
+            return templates.TemplateResponse(request, "operator-observations.html", observations)
         return templates.TemplateResponse(
             request,
             "operator.html",
             {
+                **observations,
                 "home_events": home_event_controls(world),
                 "guest_window": guest_window_status(world, data["guest_windows"]),
                 "household_id": world.profile.household_id,
@@ -455,6 +553,10 @@ def create_app(
             ],
         }
 
+    @application.post("/operator/reset", dependencies=[Depends(require_operator)])
+    def reset(request: Request):
+        return {"world_epoch": request.app.state.protocol.reset()}
+
     @application.post("/operator/home", dependencies=[Depends(require_operator)])
     def home(body: HomeAction, request: Request):
         signals = dispatch(request, request.app.state.world.home_event, body.action)
@@ -547,6 +649,7 @@ def create_app(
                 "/sim/viewer",
                 "/sim/snapshot",
                 "/sim/overlay",
+                "/sim/spotify/",
                 "/health",
             )
         ):

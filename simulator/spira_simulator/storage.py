@@ -140,6 +140,16 @@ class WorldStorage:
     def revision(self) -> int:
         return int(self.control("world_revision"))
 
+    def reset_rehearsal(self, at: datetime):
+        # Keep command receipts so an old QoS duplicate cannot apply an effect again.
+        self.db.execute("DELETE FROM devices")
+        self.db.execute("DELETE FROM truth_journal")
+        self.db.execute("DELETE FROM control WHERE key IN ('legacy_light', 'viewer_episode')")
+        revision = self.revision + 1
+        self.save_control("world_revision", str(revision))
+        self.save_control("world_epoch", identity("we"))
+        self.save_control("rehearsal_reset", encode({"world_revision": revision, "at": at.isoformat()}))
+
     def state(self, target: str) -> dict | None:
         row = self.db.execute(
             "SELECT body FROM devices WHERE target=?", (target,)
@@ -222,14 +232,15 @@ class WorldStorage:
     def latest_truth(self) -> list[dict]:
         """Latest actual value transition per device."""
         return [
-            json.loads(body)
-            for (body,) in self.db.execute(
-                """SELECT body FROM truth_journal
+            {"sequence": sequence, **json.loads(body)}
+            for sequence, body in self.db.execute(
+                """SELECT sequence, body FROM truth_journal
                    WHERE sequence IN (
                        SELECT MAX(sequence) FROM truth_journal
                        WHERE json_extract(body, '$.logical_id') IS NOT NULL
                          AND json_extract(body, '$.event_type') NOT LIKE '%.availability'
                          AND (json_extract(body, '$.before') IS NOT json_extract(body, '$.after')
+                              OR json_extract(body, '$.display_brightness_changed') = 1
                               OR json_extract(body, '$.event_type') LIKE '%.started')
                        GROUP BY json_extract(body, '$.target')
                    )
@@ -267,9 +278,9 @@ class WorldStorage:
     def home_truth(self, event_types: tuple[str, ...]) -> list[dict]:
         placeholders = ", ".join("?" for _ in event_types)
         return [
-            json.loads(body)
-            for (body,) in self.db.execute(
-                f"""SELECT body FROM truth_journal
+            {"sequence": sequence, **json.loads(body)}
+            for sequence, body in self.db.execute(
+                f"""SELECT sequence, body FROM truth_journal
                     WHERE json_extract(body, '$.logical_id') IS NULL
                       AND json_extract(body, '$.event_type') IN ({placeholders})
                     ORDER BY sequence""",

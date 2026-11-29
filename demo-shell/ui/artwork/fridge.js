@@ -66,3 +66,74 @@ export function renderFridge({ palette, motifs }) {
     <g transform="translate(107 229) scale(1.46)">${draw(p)}</g>
   </svg>`;
 }
+
+function paintFridgePanel(ctx, w, h, notice, illustration) {
+  ctx.fillStyle = notice ? "#edf0dc" : "#2b2c2b";
+  ctx.fillRect(0, 0, w, h);
+  if (!notice) return;
+  if (illustration) {
+    ctx.save();
+    ctx.globalAlpha = .55;
+    ctx.drawImage(illustration, 0, 0, w, h);
+    ctx.restore();
+  }
+  const lines = [];
+  let fontSize = 50, lineHeight;
+  do {
+    ctx.font = `500 ${fontSize}px "IBM Plex Sans KR", sans-serif`;
+    lineHeight = fontSize + 7;
+    lines.length = 0;
+    let line = "";
+    for (const char of notice) {
+      if (ctx.measureText(line + char).width > w - 44) {
+        lines.push(line);
+        line = "";
+      }
+      line += char;
+    }
+    lines.push(line);
+    fontSize -= 2;
+  } while (fontSize >= 24 && 122 + (lines.length - 1) * lineHeight > h - 20);
+
+  if (illustration) {
+    const bottom = 122 + (lines.length - 1) * lineHeight + 8;
+    const band = ctx.createLinearGradient(0, bottom, 0, bottom + 40);
+    band.addColorStop(0, "rgba(255,254,250,.45)");
+    band.addColorStop(1, "rgba(255,254,250,0)");
+    ctx.fillStyle = band;
+    ctx.fillRect(0, 0, w, bottom + 40);
+  }
+  ctx.fillStyle = "#233e32";
+  ctx.save();
+  ctx.font = '600 48px "IBM Plex Sans KR", sans-serif';
+  ctx.fillText("냉장고 안내", 22, 58);
+  ctx.restore();
+  ctx.fillRect(22, 79, w - 44, 3);
+  lines.forEach((line, index) => ctx.fillText(line, 22, 122 + index * lineHeight));
+}
+
+export function createFridgePanel(paint, invalidate, makeImage = () => new Image()) {
+  let notice, source, pending, illustration;
+  const redraw = () => paint((ctx, w, h) => paintFridgePanel(ctx, w, h, notice, illustration));
+
+  function show(text, art) {
+    if (text !== notice || art !== source) {
+      notice = text;
+      source = art;
+      pending = illustration = null;
+      if (notice && source) {
+        const image = pending = makeImage();
+        image.onload = () => {
+          if (pending !== image) return;
+          illustration = image;
+          redraw();
+          invalidate();
+        };
+        image.src = source;
+      }
+    }
+    redraw();
+  }
+
+  return { show, redraw };
+}

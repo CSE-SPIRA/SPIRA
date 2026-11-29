@@ -1066,7 +1066,7 @@ One story clock per server process (`demo_clock.py`), so the presenter can jump 
 - `GET /v1/demo/moments?episode_id=` (app token; without `episode_id` → `[]`): from the episode's latest plan version, in time order — each time trigger (tasks at the same time share one moment, `kind: time`), each guest-window opening (`kind: time`, `event: guest_arrived`), each card's schedule end (`kind: event`, `event: event_end`, the S4 schedule end, else the bundle's use window end; not for a stopped, archived or held card, or a closed window) and, while the episode is still `received`, the quiet-window end (`event: judgment.quiet_end`).
 - `POST /v1/demo/clock/next?episode_id=` `{over_seconds}`: ramp to the first moment still ahead — a time moment 20 s early (the hub pulls and is ready), others on time — and return it; none left → 404 with message `No story moments remain`.
 
-The hub, the Simulator and the server's demo home must name the same devices: `scripts/demo_peers.py` writes the hub installation and the Simulator profile from `DEMO_HOME` (`server/out/peers/`; `substrate` as in the Simulator, which only has virtual devices).
+The hub, the Simulator and the server's demo home must name the same devices: `scripts/demo_peers.py` writes the hub installation and the Simulator profile from `DEMO_HOME` (`server/out/peers/`; `substrate` as in the Simulator, which only has virtual devices). In `dev/home.demo.yaml`, the washer is in 다용도실 and the styler is in 현관.
 
 ---
 

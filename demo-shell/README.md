@@ -169,9 +169,10 @@ tagger is off. It applies the artwork when the Simulator reading matches the
 Hub's verified device read-back. The TV's observed scene code chooses its template. The matching
 Server line's validated tags can supply a palette or a motif for the center,
 mirrored sides, and sky. Each missing or invalid field uses the template default.
-On the fridge, the Server's exact notice and item-task relation choose the item
-icon from `ui/item-types.json`. Unknown icons use the generic motif. The
-Simulator paints the observed notice over the text-free illustration.
+For fridge artwork in the shell, the Server's exact notice and item-task
+relation choose the item icon from `ui/item-types.json`. Unknown icons use the
+generic motif. The artwork gallery overlays a sample notice on the illustration.
+The house uses a notice light and a small door display.
 
 On the presenter machine, open `/demo/artwork` at the shell's loopback address
 to compare the four default TV compositions, browse every TV palette and
@@ -187,6 +188,13 @@ uv run --no-project --python 3.12 \
   --with-editable contracts/generated/python \
   uvicorn demo:app --app-dir demo-shell --host 127.0.0.1 --port 8733
 ```
+
+With a live Server and no launcher reset configured, **새로 시작** resets the
+Server demo home first, then calls `POST /operator/reset` at `DEMO_SIMULATOR_URL`
+when set. The Simulator restores its profile's initial values and clears its
+observation history before the page reloads. For a Simulator that requires
+operator authentication, set `DEMO_OPERATOR_TOKEN` to its `WORLD_OPERATOR_TOKEN`.
+A loopback Simulator with its operator enabled can allow reset without a token.
 
 Fixture runs save to `demo-shell/recordings/` by default. When launched with
 `--server`, the shell saves recordings inside that launcher's run directory.
@@ -213,14 +221,27 @@ when available. Otherwise it keeps its read-only rehearsal behavior against the
 running stack.
 
 The house timeline lists timed plan lines and World events. A timed line opens
-on verified device read-back. Trigger-only lines match the World event recorded
-by the Hub. A guest-arrival line gets its own device moment when its first
-verified read-back arrives. The timeline labels pending moments 대기.
-이전 and 다음 move between observed moments. 현관, 거실 and 주방 change the
-camera until the next moment.
+when the Simulator journal records a change from its Hub operation. The automatic
+손님 맞이 cue and its waiting step require a `guest_arrived` line with a valid
+trigger window. The cue targets a time inside that window and before the event
+end. The Simulator journal places actual guest arrivals at their observed times,
+even for episodes without a guest-triggered line. An arrival opens its entrance
+moment, then any resulting device change opens its own moment. Pending timeline
+entries show 대기. The house shows 실행 중 between
+a presenter request and its observation. The story time appears in the title,
+and the clock advances over one second.
+이전 and 다음 move between observed moments. The Simulator fits the house and
+opens close-up insets for fresh World changes.
 
-The 진행자 조작 drawer includes the household actions and the optional clock
-advance. The Simulator supplies the people.
+The 진행자 조작 drawer includes the household actions, the optional clock
+advance, and 집 다시 보기 at 1× or 2×. The Simulator reconstructs the home at the
+Server trace's S5 completion time from recorded device values and replays
+subsequent journal entries in sequence, using their wall-time spacing.
+For a fixture without a trace, the first Hub plan receipt marks the
+pre-execution boundary. 실시간 집 보기 returns to live observations. Playback
+only changes the screen and does not send home actions or record reactions.
+The top-right 새로 시작 still performs a full reset. The Simulator supplies
+the people.
 After delivery, the stage places berries and cream on the kitchen counter,
 ordered hats and the cupcake topper on the dining table, and balloon sets
 in the living room. A set adds seven balloons to the bunch and three to the
@@ -253,8 +274,8 @@ Add `owners=1` to the query string to show the owner tags. They are hidden by de
 | Shared colours, spacing, type and motion | [`design/tokens.json`](design/tokens.json), then run `python3 demo-shell/design/build.py` | Generated stylesheets |
 | The stepper (stage readiness) | `ui/flow.js` | |
 | The architecture strip: parts, logos, links per stage | `ui/arch-strip.js`, `ui/arch/` | Server trace |
-| Stage wording and fallback cameras for cached renderers | `ui/scenes.json` | |
-| Shared room cameras | [`house.js`](../simulator/spira_simulator/ui/house/house.js) | |
+| Stage wording | `ui/scenes.json` | |
+| Shared room views | [`house.js`](../simulator/spira_simulator/ui/house/house.js) | |
 | House moments, props and display gating | `ui/scene-rules.js` | |
 | Display templates, palettes and motifs | `ui/artwork/` | |
 | Layout and component styles | `ui/index.html`, `ui/demo.css` | |
@@ -269,7 +290,7 @@ Add `owners=1` to the query string to show the owner tags. They are hidden by de
 | App contract polling and tag reads | `ui/episode.js` | |
 | Reasoning stages and pacing | `ui/reasoning.js` | |
 | Phone, sharing, reactions and final review | `ui/phone.js` | |
-| House timeline and cameras | `ui/house-timeline.js` | |
+| House timeline | `ui/house-timeline.js` | |
 | Presenter cues, navigation and rehearsal clock | `ui/presenter-cues.js`, `ui/presenter.js` | |
 | Recording timestamps and playback | `ui/recording.js`, `ui/run.js` | |
 | Shell setup and Simulator renderer loading | `ui/demo.js` | |
@@ -340,8 +361,8 @@ Rules the demo keeps:
 
 | Variable | Meaning |
 | --- | --- |
-| `DEMO_SIMULATOR_URL` | Simulator origin for house assets, snapshot and viewer fragment |
-| `DEMO_OPERATOR_TOKEN` | Simulator operator credential for presenter controls |
+| `DEMO_SIMULATOR_URL` | Simulator origin for house assets, snapshot, viewer fragment and house reset |
+| `DEMO_OPERATOR_TOKEN` | Simulator operator credential for presenter controls and house reset |
 | `DEMO_SERVER_URL`, `DEMO_APP_TOKEN` | Server for the contract reads and the order share |
 | `DEMO_HOUSEHOLD` | Household for contract reads and shares (default `h_042`) |
 | `DEMO_FIXTURE_EPISODE` | Enables fixture scene selection, request logging, and quiet-window fast-forward |

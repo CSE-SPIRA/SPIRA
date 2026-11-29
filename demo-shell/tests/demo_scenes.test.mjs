@@ -15,7 +15,7 @@ registerHooks({
 const { validateScene } = await import(new URL("scene.js", house));
 const { buildChain } = await import("../ui/chain.js");
 const { Raycaster, Vector2, Vector3 } = await import(new URL("vendor/three.module.min.js", house));
-const { buildMoments, closeView, momentScene, sendScene, worldFacts } = await import("../ui/scene-rules.js");
+const { buildMoments, momentScene, sendScene, worldFacts } = await import("../ui/scene-rules.js");
 const { replayFrames } = await import("../ui/run.js");
 const { withSceneArtwork } = await import("../ui/artwork/scene.js");
 const { fridgeValues } = await import("../ui/artwork/fridge.js");
@@ -73,11 +73,9 @@ test("ep_9031 orders the guest event and its observed device line separately", (
   ]);
   const guest = moments.find(({ kind }) => kind === "guests");
   assert.equal(guest.at, input.facts.find(({ event }) => event === "guest_arrived").at);
-  assert.equal(guest.room, "entrance");
   assert.deepEqual(guest.lines, []);
   const moodMoment = moments.find(({ id }) => id === MOOD_MOMENT);
   assert.equal(moodMoment.follows, guest.id);
-  assert.equal(moodMoment.room, "living_room");
   assert.deepEqual(moodMoment.lines.map(({ id, when }) => [id, when]), [["t_mood#3", { event: "guest_arrived" }]]);
   assert.deepEqual(moments.find(({ kind }) => kind === "delivery").lines.map(({ id }) => id), ["t_fridge#5", "t_fridge#6"]);
   assert.deepEqual(moments.flatMap(({ lines }) => lines ?? []).map(({ id }) => id).sort(), Object.keys(input.actions).sort());
@@ -108,7 +106,7 @@ test("SH-AT-18 waits for a World fact or verified device effect before sending i
   const delivered = run({ facts: input.facts.filter(({ event }) => event === "package.brought_in") });
   const guest = delivered.moments.find(({ kind }) => kind === "guests");
   assert.equal(guest.ready, false);
-  assert.equal(guest.at, undefined);
+  assert.equal(Date.parse(guest.at), Date.parse(input.relations[mood.task_id].trigger.window.from));
   assert.equal(delivered.scenes[delivered.moments.indexOf(guest)], null);
   assert.deepEqual(delivered.at("delivery").slots.map(({ slot }) => slot), goods);
 
@@ -123,7 +121,6 @@ test("SH-AT-18 waits for a World fact or verified device effect before sending i
   guestLine.observed = guestLine.observed.map(reading => ({ ...reading, at: input.episode.shared_at }));
   const pendingLine = run({ relations }).moments.find(({ id }) => id === MOOD_MOMENT);
   assert.equal(pendingLine.ready, false);
-  assert.equal(closeView(pendingLine, run().devices), null);
 });
 
 test("only ordered goods appear after delivery, with counter and dining placement", () => {
@@ -159,85 +156,68 @@ test("prop counts multiply by the order quantity and cap each placement at the s
   assert.equal(slots.find(({ slot }) => slot === "party_hat").params.count, maximum("party_hat"));
 });
 
-test("the delivery close-up frames both fridge doors and leaves the notice and counter goods clear", (t) => {
-  const { moments, devices, at } = run();
-  const delivery = moments.find(({ kind }) => kind === "delivery");
-  // The shell scales the same logical house canvas to 75% at 1440×900.
-  const height = 550;
-  const view = houseHarness(t, { width: 1038, height });
-  const { house, draw } = view;
-  assert.equal(house.setScene(at("delivery")).ok, true);
-  house.focus(closeView(delivery, devices), { instant: true });
-  draw(3000);
-  const { scene, camera } = view;
-  scene.updateMatrixWorld(true);
+test("a fridge observation opens a readable inset over the fixed overview", t => {
+  const { at } = run();
+  const view = houseHarness(t, { width: 1038, height: 550 });
+  assert.equal(view.house.setScene(at("delivery")).ok, true);
+  const data = worldRevision => ({ worldEpoch: "fixture", worldRevision: String(worldRevision) });
+  view.markers({ fridge_01: { show_notice: null } }, {
+    dataset: data(1), captions: { fridge_01: "평소 화면" },
+  });
+  view.draw(100);
+  const overview = view.camera.matrixWorld.toArray();
+  view.markers({ fridge_01: { show_notice: "딸기는 냉장고에 넣어요" } }, {
+    dataset: data(2), captions: { fridge_01: "딸기는 냉장고에 넣어요" },
+  });
+  view.draw(200);
+  const [main, inset] = view.renders;
+  assert.deepEqual(main.camera.matrixWorld.toArray(), overview);
+  assert.deepEqual(inset.scissor, inset.viewport);
+  const caption = view.stage.children.find(node => node.className === "house-insets").children[0];
+  assert.match(caption.title, /^평소 화면 → 딸기는 냉장고에 넣어요/);
+  const screen = view.scene.getObjectByName("fridge_notice");
+  const { min, max } = projectedMeshes(screen, inset.camera);
+  assert.ok(min.x > -1 && max.x < 1 && min.y > -1 && max.y < 1);
+  assert.ok((max.x - min.x) * inset.viewport[2] * .75 / 2 >= 24);
+  const center = screen.getWorldPosition(new Vector3()).project(inset.camera);
   const ray = new Raycaster();
+  ray.setFromCamera(new Vector2(center.x, center.y), inset.camera);
   const meshes = [];
-  scene.traverseVisible((mesh) => { if (mesh.isMesh && !mesh.material.transparent) meshes.push(mesh); });
-  const position = new Vector3();
-  for (const mesh of meshes) {
-    mesh.getWorldPosition(position);
-    // The dining table, chairs, and their props sit in front of the kitchen counter.
-    if (position.x < 2.5 || position.z < .6 || position.y < .1) continue;
-    const { min, max } = projectedMeshes(mesh, camera);
-    if (max.x > -1 && min.x < 1) assert.ok(max.y <= -.94, mesh.parent.name || "dining furniture");
-  }
-  for (const name of ["fridge_door", "freezer_door", "fridge_notice", "strawberry", "cream"]) {
-    const model = scene.getObjectByName(name);
-    const { min, max } = projectedMeshes(model, camera);
-    assert.ok(min.x > -1 && max.x < 1 && min.y > -1 && max.y < 1, name);
-    if (name.endsWith("_door")) continue;
-    for (const scale of [1, .75]) {
-      const pixels = (max.y - min.y) * height * scale / 2;
-      assert.ok(pixels >= (name === "fridge_notice" ? 120 : 40), name);
-    }
-    const samples = [.05, .15, .3, .5, .7, .85, .95];
-    for (const x of samples) for (const y of samples) {
-      ray.setFromCamera(new Vector2(min.x + x * (max.x - min.x), min.y + y * (max.y - min.y)), camera);
-      const hit = ray.intersectObject(model)[0];
-      if (hit) assert.ok(ray.intersectObjects(meshes, false)[0].distance >= hit.distance - 1e-4, name);
-    }
-  }
+  view.scene.traverseVisible(mesh => { if (mesh.isMesh && !mesh.material.transparent) meshes.push(mesh); });
+  assert.equal(ray.intersectObjects(meshes, false)[0]?.object, screen);
+  assert.ok(view.scene.getObjectByName("cream").visible);
 });
 
-test("the mood line frames the TV and pendant at 1440×900 and 1920×1080 from its first read-back", (t) => {
+test("simultaneous World light and TV changes open two numbered insets independently of the mood line", t => {
   const relations = structuredClone(input.relations);
   const guestLine = relations[mood.task_id];
   guestLine.observed = guestLine.observed.filter(({ device }) => device === "light_01");
   const tag = { ...lineTag, tag: { ...lineTag.tag, devices: ["light_01"] } };
-  const { moments, devices, at } = run({ relations, tags: [tag] });
-  const guest = moments.find(({ kind }) => kind === "guests");
+  const { moments, at } = run({ relations, tags: [tag] });
   const moment = moments.find(({ id }) => id === MOOD_MOMENT);
-  assert.equal(closeView(guest, devices), null);
   assert.equal(moment.ready, true);
   assert.deepEqual(moment.focusDevices, ["display_01", "light_01"]);
-  // The presenter stage keeps its logical canvas size and scales the whole view.
+
   const view = houseHarness(t, { width: 1038, height: 550, sampleReadings: {} });
+  view.markers({ display_01: { play_mood: null }, light_01: { power: true, color: { kelvin: 3000 } } }, {
+    dataset: { worldEpoch: "fixture", worldRevision: "1" }, captions: { display_01: "꺼짐", light_01: "따뜻한 빛" },
+  });
+  view.draw(100);
+  const overview = view.camera.matrixWorld.toArray();
   view.markers({
     display_01: { play_mood: { scene: "kids_party" } },
     light_01: { power: true, color: { hue: 330, saturation: 45, brightness: 70 } },
-  });
+  }, { dataset: { worldEpoch: "fixture", worldRevision: "3" },
+    captions: { display_01: "공주 화면", light_01: "분홍 빛" } });
   assert.equal(view.house.setScene(at(MOOD_MOMENT)).ok, true);
-  view.house.focus(closeView(moment, devices), { instant: true });
-  view.draw(3000);
-  view.scene.updateMatrixWorld(true);
-  for (const [screenWidth, screenHeight] of [[1440, 900], [1920, 1080]]) {
-    const scale = Math.min(screenWidth / 1920, screenHeight / 1080);
-    for (const name of ["tv_screen", "light_01"]) {
-      const { min, max } = projectedMeshes(view.scene.getObjectByName(name), view.camera);
-      assert.ok(min.x >= -.9 && max.x <= .9 && min.y >= -.9 && max.y <= .9, name);
-      assert.ok((max.y - min.y) * 550 * scale / 2 >= 75, name);
-    }
-  }
-  const ray = new Raycaster();
-  const meshes = [];
-  view.scene.traverseVisible(mesh => { if (mesh.isMesh) meshes.push(mesh); });
-  const screen = view.scene.getObjectByName("tv_screen");
-  const { min, max } = projectedMeshes(screen, view.camera);
-  for (const x of [.1, .3, .5, .7, .9]) for (const y of [.1, .3, .5, .7, .9]) {
-    ray.setFromCamera(new Vector2(min.x + x * (max.x - min.x), min.y + y * (max.y - min.y)), view.camera);
-    if (ray.intersectObject(screen).length) assert.equal(ray.intersectObjects(meshes, false)[0].object, screen);
-  }
+  view.draw(200);
+  assert.deepEqual(view.camera.matrixWorld.toArray(), overview);
+  const insets = view.stage.children.find(node => node.className === "house-insets").children;
+  assert.deepEqual(insets.map(button => button.children[1].textContent), ["①", "②"]);
+  assert.match(insets[0].title, /^꺼짐 → 공주 화면/);
+  assert.match(insets[1].title, /^따뜻한 빛 → 분홍 빛/);
+  assert.equal(view.renders.length, 3);
+  assert.ok(view.renders.slice(1).every(({ scissor }) => scissor));
 });
 
 test("judgment text has no effect on the house and an observed line palette themes the TV and balloons", () => {
@@ -287,6 +267,34 @@ test("the verified TV scene selects the template and only that line can fill its
   assert.deepEqual(values, { template: "cinema", palette: "calm_neutral", motifs: {
     center: "crown", side: "popcorn", ambient: "stars",
   } });
+});
+
+test("verified wallpaper uses the TV scene path and only the matching viewer text can apply it", () => {
+  const relations = structuredClone(input.relations);
+  const wallpaper = "주말 영화와 팝콘";
+  const values = { play_mood: null, ai_wallpaper: wallpaper };
+  const observation = relations[mood.task_id].observed.find(({ cmd }) => cmd === "play_mood");
+  Object.assign(observation, { cmd: "ai_wallpaper", values, revisions: { ai_wallpaper: 2 } });
+
+  const displayReadings = new Map([["display_01", values]]);
+  const painted = run({ relations, displayReadings });
+  assert.deepEqual(painted.valuesAt(MOOD_MOMENT).tv, tvValues("cinema"));
+  const image = decodeURIComponent(painted.at(MOOD_MOMENT).artwork.tv);
+  assert.match(image, /id="cinema-screen"/u);
+  assert.ok(!image.includes(wallpaper));
+
+  displayReadings.set("display_01", { ai_wallpaper: "다음 영화와 팝콘" });
+  assert.equal(run({ relations, displayReadings }).valuesAt(MOOD_MOMENT)?.tv, undefined);
+});
+
+test("verified calm wallpaper carries daylight through the shell artwork", () => {
+  const relations = structuredClone(input.relations);
+  const observation = relations[mood.task_id].observed.find(({ cmd }) => cmd === "play_mood");
+  const values = { play_mood: null, ai_wallpaper: "아침 햇살이 드는 창가" };
+  Object.assign(observation, { cmd: "ai_wallpaper", values, revisions: { ai_wallpaper: 2 } });
+  const painted = run({ relations, displayReadings: new Map([["display_01", values]]) });
+  assert.deepEqual(painted.valuesAt(MOOD_MOMENT).tv, tvValues("calm", undefined, true));
+  assert.match(decodeURIComponent(painted.at(MOOD_MOMENT).artwork.tv), /id="calm-sun"/u);
 });
 
 test("a fridge motif follows the Server's exact notice and item relation", () => {

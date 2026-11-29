@@ -1,8 +1,9 @@
+import { houseHarness } from "./house-fixture.mjs";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import { createCeilingCove } from "../spira_simulator/ui/house/ceiling-cove.js";
-import { createLivingLight, fitViewerCamera, orientHouseCamera, projectHouseLabels } from "../spira_simulator/ui/house/house.js";
+import { createLivingLight, orientHouseCamera, projectHouseLabels } from "../spira_simulator/ui/house/house.js";
 import { birthdayCameraViews, birthdayScene, pinkLightReading } from "../spira_simulator/ui/house/library-scene.js";
 import { createSceneLayer } from "../spira_simulator/ui/house/scene.js";
 import { applyMotionFrame, createLightSpreadWash, motionPath, motionPresets, slotBuilders } from "../spira_simulator/ui/house/slots.js";
@@ -33,6 +34,7 @@ test("slot vocabulary matches the renderers and the h_042 profile", () => {
   assert.deepEqual(slots.filter(({ kind }) => kind === "motion").map(({ id }) => id).sort(),
     Object.keys(motionPresets).sort());
   const anchors = new Set(profile.devices.flatMap(device => [device.logical_id, device.room]));
+  if (Object.keys(profile.home_signals).length) anchors.add("entrance");
   for (const slot of slots) {
     assert.ok(slot.anchors.length > 0);
     for (const anchor of slot.anchors) assert.ok(anchors.has(anchor), `${slot.id}: ${anchor}`);
@@ -213,10 +215,10 @@ test("motions sample deterministically without touching their targets or device 
 });
 
 for (const [viewport, width, height] of [["1920×1080", 1518, 721], ["1440×900", 1358, 601]]) {
-  test(`the fixed arrangement fits the house canvas at ${viewport}`, () => {
-    const camera = new OrthographicCamera();
-    orientHouseCamera(camera, new Vector3(8.5, 10.6, 17.4), new Vector3(-.1, .76, 0), 1, width / height);
-    fitViewerCamera(camera, width, height);
+  test(`the fixed arrangement fits the house canvas at ${viewport}`, (t) => {
+    const view = houseHarness(t, { width, height });
+    view.draw(100);
+    const { camera } = view;
     const preview = createSceneLayer(birthdayScene.slots);
     const assembled = preview.layer.children;
     for (const [index, model] of assembled.entries()) {

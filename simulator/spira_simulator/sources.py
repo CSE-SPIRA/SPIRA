@@ -4,6 +4,7 @@ import json
 from collections import defaultdict
 from datetime import datetime
 from pathlib import Path
+from collections.abc import Callable
 from typing import Protocol
 
 import httpx
@@ -55,6 +56,7 @@ class RunEvidence(BaseModel):
     device: str
     at: AwareDatetime
     substrate: Substrate
+    before_world_revision: int | None = None
 
 
 received_events = TypeAdapter(list[Event])
@@ -120,6 +122,8 @@ async def stage_overlay(
     *,
     now: datetime,
     from_hub: bool = False,
+    rehearsal_reset: dict | None = None,
+    on_plans: Callable[[list[Plan]], None] | None = None,
 ) -> dict:
     errors = []
     stage_plans = []
@@ -128,6 +132,8 @@ async def stage_overlay(
     if plans:
         try:
             stage_plans = await read_plans(household_id, plans)
+            if on_plans:
+                on_plans(stage_plans)
         except (OSError, ValueError, httpx.HTTPError):
             errors.append("Plan source unavailable")
     if executions:
@@ -193,9 +199,18 @@ async def stage_overlay(
                     )
 
     restores = []
+    reset_at = datetime.fromisoformat(rehearsal_reset["at"]) if rehearsal_reset else None
     for record, delivered in restore_evidence:
+        if reset_at and not from_hub and datetime.fromisoformat(record.at) < reset_at:
+            continue
         for item in record.items:
             run = runs.get((record.plan_id, record.task_id, item.device))
+            # The live Server can rewind story time between runs. The World revision stays monotonic.
+            if rehearsal_reset and from_hub and (
+                run is None or run.before_world_revision is None
+                or run.before_world_revision < rehearsal_reset["world_revision"]
+            ):
+                continue
             substrate = run.substrate.value if run else None
             qualification = {"virtual": "virtual_only", "physical": "unqualified"}.get(
                 substrate

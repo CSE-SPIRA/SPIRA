@@ -2,14 +2,49 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import { TV_SCENES } from "../../simulator/spira_simulator/ui/house/house.js";
-import { FRIDGE_ICONS, fridgeValues, renderFridge } from "../ui/artwork/fridge.js";
+import { FRIDGE_ICONS, createFridgePanel, fridgeValues, renderFridge } from "../ui/artwork/fridge.js";
 import { previewGallery } from "../ui/artwork/gallery.js";
 import { MOTIFS } from "../ui/artwork/motifs.js";
 import { PALETTES } from "../ui/artwork/palettes.js";
-import { TV_DEFAULTS, tvValues, renderTv } from "../ui/artwork/tv.js";
+import { TV_DEFAULTS, tvReading, tvValues, renderTv } from "../ui/artwork/tv.js";
 
 const lists = JSON.parse(readFileSync(new URL("../tag-lists.json", import.meta.url)));
 const itemTypes = JSON.parse(readFileSync(new URL("../ui/item-types.json", import.meta.url)));
+
+test("TV rules prefer supplied codes, then map Korean and English keywords with a calm fallback", () => {
+  for (const scene of Object.keys(TV_DEFAULTS)) {
+    assert.equal(tvReading({ play_mood: { scene } }).template, scene);
+  }
+  for (const [label, template] of [
+    ["어린이 생일 파티", "kids_party"], ["Movie night", "cinema"], ["축하 파티", "party"],
+  ]) {
+    assert.deepEqual(tvReading({ ai_wallpaper: label }), { template, label, command: "ai_wallpaper" });
+  }
+  assert.equal(tvReading({ play_mood: { scene: "cinema" }, ai_wallpaper: "어린이 생일" }).template, "cinema");
+  assert.equal(tvReading({ play_mood: { mood: "party" } }).template, "party");
+  assert.equal(tvReading({ play_mood: { scene: "Friday film" } }).template, "cinema");
+  assert.equal(tvReading({ ai_wallpaper: "Movie night", power: false }), undefined);
+  assert.equal(tvReading({ ai_wallpaper: " " }), undefined);
+});
+
+test("calm wallpaper uses daylight by default and keeps the moon for night keywords", () => {
+  const artwork = reading => renderTv(tvValues(reading.template, undefined, reading.daylight));
+  const night = artwork(tvReading({ play_mood: { scene: "calm" } }));
+  const wallpaper = label => tvReading({ ai_wallpaper: label });
+  const day = artwork(wallpaper("아침 햇살이 내려오는 숲"));
+  assert.equal(tvValues("calm", undefined, true).palette, TV_DEFAULTS.calm.palette);
+  assert.match(day, /id="calm-sun"/u);
+  assert.doesNotMatch(day, /M64 14A37 37/u);
+  assert.match(night, /M64 14A37 37/u);
+  for (const label of ["아침 햇살이 내려오는 숲", "낮", "봄", "해", "나무", "숲", "느린 오후", "calm"]) {
+    assert.equal(wallpaper(label).template, "calm");
+    assert.equal(artwork(wallpaper(label)), day);
+  }
+  for (const label of ["숲의 밤", "달빛", "별이 뜬 하늘", "조용한 저녁", "작은 등불", "Moon over the lake"]) {
+    assert.equal(wallpaper(label).template, "calm");
+    assert.equal(artwork(wallpaper(label)), night);
+  }
+});
 
 function checkSvg(svg, viewBox) {
   assert.ok(Buffer.byteLength(svg) < 40 * 1024);
@@ -74,4 +109,52 @@ test("the presenter gallery shows the full palette grid, motif examples and frid
   assert.match(variations, /center <strong>crown<\/strong>/);
   assert.equal([...fridge.matchAll(/<canvas [^>]+data-notice="[^"]+"/g)].length, FRIDGE_ICONS.length);
   for (const icon of FRIDGE_ICONS) assert.ok(fridge.includes(`center <strong>${icon}</strong>`));
+});
+
+test("the artwork gallery keeps the plain fridge notice until corresponding artwork loads", () => {
+  const frames = [];
+  const images = [];
+  let invalidations = 0;
+  const panel = createFridgePanel((paint) => {
+    const frame = { words: [], images: [] };
+    frames.push(frame);
+    paint({
+      fillRect() {},
+      fillText(text) { frame.words.push(text); },
+      measureText(text) { return { width: text.length * 15 }; },
+      createLinearGradient: () => ({ addColorStop() {} }),
+      save() {}, restore() {},
+      drawImage(image) { frame.images.push([image.src, this.globalAlpha]); },
+    }, 360, 420);
+  }, () => invalidations++, () => {
+    const image = {};
+    images.push(image);
+    return image;
+  });
+  const current = () => frames.at(-1);
+  const notice = "씻지 말고 키친타월을 깔아 냉장 보관하고, 토요일 꾸미기 직전에 씻어 주세요";
+  const later = "생크림은 차갑게 두세요.";
+  const firstArt = "data:image/svg+xml;base64,Zmlyc3Q=";
+  const secondArt = "data:image/svg+xml;base64,c2Vjb25k";
+
+  panel.show(notice);
+  assert.equal(current().words.slice(1).join(""), notice);
+  assert.deepEqual(current().images, []);
+  assert.equal(images.length, 0);
+
+  panel.show(notice, firstArt);
+  assert.equal(current().words.slice(1).join(""), notice);
+  assert.deepEqual(current().images, []);
+  panel.show(later, secondArt);
+  images[0].onload();
+  assert.deepEqual(current().words, ["냉장고 안내", later]);
+  assert.deepEqual(current().images, []);
+
+  images[1].onload();
+  assert.deepEqual(current().words, ["냉장고 안내", later]);
+  assert.deepEqual(current().images, [[secondArt, .55]]);
+  assert.equal(invalidations, 1);
+  panel.show(later);
+  assert.deepEqual(current().words, ["냉장고 안내", later]);
+  assert.deepEqual(current().images, []);
 });

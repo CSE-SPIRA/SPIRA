@@ -16,10 +16,10 @@ from urllib.parse import urlencode
 
 import httpx
 import yaml
-from fastapi import FastAPI, Form, HTTPException, Request, UploadFile
+from fastapi import FastAPI, Form, HTTPException, Query, Request, UploadFile
 from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
-from pydantic import ValidationError
+from pydantic import AwareDatetime, ValidationError
 from spira_contracts.plan import Action
 from spira_contracts.reaction import Reaction
 
@@ -32,6 +32,7 @@ LOOPBACK = {"127.0.0.1", "::1"}
 THREE_MODULE = "three.module.min.js"
 HOUSE_ASSET = re.compile(
     r"(?:fonts/)?[a-zA-Z0-9_.-]+\.(?:css|js|json|svg|jpg|png|woff2|txt)|vendor/three\.module\.min\.js"
+    r"|artwork/(?:tv|palettes|motifs)\.js"
 )
 EPISODE_READ = re.compile(r"v1/episodes/(ep_[A-Za-z0-9_]+)(/rationale)?")
 EPISODE_ID = re.compile(r"ep_[A-Za-z0-9_]+")
@@ -110,8 +111,10 @@ def story_timing():
         return None
     try:
         numbers = yaml.safe_load(Path(path).read_text(encoding="utf-8"))
-        timing = {key: {"normal": numbers[key], "demo": numbers["demo"][key]} for key in STORY_TIMING_KEYS}
-    except (OSError, ValueError, yaml.YAMLError, KeyError, TypeError):
+        overrides = numbers.get("demo", {})
+        timing = {key: {"normal": numbers[key], "demo": overrides.get(key, numbers[key])}
+                  for key in STORY_TIMING_KEYS}
+    except (OSError, ValueError, yaml.YAMLError, KeyError, TypeError, AttributeError):
         return None
     if any(type(value) is not int or value < 0 for pair in timing.values() for value in pair.values()):
         return None
@@ -161,24 +164,28 @@ def scene_relations(body):
     plans = {}
     for story in body.get("task_stories", []):
         trigger = match = None
-        observed = []
+        observed, operations = [], []
         for step in story["steps"]:
             if step["kind"] == "waiting":
                 trigger = step["trigger"]
             elif step["kind"] == "triggered":
                 match = {key: step[key] for key in ("at", "event_type") if key in step}
-            elif (step.get("phase") == "run" and step.get("status") in {"running", "completed"}
-                  and (reading := step.get("read_back")) and reading.get("available")
-                  and (at := reading.get("occurred_at"))):
-                desired = step.get("desired") or {}
-                values = {key: value for key, value in reading["values"].items()
-                          if key in desired or key in {"in_use", "job_status"}}
-                observed.append({"device": step["device"], "cmd": step["cmd"], "at": at,
-                                 "values": values, "revisions": reading["revisions"]})
-        if trigger or observed:
-            plans.setdefault(story["plan_id"], {})[story["task_id"]] = {
-                "trigger": trigger, "match": match, "observed": observed,
-            }
+            elif step.get("phase") == "run":
+                if step.get("kind") == "command" and (op := step.get("operation_id")):
+                    operations.append({"operation": op, "device": step["device"], "cmd": step["cmd"]})
+                if (step.get("status") in {"running", "completed"} and
+                        (reading := step.get("read_back")) and reading.get("available") and
+                        (at := reading.get("occurred_at"))):
+                    desired = step.get("desired") or {}
+                    values = {key: value for key, value in reading["values"].items()
+                              if key in desired or key in {"in_use", "job_status"}}
+                    observed.append({"device": step["device"], "cmd": step["cmd"], "at": at,
+                                     "values": values, "revisions": reading["revisions"]})
+        if trigger or observed or operations:
+            relation = {"trigger": trigger, "match": match, "observed": observed}
+            if operations:
+                relation["operations"] = operations
+            plans.setdefault(story["plan_id"], {})[story["task_id"]] = relation
     return plans
 
 
@@ -195,8 +202,12 @@ def guest_windows(body: dict) -> dict:
     return windows
 
 
+def simulator_url() -> str:
+    return (os.getenv("DEMO_SIMULATOR_URL") or "").rstrip("/")
+
+
 async def simulator_read(path: str, headers=None):
-    simulator = (os.getenv("DEMO_SIMULATOR_URL") or "").rstrip("/")
+    simulator = simulator_url()
     if not simulator:
         raise HTTPException(503, "DEMO_SIMULATOR_URL is not set")
     try:
@@ -328,6 +339,14 @@ def create_app():
             return {"ready": True, "tags": run.result["data"]}
         return {"ready": False, "tags": run.cached or []}
 
+    @application.get("/demo/api/sim/journal")
+    async def sim_journal(after: int = Query(0, ge=0, le=2**63 - 1), epoch: str = ""):
+        return await simulator_read("/sim/journal?" + urlencode({"after": after, "epoch": epoch}))
+
+    @application.get("/demo/api/sim/replay")
+    async def sim_replay(epoch: str, at: AwareDatetime, clock: Literal["wall", "story"] = "wall"):
+        return await simulator_read("/sim/replay?" + urlencode({"epoch": epoch, "at": at.isoformat(), "clock": clock}))
+
     @application.get("/demo/api/sim/{view}")
     async def sim_read(view: str):
         if view not in SIM_READS:
@@ -424,17 +443,26 @@ def create_app():
                 raise HTTPException(503, "Server reset is unavailable") from error
             if upstream.status_code != 200:
                 raise HTTPException(503, "Server could not reset the demo home")
-        if not url or not token:
-            return Response(status_code=204)
-        try:
-            async with httpx.AsyncClient(timeout=httpx.Timeout(5, read=180), trust_env=False) as client:
-                upstream = await client.post(url, headers={"Authorization": f"Bearer {token}"})
-        except httpx.RequestError as error:
-            raise HTTPException(503, "Launcher reset is unavailable") from error
-        if upstream.status_code == 409:
-            raise HTTPException(409, "A reset is already in progress")
-        if upstream.status_code != 204:
-            raise HTTPException(503, "Launcher could not restart the local peers")
+        if url and token:
+            try:
+                async with httpx.AsyncClient(timeout=httpx.Timeout(5, read=180), trust_env=False) as client:
+                    upstream = await client.post(url, headers={"Authorization": f"Bearer {token}"})
+            except httpx.RequestError as error:
+                raise HTTPException(503, "Launcher reset is unavailable") from error
+            if upstream.status_code == 409:
+                raise HTTPException(409, "A reset is already in progress")
+            if upstream.status_code != 204:
+                raise HTTPException(503, "Launcher could not restart the local peers")
+        elif simulator := simulator_url():
+            operator_token = os.getenv("DEMO_OPERATOR_TOKEN")
+            auth = ("operator", operator_token) if operator_token else None
+            try:
+                async with httpx.AsyncClient(timeout=5) as client:
+                    upstream = await client.post(f"{simulator}/operator/reset", auth=auth)
+            except httpx.RequestError as error:
+                raise HTTPException(503, "Simulator reset is unavailable") from error
+            if upstream.status_code != 200:
+                raise HTTPException(503, "Simulator could not reset the house")
         return Response(status_code=204)
 
     @application.post("/demo/api/keep/{episode}")
@@ -599,7 +627,7 @@ def create_app():
         same_origin(request)
         if action not in HOME_ACTIONS:
             raise HTTPException(404, "No such home event")
-        simulator = (os.getenv("DEMO_SIMULATOR_URL") or "").rstrip("/")
+        simulator = simulator_url()
         token = os.getenv("DEMO_OPERATOR_TOKEN")
         if not simulator or not token:
             raise HTTPException(503, "Simulator operator is not configured")
@@ -675,7 +703,7 @@ def create_app():
         same_origin(request)
         if action not in PERSON_ACTIONS:
             raise HTTPException(404, "No such person action")
-        simulator = (os.getenv("DEMO_SIMULATOR_URL") or "").rstrip("/")
+        simulator = simulator_url()
         token = os.getenv("DEMO_OPERATOR_TOKEN")
         if not simulator or not token:
             raise HTTPException(503, "Simulator operator is not configured")

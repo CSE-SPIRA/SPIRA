@@ -57,6 +57,7 @@ export function createEpisodeReader(context, ui) {
     const controller = new AbortController();
     state.reader = controller;
     if (state.episodeId !== id || share) {
+      ui.houseReplay.stop({ refresh: false });
       state.episodeId = id;
       state.runPath = share?.demoPath ?? state.config.demo_path ?? (state.config.fixture || REPLAY ? defaultPath(id) : "house");
       state.tags = [];
@@ -67,10 +68,10 @@ export function createEpisodeReader(context, ui) {
       state.markerSignature = null;
       state.homeId = "plan";
       state.followGuest = false;
-      state.facts.clear();
+      state.journal = null;
       state.pendingClockLines.clear();
       state.playedMotion.clear();
-      state.appliedScene = state.cameraMoment = state.roomCameraMoment = state.displayReadings = null;
+      state.appliedScene = state.displayReadings = null;
       state.homeBusy = false;
       state.house?.clearScene();
       ui.surface.revealHouseState();

@@ -16,6 +16,8 @@ export function personActionClient(endpoint, readWorld) {
 
 export function optimisticReading(current, { values, start }) {
   const next = { ...current, ...values };
+  if (Number.isFinite(values.color?.brightness)) next.display_brightness = values.color.brightness;
+  if (Object.hasOwn(values, "play_mood") && typeof current.ai_wallpaper === "string") next.ai_wallpaper = "";
   if (start || values.clean) {
     next.in_use = true;
     next.job_status = "running";

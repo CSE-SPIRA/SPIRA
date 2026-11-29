@@ -66,13 +66,14 @@ test("a scene adds renderer objects, retains them on rejection, and clears them 
   const cleaner = view.scene.children.flatMap(object => object.children).find(object =>
     object.isGroup && object.position.distanceTo({ x: .82, y: .064, z: -2.59 }) === 0);
   const tv = view.canvas(1024);
+  const template = view.images.at(-1);
+  view.load(template);
   const deviceState = () => ({
     light: lamp.color.getHexString(), intensity: lamp.intensity, cleaner: cleaner.position.toArray(),
-    tv: tv.at(-1)[1].stops,
+    tv: tv.slice(-3)[0][1],
   });
   const before = deviceState();
-  assert.deepEqual(before.tv, [[0, "#9669bd"], [1, "#e997ac"]]);
-  assert.ok(!tv.some(([event]) => event === "image"));
+  assert.equal(before.tv, template.src);
 
   const scene = { slots: [...birthdayScene.slots, ...[
     ["cleaner_sweep", "cleaner_01"], ["guests_enter", "entrance"], ["light_spread", "light_01"], ["child", "living_room"],
@@ -103,46 +104,40 @@ test("a scene adds renderer objects, retains them on rejection, and clears them 
   assert.deepEqual(deviceState(), before);
 });
 
-test("scene images are drawn on active displays and removed on clear", t => {
+test("late scene images cannot repaint the TV after clear and fridge artwork stays off the door", t => {
   const view = houseHarness(t);
   view.markers(readings);
-  const tv = view.canvas(1024), fridge = view.canvas(360);
-  assert.equal(view.images.length, 0);
-  assert.ok(!tv.some(([event]) => event === "image"));
-  tv.length = fridge.length = 0;
-  const artwork = { ...birthdayScene.artwork, fridge_panel: "data:image/png;base64,AA==" };
+  const tv = view.canvas(1024);
+  const template = view.images.at(-1);
+  view.load(template);
+  view.draw(100);
+  const showNotice = view.scene.getObjectByName("fridge_notice").material.map.image.calls;
+  const artwork = { tv: "/pending.jpg", fridge_panel: "data:image/png;base64,AA==" };
   assert.equal(view.house.setScene({ slots: [], artwork }).ok, true);
-  const [tvImage, fridgeImage] = view.images;
-  view.load(tvImage);
-  fridge.length = 0;
-  view.load(fridgeImage);
-  assert.deepEqual(tv.at(-1), ["image", artwork.tv]);
-  assert.deepEqual(fridge.filter(([kind]) => kind !== "fill"), [
-    ["image", artwork.fridge_panel], ["text", "냉장고 안내"], ["text", readings.fridge_01.show_notice],
-  ]);
-
-  assert.equal(view.house.setScene({ slots: [], artwork: { tv: "/pending.jpg" } }).ok, true);
   const pending = view.images.at(-1);
+  assert.equal(pending.src, artwork.tv);
+  assert.ok(!view.images.some(({ src }) => src === artwork.fridge_panel));
+
   view.house.clearScene();
   tv.length = 0;
   view.load(pending);
   assert.equal(tv.length, 0);
-  assert.deepEqual(fridge.at(-1), ["text", readings.fridge_01.show_notice]);
+  assert.ok(!showNotice.some(([kind]) => kind === "image"));
 });
 
-test("the standalone TV needs no generated artwork and falls back after clearing scene art", t => {
+test("clearing scene artwork restores the loaded TV template", t => {
   const view = houseHarness(t);
   const tv = view.canvas(1024);
   view.markers(readings);
-  assert.equal(view.images.length, 0);
-  assert.ok(tv.some(([event]) => event === "fill"));
-  view.house.setScene(birthdayScene);
+  const template = view.images.at(-1);
+  view.load(template);
+  assert.deepEqual(tv.slice(-3)[0], ["image", template.src]);
+  const artwork = { tv: "/scene-tv.jpg" };
+  view.house.setScene({ ...birthdayScene, artwork });
   view.load(view.images.at(-1));
-  assert.deepEqual(tv.at(-1), ["image", birthdayScene.artwork.tv]);
-  tv.length = 0;
+  assert.deepEqual(tv.slice(-3)[0], ["image", artwork.tv]);
   view.house.clearScene();
-  assert.ok(tv.some(([event]) => event === "fill"));
-  assert.ok(!tv.some(([event]) => event === "image"));
+  assert.deepEqual(tv.slice(-3)[0], ["image", template.src]);
 });
 
 test("guest figures and the person at a device follow observation markers", t => {

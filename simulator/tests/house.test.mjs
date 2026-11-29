@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { setImmediate as settle } from "node:timers/promises";
-import { createFridgePanel, createLivingLight, entrancePresentation, fitViewerCamera, hsvColor, layoutViewerLabels, orientHouseCamera, personActionClient, projectHouseLabels } from "../spira_simulator/ui/house/house.js";
-import { MeshStandardMaterial, OrthographicCamera, PointLight, SRGBColorSpace, Vector3 } from "../spira_simulator/ui/house/vendor/three.module.min.js";
-import { houseHarness } from "./house-fixture.mjs";
+import { createLivingLight, entrancePresentation, hsvColor, layoutViewerLabels, personActionClient, projectHouseLabels } from "../spira_simulator/ui/house/house.js";
+import { MeshStandardMaterial, PointLight, SRGBColorSpace, Vector3 } from "../spira_simulator/ui/house/vendor/three.module.min.js";
+import { houseHarness, projectedMeshes } from "./house-fixture.mjs";
 
-test("change markers stay together until selected and toggle the close-up by click or Escape", (t) => {
+test("existing appliance selection toggles its close-up by click or Escape", (t) => {
   const width = 920, height = 560;
   const view = houseHarness(t, { width, height });
   const { house, stage, rendererCanvas } = view;
@@ -18,7 +18,7 @@ test("change markers stay together until selected and toggle the close-up by cli
   const [display, light] = layer.children;
   assert.equal(layer.children.length, 2);
   assert.ok(layer.children.every(marker => marker.type === "button" && !marker.hidden));
-  assert.match(light.getAttribute("aria-label"), /거실 조명 · 변경 보기/);
+  assert.match(light.getAttribute("aria-label"), /거실 조명 · 조작 보기/);
   assert.notDeepEqual([display.style.left, display.style.top], [light.style.left, light.style.top]);
   assert.ok(detail.hidden);
 
@@ -91,7 +91,6 @@ test("a house device opens its person controls and confirms or reverts the optim
   const [who, actions, status] = panel.children;
   const [select] = who.children;
   assert.ok(panel.hidden);
-  assert.equal(light.getAttribute("data-changed"), "false");
   light.onclick();
   assert.equal(panel.hidden, false);
   assert.equal(detail.hidden, false);
@@ -138,7 +137,7 @@ test("a house device opens its person controls and confirms or reverts the optim
   assert.equal(select.value, "지아");
 });
 
-test("live device types select models and additional devices get their own labelled markers", (t) => {
+test("device types select detailed models or labelled appliance boxes", (t) => {
   const view = houseHarness(t, { viewer: true });
   const inventory = {
     light_kitchen: { deviceType: "light", sceneZone: "kitchen", deviceName: "식탁 조명" },
@@ -154,12 +153,15 @@ test("live device types select models and additional devices get their own label
   view.house.showChangeMarkers(["styler_guest"]);
   view.draw(100);
   const model = id => view.scene.getObjectByName(id);
-  const isMarker = id => model(id).children.some(child => child.isSprite);
+  const isGeneric = id => model(id).children.length === 2 &&
+    model(id).children.every(child => child.isMesh);
+  const label = id => model(id).children[1].material.map.image.calls.find(([kind]) => kind === "text")[1];
   assert.deepEqual(model("light_01").position.toArray(), [-1.42, 2.73, -.23]);
-  assert.ok(isMarker("light_kitchen") && isMarker("sensor_01"));
+  assert.ok(isGeneric("light_kitchen") && isGeneric("sensor_01"));
+  assert.equal(label("sensor_01"), "온도 센서");
   assert.ok(model("house_person_light_kitchen").position.x > 1.5);
-  assert.deepEqual(model("styler_guest").position.toArray(), [-6.14, .075, .58]);
-  assert.ok(model("washer_new").visible && !isMarker("washer_new"));
+  assert.deepEqual(model("styler_guest").position.toArray(), [-6.21, .075, -1.10]);
+  assert.ok(model("washer_new").visible && !isGeneric("washer_new"));
   assert.ok(model("aircon_extra").visible && model("aircon_extra").position.x > 1.5);
   const buttons = view.stage.children.find(({ className }) => className === "house-change-markers");
   buttons.children.find(button => button.getAttribute("aria-label").startsWith("스타일러")).onclick();
@@ -171,7 +173,9 @@ test("live device types select models and additional devices get their own label
   view.markers(values, { inventory });
   view.draw(2100);
   assert.equal(model("aircon_extra"), undefined);
-  assert.ok(!isMarker("light_kitchen") && model("light_kitchen").position.x > 1.5);
+  assert.ok(!isGeneric("light_kitchen"));
+  const kitchen = view.scene.getObjectByName("house_room_kitchen");
+  assert.ok(model("light_kitchen").position.x > kitchen.position.x + 1.48);
 });
 
 test("observed light values drive the pendant, point light, and room glow", () => {
@@ -244,24 +248,60 @@ test("a guest departure leaves the latest entrance signal in place", () => {
     { packagePresent: false, signal: undefined });
 });
 
-test("the TV paints the new scene as soon as an on reading arrives", (t) => {
+test("scene artwork only overrides its current TV reading", (t) => {
   const view = houseHarness(t);
   view.markers({ display_01: { play_mood: null } });
   view.draw(100);
   const tv = view.canvas(1024);
-  const before = tv.length;
-  view.markers({ display_01: { play_mood: { scene: "calm" } } });
-  assert.ok(tv.slice(before).some(([kind, gradient]) => kind === "fill" && gradient.stops?.[0][1] === "#314f5e"));
+  view.markers({ display_01: { ai_wallpaper: "조용한 저녁" } });
+  const calm = view.images.at(-1);
+  view.load(calm);
+  assert.match(decodeURIComponent(calm.src), /M64 14A37 37/u);
+  assert.deepEqual(tv.slice(-3)[0], ["image", calm.src]);
   view.house.setScene({ slots: [], artwork: { tv: "/calm.jpg" } });
   view.load(view.images.at(-1));
-  assert.deepEqual(tv.at(-1), ["image", "/calm.jpg"]);
-  const withArtwork = tv.length;
+  assert.deepEqual(tv.slice(-3)[0], ["image", "/calm.jpg"]);
+  view.markers({ display_01: { ai_wallpaper: "느린 오후" } });
+  const day = view.images.at(-1);
+  assert.match(decodeURIComponent(day.src), /id="calm-sun"/u);
+  view.load(day);
+  assert.deepEqual(tv.slice(-3)[0], ["image", day.src]);
+  view.markers({ display_01: { play_mood: { scene: "calm" } } });
+  assert.deepEqual(tv.slice(-3)[0], ["image", calm.src]);
+  view.markers({ display_01: { ai_wallpaper: "느린 오후" } });
+  assert.deepEqual(tv.slice(-3)[0], ["image", day.src]);
+  assert.equal(view.images.at(-1), day);
   view.markers({ display_01: { play_mood: { scene: "party" } } });
-  assert.ok(tv.slice(withArtwork).some(([kind, gradient]) => kind === "fill" && gradient.stops?.[0][1] === "#5a204b"));
-  assert.ok(!tv.slice(withArtwork).some(([kind]) => kind === "image"));
+  const party = view.images.at(-1);
+  assert.match(decodeURIComponent(party.src), /id="party-garlands"/u);
+  view.load(party);
+  assert.deepEqual(tv.slice(-3)[0], ["image", party.src]);
 });
 
-test("the TV and fridge panel bypass the active room wash and keep their canvas colors", (t) => {
+test("selecting a fridge inset frames the notice and the shell's kitchen scene props", (t) => {
+  const view = houseHarness(t, { width: 1038, height: 550 });
+  const world = revision => ({ worldEpoch: "world", worldRevision: String(revision) });
+  assert.ok(view.house.setScene({ slots: [
+    { slot: "cream", anchor: "kitchen", params: { placement: "counter" } },
+  ] }).ok);
+  view.markers({ fridge_01: { show_notice: null } }, { dataset: world(1) });
+  view.draw(100);
+  view.markers({ fridge_01: { show_notice: "차갑게 두세요." } }, {
+    dataset: world(2), captions: { fridge_01: "차갑게 두세요." },
+  });
+  view.draw(600);
+  const insetLayer = view.stage.children.find(({ className }) => className === "house-insets");
+  insetLayer.children[0].onclick();
+  view.draw(1100);
+  for (const [name, minPixels] of [["fridge_notice", 9], ["cream", 28]]) {
+    const model = view.scene.getObjectByName(name);
+    const { min, max } = projectedMeshes(model, view.camera);
+    assert.ok(min.x > -1 && max.x < 1 && min.y > -1 && max.y < 1, name);
+    assert.ok((max.y - min.y) * 550 * .75 / 2 >= minPixels, name);
+  }
+});
+
+test("the TV and fridge door display bypass the active room wash and keep their canvas colors", (t) => {
   const view = houseHarness(t);
   view.markers({
     display_01: { play_mood: { scene: "kids_party" } },
@@ -293,65 +333,19 @@ test("the TV and fridge panel bypass the active room wash and keep their canvas 
   }
 });
 
-test("the fridge keeps the plain notice until corresponding artwork loads", () => {
-  const frames = [];
-  const images = [];
-  let invalidations = 0;
-  const panel = createFridgePanel((paint) => {
-    const frame = { words: [], images: [] };
-    frames.push(frame);
-    paint({
-      fillRect() {},
-      fillText(text) { frame.words.push(text); },
-      measureText(text) { return { width: text.length * 15 }; },
-      createLinearGradient: () => ({ addColorStop() {} }),
-      save() {}, restore() {},
-      drawImage(image) { frame.images.push([image.src, this.globalAlpha]); },
-    }, 360, 420);
-  }, () => invalidations++, () => {
-    const image = {};
-    images.push(image);
-    return image;
-  });
-  const current = () => frames.at(-1);
-  const notice = "씻지 말고 키친타월을 깔아 냉장 보관하고, 토요일 꾸미기 직전에 씻어 주세요";
-  const later = "생크림은 차갑게 두세요.";
-  const firstArt = "data:image/svg+xml;base64,Zmlyc3Q=";
-  const secondArt = "data:image/svg+xml;base64,c2Vjb25k";
-
-  panel.show(notice);
-  assert.equal(current().words.slice(1).join(""), notice);
-  assert.deepEqual(current().images, []);
-  assert.equal(images.length, 0);
-
-  panel.show(notice, firstArt);
-  assert.equal(current().words.slice(1).join(""), notice);
-  assert.deepEqual(current().images, []);
-  panel.show(later, secondArt);
-  images[0].onload();
-  assert.deepEqual(current().words, ["냉장고 안내", later]);
-  assert.deepEqual(current().images, []);
-
-  images[1].onload();
-  assert.deepEqual(current().words, ["냉장고 안내", later]);
-  assert.deepEqual(current().images, [[secondArt, .55]]);
-  assert.equal(invalidations, 1);
-  panel.show(later);
-  assert.deepEqual(current().words, ["냉장고 안내", later]);
-  assert.deepEqual(current().images, []);
-});
-
-test("the viewer fits the house at desktop and phone widths and keeps labels clear of the table", () => {
+test("the viewer fits the house at desktop and phone widths and keeps labels clear of the table", (t) => {
   const sizes = {
     entrance: [134, 28], display_01: [142, 73], light_01: [130, 73], cooktop_01: [110, 73],
     fridge_01: [168, 73], oven_01: [188, 73], plug_kettle: [116, 73], cleaner_01: [85, 45],
     purifier_01: [84, 45], styler_01: [110, 45],
   };
+  const view = houseHarness(t, { viewer: true });
   for (const [width, height] of [[1470, 824], [1226, 662], [372, 261]]) {
-    const camera = new OrthographicCamera();
-    orientHouseCamera(camera, new Vector3(8.5, 10.6, 17.4), new Vector3(-.10, .76, 0), 1, width / height);
-    fitViewerCamera(camera, width, height);
-    const outline = [[-6.8, -.43, 3.975], [6.8, -.43, -3.975], [-6.72, 2.73, -3.96], [6.8, -.43, 3.975]]
+    Object.assign(view.stage, { clientWidth: width, clientHeight: height });
+    view.house.resize();
+    view.draw(100);
+    const { camera } = view;
+    const outline = [[-6.8, -.43, 3.975], [8.58, -.43, -3.975], [-6.72, 2.73, -3.96], [8.58, -.43, 3.975]]
       .map(point => new Vector3(...point).project(camera));
     assert.ok(outline.every(({ x, y }) => Math.abs(x) < 1 && Math.abs(y) < 1));
     assert.ok(outline[1].x - outline[0].x > 1.7);

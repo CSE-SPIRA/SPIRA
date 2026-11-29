@@ -8,6 +8,7 @@ import { worldFacts } from "./scene-rules.js";
 import { createReasoning } from "./reasoning.js";
 import { createPhone } from "./phone.js";
 import { createEpisodeReader } from "./episode.js";
+import { createHouseReplay } from "./house-replay.js";
 import { createHouseTimeline } from "./house-timeline.js";
 import { createPresenter } from "./presenter.js";
 import { createRecordingPlayback } from "./recording.js";
@@ -38,7 +39,7 @@ const state = {
   quietEnd: null, quietRamped: new Set(), clockMissing: false, clockMoments: false,
   readProblems: {}, cardsRead: false,
   auto: null, shownAt: null, homeId: "plan", followGuest: false, homeBusy: false, hub: null, snapshot: null, houseMarkup: "", chain: buildChain(),
-  facts: new Map(), pendingClockLines: new Set(), playedMotion: new Set(), appliedScene: null, replayStep: 0,
+  journal: null, pendingClockLines: new Set(), playedMotion: new Set(), appliedScene: null, replayStep: 0,
   // Server replay of a kept run (?replay_episode=&speed=); not the recording replay above.
   serverReplay: REPLAY ? null : replayFromQuery(query), kept: new Set(), keeping: false,
 };
@@ -54,7 +55,7 @@ async function observe(kind, path, options, { text = false, transform = (value) 
   try {
     const response = await fetchResponse(path, options);
     const data = transform(await (text ? response.text() : response.json()));
-    if (state.reader === reader) {
+    if (state.reader === reader && !state.houseReplay) {
       const story = kind === "clock" ? Date.parse(data.now ?? data.story_at) : undefined;
       record?.(kind, data, ...ui.recording.stamp(story), read);
     }
@@ -116,7 +117,7 @@ function decorateHouseLabel(marker, { focused, moment }) {
 async function refreshSnapshot() {
   const { reader } = state;
   const snapshot = await observe("snapshot", "/demo/api/sim/snapshot", { signal: AbortSignal.timeout(2500) });
-  if (state.reader !== reader) return;
+  if (state.reader !== reader || state.houseReplay) return;
   state.snapshot = snapshot;
   ui.reasoning.refreshChain();
   if (state.page === "house") {
@@ -165,7 +166,7 @@ function checkHouseAtOpen(fragment, markers, facts) {
 }
 
 function applyHouseMarkers(markup) {
-  if (!markup || markup === state.houseMarkup) return;
+  if (state.houseReplay || !markup || markup === state.houseMarkup) return;
   const fragment = new DOMParser().parseFromString(markup, "text/html");
   const markers = fragment.getElementById("viewer-markers");
   if (!markers || markers.tagName !== "DIV") return;
@@ -199,13 +200,45 @@ function applyHouseMarkers(markup) {
   });
   if (unchanged) return;
   state.markerSignature = signature;
-  if (!RECORDING) ui.house.rememberFacts(facts);
   state.displayReadings = new Map([...markers.querySelectorAll("[data-device][data-values]")].map(
     ({ dataset }) => [dataset.device, JSON.parse(dataset.values)]));
   if (state.houseModule) state.houseModule.replaceHouseMarkers(current, markers);
   else current.replaceWith(markers);
-  state.house?.setMarkers(markers);
+  presentWorldMarkers(markers);
   revealHouseState();
+}
+
+let liveMarkers;
+
+function showReplayMarkers(markers) {
+  const current = $("viewer-markers");
+  if (!liveMarkers) {
+    liveMarkers = current;
+    state.personEndpoint = undefined;
+    state.house.setPersonActionClient?.(null);
+  }
+  current.replaceWith(markers);
+  state.house.setMarkers(markers);
+}
+
+function restoreLiveMarkers() {
+  if (!liveMarkers) return;
+  state.house.closeSelection();
+  $("viewer-markers").replaceWith(liveMarkers);
+  presentWorldMarkers(liveMarkers);
+  liveMarkers = null;
+}
+
+function presentWorldMarkers(markers) {
+  if (!state.house) return;
+  const { personEndpoint, personShellOrigin } = markers.dataset;
+  const endpoint = !RECORDING && personShellOrigin === location.origin ? personEndpoint : undefined;
+  if (endpoint !== state.personEndpoint) {
+    state.personEndpoint = endpoint;
+    state.house.setPersonActionClient(endpoint ? state.houseModule.personActionClient(endpoint,
+      () => api("/demo/api/sim/snapshot", { signal: AbortSignal.timeout(8000) })) : null);
+  }
+  state.house.setMarkers(markers);
 }
 
 function revealHouseState() {
@@ -242,7 +275,7 @@ async function loadHouse() {
     // An empty sample map keeps the renderer's TV party atmosphere out of the shell.
     // All device readings still come from the Simulator's observed markers.
     state.house = state.houseModule.createHouse($("world"), { decorateLabel: decorateHouseLabel, sampleReadings: {} });
-    state.house.setMarkers($("viewer-markers"));
+    presentWorldMarkers($("viewer-markers"));
   } catch (error) {
     const message = document.createElement("p");
     message.className = "error";
@@ -252,7 +285,7 @@ async function loadHouse() {
   }
   ui.reasoning.refreshChain();
   ui.recording.flushReplayScenes();
-  ui.house.renderTimeline({ instant: true });
+  ui.house.renderTimeline();
   revealHouseState();
 }
 
@@ -276,11 +309,6 @@ async function boot() {
   ui.presenter.bindControls();
 
   $("frame").toggleAttribute("data-owners", query.get("owners") === "1");
-  // Rehearsal aid: ?camera=<name> holds a named camera (for framing close-ups).
-  if (query.get("camera")) setTimeout(() => {
-    $("view").setAttribute("data-closeup", "");
-    state.house?.focus(ui.house.roomCamera(query.get("camera")), { instant: true });
-  }, 1500);
   if (RECORDING) {
     state.episodeId = source.episode_id;
     state.replay = replayFrames(source.entries, state.scenes.house);
@@ -316,12 +344,14 @@ const context = {
 };
 // Each viewer run owns its state and timers. Controllers call through this table after setup.
 const ui = {
-  surface: { revealHouseState, refreshSnapshot, refreshHouseMarkers, loadHouse, applyHouseMarkers, checkHouseBeforeShare },
+  surface: { revealHouseState, refreshSnapshot, refreshHouseMarkers, loadHouse, applyHouseMarkers, checkHouseBeforeShare,
+    showReplayMarkers, restoreLiveMarkers },
 };
 ui.reasoning = createReasoning(context, ui);
 ui.phone = createPhone(context, ui);
 ui.episode = createEpisodeReader(context, ui);
 ui.house = createHouseTimeline(context, ui);
+ui.houseReplay = createHouseReplay(context, ui);
 ui.presenter = createPresenter(context, ui);
 ui.recording = createRecordingPlayback(context, ui);
 ui.replays = createReplays(context, ui);
@@ -331,5 +361,3 @@ boot().catch((error) => {
   notice("시연 화면을 불러오지 못했어요.");
   console.error(error);
 });
-
-ui.house.bindRoomControls();

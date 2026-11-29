@@ -314,8 +314,7 @@
           "schema": {
             "anyOf": [
               {
-                "type": "string",
-                "minLength": 1
+                "type": "string"
               },
               {
                 "type": "null"
@@ -375,7 +374,7 @@
       "target": "mqtt:styler_01",
       "logical_id": "styler_01",
       "device_type": "styler",
-      "room": "entrance",
+      "room": "living_room",
       "substrate": "virtual",
       "available": true,
       "local_operation_reporting": true,

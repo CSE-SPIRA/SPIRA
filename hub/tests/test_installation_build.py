@@ -10,7 +10,7 @@ from hub.spira_hub.installation_build import build_installation
 
 ROOT = Path(__file__).resolve().parents[2]
 DEMO_HOME = ROOT / "server" / "dev" / "home.demo.yaml"
-BEFORE = Path(__file__).parent / "fixtures" / "demo_installation_553faf9.json"
+EXPECTED = Path(__file__).parent / "fixtures" / "demo_installation.json"
 
 
 @pytest.fixture
@@ -23,8 +23,8 @@ def serialize(installation):
     return (json.dumps(installation, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
 
 
-def test_installation_is_byte_identical_to_demo_peers_at_553faf9(demo_devices):
-    assert serialize(build_installation(demo_devices)) == BEFORE.read_bytes()
+def test_live_installation_matches_demo_fixture(demo_devices):
+    assert serialize(build_installation(demo_devices)) == EXPECTED.read_bytes()
 
 
 def test_live_installation_binds_thinq_appliances_and_new_ids(demo_devices, tmp_path):
@@ -37,7 +37,8 @@ def test_live_installation_binds_thinq_appliances_and_new_ids(demo_devices, tmp_
     installation = Installation.load(path, "h_test")
     assert installation.delegates.keys() == {device["id"] for device in demo_devices["devices"]}
     assert demo_devices["devices"][-1]["substrate"] == "physical"
-    assert installation.delegates["washer_01"].room == "주방"
+    assert installation.delegates["washer_01"].room == "다용도실"
+    assert installation.delegates["styler_01"].room == "현관"
     assert installation.delegates["aircon_01"].room == "거실"
     assert installation.bindings["washer_01"].desired(
         SimpleNamespace(cmd="set_course_standby", value={"course": "울", "finish_in_hours": 2})

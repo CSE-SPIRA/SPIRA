@@ -1,21 +1,51 @@
 import * as THREE from "./vendor/three.module.min.js";
+import { airconState, courseState, purifierState, running, shortDisplayText, speakerState } from "./appliance-state.js";
+import { cameraEase, compareObservations, createInsetQueue, deviceView, HOUSE_CAMERA_MOVE, INSET_CAPTION_HEIGHT, insetLayout, secondaryRoomView } from "./camera.js";
+import { layoutRooms, MAIN_ROOMS, roomCenter } from "./rooms.js";
+import { ROOM_NAMES } from "./vocabulary.js";
 import { createCeilingCove } from "./ceiling-cove.js";
 import { DEVICE_MODELS, LEGACY_ANCHORS, deviceFromMarker, placeDevices } from "./devices.js";
 import { createCleanerBody, roundedGeometry } from "./geometry.js";
 import { createHousePeople } from "./people.js";
 import { createPersonPanel, keepSpaceForButton, optimisticReading } from "./person-actions.js";
 import { createSceneLayer, validateScene } from "./scene.js";
+import { fridgeIconArt, fridgeIconGlyph, fridgeNoticeIcon, fridgeNoticeLabel } from "./fridge-notice.js";
+import { renderTv, tvReading, tvValues } from "./artwork/tv.js";
 
 export { validateScene };
 export { personActionClient } from "./person-actions.js";
 
 export const TV_SCENES = { kids_party: "어린이 파티", party: "파티", calm: "차분한 분위기", cinema: "영화" };
-const OVERVIEW = { eye: [8.5, 10.6, 17.4], aim: [-0.10, 0.76, 0], zoom: 1 };
+const OVERVIEW = { eye: [8.5, 10.6, 17.4], aim: [1.50, 0.76, 0], zoom: 1 };
+// Inset widths are in scene units. Bring low control panels in front of the standing resident.
+const CONTROL_PANEL_EYE = [0, .06, .26];
+const INSET_VIEWS = {
+  air_conditioner: { anchor: "aircon_display", width: .96 },
+  cleaner: { anchor: "cleaner_body", width: 1.45, eyeOffset: [3, 7, .35], aimOffset: [0, .14, 0] },
+  cooktop: { anchor: "cooktop_lock", width: 3.10, eyeOffset: [-3, 6.5, 10], aimOffset: [0, 0, -.27] },
+  dishwasher: { anchor: "dishwasher_display", width: .77, eyeOffset: CONTROL_PANEL_EYE },
+  // Face the screen squarely in x and look down over the resident and below the pendant.
+  display: { anchor: "tv_screen", width: 2.35, eyeOffset: [0, 3.3, 3] },
+  fridge: { anchor: "fridge_body", height: 2.52, eyeOffset: [2, .9, 8] },
+  oven: { anchor: "oven_screen", width: 1.42, eyeOffset: CONTROL_PANEL_EYE, aimOffset: [0, -.20, 0] },
+  purifier: { anchor: "purifier_ring", width: 3.10, eyeOffset: [4, 6, 5], aimOffset: [0, -.29, .02] },
+  rice_cooker: { anchor: "rice_cooker_display", width: .69 },
+  smart_plug: { anchor: "plug_indicator", width: 2.10, eyeOffset: [-3, 4, 12], aimOffset: [.09, .01, .16] },
+  // Shift toward the notes so their full path fits beside the speaker.
+  speaker: { anchor: "speaker_led", width: 1.44, eyeOffset: [1, 1.15, 5], aimOffset: [-.18, .107, .13] },
+  styler: { anchor: "styler_display", width: .90 },
+  washer: { anchor: "washer_display", width: .80, eyeOffset: CONTROL_PANEL_EYE },
+};
 export const HOUSE_ROOM_VIEWS = {
   entrance: { eye: [-0.72, 6.48, 10.68], aim: [-5.72, 1.08, -1.32], zoom: 2.1 },
-  living_room: { eye: [-8.55, 9.12, 11.8], aim: [-1.55, 1.32, -1.2], zoom: 1.85 },
-  kitchen: { eye: [3.48, 7.52, 11.25], aim: [4.08, 1.12, -1.75], zoom: 2.17 },
+  living_room: { eye: [1.1, 7.70, 11.8], aim: [-1.55, 1.32, -1.2], zoom: 1.85 },
+  kitchen: { eye: [5.2, 7.52, 11.25], aim: [5.8, 1.12, -1.15], zoom: 1.55 },
+  ...Object.fromEntries([...layoutRooms(["utility", "dressing_room", "bedroom", "laundry", "main_bedroom"]
+    .map(zone => ({ zone })))].map(([zone, room]) => [zone, secondaryRoomView(room)])),
 };
+const INSET_LIMIT = 3;
+const orderNumber = number => number <= 20 ? String.fromCodePoint(0x245f + number) : String(number);
+const INSET_GLOW_MS = 750;
 const WARM_WHITE = new THREE.Color("#ffa85f");
 const NEUTRAL_WHITE = new THREE.Color("#ffd8b7");
 const COOL_WHITE = new THREE.Color("#fff9fb");
@@ -40,26 +70,29 @@ export function createLivingLight(lamp, source, glowLevel, cove) {
   let fromLevel = 0, targetLevel = 0, changedAt = 0;
 
   return {
-    update({ power, color }, now) {
+    update({ power, color, percent, display_brightness }, now) {
       fromTint.copy(lamp.color);
       targetTint.copy(fromTint);
       fromLevel = glowLevel.value;
       changedAt = now;
       targetLevel = 0;
-      if (power !== true || !color) return false;
+      if (power === false || (!color && !Number.isFinite(percent))) return false;
+      const brightness = display_brightness ?? color?.brightness ?? percent;
 
       const tint = hsvColor({ ...color, brightness: 100 });
-      if (tint && Number.isFinite(color.brightness)) {
+      if (tint && Number.isFinite(brightness)) {
         targetTint.set(tint);
-        targetLevel = THREE.MathUtils.clamp(color.brightness / 100, 0, 1);
+        targetLevel = THREE.MathUtils.clamp(brightness / 100, 0, 1);
         return targetLevel > 0;
       }
-      if (Number.isFinite(color.kelvin)) {
+      if (Number.isFinite(color?.kelvin)) {
         const kelvin = THREE.MathUtils.clamp(color.kelvin, 2700, 6500);
         if (kelvin < 4000) targetTint.lerpColors(WARM_WHITE, NEUTRAL_WHITE, (kelvin - 2700) / 1300);
         else targetTint.lerpColors(NEUTRAL_WHITE, COOL_WHITE, (kelvin - 4000) / 2500);
-        // The temperature reading carries no brightness.
-        targetLevel = .26;
+        targetLevel = Number.isFinite(brightness) ? THREE.MathUtils.clamp(brightness / 100, 0, 1) : .26;
+      } else if (Number.isFinite(brightness)) {
+        targetTint.copy(NEUTRAL_WHITE);
+        targetLevel = THREE.MathUtils.clamp(brightness / 100, 0, 1);
       }
       return false;
     },
@@ -81,12 +114,25 @@ export function createLivingLight(lamp, source, glowLevel, cove) {
   };
 }
 
-const TV_LOOKS = {
-  kids_party: { sky: ["#9669bd", "#e997ac"], spill: ["#ffb47f", "#db8fde"] },
-  party: { sky: ["#5a204b", "#c35777"], spill: ["#fba46d", "#ec679e"] },
-  calm: { sky: ["#314f5e", "#b3cdab"], spill: ["#66a29c", "#b3cdab"] },
-  cinema: { sky: ["#13162d", "#545b93"], spill: ["#7776ba", "#a0a7ef"] },
+const TV_SPILL = {
+  kids_party: ["#ffb47f", "#db8fde"],
+  party: ["#fba46d", "#ec679e"],
+  calm: ["#66a29c", "#b3cdab"],
+  cinema: ["#7776ba", "#a0a7ef"],
 };
+
+function paintTvLabel(ctx, width, height, label) {
+  ctx.font = '600 44px "IBM Plex Sans KR", sans-serif';
+  const line = shortDisplayText(ctx, label, width * .46);
+  if (!line) return;
+  const x = width * .035, y = height * .90;
+  ctx.fillStyle = "#403936";
+  ctx.fillRect(x, y - 29, ctx.measureText(line).width + 28, 58);
+  ctx.fillStyle = "#efe4ca";
+  ctx.textAlign = "left";
+  ctx.textBaseline = "middle";
+  ctx.fillText(line, x + 14, y);
+}
 
 export function entrancePresentation(signals) {
   return {
@@ -111,30 +157,33 @@ export function orientHouseCamera(camera, eye, aim, zoom, viewport) {
   camera.updateMatrixWorld();
 }
 
-// The foundation and the top of the cutaway walls define the visible silhouette.
-const HOUSE_OUTLINE = [
-  ...[-6.8, 6.8].flatMap(x => [-.43, .03].flatMap(y => [-3.975, 3.975].map(z => [x, y, z]))),
-  [-6.72, 2.73, -3.96], [6.72, 2.73, -3.96], [-6.72, 2.73, -1.63],
-].map(position => new THREE.Vector3(...position));
-
-export function fitViewerCamera(camera, width, height, amount = 1) {
-  const compact = width < 720;
-  const sides = compact ? 10 : width * .025;
-  const top = compact ? 42 : 48;
-  const bottom = compact ? 36 : 24;
+// Fit the silhouette in camera space. A symmetric margin reserves room around the model.
+export function fitViewerCamera(camera, width, height, outline) {
+  if (!outline.length) return;
   const bounds = new THREE.Box3().setFromPoints(
-    HOUSE_OUTLINE.map(point => point.clone().applyMatrix4(camera.matrixWorldInverse)));
-  const scale = Math.min((width - 2 * sides) / (bounds.max.x - bounds.min.x),
-    (height - top - bottom) / (bounds.max.y - bounds.min.y));
-  if (scale <= 0) return;
+    outline.map(point => point.clone().applyMatrix4(camera.matrixWorldInverse)));
+  const size = bounds.getSize(new THREE.Vector3());
+  const scale = Math.min(width * .94 / size.x, height * .88 / size.y);
   const center = bounds.getCenter(new THREE.Vector3());
-  center.y += (top - bottom) / (2 * scale);
-  const lerp = THREE.MathUtils.lerp;
-  camera.left = lerp(camera.left, center.x - width / (2 * scale), amount);
-  camera.right = lerp(camera.right, center.x + width / (2 * scale), amount);
-  camera.top = lerp(camera.top, center.y + height / (2 * scale), amount);
-  camera.bottom = lerp(camera.bottom, center.y - height / (2 * scale), amount);
+  Object.assign(camera, {
+    left: center.x - width / (2 * scale), right: center.x + width / (2 * scale),
+    top: center.y + height / (2 * scale), bottom: center.y - height / (2 * scale),
+  });
   camera.updateProjectionMatrix();
+}
+
+function boxCorners(x, y, z) {
+  return x.flatMap(a => y.flatMap(b => z.map(c => new THREE.Vector3(a, b, c))));
+}
+
+function viewportBounds(points, camera, width, height) {
+  const projected = points.map(point => point.project(camera));
+  return {
+    left: (1 + Math.min(...projected.map(point => point.x))) * width / 2,
+    right: (1 + Math.max(...projected.map(point => point.x))) * width / 2,
+    top: (1 - Math.max(...projected.map(point => point.y))) * height / 2,
+    bottom: (1 - Math.min(...projected.map(point => point.y))) * height / 2,
+  };
 }
 
 export function projectHouseLabels(camera, width, height, cleanerPosition, viewer = false, positions = LABEL_ANCHORS) {
@@ -143,14 +192,8 @@ export function projectHouseLabels(camera, width, height, cleanerPosition, viewe
     point.fromArray(position).project(camera);
     return { x: (point.x + 1) * width / 2, y: (1 - point.y) * height / 2 };
   };
-  const bounds = (min, max) => {
-    const corners = [min[0], max[0]].flatMap((x) =>
-      [min[1], max[1]].flatMap((y) => [min[2], max[2]].map((z) => project([x, y, z]))));
-    return {
-      left: Math.min(...corners.map(({ x }) => x)), right: Math.max(...corners.map(({ x }) => x)),
-      top: Math.min(...corners.map(({ y }) => y)), bottom: Math.max(...corners.map(({ y }) => y)),
-    };
-  };
+  const bounds = (min, max) => viewportBounds(
+    boxCorners([min[0], max[0]], [min[1], max[1]], [min[2], max[2]]), camera, width, height);
   const anchors = Object.fromEntries(Object.entries(positions).map(([id, position]) => [id, project(position)]));
   if (cleanerPosition) anchors.cleaner_01 = project([cleanerPosition.x, .50, cleanerPosition.z]);
   const { width: w, height: h, center: [x, y, z] } = TV_SCREEN;
@@ -204,12 +247,12 @@ export function layoutViewerLabels(markers, width, height, clearance) {
   return placed;
 }
 
-export function layoutHouseLabels(markers, viewWidth, viewHeight, { screen, pendant, floor } = {}) {
+export function layoutHouseLabels(markers, viewWidth, viewHeight, { screen, pendant, floor, ...otherClearance } = {}) {
   const gap = 8;
   const minTop = 46;
   const bottom = viewHeight - 44;
   const clamp = THREE.MathUtils.clamp;
-  const obstacles = [screen, pendant, floor].filter(Boolean);
+  const obstacles = [screen, pendant, floor, ...Object.values(otherClearance)].filter(Boolean);
   const priority = ({ focused, required }) => focused ? 2 : required ? 1 : 0;
   const boxes = markers.filter(({ width, height }) => width <= viewWidth - 2 * gap && height <= bottom - minTop)
     .sort((a, b) => priority(b) - priority(a) || a.y - b.y);
@@ -251,92 +294,71 @@ export function layoutHouseLabels(markers, viewWidth, viewHeight, { screen, pend
   return placed;
 }
 
-export function replaceHouseMarkers(current, next) {
-  const focused = current.contains(document.activeElement) ? document.activeElement.id : "";
-  const openDetail = CSS.supports("selector(:popover-open)") &&
-    current.querySelector(":is(.notice-detail, .planned-detail):popover-open");
-  current.replaceWith(next);
-  if (focused) document.getElementById(focused)?.focus({ preventScroll: true });
-  if (openDetail) {
-    const detail = document.getElementById(openDetail.id);
-    if (detail && (detail.matches(".notice-detail") || detail.textContent === openDetail.textContent)) {
-      detail.showPopover();
-    }
-  }
+export { replaceHouseMarkers } from "./marker-refresh.js";
+
+const CAPTION_SEPARATOR = " · ";
+const CAPTION_ARROW = " → ";
+
+function compactFridgeReading(content, notice) {
+  return notice ? content.replace(notice, fridgeNoticeLabel(notice)) : content;
 }
 
-function paintFridgePanel(ctx, w, h, notice, illustration) {
-  ctx.fillStyle = notice ? "#edf0dc" : "#2b2c2b";
-  ctx.fillRect(0, 0, w, h);
-  if (!notice) return;
-  if (illustration) {
-    ctx.save();
-    ctx.globalAlpha = .55;
-    ctx.drawImage(illustration, 0, 0, w, h);
-    ctx.restore();
+function insetTransition(change, type, observed) {
+  const normalize = text => text?.replace(/\s+/gu, " ").trim();
+  const before = normalize(change.before);
+  const after = normalize(change.after) || normalize(observed) || "상태가 바뀌었어요";
+  if (!before) return [after];
+
+  const originalBefore = before.split(CAPTION_SEPARATOR);
+  if (type === "display" && after === "꺼짐" && before !== after) return [originalBefore[0], after];
+
+  const afterPieces = after.split(CAPTION_SEPARATOR);
+  const beforePieces = originalBefore.filter(piece => {
+    const match = afterPieces.indexOf(piece);
+    if (match === -1) return true;
+    afterPieces.splice(match, 1);
+    return false;
+  });
+  const pieces = [beforePieces.join(CAPTION_SEPARATOR), afterPieces.join(CAPTION_SEPARATOR)].filter(Boolean);
+  if (pieces.length) return pieces;
+
+  const { beforeKelvin, afterKelvin } = change;
+  if (type === "light" && Number.isFinite(beforeKelvin) && Number.isFinite(afterKelvin) && beforeKelvin !== afterKelvin) {
+    return [`${beforeKelvin}K`, `${afterKelvin}K`];
   }
-  const lines = [];
-  let fontSize = 36, lineHeight;
-  do {
-    ctx.font = `500 ${fontSize}px "IBM Plex Sans KR", sans-serif`;
-    lineHeight = fontSize + 7;
-    lines.length = 0;
-    let line = "";
-    for (const char of notice) {
-      if (ctx.measureText(line + char).width > w - 44) {
-        lines.push(line);
-        line = "";
+  return [after];
+}
+
+function createNowPlaying(className) {
+  const node = document.createElement("span");
+  const glyph = document.createElement("span");
+  const cover = document.createElement("img");
+  const name = document.createElement("span");
+  node.className = `house-now-playing ${className}`;
+  node.hidden = true;
+  glyph.className = "house-now-playing-glyph";
+  glyph.setAttribute("aria-hidden", "true");
+  cover.alt = "";
+  cover.referrerPolicy = "no-referrer";
+  cover.hidden = true;
+  name.className = "house-now-playing-name";
+  node.append(glyph, cover, name);
+  return {
+    node,
+    render(track) {
+      node.hidden = !track;
+      if (!track) return;
+      if (name.textContent !== track.name) {
+        name.textContent = track.name;
+        node.title = `재생 중: ${track.name}`;
       }
-      line += char;
-    }
-    lines.push(line);
-    fontSize -= 2;
-  } while (fontSize >= 24 && 122 + (lines.length - 1) * lineHeight > h - 20);
-
-  if (illustration) {
-    const bottom = 122 + (lines.length - 1) * lineHeight + 8;
-    const band = ctx.createLinearGradient(0, bottom, 0, bottom + 40);
-    band.addColorStop(0, "rgba(255,254,250,.45)");
-    band.addColorStop(1, "rgba(255,254,250,0)");
-    ctx.fillStyle = band;
-    ctx.fillRect(0, 0, w, bottom + 40);
-  }
-  ctx.fillStyle = "#233e32";
-  ctx.save();
-  ctx.font = '600 34px "IBM Plex Sans KR", sans-serif';
-  ctx.fillText("냉장고 안내", 22, 58);
-  ctx.restore();
-  ctx.fillRect(22, 79, w - 44, 3);
-  lines.forEach((line, index) => ctx.fillText(line, 22, 122 + index * lineHeight));
+      cover.hidden = !track.cover;
+      if (track.cover && cover.src !== track.cover) cover.src = track.cover;
+    },
+  };
 }
 
-export function createFridgePanel(paint, invalidate, makeImage = () => new Image()) {
-  let notice, source, pending, illustration;
-  const redraw = () => paint((ctx, w, h) => paintFridgePanel(ctx, w, h, notice, illustration));
-
-  function show(text, art) {
-    if (text !== notice || art !== source) {
-      notice = text;
-      source = art;
-      pending = illustration = null;
-      if (notice && source) {
-        const image = pending = makeImage();
-        image.onload = () => {
-          if (pending !== image) return;
-          illustration = image;
-          redraw();
-          invalidate();
-        };
-        image.src = source;
-      }
-    }
-    redraw();
-  }
-
-  return { show, redraw };
-}
-
-// The fixed I1 cutaway. View direction and entrance cues are separate from device values.
+// The shared cutaway uses one scene for the overview, insets, and manual selection.
 export function createHouse(stage, {
   decorateLabel, viewer = false, sampleReadings,
   createRenderer = options => new THREE.WebGLRenderer(options),
@@ -425,35 +447,95 @@ export function createHouse(stage, {
     screen.castShadow = screen.receiveShadow = false;
     return screen;
   }
+  const deviceDisplays = [];
+  function applianceDisplay(name, width, height, location, parent, { stacked = false } = {}) {
+    const texture = canvasTexture(384, Math.round(384 * height / width));
+    const screen = emissiveScreen(width, height, texture.texture, location, parent);
+    screen.name = name;
+    let text = "", icon, image, glyph;
+    const redraw = () => texture.paint((ctx, w, h) => {
+      ctx.fillStyle = "#202421";
+      ctx.fillRect(0, 0, w, h);
+      ctx.fillStyle = "#e4f2df";
+      const hasIcon = icon || image || glyph;
+      const iconX = stacked ? w / 2 : w - h * .54;
+      const iconY = h * (stacked ? .30 : .50);
+      ctx.font = `600 ${Math.round(h * (stacked ? .39 : .64))}px "IBM Plex Sans KR", sans-serif`;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      if (icon) {
+        ctx.save();
+        ctx.translate(iconX, iconY);
+        ctx.scale(h * .29, h * .29);
+        ctx.strokeStyle = "#c9ebbf";
+        ctx.lineWidth = .16;
+        ctx.lineCap = "round";
+        ctx.beginPath();
+        icon(ctx);
+        ctx.stroke();
+        ctx.restore();
+      }
+      if (image?.naturalWidth) {
+        const size = h * (stacked ? .54 : .84);
+        ctx.drawImage(image, iconX - size / 2, iconY - size / 2, size, size);
+      } else if (glyph) {
+        ctx.fillText(glyph, iconX, iconY);
+      }
+      const textWidth = w - (hasIcon && !stacked ? h : 0);
+      const line = shortDisplayText(ctx, text, textWidth - 16);
+      if (line) ctx.fillText(line, textWidth / 2, h * (stacked && hasIcon ? .77 : .50));
+    });
+    deviceDisplays.push(redraw);
+    return (value, symbol, art, character) => {
+      text = value;
+      icon = symbol;
+      glyph = character;
+      if (art !== image?.src) {
+        image = art ? new Image() : undefined;
+        if (image) {
+          const pending = image;
+          pending.onload = () => {
+            if (image !== pending) return;
+            redraw();
+            queue();
+          };
+          pending.src = art;
+        }
+      }
+      redraw();
+    };
+  }
+
   const oak=material("#b98f65"), wood=material("#936d51"), stone=material("#efe4ca"), wall=material("#e9dfca");
   const sage=material("#777d68"), cream=material("#e5c8a5"), dark=material("#403936"), glass=material("#292334",{roughness:.29});
   const brass=material("#ad7544",{metalness:.5,roughness:.31}), linen=material("#b18b72"), ivory=material("#eee0c5");
   const steel=material("#c4a99f",{metalness:.31}), tile=material("#c4b49e");
   const foliage=["#65744e","#88946a","#a3a67a"].map(color=>material(color));
-  function mesh(geometry, surface, x,y,z,parent=scene) {
+  let furnishings = scene;
+  function mesh(geometry, surface, x,y,z,parent=furnishings) {
     const object = new THREE.Mesh(geometry,surface);
     object.position.set(x,y,z); object.castShadow=true;object.receiveShadow=true;parent.add(object);return object;
   }
-  function box(w,h,d,s,x,y,z,r=.035,parent=scene) {
+  function box(w,h,d,s,x,y,z,r=.035,parent=furnishings) {
     return mesh(roundedGeometry(w,h,d,r),s,x,y,z,parent);
   }
-  function disk(r,h,s,x,y,z,parent=scene,bottom=r) {
+  function disk(r,h,s,x,y,z,parent=furnishings,bottom=r) {
     return mesh(new THREE.CylinderGeometry(r,bottom,h,48),s,x,y,z,parent);
   }
-  function sphere(w,h,d,s,x,y,z,parent=scene) {
+  function sphere(w,h,d,s,x,y,z,parent=furnishings) {
     const object=mesh(new THREE.SphereGeometry(1,24,14),s,x,y,z,parent);
     object.scale.set(w,h,d);return object;
   }
-  function tube(points,r,s,parent=scene) {
+  function tube(points,r,s,parent=furnishings) {
     const path=new THREE.CatmullRomCurve3(points.map(point=>new THREE.Vector3(...point)));
     return mesh(new THREE.TubeGeometry(path,24,r,8,false),s,0,0,0,parent);
   }
-  function plane(w,h,s,x,y,z,parent=scene) {
+  function plane(w,h,s,x,y,z,parent=furnishings) {
     const object=mesh(new THREE.PlaneGeometry(w,h),s,x,y,z,parent);
     object.castShadow=false;return object;
   }
-  function group(x,y,z) {
-    const object=new THREE.Group();object.position.set(x,y,z);scene.add(object);return object;
+  function group(x,y,z,parent=furnishings) {
+    const object=new THREE.Group();object.position.set(x,y,z);parent.add(object);return object;
   }
   function canvasTexture(width,height,draw) {
     const canvas=document.createElement("canvas");canvas.width=width;canvas.height=height;
@@ -476,8 +558,52 @@ export function createHouse(stage, {
 
   const backing = new THREE.Mesh(new THREE.PlaneGeometry(120,120),new THREE.ShadowMaterial({opacity:.16}));
   backing.rotation.x=-Math.PI/2;backing.position.y=-.48;backing.receiveShadow=true;scene.add(backing);
-  box(13.6,.42,7.95,material("#d6b498"),0,-.22,0,.12);
-  box(13.35,.12,7.73,stone,0,-.026,0,.08);
+  const foundation = material("#d6b498");
+  const utilityTile = material("#aeb5ae");
+  const utilityGrout = material("#d2d5cc");
+  const mainRooms = new Map();
+  function roomShell(zone, room) {
+    const parent = group(0, 0, 0, scene);
+    parent.name = `house_room_${zone}`;
+    const [x, , z] = roomCenter(room, 0);
+    const width = room.x[1] - room.x[0], depth = room.z[1] - room.z[0];
+    box(width, .42, depth, foundation, x, -.22, z, .05, parent);
+    const bedroom = zone === "bedroom" || zone === "main_bedroom";
+    const utility = zone === "utility";
+    box(width, .12, depth, utility ? utilityGrout : bedroom ? oak : stone, x, -.026, z, .018, parent);
+    const high = 2.7;
+    box(width, high, .22, wall, x, high / 2 + .02, room.z[0] + .125, .05, parent);
+    if (!room.secondary) {
+      box(width, .15, .076, ivory, x, .15, -3.705, .012, parent);
+      return parent;
+    }
+    const left = room.x[0], back = room.z[0];
+    if (bedroom) {
+      box(1.34, .38, 1.85, oak, left + 2.37, .24, back + 1.38, .05, parent);
+      box(1.29, .22, 1.76, linen, left + 2.37, .48, back + 1.38, .08, parent);
+      box(1.34, .62, .10, oak, left + 2.37, .37, back + .46, .04, parent);
+      box(.80, .12, .34, cream, left + 2.37, .61, back + .78, .05, parent);
+    }
+    if (zone === "dressing_room") {
+      for (const end of [1.76, 2.96]) box(.075, 1.18, .075, wood, left + end, .65, back + .56, .015, parent);
+      box(1.27, .07, .07, brass, left + 2.36, 1.21, back + .56, .016, parent);
+    }
+    if (utility) {
+      for (let row = 0; row < 10; row++) for (let col = 0; col < 3; col++) {
+        box(.56, .025, .778, utilityTile, left + .29 + col * .58, .047, back + (row + .5) * depth / 10, .006, parent);
+      }
+      box(.13, 1.58, 2.94, wall, left + .065, .856, back + 1.47, .024, parent).name = "utility_partition";
+      box(.56, .055, .072, sage, x, 1.60, back + .29, .012, parent);
+    }
+    if (zone === "laundry") {
+      box(1.14, .075, .48, oak, left + 2.39, .91, back + .50, .016, parent);
+      box(1.14, .075, .48, oak, left + 2.39, .38, back + .50, .016, parent);
+      for (const end of [1.86, 2.92]) box(.08, .9, .48, wood, left + end, .49, back + .50, .016, parent);
+    }
+    return parent;
+  }
+  for (const [zone, room] of Object.entries(MAIN_ROOMS)) mainRooms.set(zone, roomShell(zone, room));
+  furnishings = mainRooms.get("living_room");
   const planks=["#c48e61","#c5956b","#c99768","#d0a276","#d2a576","#c99265"].map(color=>material(color));
   for(let row=0;row<19;row++){
     const z=-3.54+row*.393;
@@ -488,16 +614,18 @@ export function createHouse(stage, {
       x+=width;n++;
     }
   }
-  for(let row=0;row<10;row++) for(let col=0;col<7;col++){
-    box(.724,.028,.735,(row+col)%4===0?stone:tile,1.852+col*.74,.052,-3.38+row*.75,.006);
+  furnishings = mainRooms.get("kitchen");
+  const kitchenTileWidth = (MAIN_ROOMS.kitchen.x[1] - MAIN_ROOMS.kitchen.x[0]) / 10;
+  for(let row=0;row<10;row++) for(let col=0;col<10;col++){
+    box(kitchenTileWidth - .014,.028,.735,(row+col)%4===0?stone:tile,
+      MAIN_ROOMS.kitchen.x[0] + (col + .5) * kitchenTileWidth,.052,-3.38+row*.75,.006);
   }
+  furnishings = mainRooms.get("entrance");
   for(let row=0;row<10;row++) for(let col=0;col<3;col++){
     box(.52,.025,.737,(row+col)%2===0?tile:stone,-6.35+col*.535,.052,-3.38+row*.75,.006);
   }
 
-  box(13.38,2.70,.22,wall,0,1.37,-3.85,.05);
-  box(13.35,.15,.076,ivory,0,.15,-3.705,.012);
-  box(.22,2.7,2.3,wall,-6.61,1.37,-2.78,.035);
+  box(.22,2.7,3.29,wall,-6.61,1.37,-2.30,.035);
   box(1.43,2.36,.10,oak,-5.73,1.23,-3.685,.048).name = "entrance_door";
   box(1.16,2.13,.06,wood,-5.73,1.23,-3.61,.045);
   box(.028,1.78,.023,oak,-6.11,1.23,-3.57,.006);
@@ -512,24 +640,38 @@ export function createHouse(stage, {
   box(.089,.427,.474,cream,0,.23,0,.006,parcel);
   box(.20,.012,.12,ivory,.12,.449,.055,.003,parcel);
 
-  const styler=group(-6.14,.075,.58);
+  const styler = group(-6.21,.075,-1.10,scene);
+  styler.rotation.y = Math.PI / 2;
   box(.65,1.96,.57,material("#baa391"),0,.98,0,.062,styler);
   box(.58,1.85,.063,ivory,0,1.02,.307,.046,styler);
   box(.041,.43,.047,brass,.207,1.05,.35,.013,styler);
-  box(.13,.085,.016,glass,0,1.63,.345,.017,styler);
+  box(.43,.16,.016,glass,0,1.62,.346,.017,styler);
+  const stylerScreen = applianceDisplay("styler_display", .35, .098, [-.026, 1.62, .356], styler);
+  const stylerLed = new THREE.MeshBasicMaterial({ color: "#514a47", toneMapped: false });
+  sphere(.019,.019,.012,stylerLed,.177,1.62,.359,styler).name = "styler_led";
   box(.49,.055,.45,dark,0,.042,0,.013,styler);
   wordmark("LG", .09, .04, "#8a8378", 0, 1.80, .341, styler);
 
-  const washer = group(-6.17, .075, -.70);
+  const washer = group(-6.17, .075, -.70,scene);
   box(.78, 1.08, .72, steel, 0, .56, 0, .066, washer);
   box(.72, 1.00, .055, ivory, 0, .56, .37, .049, washer);
   disk(.30, .06, brass, 0, .45, .416, washer).rotation.x = Math.PI / 2;
   disk(.24, .08, glass, 0, .45, .429, washer).rotation.x = Math.PI / 2;
-  disk(.16, .016, steel, 0, .46, .472, washer).rotation.x = Math.PI / 2;
-  box(.20, .074, .018, glass, .17, .92, .407, .012, washer);
+  const drum = group(0, .45, .477, washer);
+  drum.name = "washer_drum";
+  disk(.17, .015, steel, 0, 0, 0, drum).rotation.x = Math.PI / 2;
+  for (let index = 0; index < 6; index++) {
+    const angle = index * Math.PI / 3;
+    sphere(.027, .034, .01, dark, Math.cos(angle) * .11, Math.sin(angle) * .11, .007, drum);
+  }
+  box(.42, .113, .018, glass, .063, .92, .407, .012, washer);
+  const washerScreen = applianceDisplay("washer_display", .34, .086, [.039, .92, .418], washer);
+  const washerLed = new THREE.MeshBasicMaterial({ color: "#514a47", toneMapped: false });
+  sphere(.017,.017,.010,washerLed,.244,.92,.42,washer).name = "washer_led";
   wordmark("LG", .09, .04, "#8a8378", -.23, .91, .406, washer);
   washer.visible = false;
 
+  furnishings = mainRooms.get("living_room");
   const windowGlass=material("#d6e5de",{emissive:"#d7e5e3",emissiveIntensity:.35});
   box(2.03,1.49,.05,wood,-3.85,1.68,-3.697,.035);
   box(1.84,1.31,.06,windowGlass,-3.85,1.68,-3.657,.03);
@@ -563,10 +705,10 @@ export function createHouse(stage, {
   const throwFold=box(.52,.052,.53,textile("#e9d2a8","#aa8669"),-.62,.835,2.50,.019);
   throwFold.rotation.z=-.08;
   const coffee=disk(.76,.09,oak,-1.69,.57,.54);coffee.scale.set(1.25,1,.71);
-  for(const [x,z] of [[-2.06,.38],[-1.26,.37],[-1.69,.78]]) disk(.055,.45,wood,x,.31,z,scene,.068);
+  for(const [x,z] of [[-2.06,.38],[-1.26,.37],[-1.69,.78]]) disk(.055,.45,wood,x,.31,z,furnishings,.068);
   box(.37,.047,.26,cream,-1.93,.64,.54,.01).rotation.y=.16;
   box(.31,.033,.22,sage,-1.94,.68,.54,.01).rotation.y=.10;
-  disk(.115,.078,ivory,-1.36,.66,.45,scene,.075);
+  disk(.115,.078,ivory,-1.36,.66,.45,furnishings,.075);
   disk(.082,.005,wood,-1.36,.702,.45);
   function plant(x,y,z,scale){
     const plantGroup=group(x,y,z);plantGroup.scale.setScalar(scale);
@@ -577,21 +719,25 @@ export function createHouse(stage, {
       const leaf=sphere(.092,.036,.23,foliage[i%3],dx,top,dz,plantGroup);leaf.rotation.set(.35-i*.08,angle,.10);
     }
   }
-  plant(1.00,.075,-1.96,1.35);plant(-4.45,.075,2.90,.79);
+  plant(.94,.075,3.42,1.35);plant(-4.45,.075,2.90,.79);
 
-  const purifier=group(-3.95,.075,-2.16);
+  const purifier=group(-3.95,.075,-2.16,scene);
   disk(.228,.055,dark,0,.028,0,purifier);
   disk(.236,.66,ivory,0,.365,0,purifier,.218);
   for(let i=0;i<5;i++) disk(.238-i*.001,.012,steel,0,.137+i*.046,0,purifier);
   disk(.191,.025,dark,0,.704,0,purifier);
+  const purifierLed = new THREE.MeshBasicMaterial({ color: "#514a47", toneMapped: false });
+  ring(.211,.012,purifierLed,0,.709,0,purifier).name = "purifier_ring";
   for(let i=-2;i<=2;i++) box(.24,.011,.015,steel,0,.721,i*.052,.004,purifier);
 
-  const speaker=group(-2.46,.08,-3.19);
+  const speaker=group(-1.34,.59,-3.02,scene);
   speaker.visible = false;
-  box(.38,.72,.35,dark,0,.36,0,.06,speaker);
-  box(.32,.62,.055,textile("#514a47","#a99989"),0,.36,.18,.035,speaker);
-  const speakerLed = new THREE.MeshBasicMaterial({ color: "#514a47", toneMapped: false });
-  sphere(.038,.038,.024,speakerLed,.10,.61,.209,speaker);
+  disk(.13,.29,dark,0,.145,0,speaker);
+  disk(.132,.205,textile("#514a47","#a99989"),0,.122,0,speaker);
+  disk(.11,.020,steel,0,.286,0,speaker);
+  const speakerLedOff = "#342c27";
+  const speakerLed = new THREE.MeshBasicMaterial({ color: speakerLedOff, toneMapped: false });
+  sphere(.060,.060,.028,speakerLed,.035,.222,.131,speaker).name = "speaker_led";
 
   box(2.27,.48,.60,oak,-.72,.35,-3.15,.055);
   for(let i=0;i<3;i++){
@@ -600,7 +746,6 @@ export function createHouse(stage, {
     for(let slat=0;slat<8;slat++) box(.024,.30,.021,oak,x-.26+slat*.072,.36,-2.818,.006);
   }
   for(const x of [-1.52,.13]) box(.16,.11,.40,wood,x,.12,-3.14,.03);
-  // Brand marks on the appliances (the demo house is an LG home), printed as plain words.
   function wordmark(text, w, h, color, x, y, z, parent = scene, weight = 700) {
     const mark = canvasTexture(256, Math.round(256 * h / w), (ctx, cw, ch) => {
       ctx.clearRect(0, 0, cw, ch);
@@ -616,37 +761,27 @@ export function createHouse(stage, {
   }
 
   // Wall air conditioner above the TV console's right end.
-  const aircon = group(.90, 2.40, -3.62);
+  const aircon = group(.90, 2.40, -3.62,scene);
   box(.96, .30, .22, ivory, 0, 0, 0, .06, aircon);
   box(.90, .045, .03, steel, 0, -.11, .11, .01, aircon);
   const airconLed = new THREE.MeshBasicMaterial({ color: "#c9c3b7", toneMapped: false });
-  plane(.16, .018, airconLed, -.26, .045, .112, aircon);
+  plane(.115, .018, airconLed, -.33, .045, .112, aircon).name = "aircon_led";
+  const airconScreen = applianceDisplay("aircon_display", .275, .115, [.098, .018, .113], aircon);
   wordmark("LG", .09, .04, "#8a8378", .36, .07, .1125, aircon);
-  const AIRCON_LEDS = { off: "#c9c3b7", cool: "#5fb8ff", dry: "#c6afff", heat: "#ff9b54", auto: "#9be0b4" };
 
-  // LG ThinQ home hub on the TV console: the place the Home Hub stands for.
+  // Home Hub on the TV console.
   const thinq = group(.08, .59, -3.02);
   box(.26, .13, .12, ivory, 0, .065, 0, .03, thinq);
   const thinqLed = new THREE.MeshBasicMaterial({ color: "#2fd1b5", toneMapped: false });
   disk(.012, .004, thinqLed, -.095, .09, .062, thinq).rotation.x = Math.PI / 2;
-  wordmark("LG ThinQ", .17, .05, "#5d5850", .025, .065, .0605, thinq, 600);
 
   const tvTexture=canvasTexture(1024,576);
-  const display=group(0,0,0);
+  const display=group(0,0,0,scene);
   box(2.25,1.28,.10,dark,-.70,1.52,-3.48,.057,display);
   const tvScreen = emissiveScreen(TV_SCREEN.width, TV_SCREEN.height, tvTexture.texture, TV_SCREEN.center, display);
   tvScreen.name = "tv_screen";
   wordmark("LG", .11, .045, "#bdb6aa", -.70, .905, -3.426, display);
-  const musicAnchor = new THREE.Vector3(.18, 1.10, -3.419);
-  const musicPosition = new THREE.Vector3();
-  const musicCue = document.createElement("span");
-  musicCue.className = "tv-music";
-  musicCue.setAttribute("aria-hidden", "true");
-  musicCue.hidden = true;
-  musicCue.append(document.createElement("i"), document.createElement("i"), document.createElement("i"));
-  stage.append(musicCue);
-
-  const pendant = group(...PENDANT);
+  const pendant = group(...PENDANT,scene);
   mesh(new THREE.LatheGeometry([
     new THREE.Vector2(.10,.16),new THREE.Vector2(.16,.16),new THREE.Vector2(.19,.09),
     new THREE.Vector2(.49,-.17),new THREE.Vector2(.49,-.22),new THREE.Vector2(.46,-.23),
@@ -659,10 +794,10 @@ export function createHouse(stage, {
   // The returns mark the recessed perimeter without closing the cutaway.
   const cove = createCeilingCove({ width: 6.35, height: 2.64, returnDepth: 1.15 });
   cove.group.position.set(-1.77, .075, -3.722);
-  scene.add(cove.group);
+  furnishings.add(cove.group);
   const livingLight = createLivingLight(lamp, lampSource, roomLighting.livingLevel, cove);
 
-  const cleanerModel=group(0,0,0);
+  const cleanerModel=group(0,0,0,scene);
   box(.53,.19,.30,dark,.82,.16,-2.82,.055,cleanerModel);
   const vacuumLed=material("#778875",{emissive:"#85bfb6",emissiveIntensity:.3});
   const cleaner = createCleanerBody(dark, ivory, steel, vacuumLed);
@@ -673,25 +808,70 @@ export function createHouse(stage, {
   const trailMaterial = new THREE.MeshBasicMaterial({color:"#66715f",transparent:true,opacity:.62});
   const cleaningTrail = [];
   const route = [[.61,-2.27],[.42,-1.73],[.53,-.70],[.94,.38],[.71,1.21],[.44,1.88],[.61,2.80]];
-  const routeCurve=new THREE.CatmullRomCurve3(route.map(([x,z])=>new THREE.Vector3(x,.078,z)));
+  const defaultRoute = new THREE.CatmullRomCurve3(route.map(([x,z])=>new THREE.Vector3(x,.078,z)));
+  let routeCurve = defaultRoute, cleanerReportedRoom;
   for(let i=0;i<=22;i++){
     const point=routeCurve.getPoint(i/22);
     const dot=disk(.020,.009,trailMaterial,point.x,point.y,point.z,cleanerModel);dot.castShadow=false;cleaningTrail.push(dot);
   }
 
+  furnishings = mainRooms.get("kitchen");
   const cabinet=material("#aba68b");
-  box(4.31,.87,.98,cabinet,3.72,.52,-3.10,.047);
-  box(4.43,.105,1.09,ivory,3.72,1.015,-3.08,.047);
-  box(4.45,.34,.036,stone,3.73,1.235,-3.712,.010);
-  for(let i=0;i<14;i++) box(.012,.29,.016,tile,1.66+i*.314,1.245,-3.685,.003);
-  for(const x of [1.96,2.52,3.09,4.51,5.04,5.56]){
-    box(.51,.72,.048,cabinet,x,.54,-2.585,.033);
-    box(.496,.676,.019,sage,x,.54,-2.556,.023);
-    box(.397,.562,.019,cabinet,x,.54,-2.543,.018);
+  for (const [left, right] of [[1.55, 1.71], [2.77, 5.54], [6.42, 7.10]]) {
+    box(right - left,.87,.98,cabinet,(left + right) / 2,.52,-3.10,.028);
+  }
+  // Leave an opening for the sink basin in the worktop and for both appliance doors below.
+  for (const [width, depth, x, z] of [
+    [3.96, 1.09, 3.53, -3.08], [.70, 1.09, 6.75, -3.08],
+    [.89, .24, 5.955, -3.505], [.89, .23, 5.955, -2.65],
+  ]) box(width,.105,depth,ivory,x,1.015,z,.015);
+  box(5.55,.34,.036,stone,4.325,1.235,-3.712,.010);
+  for(let i=0;i<17;i++) box(.012,.29,.016,tile,1.66+i*.321,1.245,-3.685,.003);
+  for(const x of [3.09,3.67,4.25,4.83,5.31,6.75]){
+    box(.45,.72,.048,cabinet,x,.54,-2.585,.033);
+    box(.437,.676,.019,sage,x,.54,-2.556,.023);
+    box(.36,.562,.019,cabinet,x,.54,-2.543,.018);
     box(.17,.022,.049,brass,x,.795,-2.505,.008);
   }
 
-  const cooktop=group(0,0,0);
+  const sink = group(5.955,1.068,-3.07);
+  sink.name = "kitchen_sink";
+  box(.86,.034,.59,steel,0,-.111,0,.03,sink);
+  for (const x of [-.423, .423]) box(.035,.111,.61,steel,x,-.057,0,.01,sink);
+  for (const z of [-.299, .299]) box(.86,.111,.035,steel,0,-.057,z,.01,sink);
+  disk(.056,.008,dark,0,-.09,.05,sink);
+  tube([[.14,0,-.40],[.14,.32,-.40],[.14,.36,-.25],[.14,.28,-.16]],.027,brass,sink);
+  box(.16,.032,.038,brass,.21,.10,-.40,.012,sink);
+
+  const dishwasher = group(5.98,.075,-3.09,scene);
+  dishwasher.visible = false;
+  box(.85,.87,.93,steel,0,.435,0,.046,dishwasher);
+  box(.81,.78,.065,ivory,0,.45,.455,.040,dishwasher);
+  box(.73,.11,.031,dark,0,.745,.496,.016,dishwasher);
+  box(.48,.031,.053,brass,0,.634,.51,.009,dishwasher);
+  const dishwasherScreen = applianceDisplay("dishwasher_display", .40,.082,[-.032,.745,.514], dishwasher);
+  const dishwasherLed = new THREE.MeshBasicMaterial({ color: "#514a47", toneMapped: false });
+  sphere(.017,.017,.010,dishwasherLed,.223,.745,.519,dishwasher).name = "dishwasher_led";
+  wordmark("LG", .078, .035, "#bdb6aa", -.276, .745, .515, dishwasher);
+  const dishwasherSpot = disk(.13,.003,new THREE.MeshBasicMaterial({
+    color: "#fa6e52", toneMapped: false,
+  }),0,.005,.75,dishwasher);
+  dishwasherSpot.scale.z = .66;
+  dishwasherSpot.name = "dishwasher_floor_light";
+  dishwasherSpot.castShadow = dishwasherSpot.receiveShadow = false;
+
+  const riceCooker = group(3.56,1.068,-3.04,scene);
+  riceCooker.scale.setScalar(1.42);
+  riceCooker.visible = false;
+  box(.65,.36,.60,ivory,0,.19,0,.13,riceCooker);
+  box(.65,.10,.60,dark,0,.35,0,.048,riceCooker);
+  box(.21,.022,.12,steel,.05,.409,-.08,.016,riceCooker);
+  box(.36,.10,.016,dark,0,.224,.298,.019,riceCooker);
+  const riceScreen = applianceDisplay("rice_cooker_display", .288,.074,[-.012,.224,.309], riceCooker);
+  const riceLed = new THREE.MeshBasicMaterial({ color: "#514a47", toneMapped: false });
+  sphere(.013,.013,.009,riceLed,.153,.224,.312,riceCooker).name = "rice_cooker_led";
+
+  const cooktop=group(0,0,0,scene);
   box(1.18,.063,.65,glass,2.24,1.088,-3.03,.034,cooktop);
   function ring(radius,stroke,s,x,y,z,parent) {
     const object=mesh(new THREE.TorusGeometry(radius,stroke,8,42),s,x,y,z,parent);
@@ -710,12 +890,13 @@ export function createHouse(stage, {
   safetyGlow.visible = false;
   cooktop.add(safetyGlow);
   const lockIcon=box(.12,.012,.096,lockMaterial,2.25,1.128,-2.755,.010,cooktop);
+  lockIcon.name = "cooktop_lock";
   const lockShackle=ring(.039,.011,lockMaterial,2.25,1.13,-2.807,cooktop);
 
-  const oven=group(0,0,0);
-  box(1.05,.73,.14,dark,3.73,.59,-2.569,.052,oven);
-  box(.93,.47,.053,glass,3.73,.49,-2.477,.036,oven);
-  box(.82,.35,.015,dark,3.73,.49,-2.447,.048,oven);
+  const oven=group(0,0,0,scene);
+  box(1.05,.73,.14,dark,2.24,.59,-2.569,.052,oven);
+  box(.93,.47,.053,glass,2.24,.49,-2.477,.036,oven);
+  box(.82,.35,.015,dark,2.24,.49,-2.447,.048,oven);
   const ovenInterior = canvasTexture(128, 64, (ctx, w, h) => {
     const heat = ctx.createRadialGradient(w * .62, h * .21, 2, w * .54, h * .42, w * .52);
     heat.addColorStop(0, "#ffe0a7");
@@ -731,57 +912,107 @@ export function createHouse(stage, {
   const ovenWindow=material("#292332",{
     roughness:.29, emissive:"#fff2dc", emissiveMap:ovenInterior.texture, emissiveIntensity:0,
   });
-  const ovenDoor = plane(.74,.28,ovenWindow,3.73,.49,-2.437,oven);
+  const ovenDoor = plane(.74,.28,ovenWindow,2.24,.49,-2.437,oven);
   ovenDoor.name = "oven_window";
-  box(.76,.039,.064,steel,3.73,.711,-2.42,.012,oven);
+  box(.76,.039,.064,steel,2.24,.711,-2.42,.012,oven);
   const ovenTexture=canvasTexture(600,150);
   const ovenScreenMaterial=new THREE.MeshBasicMaterial({map:ovenTexture.texture,toneMapped:false});
-  const ovenScreen = plane(.77,.17,ovenScreenMaterial,3.73,.846,-2.488,oven);
+  const ovenScreen = plane(.77,.17,ovenScreenMaterial,2.24,.846,-2.488,oven);
   ovenScreen.name = "oven_screen";
 
-  const kettle=group(0,0,0);
-  box(.21,.27,.12,ivory,5.14,1.27,-3.53,.027,kettle);
+  const kettle=group(0,0,0,scene);
+  box(.21,.27,.12,ivory,4.57,1.27,-3.53,.027,kettle);
   const plugLed=material("#778875",{emissive:"#78d6ae",emissiveIntensity:0});
-  disk(.025,.012,plugLed,5.14,1.29,-3.452,kettle).rotation.x=Math.PI/2;
-  tube([[5.14,1.17,-3.45],[5.23,1.08,-3.40],[5.38,1.11,-3.28]],.022,dark,kettle);
-  disk(.203,.059,dark,5.43,1.10,-3.16,kettle);
-  disk(.154,.39,material("#d1a37c"),5.43,1.32,-3.16,kettle,.176);
-  disk(.154,.035,brass,5.43,1.522,-3.16,kettle);disk(.046,.05,wood,5.43,1.558,-3.16,kettle);
-  tube([[5.55,1.44,-3.16],[5.67,1.43,-3.16],[5.67,1.22,-3.16],[5.55,1.22,-3.16]],.033,dark,kettle);
-  tube([[5.30,1.31,-3.13],[5.22,1.39,-3.12],[5.20,1.47,-3.11]],.041,brass,kettle);
+  const plugIndicator = disk(.025,.012,plugLed,4.57,1.29,-3.452,kettle);
+  plugIndicator.name = "plug_indicator";
+  plugIndicator.rotation.x = Math.PI / 2;
+  tube([[4.57,1.17,-3.45],[4.66,1.08,-3.40],[4.81,1.11,-3.28]],.022,dark,kettle);
+  disk(.203,.059,dark,4.86,1.10,-3.16,kettle);
+  disk(.154,.39,material("#d1a37c"),4.86,1.32,-3.16,kettle,.176);
+  disk(.154,.035,brass,4.86,1.522,-3.16,kettle);disk(.046,.05,wood,4.86,1.558,-3.16,kettle);
+  tube([[4.98,1.44,-3.16],[5.10,1.43,-3.16],[5.10,1.22,-3.16],[4.98,1.22,-3.16]],.033,dark,kettle);
+  tube([[4.73,1.31,-3.13],[4.65,1.39,-3.12],[4.63,1.47,-3.11]],.041,brass,kettle);
 
-  const fridge=group(0,0,0);
-  box(.95,2.20,1.04,steel,6.12,1.17,-3.23,.08,fridge);
-  box(.91,1.57,.075,ivory,6.12,1.48,-2.665,.046,fridge).name = "fridge_door";
-  box(.91,.55,.075,ivory,6.12,.382,-2.665,.046,fridge).name = "freezer_door";
-  box(.034,.44,.069,steel,5.79,1.39,-2.603,.014,fridge);
-  box(.38,.034,.070,steel,6.09,.56,-2.603,.013,fridge);
-  const fridgeTexture=canvasTexture(360,420);
-  box(.68,.79,.034,dark,6.18,1.64,-2.616,.025,fridge);
-  // The notice stays legible while the appliance rests.
-  const noticeScreen = emissiveScreen(.64, .75, fridgeTexture.texture, [6.18, 1.64, -2.595], fridge);
-  noticeScreen.name = "fridge_notice";
-  wordmark("LG", .10, .042, "#7d7a74", 6.18, 2.08, -2.596, fridge);
+  const fridge=group(0,0,0,scene);
+  box(.95,2.20,1.04,steel,7.73,1.17,-3.23,.08,fridge).name = "fridge_body";
+  box(.91,1.57,.075,ivory,7.73,1.48,-2.665,.046,fridge).name = "fridge_door";
+  box(.91,.55,.075,ivory,7.73,.382,-2.665,.046,fridge).name = "freezer_door";
+  box(.043,.48,.079,steel,7.40,1.39,-2.603,.014,fridge).name = "fridge_handle";
+  box(.43,.043,.080,steel,7.70,.56,-2.603,.013,fridge).name = "freezer_handle";
+  const noticeScreen = applianceDisplay("fridge_notice", .80, .43, [7.74, 1.87, -2.624], fridge, { stacked: true });
+  const noticeLed = new THREE.MeshBasicMaterial({ color: "#514a47", toneMapped: false });
+  sphere(.034, .034, .018, noticeLed, 8.07, 1.57, -2.616, fridge).name = "fridge_notice_led";
+  wordmark("LG", .10, .042, "#7d7a74", 7.79, 2.15, -2.596, fridge);
 
-  const tableTop=disk(.82,.094,oak,4.15,.86,1.50);tableTop.scale.x=1.23;
-  disk(.18,.74,wood,4.15,.44,1.50,scene,.25);disk(.36,.08,wood,4.15,.13,1.50);
-  disk(.22,.065,ivory,4.15,.938,1.53,scene,.14);
-  for(const [x,z,rotation] of [[4.03,2.69,0],[2.87,1.27,Math.PI/2],[5.43,1.55,-Math.PI/2]]){
-    const chair=group(x,.08,z);chair.rotation.y=rotation;
+  const freezerScreen = applianceDisplay("freezer_display", .18,.115, [8.01,.36,-2.622], fridge);
+
+  const tableTop=disk(.82,.094,oak,4.15,.86,1.50);
+  tableTop.name = "dining_table";tableTop.scale.x=1.23;
+  disk(.18,.74,wood,4.15,.44,1.50,furnishings,.25);disk(.36,.08,wood,4.15,.13,1.50);
+  disk(.22,.065,ivory,4.15,.938,1.53,furnishings,.14);
+  for(const [x,z] of [[4.03,2.69],[2.87,1.27],[5.43,1.55]]){
+    const chair=group(x,.08,z);
+    chair.name = "dining_chair";
+    chair.rotation.y = Math.atan2(x - tableTop.position.x, z - tableTop.position.z);
     box(.61,.09,.58,oak,0,.49,0,.047,chair);
     box(.61,.37,.095,sage,0,.86,.255,.037,chair);
     for(const a of [-.23,.23])for(const b of [-.21,.21])disk(.038,b > 0 ? .76 : .45,wood,a,b > 0 ? .38 : .23,b,chair,.031);
   }
 
+  furnishings = scene;
+
   const projected = new THREE.Vector3();
   const cleanPosition = new THREE.Vector3();
-  const goalCamera = new THREE.Vector3();
-  const goalTarget = new THREE.Vector3();
+  const fitCamera = new THREE.OrthographicCamera();
   const currentCamera = new THREE.Vector3();
   const currentTarget = new THREE.Vector3();
+  let cameraSetting = OVERVIEW, transition, zoom = 1, overviewFit = 1;
+  let fitDirty = true;
+  const insetQueue = createInsetQueue();
+  const insetCamera = new THREE.OrthographicCamera();
+  const insetLayer = document.createElement("div");
+  insetLayer.className = "house-insets";
+  stage.append(insetLayer);
+  const orderStrip = document.createElement("div");
+  orderStrip.className = "house-order-strip";
+  orderStrip.setAttribute("role", "group");
+  orderStrip.setAttribute("aria-label", "순서 띠");
+  orderStrip.hidden = true;
+  stage.append(orderStrip);
+  let episodeHistory, episodeId, episodeOrder = 0, orderWidth;
+  let orderRows = [], episodeMarks = [];
+  const insetButtons = new Map();
+  const speakerTag = createNowPlaying("house-speaker-tag");
+  stage.append(speakerTag.node);
+  const insetNumbers = document.createElement("div");
+  insetNumbers.className = "house-inset-numbers";
+  insetNumbers.setAttribute("aria-hidden", "true");
+  stage.append(insetNumbers);
+  const floorRings = group(0, 0, 0, scene);
+  floorRings.name = "house_floor_rings";
+  const floorPoint = new THREE.Vector3();
+  function createFloorMark() {
+    const root = group(0, 0, 0, floorRings);
+    const ink = new THREE.MeshBasicMaterial({ color: "#ffd16a", toneMapped: false, depthTest: false, depthWrite: false });
+    const glow = new THREE.MeshBasicMaterial({ color: "#ffe7a6", toneMapped: false,
+      transparent: true, depthTest: false, depthWrite: false });
+    const outline = ring(.26, .027, ink, 0, 0, 0, root);
+    const halo = ring(.33, .038, glow, 0, 0, 0, root);
+    for (const mesh of [outline, halo]) {
+      mesh.castShadow = mesh.receiveShadow = false;
+      mesh.renderOrder = 10;
+    }
+    const number = document.createElement("span");
+    number.className = "house-order-number";
+    insetNumbers.append(number);
+    return { root, halo, glow, number };
+  }
+  const insetMarks = Array.from({ length: INSET_LIMIT }, createFloorMark);
+  let slots = [];
+  let previousObservation, manualView, selectedRoom, selectionButton;
   const modelsByType = {
     cleaner: cleanerModel, light: pendant, display, cooktop, oven, fridge, smart_plug: kettle,
-    purifier, styler, speaker, air_conditioner: aircon, washer,
+    purifier, styler, speaker, air_conditioner: aircon, washer, dishwasher, rice_cooker: riceCooker,
   };
   const modelOrigins = {};
   const models = new Map();
@@ -796,10 +1027,16 @@ export function createHouse(stage, {
   const lampOrigin = lamp.position.clone();
   const extraMarkers = new Map();
   let placements = new Map();
-  let inventoryKey;
-  const normalMaterials = new Map();
-  const restingMaterials = new Map();
-  const observedSurfaces = new Set([lampFace, tvScreen, ovenDoor, ovenScreen, noticeScreen, safetyGlow]);
+  let inventoryKey, roomKeySignature;
+  let rooms = layoutRooms(Object.entries(DEVICE_MODELS).filter(([type]) => modelsByType[type].visible)
+    .map(([, { zone }]) => ({ zone })), ROOM_NAMES.entrance);
+  const secondaryGeometry = new Map();
+  const roomKey = document.createElement("div");
+  roomKey.className = "room-key";
+  roomKey.setAttribute("role", "group");
+  roomKey.setAttribute("aria-label", "집의 공간");
+  stage.append(roomKey);
+  const roomButtons = new Map();
   const readings = new Map();
   let labels = new Map();
   let inlineDevices = true;
@@ -810,17 +1047,19 @@ export function createHouse(stage, {
   const changeDetail = document.createElement("p");
   changeDetail.className = "house-change-detail";
   changeDetail.setAttribute("role", "status");
+  changeDetail.tabIndex = -1;
   changeDetail.hidden = true;
   stage.append(changeLayer, changeDetail);
   let describeChange, markerListener, selectedChange, actAsPerson, markerEpoch, markerRevision;
   let personPanel, personNames = [], observedValues = new Map();
-  let personControls = new Map(), markedChanges = new Set();
+  let personControls = new Map(), sampleSelections = new Set();
   const actions = new Map();
-  let jobRunning = false, cleanSince = 0, tvScene;
-  let sceneTvImage, sceneTvMood;
-  let activeScene, sceneArtwork, sceneStartedAt;
+  let jobRunning = false, cleanSince = 0, tv, tvKey, tvImageKey;
+  const tvImages = new Map();
+  let sceneTvImage, sceneTvKey;
+  let wallpaperKey, wallpaperText, wallpaperSlides = [], wallpaperSince, wallpaperTimer;
+  let activeScene, sceneStartedAt;
   let entranceSignal;
-  let zoom = 1, targetZoom = 1, hasDirection = false, overviewFit = 1, targetFit = 1;
   let viewWidth = 0, viewHeight = 0, request = 0, readyAt = 0;
 
   parcel.visible = false;
@@ -834,24 +1073,25 @@ export function createHouse(stage, {
     queue();
   }
 
-  function showArtwork(artwork) {
-    if (sceneArtwork?.tv !== artwork?.tv) {
-      sceneTvImage = null;
-      sceneTvMood = observedValues.get(primaryIds.get("display"))?.play_mood?.scene ?? tvScene;
-      if (artwork?.tv) {
-        const image = new Image();
-        sceneTvImage = image;
-        image.onload = () => {
-          if (sceneTvImage !== image) return;
-          paintTv();
-          queue();
-        };
-        image.src = artwork.tv;
-      }
-    }
-    sceneArtwork = artwork;
+  function loadTvImage(source) {
+    const image = new Image();
+    image.onload = () => {
+      if (image !== sceneTvImage && image !== tvImages.get(tvImageKey) && !wallpaperSlides.includes(image)) return;
+      paintTv();
+      queue();
+    };
+    image.src = source;
+    return image;
+  }
+
+  function showTvArtwork(source) {
+    if (sceneTvImage?.src !== source) sceneTvImage = source ? loadTvImage(source) : undefined;
+    sceneTvKey = tvKey;
     paintTv();
-    fridgePanel.show(readings.get("fridge")?.values.show_notice, sceneArtwork?.fridge_panel);
+  }
+
+  function sceneOffset(anchor) {
+    return placements.get(anchor)?.offset ?? [rooms.get(anchor)?.shift ?? 0, 0, 0];
   }
 
   function setScene(input) {
@@ -860,10 +1100,11 @@ export function createHouse(stage, {
     const next = createSceneLayer(input.slots, invalidateObjects);
     activeScene?.dispose();
     activeScene = next;
+    next.place(sceneOffset);
     sceneStartedAt = performance.now();
     scene.add(next.layer);
     people.setLooks(next.looks);
-    showArtwork(input.artwork && { ...input.artwork });
+    showTvArtwork(input.artwork?.tv);
     invalidateObjects();
     return result;
   }
@@ -873,98 +1114,204 @@ export function createHouse(stage, {
     activeScene.dispose();
     activeScene = undefined;
     people.setLooks([]);
-    showArtwork(undefined);
+    showTvArtwork();
     invalidateObjects();
   }
 
-  function paintTv() {
+  function setWallpaper(node) {
+    const key = node?.dataset.wallpaperImages;
+    if (key === wallpaperKey) return;
+    wallpaperKey = key;
+    wallpaperText = key ? observedValues.get(node.dataset.device)?.ai_wallpaper : undefined;
+    wallpaperSince = undefined;
+    wallpaperSlides = JSON.parse(key ?? "[]").map(loadTvImage);
+    paintTv();
+  }
+
+  function paintWallpaper(ctx, width, height, now) {
+    const [first, second] = wallpaperSlides;
+    if (tv.command !== "ai_wallpaper" || tv.label !== wallpaperText ||
+        !first?.naturalWidth || !second?.naturalWidth) return false;
+    wallpaperSince ??= now;
+    const elapsed = motion.matches ? 0 : Math.max(0, now - wallpaperSince);
+    const period = 8000;
+    const index = Math.floor(elapsed / period);
+    const progress = elapsed % period;
+    const pan = elapsed / period * Math.PI;
+    function draw(image, alpha, direction) {
+      const scale = Math.max(width / image.naturalWidth, height / image.naturalHeight);
+      const w = scale * image.naturalWidth * (motion.matches ? 1 : 1.045);
+      const h = scale * image.naturalHeight * (motion.matches ? 1 : 1.045);
+      ctx.globalAlpha = alpha;
+      ctx.drawImage(image, (width - w) * (.5 + direction * Math.sin(pan) * .45),
+        (height - h) / 2, w, h);
+    }
+    draw(wallpaperSlides[index % 2], 1, 1);
+    const fade = Math.max(0, (progress - (period - 1100)) / 1100);
+    if (fade) draw(wallpaperSlides[(index + 1) % 2], fade, -1);
+    ctx.globalAlpha = 1;
+    return true;
+  }
+
+  function paintTv(now = performance.now()) {
+    clearTimeout(wallpaperTimer);
     tvTexture.paint((ctx, w, h) => {
-      const look = TV_LOOKS[tvScene];
-      ctx.fillStyle = "#17151f";
+      ctx.fillStyle = "#000000";
       ctx.fillRect(0, 0, w, h);
-      if (!look) return;
-      if (sceneTvImage) sceneTvMood ??= tvScene;
-      const image = sceneTvMood === tvScene ? sceneTvImage : null;
-      if (image?.naturalWidth) {
-        const scale = Math.max(w / image.naturalWidth, h / image.naturalHeight);
-        const width = image.naturalWidth * scale, height = image.naturalHeight * scale;
-        ctx.drawImage(image, (w - width) / 2, (h - height) / 2, width, height);
+      if (!tv) return;
+      const templateImage = tvImages.get(tvImageKey);
+      if (sceneTvImage) sceneTvKey ??= tvKey;
+      const image = sceneTvKey === tvKey && sceneTvImage?.naturalWidth ? sceneTvImage : templateImage;
+      if (paintWallpaper(ctx, w, h, now)) {
+        if (!motion.matches) wallpaperTimer = setTimeout(() => {
+          paintTv();
+          queue();
+        }, 80);
         return;
       }
-
-      const sky = ctx.createLinearGradient(0, 0, 0, h);
-      sky.addColorStop(0, look.sky[0]);
-      sky.addColorStop(1, look.sky[1]);
-      ctx.fillStyle = sky;
-      ctx.fillRect(0, 0, w, h);
-      if (tvScene === "party") {
-        for (const [x, y, radius, color] of [
-          [.23, .34, 103, "rgba(255,183,128,.63)"],
-          [.51, .65, 158, "rgba(253,142,188,.64)"],
-          [.78, .32, 134, "rgba(255,210,150,.59)"],
-        ]) {
-          const bokeh = ctx.createRadialGradient(w * x, h * y, 6, w * x, h * y, radius);
-          bokeh.addColorStop(0, color);
-          bokeh.addColorStop(1, "transparent");
-          ctx.fillStyle = bokeh;
-          ctx.fillRect(w * x - radius, h * y - radius, 2 * radius, 2 * radius);
-        }
-      } else if (tvScene === "calm") {
-        ctx.fillStyle = "#dce5c7";
-        ctx.beginPath();
-        ctx.arc(.73 * w, .31 * h, .084 * h, 0, 2 * Math.PI);
-        ctx.fill();
-        ctx.fillStyle = "#456d69";
-        ctx.beginPath();
-        ctx.moveTo(0, .68 * h);
-        ctx.bezierCurveTo(.28 * w, .23 * h, .48 * w, 1.06 * h, w, .55 * h);
-        ctx.lineTo(w, h);
-        ctx.lineTo(0, h);
-        ctx.fill();
-      } else if (tvScene === "cinema") {
-        ctx.fillStyle = "#c3c5f2";
-        ctx.beginPath();
-        ctx.arc(.39 * w, .46 * h, .19 * h, 0, 2 * Math.PI);
-        ctx.fill();
-        ctx.fillStyle = "#191b37";
-        ctx.beginPath();
-        ctx.moveTo(0, .79 * h);
-        ctx.lineTo(.24 * w, .48 * h);
-        ctx.lineTo(.45 * w, .75 * h);
-        ctx.lineTo(.66 * w, .53 * h);
-        ctx.lineTo(w, .77 * h);
-        ctx.lineTo(w, h);
-        ctx.lineTo(0, h);
-        ctx.fill();
-        ctx.fillStyle = "#141220";
-        ctx.fillRect(0, 0, w, .12 * h);
-        ctx.fillRect(0, .88 * h, w, .12 * h);
-      }
+      if (image?.naturalWidth) ctx.drawImage(image, 0, 0, w, h);
+      const label = tv.command === "play_mood" && Object.hasOwn(TV_SCENES, tv.label)
+        ? TV_SCENES[tv.label] : tv.label;
+      paintTvLabel(ctx, w, h, label);
     });
   }
 
-  function paintOven({ preset, in_use }) {
-    const baking = in_use === true;
-    ovenWindow.emissiveIntensity = baking ? 1.55 : 0;
+  function paths(ctx, strokes) {
+    for (const [[x, y], ...points] of strokes) {
+      ctx.moveTo(x, y);
+      for (const [px, py] of points) ctx.lineTo(px, py);
+    }
+  }
+
+  function reservationMark(ctx) {
+    ctx.rect(-.77, -.56, 1.54, 1.32);
+    paths(ctx, [[[-.38,-.81],[-.38,-.36]], [[.38,-.81],[.38,-.36]],
+      [[-.77,-.11],[.77,-.11]], [[-.28,.28],[-.07,.48],[.32,.12]]]);
+  }
+
+  function snowflake(ctx) {
+    for (let index = 0; index < 6; index++) {
+      ctx.save();
+      ctx.rotate(index * Math.PI / 3);
+      paths(ctx, [[[0,0],[0,-1]], [[-.28,-.73],[0,-.5],[.28,-.73]]]);
+      ctx.restore();
+    }
+  }
+
+  function leaf(ctx) {
+    ctx.moveTo(-.70,.70);
+    ctx.bezierCurveTo(-1,-.45,.14,-.94,.93,-.92);
+    ctx.bezierCurveTo(.90,.15,.24,.92,-.70,.70);
+    paths(ctx, [[[-.86,.87],[.40,-.33]]]);
+  }
+
+  const cookIcons = {
+    convection: ctx => paths(ctx, [[[0,0],[0,-.9]], [[0,0],[.79,.45]], [[0,0],[-.79,.45]]]),
+    air_fry: ctx => paths(ctx, [[[-.87,-.44],[-.50,-.62],[.78,-.62]], [[-.87,0],[.88,0]], [[-.87,.44],[-.50,.62],[.78,.62]]]),
+    grill: ctx => paths(ctx, [[[-.90,-.50],[-.60,.05],[-.30,-.50],[0,.05],[.30,-.50],[.60,.05],[.90,-.50]]]),
+    bake: ctx => paths(ctx, [[[-.90,-.62],[.90,-.62]], [[-.90,.62],[.90,.62]]]),
+  };
+
+  function paintOven(values) {
+    const { preset } = values;
+    ovenWindow.emissiveIntensity = running(values) ? 1.55 : 0;
     ovenTexture.paint((ctx, w, h) => {
       ctx.fillStyle = "#201e29";
       ctx.fillRect(0, 0, w, h);
       if (!preset) return;
-
-      const glow = ctx.createRadialGradient(55, h / 2, 3, 55, h / 2, 50);
-      glow.addColorStop(0, baking ? "#ffbb73" : "#e8aa58");
-      glow.addColorStop(.21, baking ? "#cf732f" : "#996036");
-      glow.addColorStop(1, "transparent");
-      ctx.fillStyle = glow;
-      ctx.fillRect(0, 20, 110, h - 40);
+      const icon = cookIcons[preset.cook_mode];
+      if (icon) {
+        ctx.save();
+        ctx.translate(65, h / 2);
+        ctx.scale(35, 35);
+        ctx.strokeStyle = "#ffe3b5";
+        ctx.lineWidth = .16;
+        ctx.beginPath();
+        icon(ctx);
+        ctx.stroke();
+        ctx.restore();
+      }
       ctx.fillStyle = "#ffe3b5";
-      ctx.font = '600 75px "IBM Plex Sans KR", sans-serif';
+      ctx.font = '600 94px "IBM Plex Sans KR", sans-serif';
       ctx.textAlign = "center";
-      ctx.fillText(`${preset.temp_c}° · ${preset.minutes}분`, w / 2 + 28, 101, w - 132);
+      const line = shortDisplayText(ctx, `${preset.temp_c}° · ${preset.minutes}분`, w - (icon ? 130 : 24));
+      if (line) ctx.fillText(line, w / 2 + (icon ? 45 : 0), 101);
     });
   }
 
-  const fridgePanel = createFridgePanel(fridgeTexture.paint, queue);
+  // Small light and motion cues remain attached to their appliance models.
+  function motionCue(parent, name, points, makePart) {
+    const cue = group(0,0,0,parent);
+    cue.name = name;
+    cue.visible = false;
+    const parts = points.map((_, index) => makePart(cue, index));
+    cue.traverse(part => { part.castShadow = part.receiveShadow = false; });
+    let speed = 0, size = 1, since = 0;
+    return {
+      set(nextSpeed, nextSize = 1) {
+        if (nextSpeed && speed !== nextSpeed) since = performance.now();
+        speed = nextSpeed;
+        size = nextSize;
+        cue.visible = speed > 0;
+      },
+      draw(now) {
+        if (!speed || !parent.visible) return false;
+        const t = motion.matches ? 0 : Math.max(0, now - since) * speed / 1000;
+        parts.forEach((part, i) => {
+          const { from, to } = points[i];
+          const progress = (t + i / parts.length) % 1;
+          part.position.set(...from.map((v, axis) => THREE.MathUtils.lerp(v, to[axis], progress)));
+          part.scale.setScalar(size * (.78 + progress * .22));
+        });
+        return !motion.matches;
+      },
+    };
+  }
+
+  const noteInk = new THREE.MeshBasicMaterial({ color: "#71452e", toneMapped: false });
+  // Lead the notes forward and left of the speaker to clear the pendant in the overview.
+  const noteTracks = [-.18, -.37, -.56].map((x, i) => ({
+    from: [x, .255 + .025 * i, .30 + .035 * i], to: [x, .366 + .025 * i, .39 + .035 * i],
+  }));
+  const notes = motionCue(speaker, "speaker_notes", noteTracks, parent => {
+    const note = group(0, 0, 0, parent);
+    sphere(.075, .050, .024, noteInk, 0, 0, 0, note).rotation.z = .28;
+    box(.029, .206, .028, noteInk, .058, .094, 0, .010, note);
+    box(.087, .037, .028, noteInk, .092, .174, 0, .011, note).rotation.z = -.38;
+    for (const part of note.children) {
+      part.scale.multiplyScalar(.85);
+      part.position.multiplyScalar(.85);
+    }
+    return note;
+  });
+  // Reserve the LED and the full note path so device labels stay clear during playback.
+  const speakerCueBounds = boxCorners([-.65, .14], [.17, .66], [.11, .59]);
+  let speakerPlaying = false;
+
+  function airflowCue(parent, name, tracks, color, length, descend = false) {
+    const ink = new THREE.MeshBasicMaterial({ color, toneMapped: false, transparent: true, opacity: .70, depthWrite: false });
+    return motionCue(parent, name, tracks, cue => tube([[0,0,0],
+      [0,length * .56,descend ? -.026 : .022], [.015,length,descend ? -.067 : .038]],.009,ink,cue));
+  }
+
+  const purifierAir = airflowCue(purifier, "purifier_airflow", [-.11, 0, .11].map(x => ({
+    from: [x,.74,.02], to: [x,.99,.035],
+  })), "#8fbcad", .13);
+  const airconAir = airflowCue(aircon, "aircon_airflow", [-.31, -.12, .08, .27].map(x => ({
+    from: [x,-.27,.15], to: [x,-.59,.36],
+  })), "#9bbfc9", .14, true);
+  const steam = airflowCue(riceCooker, "rice_cooker_steam", [-.045, .025, .08].map(x => ({
+    from: [x,.43,-.06], to: [x+.035,.73,-.04],
+  })), "#fff6e9", .14);
+  const activeMotion = [notes, purifierAir, airconAir, steam];
+  let washerRunning = false, washerSince = 0;
+
+  function standbyScreen(type, values, screen, led) {
+    const state = courseState(type, values);
+    screen(state.text, state.reserved ? reservationMark : undefined);
+    led.color.set(state.running ? "#75deab" : state.text ? "#edc178" : "#514a47");
+    return state.running;
+  }
 
   const painters = {
     light(values, instant) {
@@ -973,31 +1320,63 @@ export function createHouse(stage, {
       if (instant) livingLight.render(now, true);
       return themed;
     },
-    display({ play_mood }) {
-      tvScene = Object.hasOwn(TV_LOOKS, play_mood?.scene) ? play_mood.scene : undefined;
-      musicCue.hidden = !tvScene;
-      roomLighting.tvLevel.value = tvScene ? .72 : 0;
-      if (tvScene) {
-        const [floorTint, wallTint] = TV_LOOKS[tvScene].spill;
+    display(values) {
+      tv = tvReading(values);
+      tvKey = tv && JSON.stringify(tv);
+      tvImageKey = tv?.daylight ? `${tv.template}:day` : tv?.template;
+      const wallpaper = tv?.command === "ai_wallpaper";
+      roomLighting.tvLevel.value = tv ? (wallpaper ? .30 : .72) : 0;
+      if (tv) {
+        if (!tvImages.has(tvImageKey)) {
+          const svg = renderTv(tvValues(tv.template, undefined, tv.daylight));
+          tvImages.set(tvImageKey, loadTvImage(`data:image/svg+xml,${encodeURIComponent(svg)}`));
+        }
+        const [floorTint, wallTint] = TV_SPILL[tv.template];
         roomLighting.tvFloorTint.value.set(floorTint);
         roomLighting.tvWallTint.value.set(wallTint);
       }
       paintTv();
-      // The library keeps its daylight tableau while showing the sample TV reading.
-      party.target = tvScene === "kids_party" && !sampleReadings ? 1 : 0;
-      queue();
-      return tvScene === "kids_party";
+      return !wallpaper && tv?.template === "kids_party";
     },
     oven: paintOven,
-    speaker({ play }) {
-      speakerLed.color.set(play?.playlist === "calm" ? "#b3cfa4" : play ? "#ffcd99" : "#514a47");
+    speaker(values) {
+      const { playing, size } = speakerState(values);
+      speakerPlaying = playing;
+      speakerLed.color.set(playing ? "#fff1be" : speakerLedOff);
+      notes.set(playing ? .8 : 0, size);
     },
-    air_conditioner({ mode }) {
-      airconLed.color.set(AIRCON_LEDS[mode] ?? AIRCON_LEDS.off);
-      queue();
+    purifier(values) {
+      const { ring: color, speed } = purifierState(values);
+      purifierLed.color.set(color ?? "#514a47");
+      purifierAir.set(speed);
     },
-    fridge({ show_notice }) {
-      fridgePanel.show(show_notice, sceneArtwork?.fridge_panel);
+    air_conditioner(values) {
+      const { led, text, leaf: eco, speed } = airconState(values);
+      airconLed.color.set(led ?? "#c9c3b7");
+      airconScreen(text, eco ? leaf : undefined);
+      airconAir.set(speed);
+    },
+    styler(values) {
+      standbyScreen("styler", values, stylerScreen, stylerLed);
+    },
+    washer(values) {
+      const running = standbyScreen("washer", values, washerScreen, washerLed);
+      if (running && !washerRunning) washerSince = performance.now();
+      washerRunning = running;
+    },
+    dishwasher(values) {
+      dishwasherSpot.visible = standbyScreen("dishwasher", values, dishwasherScreen, dishwasherLed);
+    },
+    rice_cooker(values) {
+      const running = standbyScreen("rice_cooker", values, riceScreen, riceLed);
+      steam.set(running ? .75 : 0);
+    },
+    fridge({ show_notice, super_freeze }) {
+      const notice = typeof show_notice === "string" ? show_notice.trim() : "";
+      const item = fridgeNoticeIcon(notice);
+      noticeScreen(notice && fridgeNoticeLabel(notice), undefined, fridgeIconArt(item), fridgeIconGlyph(item));
+      noticeLed.color.set(notice ? "#edc178" : "#514a47");
+      freezerScreen("", super_freeze === true ? snowflake : undefined);
     },
     cooktop({ child_lock }) {
       lockIcon.visible = lockShackle.visible = child_lock === true;
@@ -1009,54 +1388,37 @@ export function createHouse(stage, {
       plugLed.emissive.set(power ? "#78d6ae" : "#b9946e");
       plugLed.emissiveIntensity = power ? 1.4 : 0;
     },
-    cleaner({ job_status, in_use }) {
-      const running = job_status === "running" || in_use === true;
-      if (running && !jobRunning) cleanSince = performance.now();
-      jobRunning = running;
-      vacuumLed.emissiveIntensity = running ? 1.7 : .3;
-      if (!running) {
+    cleaner(values) {
+      const active = running(values);
+      const roomName = values.clean?.room;
+      if (roomName !== cleanerReportedRoom) {
+        cleanerReportedRoom = roomName;
+        updateCleanerRoute();
+      }
+      if (active && !jobRunning) cleanSince = performance.now();
+      jobRunning = active;
+      vacuumLed.emissiveIntensity = active ? 1.7 : .3;
+      if (!active) {
         cleaner.position.copy(dock);
         cleaningTrail.forEach((dot) => { dot.visible = false; });
       }
     },
   };
-  paintTv();
-  paintOven({});
-  fridgePanel.show(null);
+  update(new Map());
   Promise.all([
-    document.fonts.load('500 25px "IBM Plex Sans KR"', "냉장고 안내"),
-    document.fonts.load('600 75px "IBM Plex Sans KR"', "170° · 20분"),
+    document.fonts.load('600 94px "IBM Plex Sans KR"', "170° · 20분"),
   ]).then(() => {
     paintOven(readings.get("oven")?.values ?? {});
-    fridgePanel.redraw();
+    if (tv) paintTv();
+    deviceDisplays.forEach(redraw => redraw());
     queue();
   }).catch(() => {});
-
-  function restingMaterial(normal) {
-    if (!restingMaterials.has(normal)) {
-      const muted = normal.clone();
-      muted.onBeforeCompile = (shader) => {
-        normal.onBeforeCompile(shader);
-        // Apply after lighting so textures and emissive surfaces also rest.
-        shader.fragmentShader = shader.fragmentShader.replace("#include <opaque_fragment>", `
-          float luma = dot(outgoingLight, vec3(0.2126, 0.7152, 0.0722));
-          outgoingLight = mix(vec3(luma), outgoingLight, 0.12) * 0.46;
-          #include <opaque_fragment>
-        `);
-      };
-      restingMaterials.set(normal, muted);
-    }
-    return restingMaterials.get(normal);
-  }
 
   function setPresentation(next) {
     let changed = false;
     for (const id of new Set([...models.keys(), ...labels.keys()])) {
       const current = next.get(id) ?? {};
       const previous = presentation.get(id);
-      if (Boolean(current.resting) !== Boolean(previous?.resting)) {
-        setModelResting(id, current.resting);
-      }
       if (JSON.stringify(current) !== JSON.stringify(previous ?? {})) {
         decorateDeviceLabel(id, current);
         changed = true;
@@ -1064,16 +1426,6 @@ export function createHouse(stage, {
     }
     presentation = next;
     if (changed) queue();
-  }
-
-  function setModelResting(id, resting) {
-    if (extraMarkers.has(id)) return;
-    models.get(id)?.traverse((object) => {
-      if (!object.isMesh || observedSurfaces.has(object)) return;
-      if (!normalMaterials.has(object)) normalMaterials.set(object, object.material);
-      const normal = normalMaterials.get(object);
-      object.material = resting ? restingMaterial(normal) : normal;
-    });
   }
 
   function decorateDeviceLabel(id, appearance = {}) {
@@ -1115,39 +1467,66 @@ export function createHouse(stage, {
         paintReading(type, values)) queue();
   }
 
-  function addDeviceMarker({ id, name, anchor: [x, y, z] }) {
-    const marker = group(x, .075, z);
-    marker.name = id;
-    const post = disk(.055, .58, brass, 0, .29, 0, marker);
-    const sign = canvasTexture(256, 64, (ctx, w, h) => {
-      ctx.fillStyle = "#302923";
-      ctx.beginPath();
-      ctx.roundRect(0, 0, w, h, 16);
-      ctx.fill();
-      ctx.fillStyle = "#fff3df";
-      ctx.font = '600 42px "IBM Plex Sans KR", sans-serif';
-      ctx.textAlign = "center";
-      ctx.textBaseline = "middle";
-      ctx.fillText(name, w / 2, h / 2, w - 24);
-    });
-    sign.paint();
-    const face = new THREE.Sprite(new THREE.SpriteMaterial({ map: sign.texture, toneMapped: false }));
-    face.position.set(0, y - .075, 0);
-    face.scale.set(.92, .23, 1);
-    marker.add(face);
-    models.set(id, marker);
+  function addGenericAppliance({ id, name, anchor: [x, , z] }) {
+    const appliance = group(x, .075, z);
+    appliance.name = id;
+    const body = box(.72,.72,.60,ivory,0,.36,0,.05,appliance);
+    const face = wordmark(name, .60,.115, "#534b41", 0,.53,.304,appliance,600);
+    models.set(id, appliance);
     extraMarkers.set(id, () => {
-      marker.removeFromParent();
-      post.geometry.dispose();
+      appliance.removeFromParent();
+      body.geometry.dispose();
+      face.geometry.dispose();
+      face.material.map.dispose();
       face.material.dispose();
-      sign.texture.dispose();
     });
   }
 
-  function setInventory(inventory) {
-    const key = JSON.stringify(inventory);
+  function updateRoomKey() {
+    const signature = JSON.stringify([...rooms].map(([zone, { name }]) => [zone, name]));
+    if (signature === roomKeySignature) return;
+    roomKeySignature = signature;
+    roomButtons.clear();
+    for (const [zone, { name }] of rooms) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.setAttribute("data-room", zone);
+      button.textContent = name;
+      button.addEventListener("keydown", keepSpaceForButton);
+      button.addEventListener("click", () => selectRoom(zone));
+      roomButtons.set(zone, button);
+    }
+    roomKey.replaceChildren(...roomButtons.values());
+    syncRoomButtons();
+  }
+
+  function syncRoomButtons() {
+    for (const [zone, button] of roomButtons) {
+      button.setAttribute("aria-pressed", String(zone === selectedRoom));
+    }
+  }
+
+  function setInventory(inventory, entranceLabel) {
+    const key = JSON.stringify([inventory, entranceLabel]);
     if (key === inventoryKey) return;
     inventoryKey = key;
+    rooms = layoutRooms(inventory, entranceLabel);
+    for (const [zone, parent] of mainRooms) {
+      parent.visible = rooms.has(zone);
+      parent.position.x = rooms.get(zone)?.shift ?? 0;
+    }
+    for (const parent of secondaryGeometry.values()) {
+      parent.removeFromParent();
+      parent.traverse(object => object.geometry?.dispose());
+    }
+    secondaryGeometry.clear();
+    for (const [zone, room] of rooms) {
+      if (room.secondary) secondaryGeometry.set(zone, roomShell(zone, room));
+    }
+    if (selectedRoom && !rooms.has(selectedRoom)) closeSelection();
+    else if (selectedRoom) moveCamera(roomView(selectedRoom), { duration: 0 });
+    updateRoomKey();
+    fitDirty = true;
     for (const remove of extraMarkers.values()) remove();
     extraMarkers.clear();
     models.clear();
@@ -1157,11 +1536,11 @@ export function createHouse(stage, {
       model.visible = false;
       model.name = "";
     }
-    placements = new Map(placeDevices(inventory).map(place => [place.id, place]));
+    placements = new Map(placeDevices(inventory, rooms).map(place => [place.id, place]));
     for (const place of placements.values()) {
       const { type, id, offset } = place;
       if (!offset) {
-        addDeviceMarker(place);
+        addGenericAppliance(place);
         continue;
       }
       const model = modelsByType[type];
@@ -1169,12 +1548,43 @@ export function createHouse(stage, {
       model.visible = true;
       const origin = modelOrigins[type];
       model.position.set(origin.x + offset[0], origin.y + offset[1], origin.z + offset[2]);
+      if (type === "styler") model.rotation.y = place.zone === "entrance" ? Math.PI / 2 : 0;
       models.set(id, model);
       primaryIds.set(type, id);
-      setModelResting(id, presentation.get(id)?.resting);
     }
+    updateCleanerRoute();
+    activeScene?.place(sceneOffset);
+    lamp.visible = pendant.visible;
+    kitchenLight.visible = rooms.has("kitchen");
     lamp.position.copy(lampOrigin).add(pendant.position.clone().sub(modelOrigins.light));
     invalidateObjects();
+  }
+
+  function cleanerZone(roomName) {
+    return [...rooms].find(([zone, room]) => zone === roomName || room.name === roomName)?.[0];
+  }
+
+  function updateCleanerRoute() {
+    const place = placements.get(primaryIds.get("cleaner"));
+    if (!place) return;
+    const zone = cleanerZone(cleanerReportedRoom) ?? place.zone;
+    const room = rooms.get(zone);
+    routeCurve = defaultRoute;
+    if (zone !== "living_room" || zone !== place.zone) {
+      const [centerX, , z] = zone === place.zone ? place.anchor : roomCenter(room, .078);
+      // Run down the open side of the kitchen past the dining chairs.
+      const x = zone === "kitchen" ? room.x[1] - 1.8 : centerX;
+      const clamp = THREE.MathUtils.clamp;
+      const towardFront = zone === "kitchen" || z < (room.z[0] + room.z[1]) / 2;
+      const targetZ = towardFront ? room.z[1] - .5 : room.z[0] + .5;
+      const local = (wx, wz) => new THREE.Vector3(wx - place.offset[0], .078, wz - place.offset[2]);
+      routeCurve = new THREE.CatmullRomCurve3([
+        local(x, z), local(clamp(x + .35, room.x[0] + .35, room.x[1] - .35), (z + targetZ) / 2), local(x, targetZ),
+      ]);
+    }
+    for (const [index, dot] of cleaningTrail.entries()) {
+      routeCurve.getPoint(index / (cleaningTrail.length - 1), dot.position);
+    }
   }
 
   function cleanerAnchor() {
@@ -1202,7 +1612,17 @@ export function createHouse(stage, {
       pendant: pendant.visible && pendant.position.equals(modelOrigins.light) ? shade : null,
       floor: roomLighting.livingLevel.value > 0 || roomLighting.tvLevel.value > 0 ? floor : null,
     };
+    if (speakerPlaying && speaker.visible) {
+      const points = speakerCueBounds.map(point => point.clone().applyMatrix4(speaker.matrixWorld));
+      clearance.speaker = viewportBounds(points, camera, viewWidth, viewHeight);
+    }
     if (viewer) clearance.table = table;
+    if (!manualView) {
+      for (const [id, { slot }] of insetButtons) {
+        const area = slots[slot];
+        if (area) clearance[`inset:${id}`] = { ...area, right: area.left + area.width, bottom: area.top + area.height };
+      }
+    }
     for (const [id, label] of labels) {
       label.classList.toggle("anchored", inline && Object.hasOwn(anchors, id) && (inlineDevices || id === "entrance"));
     }
@@ -1242,15 +1662,57 @@ export function createHouse(stage, {
   }
 
   function setMarkers(root, { placeDevices = true } = {}) {
+    const epoch = root.dataset?.worldEpoch;
+    const revision = Number(root.dataset?.worldRevision);
+    if (epoch === markerEpoch && revision < markerRevision) return;
     inlineDevices = placeDevices;
     const devices = [...root.querySelectorAll("[data-device][data-values]")];
     labels = new Map(devices.map((node) => [node.dataset.device, node]));
-    setInventory(devices.map(({ dataset }) => deviceFromMarker(dataset)));
-    const epoch = root.dataset?.worldEpoch;
-    if (epoch !== markerEpoch) actions.clear();
+    const entrance = root.querySelector("#entrance-observations");
+    const facts = [...entrance?.querySelectorAll?.("[data-signal]") ?? []];
+    const signals = facts.map(({ dataset }) => dataset.signal);
+    setInventory(devices.map(({ dataset }) => deviceFromMarker(dataset)),
+      entrance ? ROOM_NAMES.entrance : undefined);
+    if (epoch !== markerEpoch) {
+      actions.clear();
+      insetQueue.clear();
+      episodeHistory = undefined;
+      episodeOrder = 0;
+      orderRows = [];
+      episodeMarks = [];
+      orderWidth = undefined;
+      if (previousObservation) closeSelection();
+    }
     markerEpoch = epoch;
-    markerRevision = Number(root.dataset?.worldRevision);
-    observedValues = new Map(devices.map(({ dataset }) => [dataset.device, JSON.parse(dataset.values)]));
+    markerRevision = revision;
+    observedValues = new Map(devices.map(({ dataset }) => {
+      const values = JSON.parse(dataset.values);
+      if (dataset.displayBrightness !== undefined) values.display_brightness = Number(dataset.displayBrightness);
+      return [dataset.device, values];
+    }));
+    if (entrance) labels.set("entrance", entrance);
+    const observation = compareObservations(previousObservation, {
+      epoch, revision, entrance: signals, entranceOrder: Number(facts[0]?.dataset.changeOrder) || undefined,
+      devices: devices.map(node => {
+        const { device: id, observation, jobId, changeOrder } = node.dataset;
+        const status = observation ?? node.querySelector(".home-device")?.dataset.observation ?? "current";
+        const { beforeContent, afterContent, beforeKelvin } = node.dataset;
+        return { id, room: placements.get(id).zone, current: status === "current", jobId,
+          order: Number(changeOrder) || undefined, values: observedValues.get(id), content: describeDevice(id).observed,
+          transition: afterContent === undefined ? undefined : {
+            before: beforeContent, after: afterContent, beforeKelvin: beforeKelvin === undefined ? undefined : Number(beforeKelvin),
+          } };
+      }),
+    });
+    previousObservation = observation.state;
+    insetQueue.retain(new Set(labels.keys()));
+    const history = root.dataset?.episodeChanges;
+    if (history !== undefined) {
+      syncEpisode(history);
+    } else {
+      insetQueue.add(observation.changes.map(change => insetEntry(change)));
+    }
+    syncInsets();
     personNames = JSON.parse(root.dataset?.personNames ?? "[]");
     personControls = new Map(devices.filter(({ dataset }) => dataset.personActions)
       .map(({ dataset }) => [dataset.device, {
@@ -1258,16 +1720,106 @@ export function createHouse(stage, {
         choices: JSON.parse(dataset.personActions),
       }]));
     renderReadings();
+    setWallpaper(labels.get(primaryIds.get("display")));
     for (const id of labels.keys()) decorateDeviceLabel(id, presentation.get(id));
-    const entrance = root.querySelector("#entrance-observations");
-    if (entrance) labels.set("entrance", entrance);
     const arrival = entrance?.dataset.guestArrival;
-    setEntrance({ guests: arrival ? { arrival, count: entrance.dataset.guestCount } : null });
+    setEntrance({
+      ...entrancePresentation(signals),
+      guests: arrival ? { arrival, count: entrance.dataset.guestCount } : null,
+    });
     people.setActions(new Map(devices.filter(({ dataset }) => dataset.personAt)
       .map(({ dataset }) => [dataset.device,
         { at: dataset.personAt, kind: dataset.personFigure, place: placements.get(dataset.device) }])));
     syncDeviceButtons();
     queue();
+  }
+
+  function insetEntry(change, number) {
+    const { name, observed, room, roomLabel, person } = describeDevice(change.id);
+    const type = placements.get(change.id)?.type;
+    const parts = insetTransition(change, type, observed);
+    const stripParts = type === "fridge" && (change.beforeNotice || change.afterNotice)
+      ? insetTransition({
+        before: compactFridgeReading(change.before, change.beforeNotice),
+        after: compactFridgeReading(change.after, change.afterNotice),
+      }, type, observed) : parts;
+    const reading = observedValues.get(change.id);
+    const cleaningRoom = change.id === primaryIds.get("cleaner") && reading && running(reading)
+      ? cleanerZone(reading.clean?.room) : undefined;
+    const location = rooms.get(cleaningRoom)?.name || roomLabel || rooms.get(room)?.name;
+    const detail = [name, location !== name && location, person].filter(Boolean).join(" · ");
+    return { id: change.id, name, parts, stripParts, detail, number, at: change.at };
+  }
+
+  function syncEpisode(history) {
+    if (history === episodeHistory) return;
+    const { episode, entries } = JSON.parse(history);
+    if (episode !== episodeId) {
+      insetQueue.clear();
+      episodeOrder = 0;
+      episodeMarks = [];
+      episodeId = episode;
+    }
+    episodeHistory = history;
+    const latest = new Map();
+    orderRows = entries.map((change, index) => {
+      const entry = insetEntry(change, index + 1);
+      if (change.order > episodeOrder) insetQueue.add([entry]);
+      latest.set(entry.id, entry);
+      return entry;
+    });
+    episodeOrder = entries.at(-1)?.order ?? 0;
+    const previous = new Map(episodeMarks.map(mark => [mark.id, mark]));
+    const since = performance.now();
+    episodeMarks = [...latest.values()].map(({ id, number }) => {
+      const mark = previous.get(id);
+      return mark?.number === number ? mark : { id, number, since };
+    });
+    orderWidth = undefined;
+  }
+
+  function layoutOrderStrip() {
+    if (orderWidth === viewWidth) return;
+    orderWidth = viewWidth;
+    orderStrip.hidden = !orderRows.length;
+    if (orderStrip.hidden) {
+      orderStrip.replaceChildren();
+    } else {
+      const collapsed = document.createElement("span");
+      collapsed.className = "house-order-collapsed";
+      const rows = orderRows.map(({ id, number, at, name, stripParts }) => {
+        const row = document.createElement("span");
+        const badge = document.createElement("span");
+        const time = document.createElement("time");
+        const caption = document.createElement("span");
+        row.className = "house-order-entry";
+        badge.className = "house-order-number";
+        badge.textContent = orderNumber(number);
+        time.textContent = at;
+        caption.className = "house-order-caption";
+        caption.textContent = [id !== "entrance" && name, stripParts.join(CAPTION_ARROW)].filter(Boolean).join(" ");
+        row.title = `${at} ${caption.textContent}`;
+        row.append(badge, time, caption);
+        return row;
+      });
+      const show = hidden => {
+        collapsed.textContent = `+${hidden}`;
+        collapsed.setAttribute("aria-label", `이전 변경 ${hidden}건`);
+        orderStrip.replaceChildren(...(hidden ? [collapsed] : []), ...rows.slice(hidden));
+        return orderStrip.scrollHeight <= orderStrip.clientHeight;
+      };
+      if (!show(0)) {
+        let low = 1, high = rows.length - 1;
+        while (low < high) {
+          const middle = Math.floor((low + high) / 2);
+          if (show(middle)) high = middle;
+          else low = middle + 1;
+        }
+        show(low);
+      }
+    }
+    stage.style.setProperty("--house-order-height", `${orderStrip.hidden ? 0 : orderStrip.offsetHeight}px`);
+    fitDirty = true;
   }
 
   function renderReadings(instantId) {
@@ -1303,7 +1855,8 @@ export function createHouse(stage, {
       if (snapshot.world_epoch !== markerEpoch || !Number.isSafeInteger(snapshot.world_revision) ||
           !reading?.available || reading.observation !== "current") throw new Error("World read-back unavailable");
       action.revision = snapshot.world_revision;
-      action.values = reading.values;
+      action.values = { ...reading.values };
+      if (reading.display_brightness !== undefined) action.values.display_brightness = reading.display_brightness;
       const matches = Object.entries(choice.values).every(([key, value]) =>
         JSON.stringify(reading.values[key]) === JSON.stringify(value)) &&
         (!choice.start || reading.values.job_status === "running");
@@ -1323,32 +1876,36 @@ export function createHouse(stage, {
 
   function describeDevice(id) {
     const label = labels.get(id);
+    if (id === "entrance") {
+      return { name: ROOM_NAMES.entrance, room: "entrance",
+        observed: label?.querySelector("#entrance-summary")?.textContent.trim() };
+    }
     const observed = label?.querySelector(".observation-warning")?.textContent.trim() ||
-      label?.querySelector(".device-value")?.textContent.trim();
+      label?.dataset.observedContent || label?.querySelector(".device-value")?.textContent.trim();
+    const tile = label?.querySelector(".home-device");
+    const legacyPerson = !label?.dataset.changeOrder && tile?.dataset.change === "person"
+      ? tile.querySelector(".change-marker")?.textContent.trim() : undefined;
+    const person = label?.dataset.insetPerson || legacyPerson;
     const { name, zone, roomLabel } = placements.get(id) ?? deviceFromMarker({ device: id });
-    return { name, observed, room: zone, roomLabel, ...describeChange?.(id) };
+    return { name, observed, person, room: zone, roomLabel, ...describeChange?.(id) };
   }
 
   function syncChangeMarkers() {
+    insetLayer.hidden = Boolean(manualView);
     for (const [id, button] of changeButtons) {
       const { name } = describeDevice(id);
-      if (!name || (selectedChange && selectedChange !== id)) {
-        button.hidden = true;
-        continue;
-      }
       const expanded = selectedChange === id;
-      const label = expanded ? "집 전체 보기" : markedChanges.has(id) ? "변경 보기" : "조작 보기";
+      const label = expanded ? "집 전체 보기" : "조작 보기";
       button.setAttribute("aria-label", `${name} · ${label}`);
-      button.setAttribute("data-changed", String(markedChanges.has(id)));
-      button.setAttribute("aria-expanded", String(selectedChange === id));
-      button.hidden = false;
+      button.setAttribute("aria-expanded", String(expanded));
+      button.hidden = Boolean(manualView && !expanded);
     }
     if (selectedChange) {
       const { name, observed, roomLabel } = describeDevice(selectedChange);
       const title = roomLabel ? `${roomLabel} ${name}` : name;
       const action = actions.get(selectedChange);
       const current = action?.pending || action?.revision > markerRevision ? action.label : observed;
-      changeDetail.textContent = `${title} · ${current || (markedChanges.has(selectedChange) ? "상태가 바뀌었어요" : "상태 보기")}`;
+      changeDetail.textContent = `${title} · ${current || "상태 보기"}`;
       const controls = personControls.get(selectedChange);
       if (actAsPerson && personNames.length && controls) {
         personPanel.open(selectedChange, title, personNames, controls.choices);
@@ -1359,14 +1916,15 @@ export function createHouse(stage, {
 
   function showChangeMarkers(ids, describe) {
     describeChange = describe;
-    markedChanges = new Set(ids);
+    sampleSelections = new Set(ids);
     syncDeviceButtons();
   }
 
   function syncDeviceButtons() {
-    const next = new Set([...markedChanges, ...extraMarkers.keys(),
+    const next = new Set([...sampleSelections,
       ...(actAsPerson && personNames.length ? personControls.keys() : [])].filter(id => models.has(id)));
-    if (selectedChange && !next.has(selectedChange)) focus();
+    if (selectedChange && !models.has(selectedChange) && !labels.has(selectedChange)) closeSelection();
+
     let layoutChanged = false;
     for (const [id, button] of changeButtons) {
       if (next.has(id)) continue;
@@ -1380,7 +1938,7 @@ export function createHouse(stage, {
       button.type = "button";
       button.className = "house-change-marker";
       button.addEventListener("keydown", keepSpaceForButton);
-      button.addEventListener("click", () => selectChange(id));
+      button.addEventListener("click", () => selectChange(id, button));
       changeButtons.set(id, button);
       changeLayer.append(button);
       layoutChanged = true;
@@ -1390,6 +1948,7 @@ export function createHouse(stage, {
   }
 
   function clearChangeMarkers() {
+    closeSelection();
     showChangeMarkers([]);
   }
 
@@ -1400,52 +1959,273 @@ export function createHouse(stage, {
   function escapeChange(event) {
     if (event.key !== "Escape" || event.defaultPrevented) return;
     event.preventDefault();
-    const button = changeButtons.get(selectedChange);
-    focus();
+    const button = selectionButton;
+    closeSelection();
     button?.focus({ preventScroll: true });
   }
 
-  function selectChange(id) {
+  function selectChange(id, button) {
     if (id === selectedChange) {
-      focus();
+      closeSelection();
+      button?.focus({ preventScroll: true });
       return;
     }
     const { view, room } = describeDevice(id);
+    startSelection();
+    selectedRoom = undefined;
     selectedChange = id;
+    selectionButton = button;
+    syncRoomButtons();
     syncChangeMarkers();
     changeDetail.hidden = false;
-    if (actAsPerson && personControls.has(id)) personPanel.focus();
-    stage.ownerDocument.addEventListener("keydown", escapeChange);
-    moveCamera(view ?? HOUSE_ROOM_VIEWS[room]);
+    if (actAsPerson && personNames.length && personControls.has(id)) personPanel.focus();
+    else if (button?.className === "house-inset") changeDetail.focus({ preventScroll: true });
+    moveCamera(view ?? closeView(id, room));
     markerListener?.(id);
+  }
+
+  function closeView(id, zone) {
+    const device = placements.get(id);
+    const room = rooms.get(zone);
+    if (!room) return;
+    if (!device) {
+      const fallback = deviceFromMarker({ device: id });
+      const anchor = LABEL_ANCHORS[id];
+      return anchor ? deviceView({ ...fallback, anchor, offset: [0, 0, 0] }, room) : roomView(zone);
+    }
+    if (device.type === "cleaner" && jobRunning && primaryIds.get("cleaner") === id) {
+      const view = deviceView(device, room);
+      const offset = [cleaner.position.x - dock.x, 0, cleaner.position.z - dock.z];
+      return { ...view, aim: view.aim.map((v, i) => v + offset[i]),
+        eye: view.eye.map((v, i) => v + offset[i]) };
+    }
+    return deviceView(device, room);
+  }
+
+  function syncInsets() {
+    const entries = [...insetQueue.values()];
+    if (entries.length !== insetButtons.size) fitDirty = true;
+    const ids = new Set(entries.map(({ id }) => id));
+    for (const [id, { button }] of insetButtons) {
+      if (ids.has(id)) continue;
+      button.remove();
+      insetButtons.delete(id);
+    }
+    for (const [slot, entry] of entries.entries()) {
+      const { id, parts, detail } = entry;
+      const value = parts.join(CAPTION_ARROW);
+      if (!insetButtons.has(id)) {
+        const button = document.createElement("button");
+        const caption = document.createElement("span");
+        const number = document.createElement("span");
+        const valueLine = document.createElement("span");
+        const personLine = document.createElement("span");
+        button.className = "house-inset";
+        button.type = "button";
+        caption.className = "house-inset-caption";
+        number.className = "house-inset-number";
+        number.setAttribute("aria-hidden", "true");
+        valueLine.className = "house-inset-value";
+        personLine.className = "house-inset-person";
+        caption.append(valueLine, personLine);
+        button.append(caption, number);
+        button.addEventListener("keydown", keepSpaceForButton);
+        button.addEventListener("click", () => selectChange(id, button));
+        insetButtons.set(id, { button, number, valueLine, personLine });
+      }
+      const inset = insetButtons.get(id);
+      const { button, number, valueLine, personLine } = inset;
+      const current = insetLayer.children[slot];
+      if (button !== current) insetLayer.insertBefore(button, current ?? null);
+      inset.slot = slot;
+      number.textContent = orderNumber(entry.number ?? slot + 1);
+      if (inset.entry !== entry) {
+        inset.since = performance.now();
+        valueLine.textContent = value;
+      }
+      inset.entry = entry;
+      if (personLine.textContent !== detail) personLine.textContent = detail;
+      button.title = [value, detail].filter(Boolean).join("\n");
+      button.setAttribute("aria-label", [detail, value, "자세히 보기"].filter(Boolean).join(" · "));
+    }
+  }
+
+  document.fonts?.addEventListener?.("loadingdone", () => {
+    for (const inset of insetButtons.values()) inset.captionWidth = undefined;
+    orderWidth = undefined;
+    fitDirty = true;
+    queue();
+  });
+
+  function fitInsetValue(line, parts) {
+    line.textContent = parts.join(CAPTION_ARROW);
+    const overflows = () => line.scrollWidth > line.clientWidth;
+    if (!overflows()) return;
+
+    // Keep both sides of a transition visible when either reading is long.
+    const characters = parts.map(part => Array.from(part));
+    const shorten = limit => parts.map((part, index) => {
+      const letters = characters[index];
+      return letters.length > limit ? `${letters.slice(0, limit).join("").trimEnd()}…` : part;
+    }).join(CAPTION_ARROW);
+    let fits = 1, exceeds = Math.max(...characters.map(part => part.length));
+    line.textContent = shorten(fits);
+    if (overflows()) {
+      line.textContent = "…";
+      return;
+    }
+    while (exceeds - fits > 1) {
+      const limit = Math.floor((fits + exceeds) / 2);
+      line.textContent = shorten(limit);
+      if (overflows()) exceeds = limit;
+      else fits = limit;
+    }
+    line.textContent = shorten(fits);
+  }
+
+  function drawInsetMarks(now) {
+    const shown = manualView ? [] : episodeHistory !== undefined ? episodeMarks :
+      [...insetButtons.values()].map(({ entry, slot, since }) => slots[slot]
+        ? { id: entry.id, number: slot + 1, since } : undefined);
+    while (insetMarks.length < shown.length) insetMarks.push(createFloorMark());
+    let glowing = false;
+    for (const [index, mark] of insetMarks.entries()) {
+      const change = shown[index];
+      const place = placements.get(change?.id);
+      const entrance = episodeHistory !== undefined && change?.id === "entrance" && rooms.get("entrance");
+      const anchor = place?.type === "cleaner" && primaryIds.get("cleaner") === place.id
+        ? cleanerAnchor() : place?.anchor ?? (entrance && roomCenter(entrance, 0));
+      mark.root.visible = Boolean(anchor);
+      mark.number.hidden = !anchor;
+      if (!anchor) continue;
+      mark.number.textContent = orderNumber(change.number);
+      const [x, , z] = anchor;
+      mark.root.position.set(x, .097, z);
+      floorPoint.copy(mark.root.position).project(camera);
+      mark.number.style.left = `${(floorPoint.x + 1) * viewWidth / 2}px`;
+      mark.number.style.top = `${(1 - floorPoint.y) * viewHeight / 2}px`;
+      const progress = Math.max(0, now - change.since) / INSET_GLOW_MS;
+      const pulse = !motion.matches && progress < 1 ? Math.sin(progress * Math.PI) : 0;
+      mark.glow.opacity = .48 * pulse;
+      mark.halo.visible = pulse > 0;
+      glowing ||= !motion.matches && progress < 1;
+    }
+    return glowing;
+  }
+
+  function nowPlaying(id) {
+    const values = deviceReading(id)?.values ?? observedValues.get(id);
+    if (!values || !speakerState(values).playing) return;
+    const metadata = labels.get(id)?.dataset.speakerTrack;
+    const result = metadata && values.play_music === observedValues.get(id)?.play_music
+      ? JSON.parse(metadata) : undefined;
+    const cover = result?.cover_url;
+    const music = values.play_music || describeDevice(id).observed?.split(CAPTION_SEPARATOR)[0] || values.play?.playlist;
+    const name = ((cover && result.name) || music || "").replace(/\s+/gu, " ").trim();
+    if (name) return { name, cover };
+  }
+
+  function drawSpeakerTag(track) {
+    const id = primaryIds.get("speaker");
+    const node = speakerTag.node;
+    speakerTag.render(!manualView && track);
+    if (node.hidden) return;
+    const { x, y } = project(id);
+    const width = node.offsetWidth, height = node.offsetHeight, gap = 8;
+    const clamp = THREE.MathUtils.clamp;
+    const centerX = x * viewWidth, centerY = y * viewHeight;
+    const right = centerX + 14, left = centerX - width - 14;
+    const middle = clamp(centerY - height / 2, gap, viewHeight - height - gap);
+    const lower = clamp(centerY + 14, gap, viewHeight - height - gap);
+    const position = [[right, middle], [left, middle], [centerX - width / 2, lower]]
+      .map(([x, y]) => [clamp(x, gap, viewWidth - width - gap), y])
+      .find(([x, y]) => !slots.some(area => x < area.left + area.width + gap && x + width + gap > area.left &&
+        y < area.top + area.height + gap && y + height + gap > area.top));
+    const [tagX, tagY] = position ?? [clamp(right, gap, viewWidth - width - gap), middle];
+    Object.assign(node.style, { left: `${tagX}px`, top: `${tagY}px` });
+  }
+
+  function drawInsets(track) {
+    if (!insetButtons.size || manualView) return;
+    renderer.setScissorTest(true);
+    renderer.setClearColor("#ece6d9", 1);
+    for (const [id, inset] of insetButtons) {
+      const { button, slot, valueLine } = inset;
+      const area = slots[slot];
+      const view = closeView(id, describeDevice(id).room);
+      button.hidden = !area || !view;
+      if (button.hidden) continue;
+      const { left, top, width, height } = area;
+      Object.assign(button.style, { left: `${left}px`, top: `${top}px`, width: `${width}px`, height: `${height}px` });
+      if (width !== inset.captionWidth || inset.entry !== inset.fittedEntry) {
+        fitInsetValue(valueLine, inset.entry.parts);
+        inset.captionWidth = width;
+        inset.fittedEntry = inset.entry;
+      }
+      // Viewport coordinates use stage pixels and WebGL's bottom-left origin.
+      const imageWidth = width - 12, imageHeight = height - 7 - INSET_CAPTION_HEIGHT;
+      const viewport = [left + 6, viewHeight - top - 6 - imageHeight, imageWidth, imageHeight];
+      const aspect = imageWidth / imageHeight;
+      const type = placements.get(id)?.type;
+      if (type === "speaker") {
+        if (!inset.nowPlaying) {
+          inset.nowPlaying = createNowPlaying("house-inset-track");
+          button.append(inset.nowPlaying.node);
+        }
+        inset.nowPlaying.render(id === primaryIds.get("speaker") ? track : nowPlaying(id));
+      }
+      const framing = Object.hasOwn(INSET_VIEWS, type) && INSET_VIEWS[type];
+      const anchor = framing && models.get(id)?.getObjectByName(framing.anchor);
+      if (anchor) {
+        const { width: framingWidth = framing.height * aspect, aimOffset = [0, 0, 0],
+          eyeOffset = [.35, 1.35, 12] } = framing;
+        const aim = anchor.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(...aimOffset));
+        const direction = new THREE.Vector3(...eyeOffset);
+        if (type === "styler") direction.applyQuaternion(models.get(id).quaternion);
+        const eye = aim.clone().add(direction);
+        const zoom = 2 * Math.max(5.35 * aspect, 7.56) / framingWidth;
+        orientHouseCamera(insetCamera, eye, aim, zoom, aspect);
+      } else {
+        orientHouseCamera(insetCamera, new THREE.Vector3(...view.eye), new THREE.Vector3(...view.aim),
+          view.zoom * (id === "entrance" ? 1.28 : 1.45), aspect);
+      }
+      renderer.setViewport(...viewport);
+      renderer.setScissor(...viewport);
+      renderer.render(scene, insetCamera);
+    }
+    renderer.setScissorTest(false);
+    renderer.setViewport(0, 0, viewWidth, viewHeight);
+    renderer.setClearColor(0, 0);
   }
 
   const ray = new THREE.Raycaster();
   const pointer = new THREE.Vector2();
   renderer.domElement?.addEventListener("click", event => {
-    if (!changeButtons.size) return;
     const { left, top, width, height } = renderer.domElement.getBoundingClientRect();
     pointer.set((event.clientX - left) * 2 / width - 1, 1 - (event.clientY - top) * 2 / height);
     ray.setFromCamera(pointer, camera);
-    const candidates = [...changeButtons].filter(([id, button]) => !button.hidden && models.get(id)?.visible);
-    const hit = ray.intersectObjects(candidates.map(([id]) => models.get(id)))[0];
+    const candidates = manualView ? [models.get(selectedChange)].filter(Boolean) : [...models.values()];
+    const hit = ray.intersectObjects(candidates.filter(model => model.visible))[0];
     if (!hit) return;
     let model = hit.object;
-    while (model && !changeButtons.has(model.name)) model = model.parent;
-    if (model) selectChange(model.name);
+    while (model && models.get(model.name) !== model) model = model.parent;
+    if (model) selectChange(model.name, changeButtons.get(model.name) ?? insetButtons.get(model.name)?.button);
   });
 
   function placeChangeMarkers() {
     const size = 26;
     if (selectedChange) {
-      const roomAnchor = HOUSE_ROOM_VIEWS[describeDevice(selectedChange).room]?.aim ?? OVERVIEW.aim;
+      const roomAnchor = roomView(describeDevice(selectedChange).room)?.aim ?? OVERVIEW.aim;
       personPanel?.place(project(selectedChange, roomAnchor), viewWidth, viewHeight);
     }
     const boxes = [...changeButtons].flatMap(([id, button]) => {
       if (button.hidden) return [];
       const roomAnchor = Object.hasOwn(LABEL_ANCHORS, id) ? undefined
-        : HOUSE_ROOM_VIEWS[describeDevice(id).room]?.aim ?? OVERVIEW.aim;
+        : roomView(describeDevice(id).room)?.aim ?? OVERVIEW.aim;
       const { x, y } = project(id, roomAnchor);
+      const outside = x < 0 || x > 1 || y < 0 || y > 1;
+      button.style.visibility = outside ? "hidden" : "";
+      if (outside) return [];
       // The layout function places labels just above an anchor.
       return [{ id, button, x: x * viewWidth, y: y * viewHeight + size, width: size, height: size, required: true }];
     });
@@ -1463,6 +2243,7 @@ export function createHouse(stage, {
     if (width === viewWidth && height === viewHeight && ratio === renderer.getPixelRatio()) return false;
     viewWidth = width;
     viewHeight = height;
+    fitDirty = true;
     renderer.setPixelRatio(ratio);
     renderer.setSize(width, height, false);
     return true;
@@ -1473,33 +2254,92 @@ export function createHouse(stage, {
     queue();
   }
 
-  function focus(setting, options) {
-    if (selectedChange) {
-      selectedChange = undefined;
-      personPanel?.close();
-      changeDetail.hidden = true;
-      changeDetail.textContent = "";
-      stage.ownerDocument.removeEventListener("keydown", escapeChange);
-      syncChangeMarkers();
-      markerListener?.(null);
-    }
-    moveCamera(setting, options);
+  function roomView(zone) {
+    const room = rooms.get(zone);
+    if (!room) return;
+    if (room.secondary) return secondaryRoomView(room);
+    const { eye, aim, zoom } = HOUSE_ROOM_VIEWS[zone];
+    return { eye: [eye[0] + room.shift, ...eye.slice(1)], aim: [aim[0] + room.shift, ...aim.slice(1)], zoom };
   }
 
-  function moveCamera(setting = OVERVIEW, { instant = false } = {}) {
-    goalCamera.fromArray(setting.eye);
-    goalTarget.fromArray(setting.aim);
-    targetZoom = setting.zoom;
-    targetFit = Number(setting === OVERVIEW);
-    if (!hasDirection || instant || motion.matches) {
-      currentCamera.copy(goalCamera);
-      currentTarget.copy(goalTarget);
-      zoom = targetZoom;
-      overviewFit = targetFit;
-      orient();
+  function clearDeviceSelection() {
+    if (!selectedChange) return;
+    selectedChange = undefined;
+    personPanel?.close();
+    changeDetail.hidden = true;
+    changeDetail.textContent = "";
+    syncChangeMarkers();
+    markerListener?.(null);
+  }
+
+  function startSelection() {
+    manualView = true;
+    syncChangeMarkers();
+    stage.ownerDocument.addEventListener("keydown", escapeChange);
+  }
+
+  function closeSelection() {
+    if (!manualView) return;
+    clearDeviceSelection();
+    selectedRoom = undefined;
+    manualView = false;
+    selectionButton = undefined;
+    syncChangeMarkers();
+    stage.ownerDocument.removeEventListener("keydown", escapeChange);
+    syncRoomButtons();
+    moveCamera();
+  }
+
+  function selectRoom(zone) {
+    const view = roomView(zone);
+    if (!view || zone === selectedRoom) {
+      closeSelection();
+      return;
     }
-    hasDirection = true;
+    startSelection();
+    clearDeviceSelection();
+    selectedRoom = zone;
+    syncRoomButtons();
+    moveCamera(view);
+  }
+
+  function focus(setting, { instant = false } = {}) {
+    if (setting) startSelection();
+    else closeSelection();
+    clearDeviceSelection();
+    selectedRoom = undefined;
+    syncRoomButtons();
+    moveCamera(setting, { duration: instant ? 0 : HOUSE_CAMERA_MOVE });
+  }
+
+  function moveCamera(setting = OVERVIEW, { duration = HOUSE_CAMERA_MOVE, now = performance.now() } = {}) {
+    sampleCamera(now);
+    cameraSetting = setting;
+    transition = {
+      fromEye: currentCamera.toArray(), fromAim: currentTarget.toArray(),
+      fromZoom: zoom, fromFit: overviewFit, start: now, duration: motion.matches ? 0 : duration,
+    };
+    sampleCamera(now);
     queue();
+  }
+
+  function sampleCamera(now) {
+    const { eye, aim, zoom: targetZoom } = cameraSetting;
+    const fit = Number(cameraSetting === OVERVIEW);
+    const lerp = THREE.MathUtils.lerp;
+    const t = transition?.duration && !motion.matches ? cameraEase((now - transition.start) / transition.duration) : 1;
+    if (t === 1) {
+      currentCamera.fromArray(eye);
+      currentTarget.fromArray(aim);
+      zoom = targetZoom;
+      overviewFit = fit;
+      transition = undefined;
+    } else {
+      currentCamera.set(...eye.map((value, i) => lerp(transition.fromEye[i], value, t)));
+      currentTarget.set(...aim.map((value, i) => lerp(transition.fromAim[i], value, t)));
+      zoom = lerp(transition.fromZoom, targetZoom, t);
+      overviewFit = lerp(transition.fromFit, fit, t);
+    }
   }
 
   function setEntrance(observation) {
@@ -1518,114 +2358,115 @@ export function createHouse(stage, {
     queue();
   }
 
-  // Party atmosphere: while the TV plays the kids' party scene the room light drops so the
-  // pink lamp and the screen carry the room, and confetti drifts in the living room.
-  // It eases back when the TV is restored, so the end of the party reads at a glance.
-  const party = { level: 0, target: 0, last: 0 };
-  const CONFETTI = 90;
-  const confettiColors = ["#f39abf", "#ffd36e", "#ffffff", "#c99cf0", "#8fd3e8"].map((c) => new THREE.Color(c));
-  const confetti = new THREE.InstancedMesh(
-    new THREE.PlaneGeometry(.07, .11),
-    new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, transparent: true, opacity: .95, toneMapped: false }),
-    CONFETTI,
-  );
-  const confettiSeeds = Array.from({ length: CONFETTI }, (_, index) => ({
-    x: -4.4 + Math.random() * 5.4, z: -3.0 + Math.random() * 3.8, y: Math.random() * 2.6,
-    speed: .18 + Math.random() * .22, spin: 1 + Math.random() * 3, phase: Math.random() * 6.28, index,
-  }));
-  confettiSeeds.forEach(({ index }) => confetti.setColorAt(index, confettiColors[index % confettiColors.length]));
-  confetti.visible = false;
-  confetti.frustumCulled = false;
-  scene.add(confetti);
-  const confettiMatrix = new THREE.Matrix4();
-  const confettiQuat = new THREE.Quaternion();
-  const confettiEuler = new THREE.Euler();
-  const confettiPos = new THREE.Vector3();
-  const confettiScale = new THREE.Vector3();
-
-  function renderParty(now) {
-    const dt = party.last ? Math.min((now - party.last) / 1000, .1) : 0;
-    party.last = now;
-    party.level = motion.matches ? party.target
-      : THREE.MathUtils.lerp(party.level, party.target, 1 - Math.exp(-dt * 2.2));
-    if (Math.abs(party.level - party.target) < .002) party.level = party.target;
-    const p = party.level;
-    mainLight.intensity = 2.4 * (1 - .5 * p);
-    skyLight.intensity = 1.65 * (1 - .55 * p);
-    kitchenLight.intensity = 14 * (1 - .7 * p);
-    confetti.visible = p > .01;
-    if (!confetti.visible) return;
-    const t = now / 1000;
-    for (const seed of confettiSeeds) {
-      const fall = (seed.y + 2.8 - ((t * seed.speed) % 2.8)) % 2.8;
-      confettiPos.set(seed.x + Math.sin(t * .7 + seed.phase) * .12, .15 + fall, seed.z);
-      confettiEuler.set(t * seed.spin + seed.phase, t * seed.spin * .7, seed.phase);
-      confettiQuat.setFromEuler(confettiEuler);
-      confettiScale.setScalar(p);
-      confettiMatrix.compose(confettiPos, confettiQuat, confettiScale);
-      confetti.setMatrixAt(seed.index, confettiMatrix);
-    }
-    confetti.instanceMatrix.needsUpdate = true;
-  }
-
   function queue() {
     readyAt = performance.now() + 1350;
     if (!request) request = requestAnimationFrame(frame);
   }
 
+  function fitOverview() {
+    const outline = [...rooms.values()].flatMap(room => [
+      ...boxCorners(room.x, [-.43, .075], room.z),
+      ...boxCorners(room.x, [2.72], [room.z[0] + .125]),
+    ]);
+    if (rooms.has("entrance")) outline.push(new THREE.Vector3(-6.72, 2.72, -.655));
+    const partition = secondaryGeometry.get("utility")?.getObjectByName("utility_partition");
+    if (partition) {
+      const { min, max } = new THREE.Box3().setFromObject(partition);
+      outline.push(...boxCorners([min.x, max.x], [min.y, max.y], [min.z, max.z]));
+    }
+    scene.updateMatrixWorld(true);
+    for (const model of models.values()) {
+      if (!model.visible) continue;
+      const { min, max } = new THREE.Box3().setFromObject(model);
+      if (min.x <= max.x) outline.push(...boxCorners([min.x, max.x], [min.y, max.y], [min.z, max.z]));
+    }
+    orientHouseCamera(fitCamera, new THREE.Vector3(...OVERVIEW.eye), new THREE.Vector3(...OVERVIEW.aim), 1,
+      viewWidth / viewHeight);
+    fitViewerCamera(fitCamera, viewWidth, viewHeight, outline);
+    const rect = stage.getBoundingClientRect();
+    const scale = rect.width / viewWidth || 1;
+    const hud = [orderStrip, ...roomButtons.values()].flatMap(node => {
+      const bounds = node?.getBoundingClientRect?.();
+      return bounds?.width ? [{
+        left: (bounds.left - rect.left) / scale, right: (bounds.right - rect.left) / scale,
+        top: (bounds.top - rect.top) / scale, bottom: (bounds.bottom - rect.top) / scale,
+      }] : [];
+    });
+    const layout = insetLayout(viewWidth, viewHeight, outline.map(point => {
+      const { x, y } = point.clone().project(fitCamera);
+      return { x: (x + 1) * viewWidth / 2, y: (1 - y) * viewHeight / 2 };
+    }), hud, insetButtons.size);
+    slots = layout.slots.slice(0, insetButtons.size).sort((a, b) => a.top - b.top || a.left - b.left);
+    if (layout.scale !== 1 || layout.shift) {
+      const width = (fitCamera.right - fitCamera.left) / layout.scale;
+      const height = (fitCamera.top - fitCamera.bottom) / layout.scale;
+      const x = (fitCamera.left + fitCamera.right) / 2 - layout.shift * width / viewWidth;
+      const y = (fitCamera.top + fitCamera.bottom) / 2;
+      Object.assign(fitCamera, { left: x - width / 2, right: x + width / 2,
+        top: y + height / 2, bottom: y - height / 2 });
+      fitCamera.updateProjectionMatrix();
+    }
+    fitDirty = false;
+  }
+
   function orient() {
     orientHouseCamera(camera, currentCamera, currentTarget, zoom, viewHeight ? viewWidth / viewHeight : 1);
-    if (overviewFit && viewWidth && viewHeight) fitViewerCamera(camera, viewWidth, viewHeight, overviewFit);
+    if (fitDirty && viewWidth && viewHeight) fitOverview();
+    if (overviewFit && viewWidth && viewHeight) {
+      for (const edge of ["left", "right", "top", "bottom"]) {
+        camera[edge] = THREE.MathUtils.lerp(camera[edge], fitCamera[edge], overviewFit);
+      }
+      camera.updateProjectionMatrix();
+    }
   }
 
   function frame(now) {
     request = 0;
-    if (!hasDirection || !stage.clientWidth) return;
+    if (!stage.clientWidth || !stage.clientHeight) return;
     syncViewport();
-    const amount = motion.matches || now > readyAt ? 1 : .093;
-    currentCamera.lerp(goalCamera, amount);
-    currentTarget.lerp(goalTarget, amount);
-    zoom = THREE.MathUtils.lerp(zoom, targetZoom, amount);
-    overviewFit = THREE.MathUtils.lerp(overviewFit, targetFit, amount);
+    layoutOrderStrip();
+    sampleCamera(now);
     orient();
     livingLight.render(now, motion.matches);
-    renderParty(now);
-    if (!musicCue.hidden) {
-      musicPosition.copy(musicAnchor).add(display.position).project(camera);
-      musicCue.style.left = `${(musicPosition.x + 1) * 50}%`;
-      musicCue.style.top = `${(1 - musicPosition.y) * 50}%`;
-    }
+    const applianceMoving = activeMotion.map(cue => cue.draw(now)).some(Boolean);
+    if (washerRunning) drum.rotation.z = motion.matches ? 0 : (now - washerSince) * .004;
     if (jobRunning) {
-      const progress = motion.matches ? .30 : ((now - cleanSince) % 6800) / 3400;
+      // The frame timestamp can be earlier than the time the reading was applied.
+      const elapsed = Math.max(0, now - cleanSince);
+      const progress = motion.matches ? .30 : (elapsed % 6800) / 3400;
       const distance = 1 - Math.abs(1 - progress);
       routeCurve.getPoint(distance, cleanPosition);
       cleaner.position.set(cleanPosition.x, .064, cleanPosition.z);
       cleaningTrail.forEach((dot, index) => { dot.visible = index / 22 <= distance; });
       renderer.shadowMap.needsUpdate = true;
     }
-    for (const [normal, muted] of restingMaterials) {
-      muted.color.copy(normal.color);
-      if (normal.emissive) {
-        muted.emissive.copy(normal.emissive);
-        muted.emissiveIntensity = normal.emissiveIntensity;
-      }
-    }
     const peopleMoving = people.draw(now, motion.matches);
     const sceneMoving = activeScene?.draw(Math.max(0, now - sceneStartedAt) / 1000, motion.matches);
     if (peopleMoving) renderer.shadowMap.needsUpdate = true;
+    floorRings.visible = true;
+    const ringGlowing = drawInsetMarks(now);
     renderer.render(scene, camera);
+    floorRings.visible = false;
+    const track = nowPlaying(primaryIds.get("speaker"));
+    drawInsets(track);
+    drawSpeakerTag(track);
     if (labels.size) placeLabels();
-    if (changeButtons.size) placeChangeMarkers();
-    const partyMoving = party.level > .01 || party.level !== party.target;
-    if (sceneMoving || peopleMoving || (!motion.matches && (now < readyAt || jobRunning || partyMoving))) {
-      request = requestAnimationFrame(frame);
-    }
+    if (changeButtons.size || selectedChange) placeChangeMarkers();
+    const moving = transition || sceneMoving || peopleMoving || ringGlowing ||
+      (!motion.matches && (now < readyAt || jobRunning || washerRunning || applianceMoving));
+    if (!request && moving) request = requestAnimationFrame(frame);
   }
 
   for (const [id, values] of Object.entries(sampleReadings ?? {})) {
     setSampleReading(id, values);
   }
+  updateRoomKey();
+  motion.addEventListener?.("change", () => {
+    paintTv();
+    queue();
+  });
+  queue();
   new ResizeObserver(resize).observe(stage);
-  return { resize, setPresentation, setMarkers, focus, showChangeMarkers, clearChangeMarkers, onMarker,
-    setEntrance, setScene, clearScene, setSampleReading, setPersonActionClient, anchor: project };
+  return { resize, setPresentation, setMarkers, focus, selectRoom, closeSelection, showChangeMarkers, clearChangeMarkers, onMarker,
+    setScene, clearScene, setSampleReading, setPersonActionClient, anchor: project };
 }

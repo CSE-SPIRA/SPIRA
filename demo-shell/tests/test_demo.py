@@ -21,6 +21,9 @@ def client(monkeypatch, tmp_path):
     monkeypatch.setenv("DEMO_TAGGER", "off")
     monkeypatch.setenv("DEMO_SERVER_URL", "http://server.test")
     monkeypatch.setenv("DEMO_APP_TOKEN", "t")
+    monkeypatch.delenv("DEMO_RESET_URL", raising=False)
+    monkeypatch.delenv("DEMO_RESET_TOKEN", raising=False)
+    monkeypatch.delenv("DEMO_OPERATOR_TOKEN", raising=False)
     monkeypatch.delenv("DEMO_HUB_URL", raising=False)
     monkeypatch.delenv("DEMO_NUMBERS_PATH", raising=False)
     monkeypatch.delenv("DEMO_FIXTURE_EPISODE", raising=False)
@@ -61,6 +64,7 @@ def test_reset_requires_loopback_and_same_origin_and_forwards_launcher_status(cl
     url = "http://127.0.0.1:8729/reset"
     monkeypatch.setenv("DEMO_RESET_URL", url)
     monkeypatch.setenv("DEMO_RESET_TOKEN", "test-reset-token")
+    monkeypatch.setenv("DEMO_OPERATOR_TOKEN", "test-operator-token")
     forwarded = []
     statuses = iter([204, 409, 503])
 
@@ -86,8 +90,43 @@ def test_reset_requires_loopback_and_same_origin_and_forwards_launcher_status(cl
         server_call = (server_reset, {"Authorization": "Bearer t"})
         assert forwarded == [server_call, (url, {"Authorization": "Bearer test-reset-token"})] * 3
         monkeypatch.delenv("DEMO_RESET_URL")
-        assert local.post(path).status_code == 204                      # Server only, no launcher
+        monkeypatch.delenv("DEMO_SIMULATOR_URL")
+        assert local.post(path).status_code == 204                      # Server only, no local peers
         assert forwarded[-1] == server_call and len(forwarded) == 7
+
+
+@pytest.mark.parametrize(("operator_token", "server_status", "simulator_status", "expected"), [
+    ("test-operator-token", 200, 200, 204),
+    (None, 200, 200, 204),
+    ("test-operator-token", 503, 200, 503),
+    ("test-operator-token", 200, 401, 503),
+    ("test-operator-token", 200, None, 503),
+], ids=["basic-auth", "loopback-operator", "server-failure", "operator-rejected", "simulator-unreachable"])
+def test_live_reset_without_launcher(client, monkeypatch, operator_token, server_status, simulator_status, expected):
+    monkeypatch.setenv("DEMO_SIMULATOR_URL", "http://sim.test/")
+    if operator_token:
+        monkeypatch.setenv("DEMO_OPERATOR_TOKEN", operator_token)
+    calls = []
+    server_reset = "http://server.test/v1/demo/households/h_042/reset"
+    simulator_reset = "http://sim.test/operator/reset"
+
+    async def post(self, url, *, headers=None, auth=None):
+        calls.append((url, headers, auth))
+        if url == server_reset:
+            return httpx.Response(server_status)
+        assert url == simulator_reset
+        if simulator_status is None:
+            raise httpx.ConnectError("Simulator unavailable")
+        return httpx.Response(simulator_status, json={"world_epoch": "new-world"})
+
+    monkeypatch.setattr(httpx.AsyncClient, "post", post)
+    with TestClient(client.app, base_url="http://localhost", client=("127.0.0.1", 12345)) as local:
+        response = local.post("/demo/api/reset", headers={"Origin": "http://localhost"})
+    assert response.status_code == expected
+    expected_calls = [(server_reset, {"Authorization": "Bearer t"}, None)]
+    if server_status == 200:
+        expected_calls.append((simulator_reset, None, ("operator", operator_token) if operator_token else None))
+    assert calls == expected_calls
 
 
 def test_keep_for_replay_forwards_on_loopback_only(client, monkeypatch):
@@ -179,6 +218,11 @@ def test_house_assets_come_from_simulator_http_and_live_waits_when_it_is_down(cl
     assert asset.text == "Simulator response"
     assert client.get("/demo/api/sim/viewer?fragment=false").text == "Simulator response"
     assert client.get("/demo/api/sim/snapshot").text == "Simulator response"
+    assert client.get("/demo/api/sim/journal?after=14&epoch=world").text == "Simulator response"
+    assert client.post("/demo/api/sim/journal").status_code == 405
+    replay = "/demo/api/sim/replay"
+    assert client.get(replay, params={"epoch": "world", "at": "2026-11-29T12:00:00Z"}).text == "Simulator response"
+    assert client.post(replay).status_code == 405
     assert client.get("/demo/api/sim/operator").status_code == 404
     assert client.get("/sim/assets/house/..%2F..%2F..%2Foperator").status_code == 404
     available = False
@@ -189,12 +233,30 @@ def test_house_assets_come_from_simulator_http_and_live_waits_when_it_is_down(cl
         ("http://sim.test/sim/assets/house/tokens.css", None),
         ("http://sim.test/sim/viewer?fragment=true", None),
         ("http://sim.test/sim/snapshot", None),
+        ("http://sim.test/sim/journal?after=14&epoch=world", None),
+        ("http://sim.test/sim/replay?epoch=world&at=2026-11-29T12%3A00%3A00%2B00%3A00&clock=wall", None),
         ("http://sim.test/sim/assets/house/tokens.css", None),
     ]
 
 
 def test_shell_has_no_simulator_screen_proxy(client):
     assert client.get("/sim/screens/tv", params={"scene": "kids_party"}).status_code == 404
+
+
+def test_tv_template_modules_are_proxied_live_and_cached_for_replay(client, monkeypatch):
+    async def fake_get(self, url, headers):
+        name = url.rsplit("/", 1)[1]
+        return httpx.Response(200, text=f"export const module = '{name}';",
+                              headers={"content-type": "text/javascript"})
+
+    monkeypatch.setattr(httpx.AsyncClient, "get", fake_get)
+    for name in ("tv.js", "motifs.js", "palettes.js"):
+        live = client.get(f"/sim/assets/house/artwork/{name}").raise_for_status()
+        assert live.text == f"export const module = '{name}';"
+        replay = client.get(f"/demo/replay-house/artwork/{name}").raise_for_status()
+        assert replay.content == live.content
+        assert replay.headers["content-type"].startswith("text/javascript")
+    assert client.get("/sim/assets/house/artwork/gallery.js").status_code == 404
 
 
 def test_fixture_mode_only_changes_the_config_flag(client, monkeypatch):
@@ -279,7 +341,7 @@ def test_story_time_uses_server_numbers_and_hub_schedule(client, monkeypatch):
     monkeypatch.setenv("DEMO_HUB_URL", "http://hub.test")
     starts = "2026-11-20T11:42:11+09:00"
     ends = "2026-11-20T11:42:41+09:00"
-    cleaning = "2026-11-20T11:39:11+09:00"
+    cleaning = "2026-11-20T10:12:11+09:00"
     safety = "2026-11-20T11:41:11+09:00"
     fallback = "2026-11-20T11:52:41+09:00"
     ledger = [
@@ -300,6 +362,7 @@ def test_story_time_uses_server_numbers_and_hub_schedule(client, monkeypatch):
     monkeypatch.setattr(httpx.AsyncClient, "get", fake_get)
     timing = client.get("/demo/api/config").json()["story_timing"]
     hub = client.get("/demo/api/hub").json()
+    assert timing["before_start_default_min"] == {"normal": 90, "demo": 90}
     assert timing["guest_window_before_min"] == {"normal": 30, "demo": 1}
     assert hub["ledger"] == [ledger[0], ledger[1], ledger[4]]
     assert hub["guest_windows"]["ep_9031"]["t_mood#3"] == {"from": safety, "to": ends}
@@ -324,7 +387,7 @@ def test_story_time_uses_server_numbers_and_hub_schedule(client, monkeypatch):
         assert.equal(planTime(fallback), '토 20:00');
         assert.equal(storyObservedTime('2026-11-20T11:41:41+09:00', story, '손님 도착'), '토 13:59');
         const unconfigured = storyClock(event, starts, ends, null);
-        assert.equal(displayTime(storyPlanTime(cleaning, unconfigured)), '토 13:57');
+        assert.equal(displayTime(storyPlanTime(cleaning, unconfigured)), '토 12:30');
     """
     subprocess.run(
         [node, "--input-type=module", "-e", script, str(demo.DEMO_UI / "story-time.js")],

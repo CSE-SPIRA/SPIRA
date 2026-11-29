@@ -1,11 +1,15 @@
-import { ROOM_NAMES } from "/demo/shared/vocabulary.js";
 import { houseDevicePresentation } from "./chain.js";
 import { esc, rows } from "./markup.js";
 import { withSceneArtwork } from "./artwork/scene.js";
-import { buildMoments, closeView, momentScene, sendScene } from "./scene-rules.js";
+import { buildMoments, momentScene, sendScene } from "./scene-rules.js";
 
 export function createHouseTimeline(context, ui) {
-  const { state, RECORDING, $, notice, REPLAY, observe, sleep } = context;
+  const { state, RECORDING, $, notice, REPLAY, observe, sleep, api } = context;
+  let journalRead;
+
+  function journalChanges() {
+    return [...state.journal?.changes.values() ?? []];
+  }
 
   function canEnterHouse() {
     return Boolean(state.episodeId && state.runPath === "house" && state.chain.ready.hub &&
@@ -14,10 +18,12 @@ export function createHouseTimeline(context, ui) {
 
   function timeline() {
     if (RECORDING) return state.replay?.house.map(({ moment }) => moment) ?? [];
+    const journal = journalChanges();
     return buildMoments({
       chain: state.chain, actions: state.hub?.plan_actions?.[state.episodeId],
       relations: state.hub?.plan_lines?.[state.episodeId],
-      facts: [...state.facts.values()], tags: state.tags,
+      guestWindows: state.hub?.guest_windows?.[state.episodeId], published: ui.presenter.publishedHouseMoments(),
+      facts: journal.filter(({ event }) => event), journal, tags: state.tags,
       wording: state.scenes.house, since: state.episode?.shared_at,
     });
   }
@@ -65,7 +71,8 @@ export function createHouseTimeline(context, ui) {
     }
   }
 
-  function renderTimeline({ instant = false, follow = true } = {}) {
+  function renderTimeline({ follow = true } = {}) {
+    if (state.houseReplay) return;
     ui.phone.renderEnding();
     ui.phone.renderPhone();
     const moments = timeline();
@@ -81,19 +88,18 @@ export function createHouseTimeline(context, ui) {
     }
     updateHousePresentation(current);
     updateScene(current, moments);
-    directHouse(current, instant);
-    $("home-time").textContent = current.story;
-    $("home-title").textContent = current.title;
-    $("home-caption").textContent = current.lead ?? "";
-    $("home").setAttribute("aria-busy", String(state.homeBusy));
+    const title = current.follows ? state.scenes.house.guests.title
+      : current.kind === "line" ? state.scenes.house.line.title : current.title;
+    $("home-title").textContent = [current.story, title,
+      current.changedCount ? `${current.changedCount}개 바뀜` : ""].filter(Boolean).join(" · ");
     const steps = $("timeline");
     const selected = RECORDING ? state.replayStep : moments.indexOf(current);
     const markup = rows(moments, (moment, index) => `<li><button type="button" data-step="${index}"
     ${index === selected ? 'aria-current="step"' : ""}
     ${index < selected && moment.ready ? 'class="past"' : ""}
     ${state.homeBusy || !moment.ready ? "disabled" : ""}>
-    ${moment.story ? `<time>${esc(moment.story)}</time>` : ""}
-    <span>${esc(moment.title)}</span>${moment.ready ? "" : `<small>${moment.state === "off" ? "꺼짐" : "대기"}</small>`}
+    <span>${esc(moment.kind === "line" && moment.focusDevices.length
+      ? `기기 ${moment.ready && moment.changedCount ? moment.changedCount : moment.focusDevices.length}개` : moment.title)}</span>${moment.ready ? "" : `<small>${moment.state === "off" ? "꺼짐" : "대기"}</small>`}
     </button></li>`);
     if (steps.dataset.content !== markup) {
       const focused = steps.contains(document.activeElement);
@@ -112,53 +118,13 @@ export function createHouseTimeline(context, ui) {
     }
   }
 
-  const CLOSEUP_MS = 6000;
-  let closeupTimer = 0;
-
-  function roomCamera(room) {
-    // Older offline recordings may have cached a renderer without room presets.
-    const cameras = state.houseModule?.HOUSE_ROOM_VIEWS ?? {};
-    if (Object.hasOwn(cameras, room)) return cameras[room];
-    if (Object.hasOwn(state.scenes.cameras, room)) return state.scenes.cameras[room];
-  }
-
-  function selectRoomCamera(room) {
-    for (const button of document.querySelectorAll(".room-key [data-room]")) {
-      button.setAttribute("aria-pressed", String(button.dataset.room === room));
-    }
-  }
-
-  function directHouse(moment, instant = false) {
-    if (!state.house) return;
-    state.house.setEntrance({ signal: moment.signal ?? "", packagePresent: moment.signal === "package" });
-    if (state.roomCameraMoment === moment.id) return;
-    state.roomCameraMoment = null;
-    const close = closeView(moment, state.chain.devices);
-    const key = JSON.stringify([moment.id, moment.room, close]);
-    if (!instant && key === state.cameraMoment) return;
-    state.cameraMoment = key;
-    clearTimeout(closeupTimer);
-    const room = roomCamera(moment.room) ?? roomCamera("overview");
-    const closeup = !instant && close;
-    $("view").toggleAttribute("data-closeup", Boolean(closeup));
-    selectRoomCamera(closeup ? null : moment.room);
-    state.house.focus(closeup || room, { instant });
-    if (closeup) {
-      closeupTimer = setTimeout(() => {
-        if (state.cameraMoment !== key || state.page !== "house") return;
-        $("view").removeAttribute("data-closeup");
-        selectRoomCamera(moment.room);
-        state.house.focus(room);
-      }, CLOSEUP_MS);
-    }
-  }
-
-  function goHouse(index, { followGuest = false } = {}) {
+  function goHouse(index, { followGuest = false, byPerson = false } = {}) {
     const moments = timeline();
     const moment = moments[index];
     const selected = RECORDING ? state.replayStep : moments.indexOf(currentMoment(moments));
-    if (!moment?.ready || state.homeBusy || index === selected) return false;
+    if (state.houseReplay || !moment?.ready || state.homeBusy || index === selected) return false;
     notice();
+    if (byPerson) state.house?.closeSelection?.();
     state.recordOpen = state.recordRequested = false;
     if (RECORDING) {
       state.replayStep = index;
@@ -172,11 +138,21 @@ export function createHouseTimeline(context, ui) {
     return true;
   }
 
-  function rememberFacts(facts) {
-    for (const fact of facts) {
-      const key = JSON.stringify([fact.event, Date.parse(fact.at), fact.device]);
-      if (!state.facts.has(key)) state.facts.set(key, fact);
-    }
+  function refreshJournal() {
+    const { reader, journal } = state;
+    if (journalRead && journalRead.reader === reader) return journalRead.pending;
+    const query = new URLSearchParams({ after: journal?.revision ?? 0, epoch: journal?.epoch ?? "" });
+    const pending = api(`/demo/api/sim/journal?${query}`, { signal: AbortSignal.timeout(2500) })
+      .then(({ world_epoch: epoch, world_revision: revision, changes }) => {
+        if (state.reader !== reader) return;
+        const rows = epoch === journal?.epoch ? journal.changes : new Map();
+        for (const change of changes) rows.set(change.sequence, change);
+        state.journal = { epoch, revision, changes: rows };
+        if (state.page === "house") renderTimeline();
+      })
+      .finally(() => { if (journalRead?.pending === pending) journalRead = null; });
+    journalRead = { reader, pending };
+    return pending;
   }
 
   function acceptHub(hub) {
@@ -196,13 +172,13 @@ export function createHouseTimeline(context, ui) {
 
   async function pollHouse() {
     for (let tick = 0; ; tick += 1) {
-      if (state.resetting) {
+      if (state.resetting || state.houseReplay) {
         await sleep(800);
         continue;
       }
       const inHouse = state.page === "house";
       if (!REPLAY && state.config.tagger && state.episodeId) void ui.episode.readTags();
-      const reads = inHouse ? [ui.surface.refreshSnapshot(), ui.surface.refreshHouseMarkers()] : [];
+      const reads = inHouse ? [ui.surface.refreshSnapshot(), ui.surface.refreshHouseMarkers(), refreshJournal()] : [];
       if ((inHouse || state.houseLink || state.chain.cardReady) && state.episodeId && tick % 4 === 0) {
         const reader = state.reader;
         reads.push(state.recordRequested ? ui.episode.refreshCards().finally(() => {
@@ -214,13 +190,16 @@ export function createHouseTimeline(context, ui) {
       }
       reads.push(ui.presenter.readClock());
       await Promise.allSettled(reads);
-      // A timed read-back can arrive after the clock ramp. Wait for the house poll before presenting it.
+      // Advance a manually requested clock step only once World has recorded a change.
       if (inHouse && state.page === "house" && !state.recordRequested && state.pendingClockLines.size) {
         const moment = timeline().find(({ id, ready }) => ready && state.pendingClockLines.has(id));
         if (moment) {
           state.pendingClockLines.delete(moment.id);
           state.followGuest = false;
           selectHouseMoment(moment);
+          renderTimeline();
+        } else if (Date.now() >= state.pendingClockUntil) {
+          state.pendingClockLines.clear();
           renderTimeline();
         }
       }
@@ -230,7 +209,7 @@ export function createHouseTimeline(context, ui) {
   }
 
   function openHouseView() {
-    renderTimeline({ instant: true });
+    renderTimeline();
     state.house?.resize();
     void ui.surface.loadHouse();
   }
@@ -241,7 +220,7 @@ export function createHouseTimeline(context, ui) {
   }
 
   function openRecord() {
-    if (!canEnterHouse()) return;
+    if (state.houseReplay || !canEnterHouse()) return;
     state.recordOpen = state.recordRequested = true;
     state.mapOpen = false;
     $("phone-content").scrollTop = 0;
@@ -254,24 +233,8 @@ export function createHouseTimeline(context, ui) {
     }
   }
 
-  function bindRoomControls() {
-    for (const button of document.querySelectorAll(".room-key [data-room]")) {
-      const { room } = button.dataset;
-      button.textContent = ROOM_NAMES[room];
-      button.addEventListener("click", () => {
-        const moment = currentMoment();
-        if (!state.house || !moment) return;
-        clearTimeout(closeupTimer);
-        state.roomCameraMoment = moment.id;
-        $("view").removeAttribute("data-closeup");
-        selectRoomCamera(room);
-        state.house.focus(roomCamera(room));
-      });
-    }
-  }
-
   return {
-    canEnterHouse, currentMoment, renderTimeline, timeline, rememberFacts, goHouse, openHouseView, houseEnded,
-    openRecord, updateHousePresentation, directHouse, roomCamera, pollHouse, bindRoomControls,
+    canEnterHouse, currentMoment, renderTimeline, timeline, refreshJournal, journalChanges, goHouse, openHouseView, houseEnded,
+    openRecord, updateHousePresentation, pollHouse,
   };
 }

@@ -1,0 +1,1 @@
+../../../../demo-shell/ui/artwork/palettes.js

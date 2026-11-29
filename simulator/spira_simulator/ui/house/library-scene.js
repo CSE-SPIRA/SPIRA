@@ -21,5 +21,4 @@ export const birthdayScene = {
     { slot: "strawberry", anchor: "kitchen", params: { placement: "counter" } },
     { slot: "cream", anchor: "kitchen", params: { placement: "counter" } },
   ],
-  artwork: { tv: "/sim/assets/house/castle.jpg" },
 };

@@ -27,6 +27,18 @@ class InvalidMutation(ValueError):
     pass
 
 
+def _brightness_write(updates: dict) -> int | float | None:
+    color = updates.get("color")
+    return updates.get("percent", color.get("brightness") if isinstance(color, dict) else None)
+
+
+def _light_brightness(state: dict) -> int | float | None:
+    values = state["values"]
+    color = values.get("color")
+    fallback = color.get("brightness", values.get("percent")) if isinstance(color, dict) else values.get("percent")
+    return state.get("display_brightness", fallback)
+
+
 class World:
     def __init__(
         self, path: Path, profile: Profile, clock: Callable[[], datetime] = wall_time
@@ -34,7 +46,9 @@ class World:
         self.profile = profile
         self.devices = {device.target: device for device in profile.devices}
         self._wall_time = clock
+        self.opened_at = clock()
         self.story_clock: ClockState | None = None
+        self.on_media_text: Callable[[str, str], None] | None = None
         self.command_faults: dict[str, str] = {}
         self.read_faults: dict[str, tuple[str, dict]] = {}
         self.store = WorldStorage(path)
@@ -86,6 +100,20 @@ class World:
     @property
     def epoch(self) -> str:
         return self.store.control("world_epoch")
+
+    def reset(self) -> str:
+        with self.store.lock:
+            with self.store.transaction():
+                self.store.reset_rehearsal(self.clock())
+                self._seed()
+            self.command_faults.clear()
+            self.read_faults.clear()
+            return self.epoch
+
+    def rehearsal_reset(self) -> dict | None:
+        with self.store.lock:
+            boundary = self.store.control("rehearsal_reset")
+            return json.loads(boundary) if boundary else None
 
     def _device(self, target: str) -> Device:
         device = self.devices.get(target)
@@ -222,11 +250,15 @@ class World:
                 }
                 if include_operator_actions:
                     tile["last_operator_action"] = state.get("last_operator_action")
-                if for_display and tile["values"].get("job_status") == "running":
+                if tile["values"]:
                     observed_state = (
                         self.read_faults[target][1] if freshness == "stale" else state
                     )
-                    if observed_state["due"]:
+                    if device.device_type == "light":
+                        brightness = observed_state.get("display_brightness")
+                        if brightness is not None:
+                            tile["display_brightness"] = brightness
+                    if for_display and tile["values"].get("job_status") == "running" and observed_state["due"]:
                         due = datetime.fromisoformat(observed_state["due"])
                         job_time = self._job_time(datetime.fromisoformat(report["observed_at"]))
                         tile["job_remaining_seconds"] = (due - job_time).total_seconds()
@@ -263,14 +295,23 @@ class World:
             "occurred_at": at.isoformat(),
         }
         details = operator_action or {}
+        if device.device_type == "light":
+            brightness = _brightness_write(updates)
+            if brightness is None and "color" in updates:
+                brightness = _light_brightness(before)
+            if brightness is not None:
+                after["display_brightness"] = brightness
+                if brightness != _light_brightness(before):
+                    details = {**details, "display_brightness_changed": True}
         if operator_action is not None:
             after["last_operator_action"] = {
                 "actor": actor,
-                **details,
+                **operator_action,
                 "event_type": event_type,
                 "occurred_at": after["occurred_at"],
             }
-        self._record(device, actor, event_type, before, after, **details)
+        self._record(device, actor, event_type, before, after,
+                     **({"operation_id": operation_id} if operation_id else {}), **details)
         self.store.save_state(device.target, after)
         signals = []
         if self._available(device, after) and device.target not in self.read_faults:
@@ -305,9 +346,16 @@ class World:
                 "target": device.target,
                 "event_type": event_type,
                 "occurred_at": after["occurred_at"],
+                "recorded_at": self._wall_time().isoformat(),
                 "before": before["values"],
                 "after": after["values"],
                 "job_id": after["job_id"],
+                "before_available": self._available(device, before),
+                "after_available": self._available(device, after),
+                **({
+                    "before_display_brightness": _light_brightness(before),
+                    "after_display_brightness": _light_brightness(after),
+                } if device.device_type == "light" else {}),
                 **details,
             }
         )
@@ -347,7 +395,19 @@ class World:
             )
             receipt = {"status": status, "operation_id": operation_id, "job_id": job_id}
             self.store.save_receipt(operation_id, receipt)
+        if status == "ACCEPTED":
+            self._notify_media(target, desired)
         return receipt, signals
+
+    def _notify_media(self, target: str, desired: dict):
+        if self.on_media_text is None:
+            return
+        device = self.devices[target]
+        command = {"display": "ai_wallpaper", "speaker": "play_music"}.get(device.device_type)
+        if command and isinstance(text := desired.get(command), str):
+            with self.store.lock:
+                if self.store.state(target)["values"].get(command) == text:
+                    self.on_media_text(command, text)
 
     def mark_commands(self) -> dict:
         with self.store.transaction():
@@ -385,6 +445,24 @@ class World:
                 "unbound_targets": counts,
             }
 
+    @staticmethod
+    def _media_updates(device: Device, values: dict, updates: dict) -> dict:
+        power = device.properties.get("power")
+        if (device.device_type == "speaker" and updates.get("play_music") and "power" not in updates
+                and power is not None and power.accepts(True) and values.get("power") is False):
+            return {**updates, "power": True}
+        # The demo TV has two modes for one screen. Its existing off binding
+        # writes play_mood=null, which also turns off a wallpaper.
+        if device.device_type != "display" or not {"play_mood", "ai_wallpaper"} <= device.properties.keys():
+            return updates
+        if ("play_mood" in updates and "ai_wallpaper" not in updates
+                and values["ai_wallpaper"] and device.properties["ai_wallpaper"].accepts("")):
+            return {**updates, "ai_wallpaper": ""}
+        if (updates.get("ai_wallpaper") and "play_mood" not in updates
+                and values["play_mood"] and device.properties["play_mood"].accepts(None)):
+            return {**updates, "play_mood": None}
+        return updates
+
     def _apply_command(
         self, operation_id: str, target: str, desired: dict, expected: dict
     ):
@@ -415,13 +493,19 @@ class World:
             return "REJECTED", None, []
         if fault == "unchanged":
             return "ACCEPTED", None, []
+        updates = self._media_updates(device, state["values"], desired)
+        # Reapplying the brightness command can change the lamp even when the
+        # separate percent property already holds that number.
+        brightness = _brightness_write(desired) if device.device_type == "light" else None
+        brightness_changed = brightness is not None and brightness != _light_brightness(state)
         if (
-            all(state["values"][key] == value for key, value in desired.items())
+            all(state["values"][key] == value for key, value in updates.items())
+            and not brightness_changed
             and trigger not in desired
         ):
             return "ACCEPTED", None, []
 
-        job_id, signals = self._effect(device, state, desired, "spira", operation_id)
+        job_id, signals = self._effect(device, state, updates, "spira", operation_id)
         return "ACCEPTED", job_id, signals
 
     def _effect(
@@ -504,9 +588,11 @@ class World:
             status = self._validation(device, values, local=True) if not start else None
             if status:
                 raise InvalidMutation(status)
+            updates = self._media_updates(device, state["values"], values)
             _, signals = self._effect(
-                device, state, values, actor, start=start, operator_action=action
+                device, state, updates, actor, start=start, operator_action=action
             )
+        self._notify_media(target, values)
         return signals
 
     def home_event(self, action: str) -> list[dict]:
@@ -515,6 +601,7 @@ class World:
             raise InvalidMutation("unknown home observation")
         with self.store.transaction():
             at = self.clock().isoformat()
+            recorded_at = self._wall_time().isoformat()
             signals = []
             for fact in facts:
                 self.store.append_truth(
@@ -524,6 +611,7 @@ class World:
                         "target": fact.target,
                         "event_type": fact.event_type,
                         "occurred_at": at,
+                        "recorded_at": recorded_at,
                         "before": None,
                         "after": fact.payload,
                     }

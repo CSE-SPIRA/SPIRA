@@ -1,5 +1,7 @@
 import json
-from datetime import UTC, datetime
+import re
+from datetime import UTC, datetime, timedelta
+from html import unescape
 from html.parser import HTMLParser
 from pathlib import Path
 from uuid import uuid4
@@ -7,7 +9,7 @@ from xml.etree import ElementTree
 
 import httpx
 import pytest
-from conftest import LIGHT, OVEN, PLUG, Wire, fixture_json
+from conftest import CLEANER, LIGHT, OVEN, PLUG, Wire, fixture_json
 from fastapi.testclient import TestClient
 from spira_contracts.plan import Plan
 from spira_simulator.api import create_app
@@ -44,7 +46,7 @@ def test_demo_operator_auth_follows_bind_address(tmp_path, bind_host, status):
     with TestClient(
         operator_app(tmp_path, bind_host=bind_host), base_url="http://127.0.0.1",
     ) as client:
-        for route in ("/operator", "/operator/guest-window", "/operator/options"):
+        for route in ("/operator", "/operator?fragment=true", "/operator/guest-window", "/operator/options"):
             assert client.get(route, headers=headers).status_code == status
             assert client.get(route, headers=headers, auth=AUTH).status_code == 200
 
@@ -65,6 +67,119 @@ def mock_http_source(monkeypatch, handle):
             **kwargs,
         ),
     )
+
+
+def test_viewer_episode_history_keeps_every_observation_until_next_plan_or_reset(tmp_path, clock):
+    plan = fixture_json("ep_9031/plan.v3.json")
+    plan["sent_at"] = clock().isoformat()
+    source = SourceStub(plan)
+    with TestClient(operator_app(tmp_path, plan_source=source)) as client:
+        world = client.app.state.world
+        world._wall_time = clock
+        wire = Wire(world)
+
+        def history():
+            page = client.get("/sim/viewer?fragment=true").raise_for_status().text
+            value = re.search(r'data-episode-changes="([^"]+)"', page).group(1)
+            return json.loads(unescape(value))
+
+        clock.advance(6 * 3600 + 45 * 60)
+        wire.command(LIGHT, {"power": False})
+        wire.command(LIGHT, {"power": True})
+        world.home_event("event_end")
+        first = history()
+        assert first["episode"] == plan["plan_id"]
+        lights = [entry for entry in first["entries"] if entry["id"] == "light_01"]
+        assert len(lights) == 2 and all(entry["at"] == "20:45" for entry in lights)
+        assert first["entries"][-1]["id"] == "entrance"
+        assert [entry["order"] for entry in first["entries"]] == sorted(
+            entry["order"] for entry in first["entries"]
+        )
+        source.body = {**plan, "plan_version": plan["plan_version"] + 1, "sent_at": clock().isoformat()}
+        assert history() == first
+        source.body = {"household_id": plan["household_id"], "paused": False,
+                       "devices_revision": plan["devices_revision"], "plans": []}
+        assert history() == first
+        clock.now -= timedelta(hours=1)
+        source.body = {**plan, "plan_id": "ep_9032", "sent_at": clock().isoformat()}
+        assert history() == {"episode": "ep_9032", "entries": []}
+        wire.command(LIGHT, {"power": False})
+        assert len(history()["entries"]) == 1
+        client.post("/operator/reset", auth=AUTH).raise_for_status()
+        assert history()["entries"] == []
+
+
+def test_operator_reset_reseeds_world_and_clears_viewer_history(tmp_path, monkeypatch, clock):
+    monkeypatch.setenv("WORLD_HUB_STATE_URL", "http://hub.invalid/state")
+    reports = fixture_json("ep_9031/executions.json")
+    restore = next(row for row in reports if row["kind"] == "restore" and row["task_id"] == "t_mood#3")
+    restore = {**restore, "items": [{"device": "light_01", "status": "restored"}]}
+    restore_at = (clock() + timedelta(hours=1)).isoformat()
+    restore["at"] = restore_at
+    step = {
+        "kind": "command", "phase": "run", "status": "completed", "device": "light_01",
+        "at": restore_at, "substrate": "virtual", "before_world_revision": 0,
+    }
+    story = {"plan_id": restore["plan_id"], "task_id": restore["task_id"], "steps": [step]}
+    receipt = {"delivered": True, "delivery_error": None, "packet": restore}
+    state = {"restoration": [receipt], "task_stories": [story]}
+    mock_http_source(monkeypatch, lambda _: httpx.Response(200, json=state))
+
+    with TestClient(operator_app(tmp_path, bind_host="0.0.0.0")) as client:
+        world = client.app.state.world
+        world._wall_time = clock
+        wire = Wire(world)
+        client.app.state.protocol = wire.protocol
+        initial = client.get("/operator/snapshot", auth=AUTH).raise_for_status().json()
+        assert client.get("/sim/overlay").json()["restores"]
+        wire.command(LIGHT, {"power": True})
+        wire.command(CLEANER, {"clean": {"room": "거실"}})
+        client.post("/operator/person", params={"target": CLEANER}, auth=AUTH,
+                    headers={"Accept": "application/json"},
+                    data={"person": "엄마", "control": "stop_clean"}).raise_for_status()
+        assert "엄마 · 기기 패널" in client.get("/sim/viewer").text
+        assert world.store.truth()[-1]["actor"] == "resident"
+        wire.command(CLEANER, {"clean": {"room": "거실"}})
+        assert world.read(CLEANER)["job_id"]
+        old_witnesses = world.read(LIGHT)["revisions"]
+        before = world.store.revision
+        wire.frames.clear()
+        assert client.post("/operator/reset").status_code == 401
+        response = client.post("/operator/reset", auth=AUTH).raise_for_status()
+        reset = client.get("/operator/snapshot", auth=AUTH).raise_for_status().json()
+        epoch = reset["world_epoch"]
+        assert epoch == response.json()["world_epoch"] != initial["world_epoch"]
+        assert reset["world_revision"] == before + 1
+        initial_values = {device["target"]: device["values"] for device in initial["devices"]}
+        assert {device["target"]: device["values"] for device in reset["devices"]} == initial_values
+        assert all(device["job_id"] is None and device["last_operator_action"] is None
+                   for device in reset["devices"])
+        assert reset["devices"][0]["revisions"] != initial["devices"][0]["revisions"]
+        assert client.get("/operator/truth", auth=AUTH).json() == []
+        assert client.get("/sim/overlay").json()["restores"] == []
+        page = client.get("/sim/viewer").text
+        assert "엄마 · 기기 패널" not in page and "되돌림 기록" not in page
+        routes = {topic for topic, _, _, _ in wire.frames}
+        assert routes == {f"{wire.protocol.prefix}/availability"} | {
+            f"{wire.protocol.prefix}/state/{device['logical_id']}" for device in reset["devices"]
+        }
+        for _, payload, qos, retain in wire.frames:
+            assert (qos, retain, payload["world_epoch"]) == (1, True, epoch)
+            if "target" in payload:
+                assert payload["values"] == initial_values[payload["target"]]
+                assert payload["event_type"] is payload["job_id"] is None
+
+        rejected, signals = wire.command(LIGHT, {"power": True}, expected=old_witnesses)
+        assert rejected["status"] == "CONFLICT" and not signals
+        clock.advance(seconds=60)
+        assert world.complete_due() == []
+        assert world.store.truth() == []
+        fresh_restore = {**restore, "plan_id": "ep_fresh", "result_id": "rs_fresh", "at": clock().isoformat()}
+        fresh_step = {**step, "before_world_revision": reset["world_revision"], "at": clock().isoformat()}
+        state["restoration"].append({**receipt, "packet": fresh_restore})
+        state["task_stories"].append({**story, "plan_id": "ep_fresh", "steps": [fresh_step]})
+        row, = client.get("/sim/overlay").json()["restores"]
+        assert row["plan_id"] == "ep_fresh"
 
 
 @pytest.fixture
@@ -94,7 +209,7 @@ def test_overlay_reads_authenticated_plan_and_fixture_executions(
     mock_http_source(monkeypatch, handle)
     with TestClient(operator_app(tmp_path)) as client:
         overlay = client.get("/sim/overlay").raise_for_status().json()
-        assert "예정된 집 준비 없음" not in client.get("/sim/viewer").text
+        assert "예정된 집 준비 없음" not in client.get("/operator", auth=AUTH).text
 
     assert overlay["errors"] == []
     assert overlay["preparation"] == []
@@ -808,6 +923,30 @@ def test_fridge_shows_each_observed_notice_and_its_full_text(tmp_path):
             assert detail.get("popover") == "auto" and detail.text == notice
 
 
+@pytest.mark.parametrize("person_override", [False, True])
+def test_oven_plan_wraps_below_its_tile_without_widening_the_kitchen_row(tmp_path, person_override):
+    plan = SourceStub(fixture_json("ep_9031/plan.v1.json"))
+    with TestClient(operator_app(tmp_path, plan_source=plan)) as client:
+        if person_override:
+            client.app.state.world.local_change(
+                OVEN, "resident", {"preset": {"temp_c": 190, "minutes": 25}}, actor_name="엄마",
+            )
+        view = ElementTree.fromstring(client.get("/sim/viewer?fragment=true").raise_for_status().text)
+        kitchen = view.findall(".//section[@data-scene-zone='kitchen']/div[@class='room-devices']/div")
+        oven_index = next(index for index, marker in enumerate(kitchen) if marker.get("data-device") == "oven_01")
+        oven, fridge = kitchen[oven_index:oven_index + 2]
+        assert fridge.get("data-device") == "fridge_01"
+        assert oven.findtext("article/p[@class='device-value']") == ("190° · 25분 · 대기" if person_override else "꺼짐")
+        assert "170° 20분 굽기 대기" in "".join(oven.find("p[@class='planned']").itertext())
+
+        css = client.get("/sim/assets/house/viewer.css").raise_for_status().text
+        assert re.search(
+            r"\.test-home \.viewer-marker\[data-device\] > :is\(\.planned, \.observed-outcome\)\s*"
+            r"\{\s*contain: inline-size;\s*width: auto;\s*\}",
+            css,
+        )
+
+
 def test_sim_at10_read_only_faint_waiting_and_item_only_episode(tmp_path):
     source = SourceStub(fixture_json("ep_9031/plan.v1.json"))
     with TestClient(operator_app(tmp_path, plan_source=source)) as client:
@@ -868,7 +1007,8 @@ def test_sim_at10_read_only_faint_waiting_and_item_only_episode(tmp_path):
             == [("fridge_01", "show_notice", "package.brought_in", None)] * 2
         )
         grocery_page = client.get("/sim/viewer").text
-        assert "예정된 집 준비 없음" in grocery_page
+        assert "예정된 집 준비 없음" not in grocery_page
+        assert "예정된 집 준비 없음" in client.get("/operator", auth=AUTH).text
         assert all(task["text"] not in grocery_page for task in grocery_episode["item_tasks"])
         grocery_view = ElementTree.fromstring(
             client.get("/sim/viewer?fragment=true").raise_for_status().text
@@ -999,7 +1139,7 @@ def test_restore_overlay_keeps_report_and_observation_separate(tmp_path, status)
         assert public_value(restores)
 
 
-def test_viewer_shows_five_latest_restore_rows_with_older_rows_in_more(tmp_path):
+def test_operator_shows_live_device_observations_and_latest_restore_rows(tmp_path):
     records = fixture_json("ep_9031/executions.json")
     restore = next(row for row in records if row["kind"] == "restore" and row["task_id"] == "t_safe#2")
     records = [row for row in records if row["kind"] == "run"]
@@ -1010,8 +1150,23 @@ def test_viewer_shows_five_latest_restore_rows_with_older_rows_in_more(tmp_path)
                                 items=[restore["items"][0]]))
     app = operator_app(tmp_path, execution_source=source)
     with TestClient(app) as client:
-        view = ElementTree.fromstring(client.get("/sim/viewer?fragment=true").raise_for_status().text)
-        panel = view.find('.//section[@class="home-restore"]')
+        for path in ("/sim/viewer", "/sim/viewer?fragment=true"):
+            viewer = client.get(path).raise_for_status().text
+            assert "모의 기기" not in viewer
+            assert "되돌림 기록" not in viewer
+        css = client.get("/sim/assets/house/viewer.css").raise_for_status().text
+        assert ".test-home .viewer-marker:not(#entrance-observations)," in css
+        operator = client.get("/operator", auth=AUTH).raise_for_status().text
+        assert 'id="operator-observations"' in operator
+
+        def observations():
+            return ElementTree.fromstring(client.get("/operator?fragment=true", auth=AUTH).raise_for_status().text)
+
+        initial = observations()
+        devices = initial.find('.//div[@id="viewer-markers"]')
+        assert "data-live" not in devices.attrib
+        assert devices.find('.//div[@data-device="light_01"]/article') is not None
+        panel = initial.find('.//section[@class="home-restore"]')
         recent = panel.findall("ul/li/time")
         assert [time.get("datetime") for time in recent] == timestamps[:1:-1]
         assert panel.findtext("header/h2") == "되돌림 기록"
@@ -1020,11 +1175,13 @@ def test_viewer_shows_five_latest_restore_rows_with_older_rows_in_more(tmp_path)
         history = panel.find(f'section[@id="{more.get("popovertarget")}"]')
         assert history.get("popover") == "auto"
         assert [time.get("datetime") for time in history.findall("ul/li/time")] == timestamps[1::-1]
-        assert "모의 기기" not in client.get("/sim/viewer").text
-
+        post(client, "/operator/fault", target=LIGHT, fault="readback", mode="missing")
         source.body = [row for row in records if row.get("at") not in timestamps[:2]]
-        view = ElementTree.fromstring(client.get("/sim/viewer?fragment=true").raise_for_status().text)
-        panel = view.find('.//section[@class="home-restore"]')
+        updated = observations()
+        light = updated.find('.//div[@data-device="light_01"]')
+        assert light.get("data-observation") == "missing"
+        assert light.findtext('article/p[@class="observation-warning"]') == "관찰값 누락"
+        panel = updated.find('.//section[@class="home-restore"]')
         assert len(panel.findall("ul/li")) == 5
         assert panel.find("header/button") is None
 
@@ -1119,8 +1276,10 @@ def test_sim_at19_live_3d_households_and_household_content(tmp_path, monkeypatch
         assert f'<a href="{other_home}">부모님 댁</a>' in page
         assert "javascript:" not in page and "<h1>지아네</h1>" in page
         assert "h_042" not in page
-        assert "h_042" in client.get("/operator", auth=AUTH).raise_for_status().text
-        assert "SPIRA가 설정했어요" in page and "아직 실행 전이에요" in page
+        operator = client.get("/operator", auth=AUTH).raise_for_status().text
+        assert "h_042" in operator
+        assert "SPIRA가 설정했어요" in operator and "아직 실행 전이에요" in operator
+        assert "아직 실행 전이에요" not in page
         assert "패널 조작을 알려 준다고 가정해요" not in page
         view = ElementTree.fromstring(client.get("/sim/viewer?fragment=true").text)
         clock_text = view.find(".//time")
@@ -1133,9 +1292,9 @@ def test_sim_at19_live_3d_households_and_household_content(tmp_path, monkeypatch
             for room in view.findall(".//section[@data-room]")
         }
         assert rooms == {
-            "거실": {"cleaner_01", "light_01", "display_01", "purifier_01", "aircon_01"},
+            "거실": {"cleaner_01", "light_01", "display_01", "purifier_01", "aircon_01", "styler_01"},
             "주방": {"cooktop_01", "oven_01", "fridge_01", "plug_kettle"},
-            "현관": {"styler_01"},
+            "현관": set(),
         }
         for device, content in {
             "oven_01": "170° · 19분 남음 · 굽는 중",
@@ -1343,7 +1502,7 @@ def test_sim_at20_viewer_projects_world_markers_and_no_reasoning(tmp_path, monke
         }
         assert visual_values["display_01"] == {"play_mood": {"scene": "kids_party"}}
         assert visual_values["light_01"] == {"power": True, "color": {"kelvin": 2700}}
-        assert visual_values["fridge_01"] == {"show_notice": None}
+        assert visual_values["fridge_01"] == {"show_notice": None, "door_open": False}
         for device, kind, expected in (
             ("light_01", "person", "아빠 · 가전 앱"),
             ("display_01", "spira", None),
