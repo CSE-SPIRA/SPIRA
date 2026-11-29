@@ -46,6 +46,7 @@ class World:
         self.profile = profile
         self.devices = {device.target: device for device in profile.devices}
         self._wall_time = clock
+        self.opened_at = clock()
         self.story_clock: ClockState | None = None
         self.command_faults: dict[str, str] = {}
         self.read_faults: dict[str, tuple[str, dict]] = {}
@@ -344,9 +345,12 @@ class World:
                 "target": device.target,
                 "event_type": event_type,
                 "occurred_at": after["occurred_at"],
+                "recorded_at": self._wall_time().isoformat(),
                 "before": before["values"],
                 "after": after["values"],
                 "job_id": after["job_id"],
+                "before_available": self._available(device, before),
+                "after_available": self._available(device, after),
                 **({
                     "before_display_brightness": _light_brightness(before),
                     "after_display_brightness": _light_brightness(after),
@@ -579,6 +583,7 @@ class World:
             raise InvalidMutation("unknown home observation")
         with self.store.transaction():
             at = self.clock().isoformat()
+            recorded_at = self._wall_time().isoformat()
             signals = []
             for fact in facts:
                 self.store.append_truth(
@@ -588,6 +593,7 @@ class World:
                         "target": fact.target,
                         "event_type": fact.event_type,
                         "occurred_at": at,
+                        "recorded_at": recorded_at,
                         "before": None,
                         "after": fact.payload,
                     }

@@ -8,7 +8,7 @@ export function createRecordingPlayback(context, ui) {
   }
 
   function log(kind, data, at = stamp()) {
-    state.record?.(kind, data, ...at);
+    if (!state.houseReplay) state.record?.(kind, data, ...at);
   }
 
   function recordedMoment({ id, kind, at, story, title, lead, focusDevices }) {

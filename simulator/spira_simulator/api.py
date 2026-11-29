@@ -6,6 +6,7 @@ import os
 from contextlib import asynccontextmanager, suppress
 from pathlib import Path
 from secrets import compare_digest
+from typing import Literal
 from urllib.parse import urlencode
 
 import httpx
@@ -31,6 +32,7 @@ from .surfaces import (
     tiles,
     viewer_journal,
     viewer_plan,
+    viewer_replay,
     viewer_world,
 )
 from .world import LOCAL_ACTORS, ActionPath, InvalidMutation, World
@@ -238,6 +240,13 @@ def create_app(
     @application.get("/sim/journal")
     def journal(request: Request, after: int = Query(0, ge=0, le=2**63 - 1), epoch: str | None = None):
         return viewer_journal(request.app.state.world, after, epoch)
+
+    @application.get("/sim/replay")
+    def replay(request: Request, epoch: str, at: AwareDatetime, clock: Literal["wall", "story"] = "wall"):
+        try:
+            return viewer_replay(request.app.state.world, epoch, at, story=clock == "story")
+        except ValueError as error:
+            raise HTTPException(409, str(error)) from error
 
     @application.get("/sim/viewer")
     async def viewer(request: Request, fragment: bool = False):

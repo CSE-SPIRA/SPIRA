@@ -327,7 +327,7 @@ export function createPhone(context, ui) {
   }
 
   async function react(cardId, taskId, reaction) {
-    if (state.reactionPending || state.sharing || state.homeBusy || REPLAY) return;
+    if (state.houseReplay || state.reactionPending || state.sharing || state.homeBusy || REPLAY) return;
     const card = state.cards.find(({ card_id }) => card_id === cardId);
     const line = card?.lines.find(({ task_id }) => task_id === taskId);
     if (!card || card.stopped || state.episode?.status === "closed") return;

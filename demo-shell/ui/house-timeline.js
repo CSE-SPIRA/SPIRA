@@ -71,6 +71,7 @@ export function createHouseTimeline(context, ui) {
   }
 
   function renderTimeline({ follow = true } = {}) {
+    if (state.houseReplay) return;
     ui.phone.renderEnding();
     ui.phone.renderPhone();
     const moments = timeline();
@@ -120,7 +121,7 @@ export function createHouseTimeline(context, ui) {
     const moments = timeline();
     const moment = moments[index];
     const selected = RECORDING ? state.replayStep : moments.indexOf(currentMoment(moments));
-    if (!moment?.ready || state.homeBusy || index === selected) return false;
+    if (state.houseReplay || !moment?.ready || state.homeBusy || index === selected) return false;
     notice();
     if (byPerson) state.house?.closeSelection?.();
     state.recordOpen = state.recordRequested = false;
@@ -170,7 +171,7 @@ export function createHouseTimeline(context, ui) {
 
   async function pollHouse() {
     for (let tick = 0; ; tick += 1) {
-      if (state.resetting) {
+      if (state.resetting || state.houseReplay) {
         await sleep(800);
         continue;
       }
@@ -218,7 +219,7 @@ export function createHouseTimeline(context, ui) {
   }
 
   function openRecord() {
-    if (!canEnterHouse()) return;
+    if (state.houseReplay || !canEnterHouse()) return;
     state.recordOpen = state.recordRequested = true;
     state.mapOpen = false;
     $("phone-content").scrollTop = 0;

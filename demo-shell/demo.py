@@ -19,7 +19,7 @@ import yaml
 from fastapi import FastAPI, Form, HTTPException, Query, Request, UploadFile
 from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
-from pydantic import ValidationError
+from pydantic import AwareDatetime, ValidationError
 from spira_contracts.plan import Action
 from spira_contracts.reaction import Reaction
 
@@ -335,6 +335,10 @@ def create_app():
     @application.get("/demo/api/sim/journal")
     async def sim_journal(after: int = Query(0, ge=0, le=2**63 - 1), epoch: str = ""):
         return await simulator_read("/sim/journal?" + urlencode({"after": after, "epoch": epoch}))
+
+    @application.get("/demo/api/sim/replay")
+    async def sim_replay(epoch: str, at: AwareDatetime, clock: Literal["wall", "story"] = "wall"):
+        return await simulator_read("/sim/replay?" + urlencode({"epoch": epoch, "at": at.isoformat(), "clock": clock}))
 
     @application.get("/demo/api/sim/{view}")
     async def sim_read(view: str):

@@ -13,6 +13,7 @@ from hub.spira_hub.installation_build import build_installation
 from spira_simulator.api import create_app
 from spira_simulator.home_profile import build_profile, scene_zone
 from spira_simulator.profile import Profile
+from spira_simulator.story_clock import ClockState
 from spira_simulator.surfaces import viewer_world
 from spira_simulator.world import World
 
@@ -77,6 +78,7 @@ def test_live_home_inventory_renders_room_labels_and_appliance_states(demo_devic
             heading, card = cards[device_id]
             assert heading == card.get("data-room-label") == label
             assert card.get("data-scene-zone") == zone
+        assert cards["speaker_01"][1].get("data-device-name") == "스피커"
         assert cards["washer_01"][1].findtext(".//p[@class='device-value']") == "이불 코스 대기"
         assert cards["aircon_01"][1].findtext(".//p[@class='device-value']") == "공기청정 · 24℃ · 바람 자동"
 
@@ -310,3 +312,46 @@ def test_viewer_journal_returns_world_changes_in_order_with_the_operation(demo_d
             "after": light["sequence"], "epoch": journal["world_epoch"],
         }).raise_for_status().json()
         assert delta["changes"] == [arrival]
+
+
+def test_house_replay_reconstructs_s5_and_reads_the_journal_without_mutating_world(demo_devices, tmp_path, clock, monkeypatch):
+    profile = Profile.model_validate(profile_for(demo_devices))
+    monkeypatch.setattr("spira_simulator.api.World", lambda path, profile: World(path, profile, clock))
+    app = create_app(tmp_path / "replay.db", profile=profile, operator_enabled=False, broker_enabled=False)
+    with TestClient(app) as client:
+        world = app.state.world
+        light = "mqtt:light_01"
+        world.local_change(light, "resident", {"power": False, "color": {"kelvin": 2700}})
+        boundary = clock()
+        world.story_clock = ClockState(version=1, real_at=boundary, story_at=boundary.replace(hour=8),
+                                       rate=1, ramp_until=None)
+        clock.advance(1)
+        world.local_change(light, "resident", {"power": True}, actor_name="엄마", action_path="device_panel")
+        clock.advance(2)
+        world.home_event("guests_arrive")
+        clock.advance(3)
+        world.local_change(light, "resident", {"power": False})
+        before = world.store.truth()
+        current = world.snapshot()
+        params = {"at": boundary.isoformat(), "epoch": world.epoch}
+        replay = client.get("/sim/replay", params=params).raise_for_status().json()
+
+        initial = next(device for device in replay["baseline"]["devices"] if device["id"] == "light_01")
+        assert initial["values"]["power"] is False
+        assert initial["values"]["color"] == {"kelvin": 2700}
+        assert replay["baseline"]["entrance"] == []
+        on, bell, door, arrival, off = replay["steps"]
+        assert [step["offset_ms"] for step in replay["steps"]] == [0, 2000, 2000, 2000, 5000]
+        assert [step["sequence"] for step in replay["steps"]] == sorted(step["sequence"] for step in replay["steps"])
+        assert [step["entrance"]["signal"] for step in (bell, door, arrival)] == ["bell", "door", "presence"]
+        assert bell["guests"] is None and door["guests"] is None
+        assert arrival["guests"]["count"] == 3
+        assert "T08:00:01" in on["at"]
+        assert on["device"]["before_content"] == "꺼짐"
+        assert on["device"]["content"].startswith("따뜻한 빛")
+        assert on["device"]["person"] == "엄마 · 기기 패널"
+        assert off["device"]["values"]["power"] is False
+        assert client.post("/sim/replay", params=params).status_code == 405
+        assert client.get("/sim/replay", params={**params, "epoch": "different"}).status_code == 409
+        assert world.store.truth() == before
+        assert world.snapshot() == current

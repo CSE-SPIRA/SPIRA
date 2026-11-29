@@ -20,7 +20,7 @@ export function createPresenter(context, ui) {
   function disarmReset() {
     if (!resetArmedUntil) return;
     resetArmedUntil = 0;
-    for (const id of ["reset-top", "reset-drawer", "reset-notice"]) $(id).textContent = "새로 시작";
+    for (const id of ["reset-top", "reset-notice"]) $(id).textContent = "새로 시작";
     if (!state.resetting) $("reset-status").textContent = "";
   }
 
@@ -170,7 +170,7 @@ export function createPresenter(context, ui) {
   }
 
   async function presenterAction({ name, event }) {
-    if (REPLAY || state.homeBusy || !ui.house.canEnterHouse()) return false;
+    if (REPLAY || state.houseReplay || state.homeBusy || !ui.house.canEnterHouse()) return false;
     state.homeBusy = true;
     renderControls();
     const { reader } = state;
@@ -394,7 +394,7 @@ export function createPresenter(context, ui) {
 
   async function pressNext() {
     if (REPLAY) return move(1);
-    if (pendingCue || state.pendingClockLines.size || state.sharing || state.homeBusy || state.reactionPending || state.resetting) return;
+    if (state.houseReplay || pendingCue || state.pendingClockLines.size || state.sharing || state.homeBusy || state.reactionPending || state.resetting) return;
     const moments = ui.house.timeline();
     const cue = nextCue(moments, moments.indexOf(ui.house.currentMoment(moments)));
     if (cue.id === "share") {
@@ -440,15 +440,16 @@ export function createPresenter(context, ui) {
 
   function renderControls() {
     const inHouse = state.page === "house";
-    const blocked = state.sharing || state.homeBusy || state.resetting;
-    for (const id of ["reset-top", "reset-drawer", "reset-notice"]) {
+    const blocked = state.sharing || state.homeBusy || state.resetting || Boolean(state.houseReplay);
+    for (const id of ["reset-top", "reset-notice"]) {
       $(id).hidden = REPLAY || Boolean(state.serverReplay) || !state.config.reset;
       $(id).disabled = blocked || Boolean(state.reactionPending);
     }
-    $("reset-scope").hidden = $("reset-drawer").hidden || Boolean(state.config.fixture);
-    $("reset-scope").textContent = state.config.server_reset
-      ? "서버의 데모 집(테스트 주문·할 일·카드)과 이 컴퓨터의 Hub를 처음 상태로 돌려요."
-      : "이 컴퓨터의 Hub와 집 상태만 초기화해요.";
+    $("house-replay-controls").hidden = !inHouse || REPLAY || state.recordVisible;
+    $("house-replay").disabled = blocked || Boolean(pendingCue) || Boolean(state.pendingClockLines.size) ||
+      Boolean(state.reactionPending) || !ui.houseReplay.canStart();
+    $("house-replay-speed").disabled = Boolean(state.houseReplay);
+    $("house-replay-live").hidden = !state.houseReplay;
     $("phone-map").disabled = blocked || !canUsePhoneMap();
     const moments = ui.house.timeline();
     const index = RECORDING ? state.replayStep : moments.indexOf(ui.house.currentMoment(moments));
@@ -482,11 +483,12 @@ export function createPresenter(context, ui) {
     document.querySelectorAll("[data-page]").forEach((button) => {
       button.disabled = blocked || (button.dataset.page === "house" && !canUsePhoneMap());
     });
-    updateCue(moments, index);
+    if (state.houseReplay) $("next-cue").disabled = true;
+    else updateCue(moments, index);
   }
 
   async function resetDemo() {
-    if ($("reset-drawer").hidden || $("reset-drawer").disabled) return;
+    if ($("reset-top").hidden || $("reset-top").disabled) return;
     const message = state.config.fixture
       ? "집과 판단 기록을 처음 상태로 돌려요. 녹화는 남아요."
       : state.config.server_reset
@@ -496,7 +498,7 @@ export function createPresenter(context, ui) {
     if (!(resetArmedUntil > Date.now())) {
       resetArmedUntil = Date.now() + RESET_CONFIRM_MS;
       $("reset-status").textContent = `${message} 한 번 더 누르면 시작해요.`;
-      for (const id of ["reset-top", "reset-drawer", "reset-notice"]) $(id).textContent = "한 번 더 눌러 새로 시작";
+      for (const id of ["reset-top", "reset-notice"]) $(id).textContent = "한 번 더 눌러 새로 시작";
       setTimeout(() => { if (resetArmedUntil <= Date.now()) disarmReset(); }, RESET_CONFIRM_MS + 50);
       return;
     }
@@ -542,7 +544,7 @@ export function createPresenter(context, ui) {
   }
 
   function move(delta) {
-    if (state.sharing || state.homeBusy || state.resetting) return;
+    if (state.houseReplay || state.sharing || state.homeBusy || state.resetting) return;
     if (delta > 0 && state.page === "reason" && (!state.episodeId || !ui.reasoning.canMoveReasonForward() || state.draft)) return;
     state.auto = null;
     if (state.page === "house" && state.recordRequested) {
@@ -653,10 +655,14 @@ export function createPresenter(context, ui) {
       ui.reasoning.setStep(step);
       renderControls();
     };
-    $("reset-top").onclick = $("reset-drawer").onclick = $("reset-notice").onclick = resetDemo;
+    $("reset-top").onclick = $("reset-notice").onclick = resetDemo;
+    $("house-replay").onclick = () => {
+      if (!$("house-replay").disabled) return ui.houseReplay.play();
+    };
+    $("house-replay-live").onclick = () => ui.houseReplay.stop();
     document.addEventListener("keydown", (event) => {
       if (state.resetting || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || event.repeat ||
-        event.target.closest("input, textarea, select, #reset-top, #reset-drawer, #reset-notice")) return;
+        event.target.closest("input, textarea, select, #reset-top, #reset-notice, #house-replay, #house-replay-live")) return;
       if (event.key.toLowerCase() === "r") {
         location.href = "/demo?recordings";
       } else if (event.key === "ArrowLeft") {

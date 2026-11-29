@@ -181,6 +181,9 @@ def test_house_assets_come_from_simulator_http_and_live_waits_when_it_is_down(cl
     assert client.get("/demo/api/sim/snapshot").text == "Simulator response"
     assert client.get("/demo/api/sim/journal?after=14&epoch=world").text == "Simulator response"
     assert client.post("/demo/api/sim/journal").status_code == 405
+    replay = "/demo/api/sim/replay"
+    assert client.get(replay, params={"epoch": "world", "at": "2026-11-29T12:00:00Z"}).text == "Simulator response"
+    assert client.post(replay).status_code == 405
     assert client.get("/demo/api/sim/operator").status_code == 404
     assert client.get("/sim/assets/house/..%2F..%2F..%2Foperator").status_code == 404
     available = False
@@ -192,6 +195,7 @@ def test_house_assets_come_from_simulator_http_and_live_waits_when_it_is_down(cl
         ("http://sim.test/sim/viewer?fragment=true", None),
         ("http://sim.test/sim/snapshot", None),
         ("http://sim.test/sim/journal?after=14&epoch=world", None),
+        ("http://sim.test/sim/replay?epoch=world&at=2026-11-29T12%3A00%3A00%2B00%3A00&clock=wall", None),
         ("http://sim.test/sim/assets/house/tokens.css", None),
     ]
 

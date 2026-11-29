@@ -339,7 +339,7 @@ test("a second share warns before sending when the World still shows guests", as
   assert.equal((shellHtml.match(/id="stale-house"/g) ?? []).length, 1);
 });
 
-for (const control of ["reset-drawer", "reset-notice"]) {
+for (const control of ["reset-top", "reset-notice"]) {
   test(`${control} confirms, saves the reset entry, and returns to stage 1 after readiness`, async (t) => {
     const { episode, facts, viewer } = sceneFixture();
     const guests = facts.filter(({ event }) => event === "guest_arrived");
@@ -371,7 +371,7 @@ for (const control of ["reset-drawer", "reset-notice"]) {
     await settle();
     assert.match(shell.byId("reset-status").textContent, /돌리는 중/);
     assert.equal(shell.byId(control).textContent, "새로 시작");
-    assert.equal(shell.byId("reset-drawer").disabled, true);
+    assert.equal(shell.byId("reset-top").disabled, true);
     assert.equal(shell.byId("reset-notice").disabled, true);
     await shell.byId(control).onclick();
     assert.deepEqual(requests, ["POST"]);
@@ -392,16 +392,16 @@ test("a failed reset shows the local scope and leaves the current page available
     }
     return new Response(null, { status: 404 });
   });
-  assert.equal(shell.byId("reset-scope").hidden, false);
-  assert.match(shellHtml, /이 컴퓨터의 Hub와 집 상태만 초기화해요\./);
-  await shell.byId("reset-drawer").onclick();
+  assert.doesNotMatch(shellHtml, /id="reset-drawer"/);
+  assert.match(shellHtml, /id="house-replay"[^>]*>집 다시 보기<\/button>/);
+  await shell.byId("reset-top").onclick();
   assert.match(shell.byId("reset-status").textContent, /서버의 주문과 판단 기록, 녹화는 남아요\. 한 번 더 누르면 시작해요\./);
   assert.deepEqual(requests, []);
-  await shell.byId("reset-drawer").onclick();
+  await shell.byId("reset-top").onclick();
   assert.deepEqual(requests, ["POST"]);
   assert.match(shell.byId("reset-status").textContent, /새로 시작하지 못했어요/);
   assert.deepEqual(shell.navigations, []);
-  assert.equal(shell.byId("reset-drawer").disabled, false);
+  assert.equal(shell.byId("reset-top").disabled, false);
   assert.equal(shell.byId("phone-dock").inert, false);
 });
 
@@ -2334,3 +2334,75 @@ test("item icons and storage come from the prepared type table", async () => {
   assert.equal(itemTypes["딸기"].storage, "냉장");
   assert.equal(itemTypes.generic.storage, "미확인");
 });
+
+for (const speed of [1, 2]) {
+  test(`house replay replays the S5 baseline and journal at ${speed}× with only read requests`, async t => {
+    const { episode, rationale, card, hub, viewer, devices } = sceneFixture();
+    const journal = stubJournal();
+    const reads = [], writes = [];
+    const started = episode.shared_at;
+    const s5 = new Date(Date.parse(started) + 42000).toISOString();
+    const reading = { id: "light_01", type: "light", name: "거실 조명", scene_zone: "living_room",
+      room_label: "거실", observation: "current", values: { power: false }, content: "꺼짐" };
+    const baseline = { devices: [reading], entrance: [], guests: null, has_entrance: true };
+    const steps = [
+      { sequence: 11, offset_ms: 0, at: "2026-10-17T13:59:00+09:00",
+        device: { ...reading, changed: true, values: { power: true }, content: "따뜻한 빛", before_content: "꺼짐" } },
+      { sequence: 12, offset_ms: 1200, at: "2026-10-17T13:59:01+09:00",
+        device: { ...reading, changed: true, before_content: "따뜻한 빛" } },
+    ];
+    const shell = await openShell(t, `?episode=${episode.episode_id}&page=house&auto=0`, (path, options) => {
+      if (options?.method === "POST") writes.push(path);
+      else reads.push(path);
+      if (path === "/demo/api/config") return Response.json({ server: true, hub: true, reset: true, household_id: "h_042" });
+      if (path === "/demo/api/hub") return Response.json(hub);
+      if (path === "/demo/api/sim/viewer") return new Response(viewer([]));
+      if (path === "/demo/api/sim/snapshot") return Response.json({ devices });
+      if (path.startsWith("/demo/api/sim/journal?")) return journal(path, []);
+      if (path.startsWith("/demo/api/sim/replay?")) {
+        const query = new URL("http://test" + path).searchParams;
+        assert.deepEqual(Object.fromEntries(query), { at: s5, clock: "wall", epoch: "test" });
+        return Response.json({ baseline, steps });
+      }
+      if (path.endsWith("/trace")) return Response.json({ episode_id: episode.episode_id, started_at: started, finished: true,
+        stages: ["s1", "s2", "s3", "s4", "s5"].map(name => ({ name, state: "done", done_s: 42 })) });
+      if (path.endsWith("/rationale")) return Response.json(rationale);
+      if (path.includes("/cards")) return Response.json({ cards: [card] });
+      if (path.endsWith(episode.episode_id)) return Response.json(episode);
+      return new Response(null, { status: 404 });
+    }, true);
+    const replay = shell.byId("house-replay");
+    const live = shell.byId("house-replay-live");
+    const lastLight = () => shell.worldMarkers.at(-1).children.find(node => node.dataset.device === "light_01");
+    assert.equal(replay.disabled, false);
+    shell.byId("house-replay-speed").value = String(speed);
+    reads.length = writes.length = 0;
+    const playing = replay.onclick();
+    await settle();
+    assert.equal(reads.filter(path => path.startsWith("/demo/api/sim/replay?")).length, 1);
+    assert.equal(shell.byId("home-title").textContent, "계획 확정 직후");
+    assert.equal(lastLight().dataset.observedContent, "꺼짐");
+    assert.equal(shell.byId("phone-dock").inert, true);
+    assert.equal(live.hidden, false);
+    await shell.runTimer(600 / speed);
+    assert.equal(lastLight().dataset.beforeContent, "꺼짐");
+    assert.equal(lastLight().dataset.afterContent, "따뜻한 빛");
+    assert.match(shell.byId("home-title").textContent, /13:59 · 거실 조명$/);
+    shell.pressKey("ArrowRight");
+    shell.byId("presenter-controls").onclick({ target: { closest: () => ({
+      dataset: { presenter: "guests_arrive", event: "guest_arrived" },
+    }) } });
+    await shell.runTimer(1200 / speed);
+    await playing;
+    assert.equal(lastLight().dataset.beforeContent, "따뜻한 빛");
+    assert.equal(lastLight().dataset.afterContent, "꺼짐");
+    assert.equal(shell.byId("home-running").textContent, "다시 보기 완료");
+    assert.deepEqual(writes, []);
+    assert.ok(!reads.some(path => path.endsWith("/memory")));
+    live.onclick();
+    await settle();
+    assert.equal(shell.byId("phone-dock").inert, false);
+    assert.equal(live.hidden, true);
+    assert.equal(shell.byId("reset-top").disabled, false);
+  });
+}

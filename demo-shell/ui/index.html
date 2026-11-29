@@ -99,8 +99,14 @@
         <div class="presenter-drawer-panel">
           <span id="next-share" hidden>먼저 주문을 공유해 주세요</span>
           <button class="button simple helper" type="button" id="next" aria-describedby="next-share" disabled>다음 단계</button>
-          <button class="button simple helper" type="button" id="reset-drawer" hidden>새로 시작</button>
-          <p id="reset-scope" hidden>이 컴퓨터의 Hub와 집 상태만 초기화해요.</p>
+          <div id="house-replay-controls" hidden>
+            <button class="button simple helper" type="button" id="house-replay" disabled>집 다시 보기</button>
+            <select id="house-replay-speed" aria-label="집 다시 보기 속도">
+              <option value="1">1×</option>
+              <option value="2">2×</option>
+            </select>
+            <button class="button simple helper" type="button" id="house-replay-live" hidden>실시간 집 보기</button>
+          </div>
           <div id="presenter-controls" aria-label="집 조작" hidden>
             <button class="button simple helper" type="button" data-presenter="delivery" data-event="package.brought_in">택배 들이기</button>
             <button class="button simple helper" type="button" data-presenter="guests_arrive" data-event="guest_arrived">손님 맞이</button>

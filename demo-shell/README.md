@@ -221,8 +221,15 @@ and the clock advances over one second.
 이전 and 다음 move between observed moments. The Simulator fits the house and
 opens close-up insets for fresh World changes.
 
-The 진행자 조작 drawer includes the household actions and the optional clock
-advance. The Simulator supplies the people.
+The 진행자 조작 drawer includes the household actions, the optional clock
+advance, and 집 다시 보기 at 1× or 2×. The Simulator reconstructs the home at the
+Server trace's S5 completion time from recorded device values and replays
+subsequent journal entries in sequence, using their wall-time spacing.
+For a fixture without a trace, the first Hub plan receipt marks the
+pre-execution boundary. 실시간 집 보기 returns to live observations. Playback
+only changes the screen and does not send home actions or record reactions.
+The top-right 새로 시작 still performs a full reset. The Simulator supplies
+the people.
 After delivery, the stage places berries and cream on the kitchen counter,
 ordered hats and the cupcake topper on the dining table, and balloon sets
 in the living room. A set adds seven balloons to the bunch and three to the

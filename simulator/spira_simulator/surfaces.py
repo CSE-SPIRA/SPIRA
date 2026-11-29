@@ -167,9 +167,11 @@ def home_event_controls(world: World) -> list[dict]:
 def device_name(device: Device) -> str:
     name = DEVICE_NAMES.get(device.device_type) or DEVICE_FALLBACK_NAMES.get(device.device_type)
     if device.label and (name or any("가" <= char <= "힣" for char in device.label)):
-        return {"Kettle plug": "포트 플러그", "Virtual light panel": DEVICE_NAMES["light"]}.get(
-            device.label, device.label
-        )
+        return {
+            "Kettle plug": "포트 플러그",
+            "Virtual light panel": DEVICE_NAMES["light"],
+            "ThinQ ON 스피커": DEVICE_NAMES["speaker"],
+        }.get(device.label, device.label)
     return name or "가전 기기"
 
 
@@ -363,6 +365,120 @@ def guest_presence(
     return guests
 
 
+def changed_device(fact: dict) -> bool:
+    return (fact["logical_id"] is not None and not fact["event_type"].endswith(".availability")
+            and (fact["before"] != fact["after"] or fact.get("display_brightness_changed")
+                 or fact["event_type"].endswith(".started")))
+
+
+def entrance_roles(world: World) -> tuple[set, set]:
+    signals = world.profile.home_signals
+    arrivals = {(fact.target, fact.event_type) for fact in signals.get("guests_arrive", ())}
+    departures = {
+        (fact.target, fact.event_type)
+        for action in ("event_end", "guests_depart")
+        for fact in signals.get(action, ())
+    }
+    return arrivals, departures
+
+
+def entrance_reading(fact: dict, arrivals: set, departures: set) -> dict | None:
+    kind = fact["event_type"]
+    signal = (fact["target"], kind)
+    if kind in ENTRANCE_EVENTS:
+        sensor, label = ENTRANCE_EVENTS[kind]
+    elif signal in arrivals:
+        sensor, label = "presence", "손님 도착"
+    elif signal in departures:
+        sensor, label = "empty", "손님 나감"
+    else:
+        return None
+    at = fact["occurred_at"]
+    return {"signal": sensor, "label": label, "order": fact["sequence"],
+            "at": display_time(at), "occurred_at": at}
+
+
+def replay_reading(device_type: str, fact: dict, side: str) -> dict:
+    available = fact.get(f"{side}_available", True)
+    values = (fact.get(side) or {}) if available else {}
+    return {
+        "values": values,
+        "observation": "current" if values else "missing" if available else "unavailable",
+        "content": journal_content(device_type, fact, side) if values else "",
+        "display_brightness": fact.get(f"{side}_display_brightness") if values else None,
+    }
+
+
+def viewer_replay(world: World, epoch: str, boundary: datetime, *, story: bool = False) -> dict:
+    """Reconstruct the World at S5 and project subsequent observations in sequence."""
+    with world.store.lock:
+        if epoch != world.epoch:
+            raise ValueError("World changed")
+        snapshot = world.snapshot(for_display=True)
+        facts = world.store.truth()
+    if not story:
+        # Rows from before the wall timestamp was recorded are usable as prior
+        # state only when their position before the boundary can be established.
+        first_timed = next((datetime.fromisoformat(fact["recorded_at"]) for fact in facts
+                            if fact.get("recorded_at")), world.opened_at)
+        if boundary < min(first_timed, world.opened_at) and any(not fact.get("recorded_at") for fact in facts):
+            raise ValueError("The S5 boundary predates the journal's wall timestamps")
+    time_key = "occurred_at" if story else "recorded_at"
+    first = next((i for i, fact in enumerate(facts)
+                  if fact.get(time_key) and datetime.fromisoformat(fact[time_key]) > boundary), len(facts))
+    earlier, later = facts[:first], facts[first:]
+    arrivals, departures = entrance_roles(world)
+    home_before = [fact for fact in earlier if fact["logical_id"] is None]
+    entrance = [entry for fact in home_before if (entry := entrance_reading(fact, arrivals, departures))]
+    guests = guest_presence(home_before, arrivals, departures)
+    baseline = {"entrance": entrance, "guests": guests,
+                "has_entrance": bool(entrance or world.profile.home_signals)}
+    upcoming = {}
+    for fact in later:
+        if fact["logical_id"]:
+            upcoming.setdefault(fact["logical_id"], fact)
+    devices = {}
+    for tile, report in zip(tiles(world, snapshot, household_light=True), snapshot["devices"], strict=True):
+        device_id = tile["id"]
+        initial = {key: tile[key] for key in ("id", "name", "type", "room_label", "scene_zone", "content", "observation")}
+        initial.update(values=report["values"], display_brightness=report.get("display_brightness"), job_id=report["job_id"])
+        if fact := upcoming.get(device_id):
+            initial.update(replay_reading(tile["type"], fact, "before"), job_id=None)
+        devices[device_id] = initial
+    baseline["devices"] = list(devices.values())
+
+    steps = []
+    start = None
+    children = {person.name for person in world.profile.demo_people if person.role == "child"}
+    for fact in later:
+        if fact["logical_id"] is None:
+            entry = entrance_reading(fact, arrivals, departures)
+            if not entry:
+                continue
+            if entry["signal"] in {"presence", "empty"}:
+                guests = guest_presence([fact], arrivals, departures)
+            change = {"entrance": entry, "guests": guests}
+        elif (changed_device(fact) or fact["event_type"].endswith(".availability")) and fact["logical_id"] in devices:
+            device_id = fact["logical_id"]
+            device_type = devices[device_id]["type"]
+            person = latest_change(fact)
+            change = {"device": {
+                "id": device_id, **replay_reading(device_type, fact, "after"),
+                "before_content": journal_content(device_type, fact, "before") if fact.get("before_available", True) else "",
+                "job_id": fact.get("job_id"),
+                "changed": changed_device(fact),
+                "person": person[1] if person and person[0] == "person" else None,
+                "figure": "child" if fact.get("actor_name") in children else "adult",
+            }}
+        else:
+            continue
+        at = datetime.fromisoformat(fact.get("recorded_at") or fact["occurred_at"])
+        start = start or at
+        offset = max(steps[-1]["offset_ms"] if steps else 0, round((at - start).total_seconds() * 1000))
+        steps.append({**change, "sequence": fact["sequence"], "at": fact["occurred_at"], "offset_ms": offset})
+    return {"baseline": baseline, "steps": steps}
+
+
 def viewer_journal(world: World, after: int, epoch: str | None) -> dict:
     """Public household changes in World order, without private attribution."""
     signals = {
@@ -389,9 +505,7 @@ def viewer_journal(world: World, after: int, epoch: str | None) -> dict:
                 if event and fact["event_type"] not in {"doorbell.pressed", "door_lock.opened"}:
                     changes.append({**row, "event": event})
                 continue
-            if (fact["event_type"].endswith(".availability") or
-                    (fact["before"] == fact["after"] and not fact.get("display_brightness_changed")
-                     and not fact["event_type"].endswith(".started"))):
+            if not changed_device(fact):
                 continue
             changes.append({
                 **row, "device": fact["logical_id"], "operation": fact.get("operation_id"),
@@ -403,12 +517,7 @@ def viewer_journal(world: World, after: int, epoch: str | None) -> dict:
 
 def viewer_world(world: World) -> dict:
     home_signals = world.profile.home_signals
-    arrivals = {(fact.target, fact.event_type) for fact in home_signals.get("guests_arrive", ())}
-    departures = {
-        (fact.target, fact.event_type)
-        for action in ("event_end", "guests_depart")
-        for fact in home_signals.get(action, ())
-    }
+    arrivals, departures = entrance_roles(world)
     home_types = set(ENTRANCE_EVENTS) | {kind for _, kind in arrivals | departures}
     children = {person.name for person in world.profile.demo_people if person.role == "child"}
     with world.store.lock:
@@ -439,27 +548,7 @@ def viewer_world(world: World) -> dict:
             for report in snapshot["devices"]
             if report["observation"] == "current" and report["values"].get("show_notice")
         }
-    entrance = []
-    for fact in home_truth:
-        signal = (fact["target"], fact["event_type"])
-        if fact["event_type"] in ENTRANCE_EVENTS:
-            sensor, label = ENTRANCE_EVENTS[fact["event_type"]]
-        elif signal in arrivals:
-            sensor, label = "presence", "손님 도착"
-        elif signal in departures:
-            sensor, label = "empty", "손님 나감"
-        else:
-            continue
-        occurred_at = fact["occurred_at"]
-        entrance.append(
-            {
-                "signal": sensor,
-                "label": label,
-                "order": fact["sequence"],
-                "at": display_time(occurred_at),
-                "occurred_at": occurred_at,
-            }
-        )
+    entrance = [entry for fact in home_truth if (entry := entrance_reading(fact, arrivals, departures))]
     devices = tiles(world, snapshot, changes, household_light=True)
     for device, report in zip(devices, snapshot["devices"], strict=True):
         configured = world.devices[report["target"]]

@@ -8,6 +8,7 @@ import { worldFacts } from "./scene-rules.js";
 import { createReasoning } from "./reasoning.js";
 import { createPhone } from "./phone.js";
 import { createEpisodeReader } from "./episode.js";
+import { createHouseReplay } from "./house-replay.js";
 import { createHouseTimeline } from "./house-timeline.js";
 import { createPresenter } from "./presenter.js";
 import { createRecordingPlayback } from "./recording.js";
@@ -54,7 +55,7 @@ async function observe(kind, path, options, { text = false, transform = (value) 
   try {
     const response = await fetchResponse(path, options);
     const data = transform(await (text ? response.text() : response.json()));
-    if (state.reader === reader) {
+    if (state.reader === reader && !state.houseReplay) {
       const story = kind === "clock" ? Date.parse(data.now ?? data.story_at) : undefined;
       record?.(kind, data, ...ui.recording.stamp(story), read);
     }
@@ -116,7 +117,7 @@ function decorateHouseLabel(marker, { focused, moment }) {
 async function refreshSnapshot() {
   const { reader } = state;
   const snapshot = await observe("snapshot", "/demo/api/sim/snapshot", { signal: AbortSignal.timeout(2500) });
-  if (state.reader !== reader) return;
+  if (state.reader !== reader || state.houseReplay) return;
   state.snapshot = snapshot;
   ui.reasoning.refreshChain();
   if (state.page === "house") {
@@ -165,7 +166,7 @@ function checkHouseAtOpen(fragment, markers, facts) {
 }
 
 function applyHouseMarkers(markup) {
-  if (!markup || markup === state.houseMarkup) return;
+  if (state.houseReplay || !markup || markup === state.houseMarkup) return;
   const fragment = new DOMParser().parseFromString(markup, "text/html");
   const markers = fragment.getElementById("viewer-markers");
   if (!markers || markers.tagName !== "DIV") return;
@@ -205,6 +206,27 @@ function applyHouseMarkers(markup) {
   else current.replaceWith(markers);
   presentWorldMarkers(markers);
   revealHouseState();
+}
+
+let liveMarkers;
+
+function showReplayMarkers(markers) {
+  const current = $("viewer-markers");
+  if (!liveMarkers) {
+    liveMarkers = current;
+    state.personEndpoint = undefined;
+    state.house.setPersonActionClient?.(null);
+  }
+  current.replaceWith(markers);
+  state.house.setMarkers(markers);
+}
+
+function restoreLiveMarkers() {
+  if (!liveMarkers) return;
+  state.house.closeSelection();
+  $("viewer-markers").replaceWith(liveMarkers);
+  presentWorldMarkers(liveMarkers);
+  liveMarkers = null;
 }
 
 function presentWorldMarkers(markers) {
@@ -322,12 +344,14 @@ const context = {
 };
 // Each viewer run owns its state and timers. Controllers call through this table after setup.
 const ui = {
-  surface: { revealHouseState, refreshSnapshot, refreshHouseMarkers, loadHouse, applyHouseMarkers, checkHouseBeforeShare },
+  surface: { revealHouseState, refreshSnapshot, refreshHouseMarkers, loadHouse, applyHouseMarkers, checkHouseBeforeShare,
+    showReplayMarkers, restoreLiveMarkers },
 };
 ui.reasoning = createReasoning(context, ui);
 ui.phone = createPhone(context, ui);
 ui.episode = createEpisodeReader(context, ui);
 ui.house = createHouseTimeline(context, ui);
+ui.houseReplay = createHouseReplay(context, ui);
 ui.presenter = createPresenter(context, ui);
 ui.recording = createRecordingPlayback(context, ui);
 ui.replays = createReplays(context, ui);
