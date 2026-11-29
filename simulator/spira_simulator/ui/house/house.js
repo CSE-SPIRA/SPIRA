@@ -28,6 +28,8 @@ const INSET_VIEWS = {
   purifier: { anchor: "purifier_ring", width: 3.10, eyeOffset: [4, 6, 5], aimOffset: [0, -.29, .02] },
   rice_cooker: { anchor: "rice_cooker_display", width: .69 },
   smart_plug: { anchor: "plug_indicator", width: 2.10, eyeOffset: [-3, 4, 12], aimOffset: [.09, .01, .16] },
+  // Shift toward the notes so their full path fits beside the speaker.
+  speaker: { anchor: "speaker_led", width: 2.50, eyeOffset: [2, 6, 5], aimOffset: [-.305, -.22, -.03] },
   styler: { anchor: "styler_display", width: .90 },
   washer: { anchor: "washer_display", width: .80, eyeOffset: CONTROL_PANEL_EYE },
 };

@@ -264,3 +264,40 @@ test("the full demo house keeps the speaker LED and rising notes clear of the pe
     }
   }
 });
+
+test("the speaker inset centers and enlarges the speaker with its LED and moving notes", t => {
+  const view = houseHarness(t, { viewer: true, width: 1534, height: 796 });
+  showProfile(view, demoHome);
+  view.draw(100);
+  showProfile(view, demoHome, true, { speaker_01: { play_music: "가족 모임 음악", percent: 100 } },
+    2, residentAt("speaker_01"));
+
+  for (const [width, height, start] of [[1600, 950, 125], [1920, 1080, 1425]]) {
+    Object.assign(view.stage, { clientWidth: width - 66, clientHeight: Math.round(height * .84) - 2 });
+    view.house.resize();
+    for (let time = start; time < start + 1250; time += 50) {
+      view.draw(time);
+      const inset = view.renders.at(-1);
+      const { camera, viewport, scissor } = inset;
+      assert.deepEqual(scissor, viewport);
+      const speaker = view.scene.getObjectByName("speaker_01");
+      const body = projectedMeshes(speaker.children[0], camera);
+      const size = body.getSize(new Vector3());
+      const center = body.getCenter(new Vector3());
+      assert.ok(size.x * viewport[2] / 2 >= 48);
+      assert.ok(size.y * viewport[3] / 2 >= 80);
+      assert.ok(Math.abs(center.x) < .25 && Math.abs(center.y) < .12);
+      assertInFrame(projectedMeshes(speaker, camera), .02);
+      const led = speaker.getObjectByName("speaker_led");
+      assertVisiblePoints(inset, led, [led.getWorldPosition(new Vector3())]);
+      assertVisiblePoints(inset, speaker.children[1], [speaker.localToWorld(new Vector3(0, .36, .21))]);
+      const notes = speaker.getObjectByName("speaker_notes");
+      assert.ok(notes.visible);
+      for (const note of notes.children) {
+        for (const part of note.children) {
+          assertVisiblePoints(inset, part, [part.getWorldPosition(new Vector3())], true);
+        }
+      }
+    }
+  }
+});
