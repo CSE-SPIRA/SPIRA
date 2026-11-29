@@ -274,7 +274,10 @@ void main() {
       }
       if (reading || receiving) {
         expect(find.text(reading ? '분석 결과를 기다리고 있어요' : '받았어요'), findsOneWidget);
-        expect(find.byType(LinearProgressIndicator), findsOneWidget);
+        expect(
+          find.byKey(const ValueKey('order-progress-track')),
+          findsOneWidget,
+        );
         expect(find.byKey(const ValueKey('order-photos')), findsOneWidget);
         expect(find.textContaining('품목 '), findsNothing);
         expect(find.text('일정과 지난 주문을 살펴봤어요'), findsNothing);

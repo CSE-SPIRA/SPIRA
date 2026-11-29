@@ -43,13 +43,6 @@ class OrderExtraction extends StatelessWidget {
             (status != wire.EpisodeStatus.CLOSED && order!.cardIds.isNotEmpty));
     if (intake) {
       final intent = rationale?.intents.firstOrNull?.intentText;
-      final stage = intent?.isNotEmpty == true
-          ? 4
-          : rationale != null
-          ? 3
-          : (order?.itemCount ?? 0) > 0
-          ? 2
-          : 1;
       final still =
           MediaQuery.disableAnimationsOf(context) ||
           MediaQuery.reduceMotionOf(context);
@@ -81,19 +74,26 @@ class OrderExtraction extends StatelessWidget {
                     ),
                   ),
                 ),
-                TweenAnimationBuilder<double>(
-                  tween: Tween(end: stage / 5),
-                  duration: still ? Duration.zero : F2Tokens.settle,
-                  curve: F2Tokens.ease,
-                  builder: (context, value, _) => LinearProgressIndicator(
-                    value: value,
+                if (still)
+                  Semantics(
+                    key: const ValueKey('order-progress-track'),
+                    label: '주문 분석 응답 대기',
+                    child: const DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: F2Tokens.surfaceDisabled,
+                        borderRadius: f2Round,
+                      ),
+                      child: SizedBox(height: 6),
+                    ),
+                  )
+                else
+                  const LinearProgressIndicator(
                     minHeight: 6,
                     borderRadius: f2Round,
                     color: F2Tokens.ink,
                     backgroundColor: F2Tokens.surfaceDisabled,
                     semanticsLabel: '주문 분석 응답 대기',
                   ),
-                ),
               ],
             ),
           ),

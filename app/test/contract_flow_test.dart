@@ -447,7 +447,7 @@ void main() {
     final intent = (intents.first as Map)['intent_text'] as String;
     const wait = '분석 결과를 기다리고 있어요';
     final bar = find.byType(LinearProgressIndicator);
-    double? progress() => tester.widget<LinearProgressIndicator>(bar).value;
+    final track = find.byKey(const ValueKey('order-progress-track'));
     int listReads() => peer.requests
         .where((r) => r.url.path == '/v1/households/h_042/episodes')
         .length;
@@ -468,17 +468,19 @@ void main() {
     await tester.pump();
     expect(find.text('받았어요'), findsOneWidget);
     expect(find.byType(Image), findsOneWidget);
-    expect(progress(), .2);
+    expect(tester.widget<LinearProgressIndicator>(bar).value, isNull);
     await tester.pump(const Duration(milliseconds: 600));
-    expect(progress(), .2);
+    expect(tester.widget<LinearProgressIndicator>(bar).value, isNull);
 
     tester.binding.platformDispatcher.accessibilityFeaturesTestValue =
         const FakeAccessibilityFeatures(reduceMotion: true);
     await tester.pumpAndSettle();
+    expect(bar, findsNothing);
+    expect(tester.getSize(track).height, 6);
     final before = peer.pollCount;
     await tester.pump(const Duration(seconds: 12));
     expect(peer.pollCount, greaterThan(before));
-    expect(progress(), .2);
+    expect(track, findsOneWidget);
     expect(find.text(intent), findsNothing);
     expect(listReads(), 1);
 
@@ -489,7 +491,7 @@ void main() {
     await app.sync();
     await tester.pumpAndSettle();
     expect(find.text(wait), findsOneWidget);
-    expect(progress(), .4);
+    expect(track, findsOneWidget);
     expect(find.text('품목 2개를 읽었어요'), findsNothing);
     expect(find.text('설향 딸기 500g (냉장)'), findsNothing);
     expect(find.text(intent), findsNothing);
@@ -497,14 +499,14 @@ void main() {
     peer.rationales['ep_9031'] = rationale..['intents'] = [];
     await app.sync();
     await tester.pumpAndSettle();
-    expect(progress(), .6);
+    expect(track, findsOneWidget);
     expect(find.text('일정과 지난 주문을 살펴봤어요'), findsNothing);
     expect(find.text(intent), findsNothing);
 
     rationale['intents'] = intents;
     await app.sync();
     await tester.pumpAndSettle();
-    expect(progress(), .8);
+    expect(track, findsOneWidget);
     expect(find.text(intent), findsOneWidget);
     expect(
       tester.getTopLeft(find.text(intent)).dy,

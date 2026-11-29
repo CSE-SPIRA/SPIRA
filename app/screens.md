@@ -107,8 +107,8 @@ Sources include [preparations.dart](lib/features/preparations.dart), [live_prepa
 | Items, no card (M3, M4a) | Episode judged, no card | `이 주문은 집에서 따로 준비할 게 없어요`, guidance, `품목 N개`, item names and quantities, and `가린 품목 N개` when masked. | None. |
 | Live card (M5) | Open card for the order | Collapsed row with a 32 × 40 thumbnail when a local screenshot is available, `주문 N개`, up to three item names from the card's rationale and the remaining count, and a chevron. Falls back to the first item or `가린 품목 N개`. | Tap the summary or chevron to toggle the full order. Tap the thumbnail (`주문 사진 크게 보기`) to open the submitted screenshots full screen. Zoom or pan, use `이전 사진` or `다음 사진` for multiple screenshots, and dismiss with `닫기`. |
 
-The progress bar advances when the App sees receipt, S1 items, S2 rationale,
-and S3 intent. With reduced motion the bar changes immediately.
+The analysis bar is indeterminate. With reduced motion only the static track
+appears.
 [order_extraction.dart](lib/features/order_extraction.dart)
 
 Item guidance uses `item_tasks[]` and displays each task once in the order its

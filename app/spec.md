@@ -35,7 +35,7 @@ embed the App's actual web build when it shows the App.
 | ID | Required presentation | Contract source |
 | --- | --- | --- |
 | M1 | The App MUST accept one to three ordered images from Android share or the gallery. Each selection MUST have one stable `source_id` for retry. After acceptance, show `받았어요` and the first available photo. Multiple photos have a position count and thumbnail selector. | `POST /v1/orders`, `received` |
-| M2 | While the Server processes the order, show the waiting line, a progress bar, and a large local photo when available. The bar advances as stored stages arrive. Show the Server intent below the photo when supplied. Reduced motion changes the bar immediately. | Episode and rationale detail |
+| M2 | While the Server processes the order, show the waiting line, a progress bar, and a large local photo when available. The bar is indeterminate and shows a static track with reduced motion. Show the Server intent below the photo when supplied. | Episode and rationale detail |
 | M3 | The order area MUST show names and quantities, plus only a count for masked items. Read failure MUST prompt the user to send again. | Episode `items`, `item_count`, `masked_count`, `read_failed` |
 | M4a | The order MUST remain visible with a no-preparation message when the Server judges the order and supplies no cards. In the full order, show each item task once, in the order its item type first appears. Label the item type and guidance kind, and show the Server text and state. Scheduled guidance MUST say when it will appear and completed guidance MUST say where it was shown. | Episode `judged`, empty `card_ids`, `item_tasks[].item`, `kind`, `text`, `state` |
 | M4b | A held card MUST show the Server's text verbatim. | Episode `held`, card held template |
@@ -53,9 +53,8 @@ end condition. Poll every 30 seconds, with a three-second foreground cadence
 during active preparation or intake. Show the last known state and a connection
 notice while reads fail.
 
-The App MUST poll the shared episode and its rationale during intake. Stored
-S1 items, S2 rationale and S3 intent advance the progress bar. A rationale 404
-before S2 is expected. The bar stays at its last stage until new data arrives.
+The App MUST poll the shared episode and its rationale during intake. A rationale
+404 before S2 is expected. The bar indicates that analysis is running.
 The collapsed order summary and preparation card replace the progress block
 when the card arrives.
 
@@ -174,7 +173,7 @@ the Hub or Simulator fails acceptance.
 | AP-AT-13 | Inspect Main and setup at phone width. The shared typeface and tokens are applied, line timing and state are legible, and the fixture qualifier is secondary in a developer build. |
 | AP-AT-14 | Return 404, 405, or 501 for the episode list. The shared order advances to its card, existing cards remain usable, and observed closures leave Calendar dots. The list is retried after a backoff. |
 | AP-AT-15 | Return 404 to line off, line on, or stop. The card shows one calm message and its control is restored without resending the request. |
-| AP-AT-16 | Hold each processing stage until its data is stored. The progress bar advances through receipt, items, context, and Server intent, then the collapsed order and card replace it. Only the supplied intent appears below the photo. With reduced motion the bar moves immediately. |
+| AP-AT-16 | Hold each processing stage until its data is stored. The bar remains indeterminate through receipt, items, context, and Server intent, then the collapsed order and card replace it. Only the supplied intent appears below the photo. With reduced motion only the static track appears. |
 | AP-AT-17 | Supply multiple items of one type and one guidance task. The expanded order shows one guidance entry for that task, with item type, kind, Server text, and state wording. |
 | AP-AT-18 | Open a real Server household without Google. The birthday appears 20 minutes after the Server time and lasts one hour. Reopen and verify its anchor stays put. When the birthday has ended or is under 10 minutes away, the next sample is sent only if there is no open card. With Google connected no sample is sent. |
 | AP-AT-19 | Open the household configured by `SPIRA_HOUSEHOLD_ID` using only the Server URL and App credentials. Main opens directly. With `SPIRA_FIRST_RUN=1`, Setup opens at Welcome. |
