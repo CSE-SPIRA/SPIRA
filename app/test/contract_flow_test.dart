@@ -2576,6 +2576,48 @@ void main() {
     });
   }
 
+  for (final (scenario, savedTypes, selectedTypes) in [
+    (
+      'selects demo chips when saved types are empty',
+      <String>[],
+      ['3~4인', '부부·커플', '영유아 자녀', '맞벌이'],
+    ),
+    (
+      'selects only saved chips when a profile is present',
+      ['2인', '부부·커플'],
+      ['2인', '부부·커플'],
+    ),
+  ]) {
+    testWidgets('Our Home $scenario', (tester) async {
+      final peer = Peer();
+      final store = TestStore()
+        ..values['spira.setup.v1.[true,"https://test.invalid","h_042"]'] =
+            jsonEncode({
+              'household': 'h_042',
+              'step': 'ready',
+              'types': savedTypes,
+            });
+      final app = controller(peer, store: store);
+      await openApp(tester, app);
+      await tapTab(tester, '우리 집');
+
+      for (final type in selectedTypes) {
+        final chip = tester.widget<FilterChip>(
+          find.widgetWithText(FilterChip, type),
+        );
+        expect(chip.selected, isTrue, reason: type);
+      }
+      expect(
+        tester
+            .widgetList<FilterChip>(find.byType(FilterChip))
+            .where((chip) => chip.selected),
+        hasLength(selectedTypes.length),
+      );
+      expect(app.householdTypes, savedTypes.toSet());
+      expect(peer.profiles, isEmpty);
+    });
+  }
+
   testWidgets(
     'AP-AT-11 Google events replace the synced samples until disconnect',
     (tester) async {
@@ -2599,7 +2641,7 @@ void main() {
         disconnect: () async {
           disconnected = true;
         },
-      );
+      )..householdTypes.add('1인');
       await openApp(tester, app);
       await tapTab(tester, '우리 집');
       await tapText(tester, '2인');

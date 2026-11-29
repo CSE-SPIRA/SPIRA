@@ -212,14 +212,14 @@ class _DeviceReview extends StatefulWidget {
 }
 
 class _DeviceReviewState extends State<_DeviceReview> {
-  late final _inventory = readDemoHomePlan(DefaultAssetBundle.of(context));
+  late final _demoPlan = readDemoHomePlan(DefaultAssetBundle.of(context));
 
   @override
   Widget build(BuildContext context) => FutureBuilder(
-    future: _inventory,
+    future: _demoPlan,
     builder: (context, snapshot) {
       final app = widget.app;
-      final inventory = snapshot.data;
+      final inventory = snapshot.data?.rooms;
       final ready = inventory?.isNotEmpty == true;
       final save = FilledButton(
         style: f2ActionStyle(),
@@ -291,6 +291,7 @@ class HouseholdTypesForm extends StatefulWidget {
     required this.title,
     required this.button,
     required this.onSave,
+    this.defaultTypes = const {},
     this.validateCombinations = false,
   });
 
@@ -298,6 +299,7 @@ class HouseholdTypesForm extends StatefulWidget {
   final String title;
   final String button;
   final Future<void> Function(Set<String>) onSave;
+  final Set<String> defaultTypes;
   final bool validateCombinations;
 
   @override
@@ -314,7 +316,7 @@ class _HouseholdTypesFormState extends State<HouseholdTypesForm> {
   };
 
   late final _catalog = _readCatalog(DefaultAssetBundle.of(context));
-  late final Set<String> _types = {...widget.app.householdTypes};
+  Set<String>? _editedTypes;
   String? _error;
 
   Future<HouseholdTypeCatalog> _readCatalog(AssetBundle bundle) async =>
@@ -343,8 +345,11 @@ class _HouseholdTypesFormState extends State<HouseholdTypesForm> {
 
   Widget _form(BuildContext context, HouseholdTypeCatalog catalog) {
     final app = widget.app;
+    final types =
+        _editedTypes ??
+        (app.householdTypes.isEmpty ? widget.defaultTypes : app.householdTypes);
     final blockedReason = widget.validateCombinations
-        ? catalog.blockedReason(_types)
+        ? catalog.blockedReason(types)
         : null;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -368,15 +373,13 @@ class _HouseholdTypesFormState extends State<HouseholdTypesForm> {
                 FilterChip(
                   label: _HouseholdChipLabel(
                     type,
-                    selected: _types.contains(type),
+                    selected: types.contains(type),
                   ),
-                  selected: _types.contains(type),
+                  selected: types.contains(type),
                   labelStyle: f2Text(
                     F2Tokens.typeSupport,
-                    color: _types.contains(type)
-                        ? F2Tokens.paper
-                        : F2Tokens.ink,
-                    weight: _types.contains(type)
+                    color: types.contains(type) ? F2Tokens.paper : F2Tokens.ink,
+                    weight: types.contains(type)
                         ? FontWeight.w700
                         : FontWeight.w600,
                     height: 1.3,
@@ -393,7 +396,7 @@ class _HouseholdTypesFormState extends State<HouseholdTypesForm> {
                   materialTapTargetSize: MaterialTapTargetSize.padded,
                   visualDensity: VisualDensity.standard,
                   side: BorderSide(
-                    color: _types.contains(type)
+                    color: types.contains(type)
                         ? F2Tokens.ink
                         : F2Tokens.lineStrong,
                   ),
@@ -401,13 +404,14 @@ class _HouseholdTypesFormState extends State<HouseholdTypesForm> {
                       ? null
                       : (selected) => setState(() {
                           _error = null;
+                          final draft = _editedTypes ??= {...types};
                           if (selected) {
                             if (axis.value.pickOne) {
-                              _types.removeAll(axis.value.types);
+                              draft.removeAll(axis.value.types);
                             }
-                            _types.add(type);
+                            draft.add(type);
                           } else {
-                            _types.remove(type);
+                            draft.remove(type);
                           }
                         }),
                 ),
@@ -421,10 +425,10 @@ class _HouseholdTypesFormState extends State<HouseholdTypesForm> {
         ],
         FilledButton(
           style: f2ActionStyle(),
-          onPressed: app.busy || _types.isEmpty || blockedReason != null
+          onPressed: app.busy || types.isEmpty || blockedReason != null
               ? null
               : () async {
-                  await widget.onSave({..._types});
+                  await widget.onSave({...types});
                   if (mounted) setState(() => _error = app.setupError);
                 },
           child: KoreanText(widget.button),

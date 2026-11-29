@@ -6,16 +6,23 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:spira_app/features/house_plan.dart' show HousePlan;
+import 'package:yaml/yaml.dart';
 
 import '../scripts/build_demo_home_plan.dart';
 
 void main() {
   test('the plan asset mirrors the Server demo home', () {
+    final asset = File(demoHomePlanAsset).readAsStringSync();
     expect(
-      File(demoHomePlanAsset).readAsStringSync(),
+      asset,
       generateDemoHomePlan(),
       reason: 'Regenerate with dart run scripts/build_demo_home_plan.dart',
     );
+    final plan = jsonDecode(asset) as Map<String, dynamic>;
+    final home = loadYaml(
+      File('../server/dev/home.demo.yaml').readAsStringSync(),
+    ) as YamlMap;
+    expect(plan['household_types'], home['household_types']);
   });
 
   test('the sample home mirrors the Hub installation inventory', () {
@@ -81,14 +88,17 @@ class _FourRoomBundle extends CachingAssetBundle {
     if (key != demoHomePlanAsset) return rootBundle.load(key);
     return ByteData.sublistView(
       utf8.encode('''
-[
-  {"id": "entrance-light", "type": "light", "room": "현관"},
-  {"id": "cleaner", "type": "cleaner", "room": "거실"},
-  {"id": "display", "type": "display", "room": "거실"},
-  {"id": "living-light", "type": "light", "room": "거실"},
-  {"id": "oven", "type": "oven", "room": "주방"},
-  {"id": "washer", "type": "washer", "room": "다용도실"}
-]
+{
+  "household_types": [],
+  "devices": [
+    {"id": "entrance-light", "type": "light", "room": "현관"},
+    {"id": "cleaner", "type": "cleaner", "room": "거실"},
+    {"id": "display", "type": "display", "room": "거실"},
+    {"id": "living-light", "type": "light", "room": "거실"},
+    {"id": "oven", "type": "oven", "room": "주방"},
+    {"id": "washer", "type": "washer", "room": "다용도실"}
+  ]
+}
 '''),
     );
   }

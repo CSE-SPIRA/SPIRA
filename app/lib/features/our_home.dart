@@ -22,11 +22,17 @@ class OurHome extends StatefulWidget {
 }
 
 class _OurHomeState extends State<OurHome> {
-  late final _inventory = readDemoHomePlan(DefaultAssetBundle.of(context));
+  late final _demoPlan = readDemoHomePlan(DefaultAssetBundle.of(context));
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => FutureBuilder(
+    future: _demoPlan,
+    builder: (context, snapshot) => _buildHome(snapshot),
+  );
+
+  Widget _buildHome(AsyncSnapshot<DemoHomePlan> snapshot) {
     final app = widget.app;
+    final plan = snapshot.data;
     final heading = f2Text(
       F2Tokens.typeTitle,
       weight: FontWeight.w800,
@@ -37,40 +43,32 @@ class _OurHomeState extends State<OurHome> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          FutureBuilder(
-            future: _inventory,
-            builder: (context, snapshot) {
-              if (snapshot.hasError || snapshot.data?.isEmpty == true) {
-                return Semantics(
-                  liveRegion: true,
-                  child: ColoredBox(
-                    color: F2Tokens.errorSoft,
-                    child: Align(
-                      alignment: Alignment.centerLeft,
-                      child: ConstrainedBox(
-                        constraints: const BoxConstraints(
-                          maxWidth: f2LeadWidth,
-                        ),
-                        child: KoreanText(
-                          '집 기기를 불러오지 못했어요.',
-                          style: f2Text(
-                            F2Tokens.typeHero,
-                            color: F2Tokens.error,
-                            weight: FontWeight.w800,
-                            tracking: -.04,
-                          ),
-                        ),
+          if (snapshot.hasError || plan?.rooms.isEmpty == true)
+            Semantics(
+              liveRegion: true,
+              child: ColoredBox(
+                color: F2Tokens.errorSoft,
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: f2LeadWidth),
+                    child: KoreanText(
+                      '집 기기를 불러오지 못했어요.',
+                      style: f2Text(
+                        F2Tokens.typeHero,
+                        color: F2Tokens.error,
+                        weight: FontWeight.w800,
+                        tracking: -.04,
                       ),
                     ),
                   ),
-                );
-              }
-              if (snapshot.data case final inventory?) {
-                return _HomeInventory(app, inventory);
-              }
-              return const SizedBox.shrink();
-            },
-          ),
+                ),
+              ),
+            )
+          else if (plan != null)
+            _HomeInventory(app, plan.rooms)
+          else
+            const SizedBox.shrink(),
           for (final error in app.controlErrors.values.toSet())
             StatusMessage(error),
           const SizedBox(height: 14),
@@ -81,6 +79,7 @@ class _OurHomeState extends State<OurHome> {
             title: '가구 유형',
             button: '가구 유형 저장',
             onSave: app.updateHousehold,
+            defaultTypes: plan?.householdTypes ?? const {},
           ),
           const SizedBox(height: 14),
           const Divider(height: 1, color: F2Tokens.line),

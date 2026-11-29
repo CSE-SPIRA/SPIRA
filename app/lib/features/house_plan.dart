@@ -17,11 +17,15 @@ typedef DemoPlanDevice = ({
   List<String> never,
 });
 
-Future<Map<String?, List<DemoPlanDevice>>> readDemoHomePlan(
-  AssetBundle bundle,
-) async {
+typedef DemoHomePlan = ({
+  Map<String?, List<DemoPlanDevice>> rooms,
+  Set<String> householdTypes,
+});
+
+Future<DemoHomePlan> readDemoHomePlan(AssetBundle bundle) async {
   final json = await bundle.loadString(demoHomePlanAsset);
-  final rows = (jsonDecode(json) as List).cast<Map<String, dynamic>>();
+  final plan = jsonDecode(json) as Map<String, dynamic>;
+  final rows = (plan['devices'] as List).cast<Map<String, dynamic>>();
   final rooms = <String?, List<DemoPlanDevice>>{};
   for (final row in rows) {
     final device = wire.Device.fromJson(row);
@@ -31,7 +35,10 @@ Future<Map<String?, List<DemoPlanDevice>>> readDemoHomePlan(
       never: (row['never'] as List<dynamic>? ?? const []).cast<String>(),
     ));
   }
-  return rooms;
+  return (
+    rooms: rooms,
+    householdTypes: (plan['household_types'] as List).cast<String>().toSet(),
+  );
 }
 
 String demoDeviceName(DemoPlanDevice entry) =>
@@ -61,16 +68,16 @@ class HousePlan extends StatefulWidget {
 }
 
 class _HousePlanState extends State<HousePlan> {
-  late final _inventory = readDemoHomePlan(DefaultAssetBundle.of(context));
+  late final _demoPlan = readDemoHomePlan(DefaultAssetBundle.of(context));
 
   @override
   Widget build(BuildContext context) {
     if (widget.inventory case final inventory?) return _plan(inventory);
     return FutureBuilder(
-      future: _inventory,
+      future: _demoPlan,
       builder: (context, snapshot) => snapshot.data == null
           ? const SizedBox.shrink()
-          : _plan(snapshot.data!),
+          : _plan(snapshot.data!.rooms),
     );
   }
 

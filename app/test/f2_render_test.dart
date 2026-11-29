@@ -427,8 +427,10 @@ void main() {
         peer.cards = [fixture('card.v1.json')];
       }
       final error = id == 'home-07-inventory-error';
-      final app = controller(peer)
-        ..householdTypes.addAll(['3~4인', '부부·커플', '영유아 자녀', '맞벌이']);
+      final app = controller(peer);
+      if (error) {
+        app.householdTypes.addAll(['3~4인', '부부·커플', '영유아 자녀', '맞벌이']);
+      }
       final captureKey = GlobalKey();
       await openApp(
         tester,
