@@ -204,8 +204,8 @@ def test_held_when_no_time(mock_llm):
     assert "시각: 모름 (일정이 아직 없음)" in message
     tasks = {d.task_id: d for d in _gen(ep).drafts}
     assert tasks["t_clean#1"].held and tasks["t_safe#2"].held and tasks["t_mood#3"].held
-    assert tasks["t_oven#4"].trigger == {"event": "package.brought_in", "released": False}
-    assert tasks["t_oven#4"].end == {"on": "oven.started", "by": "user", "or_after": "24h", "restore": False}
+    assert tasks["t_oven#4"].held                                      # R71: a situation standby waits for a time
+    assert tasks["t_oven#4"].end == {"on": "oven.started", "by": "user", "restore": False}
 
 
 def test_paused_or_no_devices(mock_llm):
@@ -302,3 +302,14 @@ def test_r58_times_outside_the_schedule_are_format_errors(trigger, extra, word):
     p = s4_tasks.prepare(ep, now=JUDGED)
     errs = s4_tasks.task_errors(p.schema.model_validate(out), p.bundles)
     assert any(i == 1 and word in msg for i, msg in errs), errs
+
+
+def test_r69_guest_arrival_only_with_guests():
+    from spira_server.pipeline.s4_tasks import guests_expected
+
+    def bundle(intent_id, guests=None):
+        return {"intent_id": intent_id, "situation": {"event": None, "guests": guests, "activity": None, "theme": None}}
+
+    assert not guests_expected(bundle("kid_birthday_party"))
+    assert not guests_expected(bundle("home_party"))
+    assert guests_expected(bundle("home_party", "손님 여러 명"))

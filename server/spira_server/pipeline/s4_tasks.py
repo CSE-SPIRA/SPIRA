@@ -498,7 +498,7 @@ def task_errors(plan: BaseModel, bundles: list[dict]) -> list[tuple[int | None, 
             errs.append((i, f"할 일 {k}: standby는 기기 하나만 쓴다"))
         if t.trigger is not None and t.trigger.kind == "guest_arrived" and t.need_id in needs:
             bundle = bundles[needs[t.need_id].bundle - 1] if needs[t.need_id].bundle <= len(bundles) else None
-            if bundle and not bundle["situation"].get("guests"):
+            if bundle and not guests_expected(bundle):
                 errs.append((i, f"할 일 {k}: guests가 모름인 의도에는 guest_arrived를 쓰지 않는다"))
         if t.slug in seen_slugs:
             errs.append((i, f"할 일 {k}의 slug \"{t.slug}\": 다른 할 일과 겹친다"))
@@ -754,9 +754,8 @@ def _trigger_end(t: BaseModel, actions: list[dict], w: When | None, catalog: Cat
     if t.way == "standby":
         dev = catalog.get(actions[0]["device"])
         end: dict = {"on": f"{dev.type}.started", "by": "user", "restore": False}
-        if w is None:
-            end["or_after"] = clock.duration(n.standby_max_min)
-            return {"event": "package.brought_in", "released": False}, end
+        if w is None:                                             # held like run tasks (R71)
+            return None, end
         if t.trigger is None:                                     # not chosen: ready at the schedule start
             return {"time": clock.iso(w.start)}, {**end, "or_time": clock.iso(w.end)}
         trigger = _run_trigger(t.trigger, w, n)
@@ -805,6 +804,11 @@ def _run_trigger(trig: BaseModel, w: When, n) -> dict:
                    "window": {"from": clock.iso(w.start),
                               "to": clock.iso(w.end + timedelta(minutes=n.end_fallback_min))}}
     return trigger
+
+
+def guests_expected(bundle: dict) -> bool:
+    """Only when S3 filled guests (R69): a task waiting for an arrival that never comes would never run."""
+    return bool(bundle["situation"].get("guests"))
 
 
 def public_words(bundles: list[dict], lists: KbLists) -> set[str]:

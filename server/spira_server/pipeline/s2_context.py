@@ -126,7 +126,8 @@ def calendar_block(s: Session, ep: Episode, cfg: Config, lists: KbLists) -> list
             continue
         st, en = e.start.astimezone(clock.KST), e.end.astimezone(clock.KST)
         out.append({"id": e.id, "days_after": (st.date() - shared_day).days, "day": clock.weekday_ko(st),
-                    "tags": tags, "start": st.strftime("%H:%M"), "end": en.strftime("%H:%M")})
+                    "tags": tags, "start": st.strftime("%H:%M"), "end": en.strftime("%H:%M"),
+                    "end_days_after": (en.date() - shared_day).days, "end_day": clock.weekday_ko(en)})
     return out[: cfg.numbers.max_events]
 
 

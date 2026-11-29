@@ -218,3 +218,40 @@ def test_r44_intents_without_related_tags_may_link_any_event(mock_llm):
     intent = judge_from_context(D["context"], D["items"])
     assert intent["bundles"][0]["calendar_event_id"] == "c2"
     assert mock_llm.calls("s3") == 1
+
+
+def test_r67_use_window_keeps_the_end_day():
+    from datetime import date
+
+    from spira_server.pipeline.s3_intent import end_text, use_window
+
+    trip = {"days_after": 5, "day": "토", "start": "09:00", "end": "18:00", "end_days_after": 7, "end_day": "월"}
+    assert use_window(date(2026, 11, 21), trip) == {"start": "2026-11-26T09:00:00+09:00",
+                                                    "end": "2026-11-28T18:00:00+09:00"}
+    assert end_text(trip) == "월 18:00 (7일 뒤)"
+    same_day = {"days_after": 2, "day": "토", "start": "14:00", "end": "17:00", "end_days_after": 2, "end_day": "토"}
+    assert end_text(same_day) == "17:00"
+    old = {"days_after": 1, "day": "토", "start": "22:00", "end": "02:00"}
+    assert use_window(date(2026, 11, 21), old)["end"] == "2026-11-23T02:00:00+09:00"
+
+
+def test_r68_household_requirement_check():
+    from types import SimpleNamespace
+
+    from spira_server.pipeline.s3_intent import format_check, household_error, household_mismatch
+
+    couple = ["2인", "부부·커플", "직장인"]
+    assert household_mismatch("kid_birthday_party", couple)
+    assert not household_mismatch("kid_birthday_party", ["3~4인", "부부·커플", "초등 자녀"])
+    assert not household_mismatch("adult_birthday", couple)
+    assert not household_mismatch("kid_birthday_party", [])
+    assert "초등 자녀" in household_error(1, "kid_birthday_party", couple)
+
+    def bundle(intent_id):
+        situation = SimpleNamespace(event=None, guests=None, activity=None, theme=None)
+        return SimpleNamespace(intent_id=intent_id, items=["케이크"], calendar_event_id=None,
+                               situation=situation, intent_text="생일 준비")
+
+    decision = SimpleNamespace(bundles=[bundle("kid_birthday_party")], none_reason=None)
+    assert any("가구 유형" in e for e in format_check(decision, household=couple))
+    assert not format_check(decision)
