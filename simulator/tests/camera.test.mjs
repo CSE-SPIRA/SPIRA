@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { compareObservations, createInsetQueue, insetLayout } from "../spira_simulator/ui/house/camera.js";
-import { houseHarness } from "./house-fixture.mjs";
+import { Raycaster, Vector2, Vector3 } from "../spira_simulator/ui/house/vendor/three.module.min.js";
+import { houseHarness, projectedMeshes } from "./house-fixture.mjs";
 
 test("World comparisons use fresh values, new jobs, and entrance events in journal order", () => {
   let state;
@@ -298,5 +299,56 @@ for (const beforeKelvin of ["2700", undefined]) {
     view.draw(200);
     const [inset] = view.stage.children.find(node => node.className === "house-insets").children;
     assert.equal(inset.children[0].children[0].textContent, "2700K → 3000K");
+  });
+}
+
+for (const reducedMotion of [false, true]) {
+  test(`the cleaner stays centered and visible in the kitchen inset (reduced motion: ${reducedMotion})`, t => {
+    const view = houseHarness(t, { width: 1040, height: 600, reducedMotion });
+    const ray = new Raycaster();
+    const positions = new Set();
+    function observe(revision, room, mode) {
+      view.markers({
+        cleaner_01: { clean: { room, mode }, in_use: true, job_status: "running" },
+        oven_01: { preset: null },
+      }, {
+        dataset: { worldEpoch: "world", worldRevision: String(revision) },
+        captions: { cleaner_01: `청소 중 · ${room} · ${mode}` },
+        inventory: { cleaner_01: { deviceName: "청소기" } },
+      });
+    }
+    observe(1, "거실", "집중");
+    view.draw(100);
+    const overview = view.camera.matrixWorld.toArray();
+
+    function checkInset(at, caption) {
+      view.draw(at);
+      assert.deepEqual(view.camera.matrixWorld.toArray(), overview);
+      const inset = view.renders.find(render => render.scissor);
+      assert.ok(inset);
+      const cleaner = view.scene.getObjectByName("cleaner_body");
+      const center = cleaner.getWorldPosition(new Vector3()).add(new Vector3(0, .14, 0));
+      assert.ok(center.x > 1.48, "the cleaner is in the kitchen");
+      positions.add(center.toArray().join(","));
+      const { x, y } = center.project(inset.camera);
+      assert.ok(Math.abs(x) < .1 && Math.abs(y) < .1, "the camera aims at the cleaner");
+      const { min, max } = projectedMeshes(cleaner, inset.camera);
+      assert.ok(min.x > -1 && min.y > -1 && max.x < 1 && max.y < 1, "the body fits in the inset");
+      ray.setFromCamera(new Vector2(x, y), inset.camera);
+      const visibleMeshes = [];
+      view.scene.traverseVisible(mesh => { if (mesh.isMesh) visibleMeshes.push(mesh); });
+      const hit = ray.intersectObjects(visibleMeshes, false)[0]?.object;
+      assert.ok(hit?.parent === cleaner, `cleaner at ${at}ms is covered by ${hit?.name || hit?.parent?.name || hit?.type}`);
+      const [button] = view.stage.children.find(node => node.className === "house-insets").children;
+      assert.equal(button.children[0].children[0].textContent, caption);
+      assert.equal(button.children[0].children[1].textContent, "청소기 · 주방");
+    }
+
+    observe(2, "주방", "일반");
+    checkInset(200, "거실 · 집중 → 주방 · 일반");
+    observe(3, "주방", "집중");
+    const frames = reducedMotion ? [700] : [700, 1300, 1700, 2200, 3000, 3500, 5000];
+    for (const at of frames) checkInset(at, "일반 → 집중");
+    assert.equal(positions.size > 1, !reducedMotion);
   });
 }

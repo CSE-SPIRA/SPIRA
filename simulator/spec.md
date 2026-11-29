@@ -208,7 +208,8 @@ they share a height. New entries go last. At most three insets stay visible,
 and the first leaves when a fourth arrives. Repeated changes update their
 inset in place. Every visible device inset marks its floor position with a
 brief glow and a ring that shares the inset's current number. Reduced motion
-shows a static ring. At 1600×950
+shows a static ring. The cleaner inset follows the cleaner's current position
+and shows its observed cleaning zone while it is running. At 1600×950
 and 1920×1080, insets MUST clear the house silhouette and keep appliance display
 text readable, with 14 screen pixels as the target. If the large insets would
 overlap the house, stack them on the side with more open space and reduce the

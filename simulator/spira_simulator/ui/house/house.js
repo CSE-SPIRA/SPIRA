@@ -19,6 +19,7 @@ const OVERVIEW = { eye: [8.5, 10.6, 17.4], aim: [1.50, 0.76, 0], zoom: 1 };
 const CONTROL_PANEL_EYE = [0, .06, .26];
 const INSET_VIEWS = {
   air_conditioner: { anchor: "aircon_display", width: .96 },
+  cleaner: { anchor: "cleaner_body", width: 1.45, eyeOffset: [3, 7, .35], aimOffset: [0, .14, 0] },
   cooktop: { anchor: "cooktop_lock", width: 3.10, eyeOffset: [-3, 6.5, 10], aimOffset: [0, 0, -.27] },
   dishwasher: { anchor: "dishwasher_display", width: .77, eyeOffset: CONTROL_PANEL_EYE },
   // Face the screen squarely in x and look down over the resident and below the pendant.
@@ -1628,17 +1629,23 @@ export function createHouse(stage, {
     invalidateObjects();
   }
 
+  function cleanerZone(roomName) {
+    return [...rooms].find(([zone, room]) => zone === roomName || room.name === roomName)?.[0];
+  }
+
   function updateCleanerRoute() {
     const place = placements.get(primaryIds.get("cleaner"));
     if (!place) return;
-    const callZone = [...rooms].find(([zone, room]) => zone === cleanerReportedRoom || room.name === cleanerReportedRoom)?.[0];
-    const zone = callZone ?? place.zone;
+    const zone = cleanerZone(cleanerReportedRoom) ?? place.zone;
     const room = rooms.get(zone);
     routeCurve = defaultRoute;
     if (zone !== "living_room" || zone !== place.zone) {
-      const [x, , z] = zone === place.zone ? place.anchor : roomCenter(room, .078);
+      const [centerX, , z] = zone === place.zone ? place.anchor : roomCenter(room, .078);
+      // Run down the open side of the kitchen past the dining chairs.
+      const x = zone === "kitchen" ? room.x[1] - 1.8 : centerX;
       const clamp = THREE.MathUtils.clamp;
-      const targetZ = z < room.z[0] + (room.z[1] - room.z[0]) / 2 ? room.z[1] - .5 : room.z[0] + .5;
+      const towardFront = zone === "kitchen" || z < (room.z[0] + room.z[1]) / 2;
+      const targetZ = towardFront ? room.z[1] - .5 : room.z[0] + .5;
       const local = (wx, wz) => new THREE.Vector3(wx - place.offset[0], .078, wz - place.offset[2]);
       routeCurve = new THREE.CatmullRomCurve3([
         local(x, z), local(clamp(x + .35, room.x[0] + .35, room.x[1] - .35), (z + targetZ) / 2), local(x, targetZ),
@@ -1766,7 +1773,10 @@ export function createHouse(stage, {
     insetQueue.add(observation.changes.map(change => {
       const { name, observed, room, roomLabel, person } = describeDevice(change.id);
       const parts = insetTransition(change, placements.get(change.id)?.type, observed);
-      const location = roomLabel || rooms.get(room)?.name;
+      const reading = observedValues.get(change.id);
+      const cleaningRoom = change.id === primaryIds.get("cleaner") && reading && running(reading)
+        ? cleanerZone(reading.clean?.room) : undefined;
+      const location = rooms.get(cleaningRoom)?.name || roomLabel || rooms.get(room)?.name;
       const detail = [name, location !== name && location, person].filter(Boolean).join(" · ");
       return { id: change.id, name, parts, detail };
     }));
