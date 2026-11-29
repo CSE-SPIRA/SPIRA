@@ -189,7 +189,7 @@ function displayArtwork(lines, readings, displayReadings, itemTasks, itemTypes) 
     if (!latest) continue;
     const { line } = latest;
     if (surface === "tv") {
-      artwork.tv = tvValues(content.template, line.tag);
+      artwork.tv = tvValues(content.template, line.tag, content.daylight);
     } else {
       const relation = itemTasks.find(({ task_id, text }) => task_id === line.id && text === content);
       const icon = relation && Object.hasOwn(itemTypes, relation.item) ? itemTypes[relation.item].icon : undefined;

@@ -187,7 +187,9 @@ available in the inset caption and the device tile.
 The Server decides which scene or text to send. The Simulator renders the
 observed `play_mood` or `ai_wallpaper` value from existing TV templates by rule.
 A recognized scene or mood code takes precedence over text keywords, with
-`calm` as the fallback. The TV shows the observed wording as a short label in
+`calm` as the fallback. Calm wallpaper uses the daytime variant unless the text
+contains a night keyword. The calm `play_mood` scene keeps its nighttime art.
+The TV shows the observed wording as a short label in
 a lower corner and is black when off. The Simulator makes no model calls by
 default.
 The speaker MUST show a lit LED and visible notes in the overview while it is

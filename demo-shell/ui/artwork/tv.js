@@ -7,12 +7,18 @@ export const TV_DEFAULTS = {
   calm: { palette: "forest_green", center: "moon", side: "waves", ambient: "stars" },
   cinema: { palette: "calm_neutral", center: "film", side: "popcorn", ambient: "stars" },
 };
+const CALM_DAY_MOTIFS = {
+  sun: ({ glow, haze }) => `<circle id="calm-sun" cx="50" cy="50" r="33" fill="${glow}" stroke="${haze}" stroke-width="2"/>`,
+  clouds: ({ haze }) => `<path d="M6 60Q17 43 33 52Q48 21 64 48Q84 42 96 60Z" fill="${haze}"/>`,
+};
+const CALM_DAY_DEFAULTS = { center: "sun", ambient: "clouds" };
 const MOTIF_SLOTS = ["center", "side", "ambient"];
 const TV_KEYWORDS = [
   ["kids_party", /생일|어린이|공주|풍선|\b(?:birthdays?|kids?|children|princess|balloons?)\b/iu],
   ["cinema", /영화|극장|팝콘|\b(?:cinema|movies?|films?|popcorn)\b/iu],
   ["party", /파티|축하|연회|\b(?:party|parties|celebrat\w*)\b/iu],
 ];
+const NIGHT_KEYWORDS = /밤|달|별|저녁|등불|\b(?:night|moon|stars?|evening|lanterns?)\b/iu;
 
 export function tvReading({ play_mood, ai_wallpaper, power } = {}) {
   if (power === false) return;
@@ -23,20 +29,25 @@ export function tvReading({ play_mood, ai_wallpaper, power } = {}) {
   const code = [play_mood?.scene, play_mood?.mood, mood, label.trim()]
     .find(value => typeof value === "string" && Object.hasOwn(TV_DEFAULTS, value));
   const template = code ?? TV_KEYWORDS.find(([, pattern]) => pattern.test(label))?.[0] ?? "calm";
+  if (wallpaper && template === "calm" && !NIGHT_KEYWORDS.test(wallpaper)) {
+    return { template, label, command: "ai_wallpaper", daylight: true };
+  }
   return { template, label, command: wallpaper ? "ai_wallpaper" : "play_mood" };
 }
 
-export function tvValues(template, tag) {
+export function tvValues(template, tag, daylight) {
   if (typeof template !== "string" || !Object.hasOwn(TV_DEFAULTS, template)) return;
   const defaults = TV_DEFAULTS[template];
+  const day = template === "calm" && daylight === true;
+  const dayDefaults = day ? CALM_DAY_DEFAULTS : {};
   const palette = typeof tag?.palette === "string" && Object.hasOwn(PALETTES, tag.palette) ? tag.palette : defaults.palette;
   const motifs = Object.fromEntries(MOTIF_SLOTS.map(slot => {
     const motif = tag?.motif?.[slot];
     const allowed = typeof motif === "string" && Object.hasOwn(MOTIFS, motif) &&
       (template !== "cinema" || (motif !== "candles" && motif !== "cake"));
-    return [slot, allowed ? motif : defaults[slot]];
+    return [slot, allowed ? motif : dayDefaults[slot] ?? defaults[slot]];
   }));
-  return { template, palette, motifs };
+  return day ? { template, palette, motifs, daylight: true } : { template, palette, motifs };
 }
 
 const horizontal = "x1=\"0\" x2=\"1\" y1=\"0\" y2=\"0\"";
@@ -117,7 +128,7 @@ const TEMPLATES = {
       ${stage(640, 601, 282, 27, p)}${stage(640, 555, 239, 46, p)}
       ${shadow(640, 553, 185, 23)}${art.side}${art.center}`;
   },
-  calm(p, motifs) {
+  calm(p, motifs, daylight) {
     const art = layout(motifs, { center: [498, 105, 284], side: [206, 388, 173],
       sky: [[234, 183, 49, .64], [434, 146, 57, .61], [808, 153, 68, .69], [987, 207, 49, .69]] });
     return `
@@ -125,11 +136,11 @@ const TEMPLATES = {
       <rect width="1280" height="720" fill="${p.ground}"/>
       <rect x="139" y="70" width="1002" height="534" rx="15" fill="${p.shade}"/>
       <g clip-path="url(#window-view)">
-        <rect x="168" y="100" width="944" height="479" fill="url(#sky)"/>
+        <rect x="168" y="100" width="944" height="479" fill="url(#${daylight ? "arch" : "sky"})"/>
         <ellipse cx="640" cy="272" rx="380" ry="253" fill="url(#light)"/>
         ${art.ambient}${art.center}
         <path d="M140 429Q213 391 311 324Q351 296 408 339L521 424Q555 443 595 418L742 317Q794 275 849 315L973 408Q1022 430 1140 365V580H140Z" fill="${p.accent}" opacity=".56"/>
-        <path d="M140 402Q249 380 369 439Q466 476 583 461Q741 428 817 437Q995 445 1140 391V580H140Z" fill="${p.shade}" opacity=".7"/>
+        <path d="M140 402Q249 380 369 439Q466 476 583 461Q741 428 817 437Q995 445 1140 391V580H140Z" fill="${daylight ? p.ground : p.shade}" opacity=".7"/>
         <path d="M140 490Q332 462 568 474T1140 474V580H140Z" fill="url(#floor)"/>
         <path d="M489 492Q640 483 791 492M458 522Q640 507 822 522M480 556Q640 543 800 556" fill="none" stroke="${p.haze}" stroke-width="4" stroke-linecap="round" opacity=".67"/>
         ${art.side}
@@ -164,12 +175,15 @@ const TEMPLATES = {
   },
 };
 
-export function renderTv({ template, palette, motifs }) {
-  const values = tvValues(template, { palette, motif: motifs });
+export function renderTv({ template, palette, motifs, daylight }) {
+  const values = tvValues(template, { palette, motif: motifs }, daylight);
   if (!values) return;
   const p = PALETTES[values.palette];
-  const art = Object.fromEntries(MOTIF_SLOTS.map(slot => [slot, MOTIFS[values.motifs[slot]](p)]));
+  const art = Object.fromEntries(MOTIF_SLOTS.map(slot => {
+    const motif = values.motifs[slot];
+    return [slot, (MOTIFS[motif] ?? CALM_DAY_MOTIFS[motif])(p)];
+  }));
   return `<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="720" viewBox="0 0 1280 720">
-    ${backdrop(p, template === "cinema")}${TEMPLATES[template](p, art)}
+    ${backdrop(p, template === "cinema")}${TEMPLATES[template](p, art, values.daylight)}
   </svg>`;
 }

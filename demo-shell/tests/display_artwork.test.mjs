@@ -16,8 +16,7 @@ test("TV rules prefer supplied codes, then map Korean and English keywords with 
     assert.equal(tvReading({ play_mood: { scene } }).template, scene);
   }
   for (const [label, template] of [
-    ["calm", "calm"], ["어린이 생일 파티", "kids_party"], ["Movie night", "cinema"],
-    ["축하 파티", "party"], ["느린 오후", "calm"], ["Department meeting", "calm"],
+    ["어린이 생일 파티", "kids_party"], ["Movie night", "cinema"], ["축하 파티", "party"],
   ]) {
     assert.deepEqual(tvReading({ ai_wallpaper: label }), { template, label, command: "ai_wallpaper" });
   }
@@ -26,6 +25,25 @@ test("TV rules prefer supplied codes, then map Korean and English keywords with 
   assert.equal(tvReading({ play_mood: { scene: "Friday film" } }).template, "cinema");
   assert.equal(tvReading({ ai_wallpaper: "Movie night", power: false }), undefined);
   assert.equal(tvReading({ ai_wallpaper: " " }), undefined);
+});
+
+test("calm wallpaper uses daylight by default and keeps the moon for night keywords", () => {
+  const artwork = reading => renderTv(tvValues(reading.template, undefined, reading.daylight));
+  const night = artwork(tvReading({ play_mood: { scene: "calm" } }));
+  const wallpaper = label => tvReading({ ai_wallpaper: label });
+  const day = artwork(wallpaper("아침 햇살이 내려오는 숲"));
+  assert.equal(tvValues("calm", undefined, true).palette, TV_DEFAULTS.calm.palette);
+  assert.match(day, /id="calm-sun"/u);
+  assert.doesNotMatch(day, /M64 14A37 37/u);
+  assert.match(night, /M64 14A37 37/u);
+  for (const label of ["아침 햇살이 내려오는 숲", "낮", "봄", "해", "나무", "숲", "느린 오후", "calm"]) {
+    assert.equal(wallpaper(label).template, "calm");
+    assert.equal(artwork(wallpaper(label)), day);
+  }
+  for (const label of ["숲의 밤", "달빛", "별이 뜬 하늘", "조용한 저녁", "작은 등불", "Moon over the lake"]) {
+    assert.equal(wallpaper(label).template, "calm");
+    assert.equal(artwork(wallpaper(label)), night);
+  }
 });
 
 function checkSvg(svg, viewBox) {

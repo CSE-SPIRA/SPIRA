@@ -287,6 +287,16 @@ test("verified wallpaper uses the TV scene path and only the matching viewer tex
   assert.equal(run({ relations, displayReadings }).valuesAt(MOOD_MOMENT)?.tv, undefined);
 });
 
+test("verified calm wallpaper carries daylight through the shell artwork", () => {
+  const relations = structuredClone(input.relations);
+  const observation = relations[mood.task_id].observed.find(({ cmd }) => cmd === "play_mood");
+  const values = { play_mood: null, ai_wallpaper: "아침 햇살이 드는 창가" };
+  Object.assign(observation, { cmd: "ai_wallpaper", values, revisions: { ai_wallpaper: 2 } });
+  const painted = run({ relations, displayReadings: new Map([["display_01", values]]) });
+  assert.deepEqual(painted.valuesAt(MOOD_MOMENT).tv, tvValues("calm", undefined, true));
+  assert.match(decodeURIComponent(painted.at(MOOD_MOMENT).artwork.tv), /id="calm-sun"/u);
+});
+
 test("a fridge motif follows the Server's exact notice and item relation", () => {
   const { rationale, episode } = structuredClone({ rationale: input.rationale, episode: input.episode });
   const task = rationale.item_tasks.find(({ task_id }) => task_id === "t_fridge#6");

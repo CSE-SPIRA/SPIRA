@@ -998,7 +998,7 @@ export function createHouse(stage, {
   let personPanel, personNames = [], observedValues = new Map();
   let personControls = new Map(), sampleSelections = new Set();
   const actions = new Map();
-  let jobRunning = false, cleanSince = 0, tv, tvKey;
+  let jobRunning = false, cleanSince = 0, tv, tvKey, tvImageKey;
   const tvImages = new Map();
   let sceneTvImage, sceneTvKey;
   let activeScene, sceneStartedAt;
@@ -1019,7 +1019,7 @@ export function createHouse(stage, {
   function loadTvImage(source) {
     const image = new Image();
     image.onload = () => {
-      if (image !== sceneTvImage && image !== tvImages.get(tv?.template)) return;
+      if (image !== sceneTvImage && image !== tvImages.get(tvImageKey)) return;
       paintTv();
       queue();
     };
@@ -1066,7 +1066,7 @@ export function createHouse(stage, {
       ctx.fillStyle = "#000000";
       ctx.fillRect(0, 0, w, h);
       if (!tv) return;
-      const templateImage = tvImages.get(tv.template);
+      const templateImage = tvImages.get(tvImageKey);
       if (sceneTvImage) sceneTvKey ??= tvKey;
       const image = sceneTvKey === tvKey && sceneTvImage?.naturalWidth ? sceneTvImage : templateImage;
       if (image?.naturalWidth) ctx.drawImage(image, 0, 0, w, h);
@@ -1223,12 +1223,13 @@ export function createHouse(stage, {
     display(values) {
       tv = tvReading(values);
       tvKey = tv && JSON.stringify(tv);
+      tvImageKey = tv?.daylight ? `${tv.template}:day` : tv?.template;
       const wallpaper = tv?.command === "ai_wallpaper";
       roomLighting.tvLevel.value = tv ? (wallpaper ? .30 : .72) : 0;
       if (tv) {
-        if (!tvImages.has(tv.template)) {
-          const svg = renderTv(tvValues(tv.template));
-          tvImages.set(tv.template, loadTvImage(`data:image/svg+xml,${encodeURIComponent(svg)}`));
+        if (!tvImages.has(tvImageKey)) {
+          const svg = renderTv(tvValues(tv.template, undefined, tv.daylight));
+          tvImages.set(tvImageKey, loadTvImage(`data:image/svg+xml,${encodeURIComponent(svg)}`));
         }
         const [floorTint, wallTint] = TV_SPILL[tv.template];
         roomLighting.tvFloorTint.value.set(floorTint);
