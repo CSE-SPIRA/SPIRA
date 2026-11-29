@@ -160,6 +160,9 @@ record accepted/rejected acknowledgement separately and MUST report completion
 only after a fresh read-back of the same target verifies the effect. A missing,
 stale, unavailable, contradictory, or wrong-operation observation MUST remain
 `unverifiable` or `unknown`, never completed. (PC-4)
+A device without a job (no `in_use`) whose fresh read before dispatch already
+shows the requested values MUST be reported `completed` without a command; that
+read is the read-back and nothing is claimed for restore. (PC-4)
 
 **H6-R2.** A job MUST distinguish command acceptance, observed running, and
 fresh completion of the same job. The Hub MUST NOT stop or restore over a job a
