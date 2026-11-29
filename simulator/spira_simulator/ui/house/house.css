@@ -37,3 +37,10 @@
 .house-inset-numbers span{transform:translate(-50%,-50%)}
 .house-inset-number{top:8px;left:8px}
 .house-inset-numbers span[hidden],.house-inset-number[hidden]{display:none}
+.house-now-playing{position:absolute;box-sizing:border-box;display:flex;align-items:center;gap:5px;padding:3px 6px;border-radius:6px;background:var(--surface);color:var(--ink);font:500 12px/16px var(--sans)}
+.house-now-playing[hidden]{display:none}
+.house-speaker-tag{z-index:2;max-width:min(172px,40%);pointer-events:none;--cover-size:20px}
+.house-inset-track{top:8px;right:8px;max-width:calc(100% - 42px);--cover-size:48px}
+.house-now-playing-glyph{flex:none;width:14px;height:14px;background:#16833e;mask:url("./spotify-glyph.svg") center/contain no-repeat}
+.house-now-playing img{flex:none;width:var(--cover-size);max-width:38%;aspect-ratio:1;object-fit:cover;border-radius:3px}
+.house-now-playing-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

@@ -11,10 +11,9 @@ async function request(path, data) {
 }
 
 export class SpeakerPlayback {
-  constructor(player, start, showTrack) {
+  constructor(player, start) {
     this.player = player;
     this.start = start;
-    this.showTrack = showTrack;
   }
 
   async apply(desired) {
@@ -24,36 +23,15 @@ export class SpeakerPlayback {
     }
     if (!desired.uri) {
       if (this.active) {
-        this.showTrack();
         await this.player.pause();
         this.active = undefined;
       }
       return;
     }
     if (this.active?.revision !== desired.revision || this.active?.uri !== desired.uri) {
-      this.showTrack();
       await this.start(desired.revision);
       this.active = desired;
     }
-    this.updateTrack(await this.player.getCurrentState());
-  }
-
-  updateTrack(state) {
-    const track = state?.track_window?.current_track;
-    const desired = this.active;
-    const isPlaylist = desired?.uri.startsWith("spotify:playlist:");
-    const matches = isPlaylist
-      ? state?.context?.uri === desired.uri : track?.uri === desired?.uri;
-    if (!desired || !track || state.paused || !matches) {
-      this.showTrack();
-      return;
-    }
-    const artist = track.artists?.map(item => item.name).filter(Boolean).join(", ");
-    const image = track.album?.images?.find(item => /^https:\/\//.test(item.url))?.url;
-    const labels = isPlaylist ? [desired.name, track.name, artist] : [desired.name || track.name, artist];
-    this.showTrack(desired.id, {
-      title: `재생 중: ${labels.filter(Boolean).join(" · ")}`, image,
-    });
   }
 }
 
@@ -67,30 +45,7 @@ function loadSdk() {
   });
 }
 
-export function paintSpotifyTrack(container, track) {
-  if (!container) return;
-  container.hidden = !track;
-  if (!track) {
-    if (container.childNodes.length) container.replaceChildren();
-    return;
-  }
-  if (container.title === track.title && container.dataset.cover === (track.image ?? "") &&
-      container.childNodes.length) return;
-  const text = document.createElement("span");
-  text.textContent = container.title = track.title;
-  container.dataset.cover = track.image ?? "";
-  if (track.image) {
-    const cover = document.createElement("img");
-    cover.src = track.image;
-    cover.alt = "";
-    cover.referrerPolicy = "no-referrer";
-    container.replaceChildren(cover, text);
-  } else {
-    container.replaceChildren(text);
-  }
-}
-
-export async function connectSpotify(button, showTrack) {
+export async function connectSpotify(button) {
   let player, playback, authorized, popup, deviceId, waitingForToken, retryAt = 0;
   let connecting = false;
   function renderButton(state, description = "", disabled = state === "connected") {
@@ -138,28 +93,22 @@ export async function connectSpotify(button, showTrack) {
   player.addListener("ready", ({ device_id }) => {
     connecting = false;
     deviceId = device_id;
-    playback = new SpeakerPlayback(player, revision => request("/play", { device_id, revision }), showTrack);
+    playback = new SpeakerPlayback(player, revision => request("/play", { device_id, revision }));
     showConnected();
   });
   player.addListener("not_ready", () => {
     connecting = false;
     deviceId = undefined;
-    showTrack();
     renderButton("idle");
-  });
-  player.addListener("player_state_changed", state => {
-    if (deviceId) playback.updateTrack(state);
   });
   for (const event of ["initialization_error", "authentication_error", "account_error", "playback_error"]) {
     player.addListener(event, () => {
-      showTrack();
       if (!deviceId) connecting = false;
       renderButton("attention", "Spotify 연결 또는 재생을 확인해 주세요.");
     });
   }
 
   player.addListener("autoplay_failed", () => {
-    showTrack();
     renderButton("attention", "Spotify 스피커를 눌러 재생을 시작해 주세요.");
   });
 
@@ -217,7 +166,6 @@ export async function connectSpotify(button, showTrack) {
           player.disconnect();
           deviceId = undefined;
           authorized = false;
-          showTrack();
           renderButton("idle");
         } else if (deviceId && performance.now() >= retryAt) {
           await playback.apply(desired);
@@ -233,7 +181,6 @@ export async function connectSpotify(button, showTrack) {
         }
       }
     } catch {
-      showTrack();
       retryAt = performance.now() + 5000;
     } finally {
       setTimeout(refresh, 1000);

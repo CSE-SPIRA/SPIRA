@@ -326,6 +326,35 @@ function insetTransition(change, type, observed) {
   return [after];
 }
 
+function createNowPlaying(className) {
+  const node = document.createElement("span");
+  const glyph = document.createElement("span");
+  const cover = document.createElement("img");
+  const name = document.createElement("span");
+  node.className = `house-now-playing ${className}`;
+  node.hidden = true;
+  glyph.className = "house-now-playing-glyph";
+  glyph.setAttribute("aria-hidden", "true");
+  cover.alt = "";
+  cover.referrerPolicy = "no-referrer";
+  cover.hidden = true;
+  name.className = "house-now-playing-name";
+  node.append(glyph, cover, name);
+  return {
+    node,
+    render(track) {
+      node.hidden = !track;
+      if (!track) return;
+      if (name.textContent !== track.name) {
+        name.textContent = track.name;
+        node.title = `재생 중: ${track.name}`;
+      }
+      cover.hidden = !track.cover;
+      if (track.cover && cover.src !== track.cover) cover.src = track.cover;
+    },
+  };
+}
+
 // The shared cutaway uses one scene for the overview, insets, and manual selection.
 export function createHouse(stage, {
   decorateLabel, viewer = false, sampleReadings,
@@ -947,6 +976,8 @@ export function createHouse(stage, {
   let episodeHistory, episodeId, episodeOrder = 0, orderWidth;
   let orderRows = [], episodeMarks = [];
   const insetButtons = new Map();
+  const speakerTag = createNowPlaying("house-speaker-tag");
+  stage.append(speakerTag.node);
   const insetNumbers = document.createElement("div");
   insetNumbers.className = "house-inset-numbers";
   insetNumbers.setAttribute("aria-hidden", "true");
@@ -2070,18 +2101,39 @@ export function createHouse(stage, {
     return glowing;
   }
 
-  function setSpeakerTrack(id, track, paint) {
-    for (const [key, inset] of insetButtons) {
-      if (id === key && track && !inset.spotifyTrack) {
-        inset.spotifyTrack = document.createElement("span");
-        inset.spotifyTrack.className = "spotify-track house-inset-track";
-        inset.button.append(inset.spotifyTrack);
-      }
-      paint(inset.spotifyTrack, id === key ? track : undefined);
-    }
+  function nowPlaying(id) {
+    const values = deviceReading(id)?.values ?? observedValues.get(id);
+    if (!values || !speakerState(values).playing) return;
+    const metadata = labels.get(id)?.dataset.speakerTrack;
+    const result = metadata && values.play_music === observedValues.get(id)?.play_music
+      ? JSON.parse(metadata) : undefined;
+    const cover = result?.cover_url;
+    const music = values.play_music || describeDevice(id).observed?.split(CAPTION_SEPARATOR)[0] || values.play?.playlist;
+    const name = ((cover && result.name) || music || "").replace(/\s+/gu, " ").trim();
+    if (name) return { name, cover };
   }
 
-  function drawInsets() {
+  function drawSpeakerTag(track) {
+    const id = primaryIds.get("speaker");
+    const node = speakerTag.node;
+    speakerTag.render(!manualView && track);
+    if (node.hidden) return;
+    const { x, y } = project(id);
+    const width = node.offsetWidth, height = node.offsetHeight, gap = 8;
+    const clamp = THREE.MathUtils.clamp;
+    const centerX = x * viewWidth, centerY = y * viewHeight;
+    const right = centerX + 14, left = centerX - width - 14;
+    const middle = clamp(centerY - height / 2, gap, viewHeight - height - gap);
+    const lower = clamp(centerY + 14, gap, viewHeight - height - gap);
+    const position = [[right, middle], [left, middle], [centerX - width / 2, lower]]
+      .map(([x, y]) => [clamp(x, gap, viewWidth - width - gap), y])
+      .find(([x, y]) => !slots.some(area => x < area.left + area.width + gap && x + width + gap > area.left &&
+        y < area.top + area.height + gap && y + height + gap > area.top));
+    const [tagX, tagY] = position ?? [clamp(right, gap, viewWidth - width - gap), middle];
+    Object.assign(node.style, { left: `${tagX}px`, top: `${tagY}px` });
+  }
+
+  function drawInsets(track) {
     if (!insetButtons.size || manualView) return;
     renderer.setScissorTest(true);
     renderer.setClearColor("#ece6d9", 1);
@@ -2104,6 +2156,13 @@ export function createHouse(stage, {
       const aspect = imageWidth / imageHeight;
       const type = placements.get(id)?.type;
       const reading = observedValues.get(id);
+      if (type === "speaker") {
+        if (!inset.nowPlaying) {
+          inset.nowPlaying = createNowPlaying("house-inset-track");
+          button.append(inset.nowPlaying.node);
+        }
+        inset.nowPlaying.render(id === primaryIds.get("speaker") ? track : nowPlaying(id));
+      }
       const freezerOnly = type === "fridge" && reading?.super_freeze && !reading.show_notice;
       const framing = freezerOnly ? FREEZER_INSET : Object.hasOwn(INSET_VIEWS, type) && INSET_VIEWS[type];
       const anchor = framing && models.get(id)?.getObjectByName(framing.anchor);
@@ -2377,7 +2436,9 @@ export function createHouse(stage, {
     const ringGlowing = drawInsetMarks(now);
     renderer.render(scene, camera);
     floorRings.visible = false;
-    drawInsets();
+    const track = nowPlaying(primaryIds.get("speaker"));
+    drawInsets(track);
+    drawSpeakerTag(track);
     if (labels.size) placeLabels();
     if (changeButtons.size || selectedChange) placeChangeMarkers();
     const moving = transition || sceneMoving || peopleMoving || ringGlowing ||
@@ -2396,5 +2457,5 @@ export function createHouse(stage, {
   queue();
   new ResizeObserver(resize).observe(stage);
   return { resize, setPresentation, setMarkers, focus, selectRoom, closeSelection, showChangeMarkers, clearChangeMarkers, onMarker,
-    setScene, clearScene, setSampleReading, setPersonActionClient, setSpeakerTrack, anchor: project };
+    setScene, clearScene, setSampleReading, setPersonActionClient, anchor: project };
 }

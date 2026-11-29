@@ -76,6 +76,7 @@ async def state(request: Request):
         "uri": result.uri if result else None,
         "query": result.query if result else None,
         "name": result.name if result else None,
+        "cover_url": result.cover_url if result else None,
     }
 
 

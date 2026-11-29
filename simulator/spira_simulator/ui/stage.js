@@ -3,23 +3,9 @@ const operatorObservations = document.getElementById("operator-observations");
 const liveRegions = new Map(Array.from(document.querySelectorAll("[data-live]"),
   (node) => [node.id, node.outerHTML]));
 let house;
-let repaintSpotify;
 const spotifyButton = document.getElementById("spotify-connect");
 if (spotifyButton) {
-  import("/sim/spotify.js").then(({ connectSpotify, paintSpotifyTrack }) => {
-    let speaker, track;
-    repaintSpotify = () => {
-      for (const node of document.querySelectorAll("[data-spotify-tile]")) {
-        paintSpotifyTrack(node, node.dataset.spotifyTile === speaker ? track : undefined);
-      }
-      house?.setSpeakerTrack(speaker, track, paintSpotifyTrack);
-    };
-    connectSpotify(spotifyButton, (id, next) => {
-      speaker = id;
-      track = next;
-      repaintSpotify();
-    });
-  });
+  import("/sim/spotify.js").then(({ connectSpotify }) => connectSpotify(spotifyButton));
 }
 function selectRoomFromLink() {
   const room = document.getElementById(location.hash.slice(1));
@@ -30,7 +16,6 @@ function renderHouse() {
   if (!house) return;
   const markers = document.getElementById("viewer-markers");
   house.setMarkers(markers, { placeDevices: false });
-  repaintSpotify?.();
 }
 
 async function openHouse() {
@@ -77,7 +62,6 @@ async function refresh() {
         current.replaceWith(next);
       }
     }
-    if (!house) repaintSpotify?.();
     document.body.classList.remove("disconnected");
     warning.hidden = true;
   } catch {

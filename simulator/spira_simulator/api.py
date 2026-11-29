@@ -333,13 +333,17 @@ def create_app(
         world = request.app.state.world
         observations = house_observations(world, await overlay(request), history=True)
         artwork = request.app.state.artwork
+        spotify = request.app.state.spotify
         for tile in observations["tiles"]:
+            values = tile["observed_values"]
             if artwork and tile["type"] == "display":
-                values = tile["observed_values"]
                 if values.get("power") is not False and (text := values.get("ai_wallpaper")):
                     tile["wallpaper_images"] = [
                         f"/sim/assets/house/wallpaper-{name.replace('/', '-')}" for name in artwork.ready(text)
                     ]
+            if spotify and tile["type"] == "speaker" and values.get("power") is not False:
+                if result := spotify.cache.get(values.get("play_music")):
+                    tile["speaker_track"] = {"name": result.name, "cover_url": result.cover_url}
         mqtt = mqtt_status(request) or {}
         gap = mqtt.get("last_gap_at")
         return templates.TemplateResponse(

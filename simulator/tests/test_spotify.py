@@ -262,7 +262,12 @@ def test_mocked_authorization_ranked_track_fallback_and_cache(tmp_path, caplog):
         return httpx.Response(200, json={"tracks": {"items": [
             {"uri": "spotify:track:blocked", "name": SHORT_QUERY, "is_playable": False},
             {"uri": "spotify:track:track1", "name": "잔잔한 노래", "is_playable": True},
-            {"uri": "spotify:track:track2", "name": name, "is_playable": True},
+            {"uri": "spotify:track:track2", "name": name, "is_playable": True, "album": {"images": [
+                {"width": 640, "height": 640, "url": "https://example.test/large"},
+                {"width": 64, "height": 64, "url": "https://example.test/cover"},
+                {"width": 64, "height": 63, "url": "https://example.test/too-small"},
+                {"width": 64, "height": 64, "url": "http://example.test/insecure"},
+            ]}},
         ]}})
 
     async def exercise():
@@ -280,7 +285,7 @@ def test_mocked_authorization_ranked_track_fallback_and_cache(tmp_path, caplog):
             await spotify.exchange(state, "demo-code", redirect)
             await spotify.queue.join()
             result = spotify.cache[text]
-            assert result == SearchResult(text, "spotify:track:track2", "신나는\n동요")
+            assert result == SearchResult(text, "spotify:track:track2", "신나는\n동요", "https://example.test/cover")
             await spotify.play("sdk-device", result.uri)
             assert [request.method for request in requests] == ["POST", "POST", "GET", "GET", "GET", "GET", "PUT"]
             assert [(request.url.params["type"], request.url.params["q"]) for request in requests[2:-1]] == [
@@ -330,7 +335,8 @@ def test_loopback_callback_and_speaker_off_then_replay(tmp_path, monkeypatch):
             app.state.spotify.authorized.set()
 
         monkeypatch.setattr(app.state.spotify, "exchange", exchange)
-        app.state.spotify.cache[TEXT] = SearchResult(SHORT_QUERY, "spotify:playlist:demo", "신나는 동요 모음")
+        cover = "https://example.test/playlist-cover"
+        app.state.spotify.cache[TEXT] = SearchResult(SHORT_QUERY, "spotify:playlist:demo", "신나는 동요 모음", cover)
         response = client.get(root + "/connect", follow_redirects=False)
         state = parse_qs(urlsplit(response.headers["Location"]).query)["state"][0]
         params = {"state": state, "code": "fake-code"}
@@ -344,6 +350,10 @@ def test_loopback_callback_and_speaker_off_then_replay(tmp_path, monkeypatch):
         assert playing["uri"] == "spotify:playlist:demo"
         assert playing["query"] == SHORT_QUERY
         assert playing["name"] == "신나는 동요 모음"
+        assert playing["cover_url"] == cover
+        assert set(playing) == {"connected", "id", "volume", "revision", "uri", "query", "name", "cover_url"}
+        fragment = client.get("/sim/viewer?fragment=true").raise_for_status().text
+        assert "data-speaker-track=" in fragment and cover in fragment
 
         async def play(device_id, uri):
             assert (device_id, uri) == ("sdk-device", playing["uri"])
@@ -357,7 +367,7 @@ def test_loopback_callback_and_speaker_off_then_replay(tmp_path, monkeypatch):
         assert client.get(root + "/state").json() == {**playing, "volume": 0}
         world.command("off", target, {"power": False}, {})
         stopped = client.get(root + "/state").json()
-        assert stopped["uri"] is stopped["query"] is stopped["name"] is None
+        assert stopped["uri"] is stopped["query"] is stopped["name"] is stopped["cover_url"] is None
         world.command("play2", target, {"play_music": TEXT}, {})
         replay = client.get(root + "/state").json()
         assert replay["uri"] == playing["uri"] and replay["revision"] != playing["revision"]

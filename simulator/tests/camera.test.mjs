@@ -258,6 +258,40 @@ test("episode strip folds older observations and keeps floor rings after insets 
   assert.deepEqual(visibleMarks(), []);
 });
 
+test("playing speaker shares the selected cover and name between its tag and inset", t => {
+  const view = houseHarness(t, { width: 1040, height: 600, reducedMotion: true });
+  const tag = view.stage.children.find(node => node.className?.includes("house-speaker-tag"));
+  const insets = view.stage.children.find(node => node.className === "house-insets");
+  const cover = "https://example.test/selected-cover";
+  function observe(revision, reading, track) {
+    view.markers({ speaker_01: reading }, {
+      dataset: { worldEpoch: "world", worldRevision: String(revision) },
+      inventory: { speaker_01: { speakerTrack: track && JSON.stringify(track) } },
+    });
+    view.draw(revision * 100);
+  }
+  observe(1, { power: false });
+  assert.equal(tag.hidden, true);
+  const music = "생일에 어울리는\n신나는 동요를 틀어 줘";
+  observe(2, { power: true, play_music: music });
+  const inset = insets.children[0].children.find(node => node.className.includes("house-inset-track"));
+  for (const node of [tag, inset]) {
+    assert.equal(node.hidden, false);
+    assert.equal(node.children[0].className, "house-now-playing-glyph");
+    assert.equal(node.children[1].hidden, true);
+    assert.equal(node.children[2].textContent, "생일에 어울리는 신나는 동요를 틀어 줘");
+  }
+  observe(2, { power: true, play_music: music }, { name: "신나는 동요 모음", cover_url: cover });
+  for (const node of [tag, inset]) {
+    assert.equal(node.children[1].hidden, false);
+    assert.equal(node.children[1].src, cover);
+    assert.equal(node.children[2].textContent, "신나는 동요 모음");
+  }
+  observe(3, { power: false, play_music: music }, { name: "신나는 동요 모음", cover_url: cover });
+  assert.equal(tag.hidden, true);
+  assert.equal(inset.hidden, true);
+});
+
 test("a first journal reading without a before value opens one numbered ring", t => {
   const view = houseHarness(t);
   const layer = view.stage.children.find(node => node.className === "house-insets");

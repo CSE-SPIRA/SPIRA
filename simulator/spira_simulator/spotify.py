@@ -12,7 +12,7 @@ from pathlib import Path
 from secrets import token_urlsafe
 from typing import NamedTuple
 from unicodedata import normalize
-from urllib.parse import urlencode
+from urllib.parse import urlencode, urlsplit
 
 import httpx
 
@@ -85,6 +85,24 @@ def keyword_score(item: dict, keywords: set[str]) -> int:
     return sum(2 * (word in name) + (word in description) for word in keywords)
 
 
+def search_cover(item: dict, kind: str) -> str | None:
+    source = item.get("album") if kind == "track" else item
+    covers = []
+    for image in (source or {}).get("images") or ():
+        if not isinstance(image, dict):
+            continue
+        width, height, url = image.get("width"), image.get("height"), image.get("url")
+        if type(width) is not int or type(height) is not int or min(width, height) < 64 or not isinstance(url, str):
+            continue
+        try:
+            address = urlsplit(url)
+        except ValueError:
+            continue
+        if address.scheme == "https" and address.hostname and address.username is None:
+            covers.append((width * height, url))
+    return min(covers)[1] if covers else None
+
+
 def log_search_failure(error: Exception):
     step, status, reason = "search", "-", type(error).__name__
     if isinstance(error, httpx.HTTPStatusError):
@@ -99,6 +117,7 @@ class SearchResult(NamedTuple):
     query: str
     uri: str
     name: str
+    cover_url: str | None = None
 
 
 class Spotify:
@@ -215,7 +234,7 @@ class Spotify:
                     continue
                 best, best_score = None, 0
                 for item in playable_items(response.json(), kind):
-                    result = SearchResult(query, item["uri"], item.get("name") or "")
+                    result = SearchResult(query, item["uri"], item.get("name") or "", search_cover(item, kind))
                     if fallback is None and kind == "playlist" and query == queries[0]:
                         fallback = result
                     score = keyword_score(item, keywords)
