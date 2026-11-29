@@ -110,8 +110,10 @@ def story_timing():
         return None
     try:
         numbers = yaml.safe_load(Path(path).read_text(encoding="utf-8"))
-        timing = {key: {"normal": numbers[key], "demo": numbers["demo"][key]} for key in STORY_TIMING_KEYS}
-    except (OSError, ValueError, yaml.YAMLError, KeyError, TypeError):
+        overrides = numbers.get("demo", {})
+        timing = {key: {"normal": numbers[key], "demo": overrides.get(key, numbers[key])}
+                  for key in STORY_TIMING_KEYS}
+    except (OSError, ValueError, yaml.YAMLError, KeyError, TypeError, AttributeError):
         return None
     if any(type(value) is not int or value < 0 for pair in timing.values() for value in pair.values()):
         return None

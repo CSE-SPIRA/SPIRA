@@ -286,7 +286,7 @@ def test_story_time_uses_server_numbers_and_hub_schedule(client, monkeypatch):
     monkeypatch.setenv("DEMO_HUB_URL", "http://hub.test")
     starts = "2026-11-20T11:42:11+09:00"
     ends = "2026-11-20T11:42:41+09:00"
-    cleaning = "2026-11-20T11:39:11+09:00"
+    cleaning = "2026-11-20T10:12:11+09:00"
     safety = "2026-11-20T11:41:11+09:00"
     fallback = "2026-11-20T11:52:41+09:00"
     ledger = [
@@ -307,6 +307,7 @@ def test_story_time_uses_server_numbers_and_hub_schedule(client, monkeypatch):
     monkeypatch.setattr(httpx.AsyncClient, "get", fake_get)
     timing = client.get("/demo/api/config").json()["story_timing"]
     hub = client.get("/demo/api/hub").json()
+    assert timing["before_start_default_min"] == {"normal": 90, "demo": 90}
     assert timing["guest_window_before_min"] == {"normal": 30, "demo": 1}
     assert hub["ledger"] == [ledger[0], ledger[1], ledger[4]]
     assert hub["guest_windows"]["ep_9031"]["t_mood#3"] == {"from": safety, "to": ends}
@@ -331,7 +332,7 @@ def test_story_time_uses_server_numbers_and_hub_schedule(client, monkeypatch):
         assert.equal(planTime(fallback), '토 20:00');
         assert.equal(storyObservedTime('2026-11-20T11:41:41+09:00', story, '손님 도착'), '토 13:59');
         const unconfigured = storyClock(event, starts, ends, null);
-        assert.equal(displayTime(storyPlanTime(cleaning, unconfigured)), '토 13:57');
+        assert.equal(displayTime(storyPlanTime(cleaning, unconfigured)), '토 12:30');
     """
     subprocess.run(
         [node, "--input-type=module", "-e", script, str(demo.DEMO_UI / "story-time.js")],
