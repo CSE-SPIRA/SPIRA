@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { shortDisplayText } from "../spira_simulator/ui/house/appliance-state.js";
-import { fridgeNoticeIcon } from "../spira_simulator/ui/house/fridge-notice.js";
+import { fridgeNoticeIcon, fridgeNoticeLabel } from "../spira_simulator/ui/house/fridge-notice.js";
 import { houseHarness, projectedMeshes } from "./house-fixture.mjs";
 
 const model = (view, name) => view.scene.getObjectByName(name);
@@ -265,7 +265,7 @@ test("oven and fridge pair their observed displays with a mode or freeze icon", 
   assert.equal(text(view, "oven_screen"), "180° · 20분");
   assert.ok(screen(view, "oven_screen").some(([kind]) => kind === "stroke"));
   assert.equal(model(view, "oven_window").material.emissiveIntensity, 0);
-  assert.equal(text(view, "fridge_notice"), "차갑게 두세요.");
+  assert.equal(text(view, "fridge_notice"), "냉장 보관");
   const freezer = screen(view, "freezer_display");
   assert.equal(freezer.some(([kind]) => kind === "stroke"), false);
   view.markers({
@@ -285,24 +285,29 @@ test("fridge notice matches food names from the item vocabulary with common suff
   assert.equal(fridgeNoticeIcon("바지락은 냉장 보관해요."), "fish");
   assert.equal(fridgeNoticeIcon("세탁 세제와 산딸기향 가공품"), undefined);
   assert.equal(fridgeNoticeIcon("냉장고에 넣어요."), undefined);
+  assert.equal(fridgeNoticeLabel("사흘 뒤에는 냉동해 주세요."), "냉동 보관");
+  assert.equal(fridgeNoticeLabel("상온에 두세요."), "실온 보관");
+  assert.equal(fridgeNoticeLabel("씻지 마세요."), "보관 안내");
 });
 
 test("a fridge notice lights the door and fits one short line while the inset keeps the notice", t => {
   const view = houseHarness(t, { textWidth: value => [...value].length * 40 });
   const notice = "딸기는 씻지 말고\n냉장고에 넣어 주세요.";
-  const observe = (revision, value) => view.markers({ fridge_01: { show_notice: value } }, {
-    dataset: { worldEpoch: "world", worldRevision: String(revision) },
+  const observe = (revision, value, entries) => view.markers({ fridge_01: { show_notice: value } }, {
+    dataset: { worldEpoch: "world", worldRevision: String(revision),
+      episodeChanges: JSON.stringify({ episode: "episode-a", entries }) },
     captions: { fridge_01: value ?? "평소 화면" },
   });
-  observe(1, null);
+  observe(1, null, []);
   view.draw(100);
   assert.equal(color(view, "fridge_notice_led"), "514a47");
-  observe(2, notice);
+  const entry = { id: "fridge_01", order: 2, at: "20:45", before: "평소 화면", after: notice, afterNotice: notice };
+  observe(2, notice, [entry]);
   view.draw(200);
   const display = model(view, "fridge_notice");
-  assert.ok(display.geometry.parameters.width <= .30 && display.geometry.parameters.height < .07);
+  assert.ok(display.geometry.parameters.width >= .55 && display.geometry.parameters.height >= .35);
   assert.deepEqual(screen(view, "fridge_notice").filter(([kind]) => kind === "text"),
-    [["text", "딸기는 씻지 말…"]]);
+    [["text", "냉장 보관"]]);
   assert.equal(color(view, "fridge_notice_led"), "edc178");
   const icon = view.images.at(-1);
   assert.match(decodeURIComponent(icon.src), /viewBox="107 229 146 146"/);
@@ -313,9 +318,13 @@ test("a fridge notice lights the door and fits one short line while the inset ke
   assert.equal(withIcon.filter(([kind]) => kind === "text").length, 1);
   const [inset] = view.stage.children.find(node => node.className === "house-insets").children;
   assert.equal(inset.children[0].children[0].textContent, "평소 화면 → 딸기는 씻지 말고 냉장고에 넣어 주세요.");
+  const strip = view.stage.children.find(node => node.className === "house-order-strip");
+  assert.match(strip.children[0].children[2].textContent, /평소 화면 → 냉장 보관$/);
 
   const drawn = screen(view, "fridge_notice").length;
-  observe(3, null);
+  observe(3, null, [entry,
+    { id: "fridge_01", order: 3, at: "20:46", before: notice, beforeNotice: notice, after: "평소 화면" },
+  ]);
   assert.deepEqual(screen(view, "fridge_notice").slice(drawn), [["fill", "#202421"]]);
   assert.equal(color(view, "fridge_notice_led"), "514a47");
 });

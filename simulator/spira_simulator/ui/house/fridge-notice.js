@@ -11,6 +11,18 @@ const FOODS = Object.entries(items)
     match: new RegExp(`(?<![가-힣])${name.replaceAll(" ", "\\s*")}${ENDING}(?![가-힣])`, "u"),
   }));
 
+export function fridgeNoticeLabel(notice) {
+  const storage = notice.normalize("NFKC").match(/냉장|냉동|상온|실온|차갑게/u)?.[0];
+  switch (storage) {
+    case "냉장":
+    case "차갑게": return "냉장 보관";
+    case "냉동": return "냉동 보관";
+    case "상온":
+    case "실온": return "실온 보관";
+    default: return "보관 안내";
+  }
+}
+
 export function fridgeNoticeIcon(notice) {
   const text = notice.normalize("NFKC");
   let first;

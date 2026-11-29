@@ -281,6 +281,14 @@ test("adjusted appliance insets keep their status surfaces visible next to a res
     assert.ok(inset.scissor);
     const surface = view.scene.getObjectByName(name);
     assertInFrame(projectedMeshes(surface, inset.camera));
+    if (id === "fridge_01") {
+      const fridge = view.scene.getObjectByName(id);
+      assertInFrame(projectedMeshes(fridge, inset.camera));
+      for (const part of ["fridge_handle", "freezer_handle"]) {
+        const handle = fridge.getObjectByName(part);
+        assertVisiblePoints(inset, handle, [handle.getWorldPosition(new Vector3())]);
+      }
+    }
     const points = surface.geometry.type === "PlaneGeometry"
       ? screenPoints(surface, positions, positions)
       : [surface.getWorldPosition(new Vector3())];

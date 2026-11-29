@@ -375,8 +375,6 @@ def changed_device(fact: dict) -> bool:
 
 
 def observe_viewer_episode(world: World, plans: list[Plan]) -> None:
-    if not plans:
-        return
     with world.store.transaction():
         episode = json.loads(world.store.control("viewer_episode") or "{}")
         seen = set(episode.get("seen", []))
@@ -419,6 +417,10 @@ def episode_changes(world: World, arrivals: set, departures: set) -> dict:
                     kelvin = ((fact[side] or {}).get("color") or {}).get("kelvin")
                     if kelvin is not None:
                         entry[f"{side}Kelvin"] = kelvin
+            elif kind == "fridge":
+                for side in ("before", "after"):
+                    if notice := (fact[side] or {}).get("show_notice"):
+                        entry[f"{side}Notice"] = notice
             entries.append(entry)
     return {"episode": episode.get("id"), "entries": entries}
 

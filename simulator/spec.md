@@ -159,8 +159,10 @@ whether it is baking, the light's colour or colour temperature, the display's
 scene, and the fridge notices. Each observed fridge notice has its own row,
 with an item label when supplied by the device and the full notice available
 from the row. When the current notice names a food in the shared vocabulary
-with an icon, the fridge door display shows the first matching icon beside
-its short line. The same tile MUST still follow E5-R1 and E5-R2.
+with an icon, the enlarged fridge door display shows the first matching icon
+and a short storage label. The fridge inset frames the whole appliance and
+both handles, with the full notice in the caption below. The same tile MUST
+still follow E5-R1 and E5-R2.
 
 **E5-R6.** The viewer MAY mark who made the latest change to a device from World
 truth (SPIRA, or a person's display name and path). It MUST NOT show the Hub's

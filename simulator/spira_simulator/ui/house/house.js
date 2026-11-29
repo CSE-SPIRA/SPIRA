@@ -9,7 +9,7 @@ import { createCleanerBody, roundedGeometry } from "./geometry.js";
 import { createHousePeople } from "./people.js";
 import { createPersonPanel, keepSpaceForButton, optimisticReading } from "./person-actions.js";
 import { createSceneLayer, validateScene } from "./scene.js";
-import { fridgeIconArt, fridgeIconGlyph, fridgeNoticeIcon } from "./fridge-notice.js";
+import { fridgeIconArt, fridgeIconGlyph, fridgeNoticeIcon, fridgeNoticeLabel } from "./fridge-notice.js";
 import { renderTv, tvReading, tvValues } from "./artwork/tv.js";
 
 export { validateScene };
@@ -26,7 +26,7 @@ const INSET_VIEWS = {
   dishwasher: { anchor: "dishwasher_display", width: .77, eyeOffset: CONTROL_PANEL_EYE },
   // Face the screen squarely in x and look down over the resident and below the pendant.
   display: { anchor: "tv_screen", width: 2.35, eyeOffset: [0, 3.3, 3] },
-  fridge: { anchor: "fridge_notice", width: 1.54, eyeOffset: [0, 3.5, 5] },
+  fridge: { anchor: "fridge_body", height: 2.52, eyeOffset: [2, .9, 8] },
   oven: { anchor: "oven_screen", width: 1.42, eyeOffset: CONTROL_PANEL_EYE, aimOffset: [0, -.20, 0] },
   purifier: { anchor: "purifier_ring", width: 3.10, eyeOffset: [4, 6, 5], aimOffset: [0, -.29, .02] },
   rice_cooker: { anchor: "rice_cooker_display", width: .69 },
@@ -36,7 +36,6 @@ const INSET_VIEWS = {
   styler: { anchor: "styler_display", width: .90 },
   washer: { anchor: "washer_display", width: .80, eyeOffset: CONTROL_PANEL_EYE },
 };
-const FREEZER_INSET = { anchor: "freezer_display", width: .85, eyeOffset: [1.5, 1.8, 5] };
 export const HOUSE_ROOM_VIEWS = {
   entrance: { eye: [-0.72, 6.48, 10.68], aim: [-5.72, 1.08, -1.32], zoom: 2.1 },
   living_room: { eye: [1.1, 7.70, 11.8], aim: [-1.55, 1.32, -1.2], zoom: 1.85 },
@@ -300,6 +299,10 @@ export { replaceHouseMarkers } from "./marker-refresh.js";
 const CAPTION_SEPARATOR = " · ";
 const CAPTION_ARROW = " → ";
 
+function compactFridgeReading(content, notice) {
+  return notice ? content.replace(notice, fridgeNoticeLabel(notice)) : content;
+}
+
 function insetTransition(change, type, observed) {
   const normalize = text => text?.replace(/\s+/gu, " ").trim();
   const before = normalize(change.before);
@@ -445,7 +448,7 @@ export function createHouse(stage, {
     return screen;
   }
   const deviceDisplays = [];
-  function applianceDisplay(name, width, height, location, parent) {
+  function applianceDisplay(name, width, height, location, parent, { stacked = false } = {}) {
     const texture = canvasTexture(384, Math.round(384 * height / width));
     const screen = emissiveScreen(width, height, texture.texture, location, parent);
     screen.name = name;
@@ -454,12 +457,15 @@ export function createHouse(stage, {
       ctx.fillStyle = "#202421";
       ctx.fillRect(0, 0, w, h);
       ctx.fillStyle = "#e4f2df";
-      ctx.font = `600 ${Math.round(h * .64)}px "IBM Plex Sans KR", sans-serif`;
+      const hasIcon = icon || image || glyph;
+      const iconX = stacked ? w / 2 : w - h * .54;
+      const iconY = h * (stacked ? .30 : .50);
+      ctx.font = `600 ${Math.round(h * (stacked ? .39 : .64))}px "IBM Plex Sans KR", sans-serif`;
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
       if (icon) {
         ctx.save();
-        ctx.translate(w - h * .54, h / 2);
+        ctx.translate(iconX, iconY);
         ctx.scale(h * .29, h * .29);
         ctx.strokeStyle = "#c9ebbf";
         ctx.lineWidth = .16;
@@ -470,14 +476,14 @@ export function createHouse(stage, {
         ctx.restore();
       }
       if (image?.naturalWidth) {
-        const size = h * .84;
-        ctx.drawImage(image, w - h * .98, (h - size) / 2, size, size);
+        const size = h * (stacked ? .54 : .84);
+        ctx.drawImage(image, iconX - size / 2, iconY - size / 2, size, size);
       } else if (glyph) {
-        ctx.fillText(glyph, w - h * .54, h / 2);
+        ctx.fillText(glyph, iconX, iconY);
       }
-      const textWidth = w - (icon || image?.naturalWidth || glyph ? h : 0);
+      const textWidth = w - (hasIcon && !stacked ? h : 0);
       const line = shortDisplayText(ctx, text, textWidth - 16);
-      if (line) ctx.fillText(line, textWidth / 2, h / 2);
+      if (line) ctx.fillText(line, textWidth / 2, h * (stacked && hasIcon ? .77 : .50));
     });
     deviceDisplays.push(redraw);
     return (value, symbol, art, character) => {
@@ -928,15 +934,15 @@ export function createHouse(stage, {
   tube([[4.73,1.31,-3.13],[4.65,1.39,-3.12],[4.63,1.47,-3.11]],.041,brass,kettle);
 
   const fridge=group(0,0,0,scene);
-  box(.95,2.20,1.04,steel,7.73,1.17,-3.23,.08,fridge);
+  box(.95,2.20,1.04,steel,7.73,1.17,-3.23,.08,fridge).name = "fridge_body";
   box(.91,1.57,.075,ivory,7.73,1.48,-2.665,.046,fridge).name = "fridge_door";
   box(.91,.55,.075,ivory,7.73,.382,-2.665,.046,fridge).name = "freezer_door";
-  box(.034,.44,.069,steel,7.40,1.39,-2.603,.014,fridge);
-  box(.38,.034,.070,steel,7.70,.56,-2.603,.013,fridge);
-  const noticeScreen = applianceDisplay("fridge_notice", .30, .063, [7.83, 1.70, -2.624], fridge);
+  box(.043,.48,.079,steel,7.40,1.39,-2.603,.014,fridge).name = "fridge_handle";
+  box(.43,.043,.080,steel,7.70,.56,-2.603,.013,fridge).name = "freezer_handle";
+  const noticeScreen = applianceDisplay("fridge_notice", .80, .43, [7.74, 1.87, -2.624], fridge, { stacked: true });
   const noticeLed = new THREE.MeshBasicMaterial({ color: "#514a47", toneMapped: false });
-  sphere(.034, .034, .018, noticeLed, 8.015, 1.70, -2.622, fridge).name = "fridge_notice_led";
-  wordmark("LG", .10, .042, "#7d7a74", 7.79, 2.08, -2.596, fridge);
+  sphere(.034, .034, .018, noticeLed, 8.07, 1.57, -2.616, fridge).name = "fridge_notice_led";
+  wordmark("LG", .10, .042, "#7d7a74", 7.79, 2.15, -2.596, fridge);
 
   const freezerScreen = applianceDisplay("freezer_display", .18,.115, [8.01,.36,-2.622], fridge);
 
@@ -1368,7 +1374,7 @@ export function createHouse(stage, {
     fridge({ show_notice, super_freeze }) {
       const notice = typeof show_notice === "string" ? show_notice.trim() : "";
       const item = fridgeNoticeIcon(notice);
-      noticeScreen(notice, undefined, fridgeIconArt(item), fridgeIconGlyph(item));
+      noticeScreen(notice && fridgeNoticeLabel(notice), undefined, fridgeIconArt(item), fridgeIconGlyph(item));
       noticeLed.color.set(notice ? "#edc178" : "#514a47");
       freezerScreen("", super_freeze === true ? snowflake : undefined);
     },
@@ -1730,13 +1736,19 @@ export function createHouse(stage, {
 
   function insetEntry(change, number) {
     const { name, observed, room, roomLabel, person } = describeDevice(change.id);
-    const parts = insetTransition(change, placements.get(change.id)?.type, observed);
+    const type = placements.get(change.id)?.type;
+    const parts = insetTransition(change, type, observed);
+    const stripParts = type === "fridge" && (change.beforeNotice || change.afterNotice)
+      ? insetTransition({
+        before: compactFridgeReading(change.before, change.beforeNotice),
+        after: compactFridgeReading(change.after, change.afterNotice),
+      }, type, observed) : parts;
     const reading = observedValues.get(change.id);
     const cleaningRoom = change.id === primaryIds.get("cleaner") && reading && running(reading)
       ? cleanerZone(reading.clean?.room) : undefined;
     const location = rooms.get(cleaningRoom)?.name || roomLabel || rooms.get(room)?.name;
     const detail = [name, location !== name && location, person].filter(Boolean).join(" · ");
-    return { id: change.id, name, parts, detail, number, at: change.at };
+    return { id: change.id, name, parts, stripParts, detail, number, at: change.at };
   }
 
   function syncEpisode(history) {
@@ -1775,7 +1787,7 @@ export function createHouse(stage, {
     } else {
       const collapsed = document.createElement("span");
       collapsed.className = "house-order-collapsed";
-      const rows = orderRows.map(({ id, number, at, name, parts }) => {
+      const rows = orderRows.map(({ id, number, at, name, stripParts }) => {
         const row = document.createElement("span");
         const badge = document.createElement("span");
         const time = document.createElement("time");
@@ -1785,7 +1797,7 @@ export function createHouse(stage, {
         badge.textContent = orderNumber(number);
         time.textContent = at;
         caption.className = "house-order-caption";
-        caption.textContent = [id !== "entrance" && name, parts.join(CAPTION_ARROW)].filter(Boolean).join(" ");
+        caption.textContent = [id !== "entrance" && name, stripParts.join(CAPTION_ARROW)].filter(Boolean).join(" ");
         row.title = `${at} ${caption.textContent}`;
         row.append(badge, time, caption);
         return row;
@@ -2155,7 +2167,6 @@ export function createHouse(stage, {
       const viewport = [left + 6, viewHeight - top - 6 - imageHeight, imageWidth, imageHeight];
       const aspect = imageWidth / imageHeight;
       const type = placements.get(id)?.type;
-      const reading = observedValues.get(id);
       if (type === "speaker") {
         if (!inset.nowPlaying) {
           inset.nowPlaying = createNowPlaying("house-inset-track");
@@ -2163,11 +2174,11 @@ export function createHouse(stage, {
         }
         inset.nowPlaying.render(id === primaryIds.get("speaker") ? track : nowPlaying(id));
       }
-      const freezerOnly = type === "fridge" && reading?.super_freeze && !reading.show_notice;
-      const framing = freezerOnly ? FREEZER_INSET : Object.hasOwn(INSET_VIEWS, type) && INSET_VIEWS[type];
+      const framing = Object.hasOwn(INSET_VIEWS, type) && INSET_VIEWS[type];
       const anchor = framing && models.get(id)?.getObjectByName(framing.anchor);
       if (anchor) {
-        const { width: framingWidth, aimOffset = [0, 0, 0], eyeOffset = [.35, 1.35, 12] } = framing;
+        const { width: framingWidth = framing.height * aspect, aimOffset = [0, 0, 0],
+          eyeOffset = [.35, 1.35, 12] } = framing;
         const aim = anchor.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(...aimOffset));
         const direction = new THREE.Vector3(...eyeOffset);
         if (type === "styler") direction.applyQuaternion(models.get(id).quaternion);
