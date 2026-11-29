@@ -33,7 +33,7 @@
       "id": "styler_01",
       "type": "styler",
       "label": null,
-      "room": "거실",
+      "room": "현관",
       "never": [
         "start"
       ]
@@ -97,7 +97,7 @@
       "id": "washer_01",
       "type": "washer",
       "label": null,
-      "room": "주방",
+      "room": "다용도실",
       "never": [
         "start"
       ]

@@ -3073,12 +3073,23 @@ void main() {
       final app = controller(peer);
       await openApp(tester, app, size: const Size(390, 844));
       await tapTab(tester, '우리 집');
-      expect(find.text('현관'), findsNothing);
       expect(find.text('기기가 없어요.'), findsNothing);
-      for (final room in ['거실', '주방']) {
+      for (final room in ['현관', '거실', '주방', '다용도실']) {
         final group = find.byKey(ValueKey('device-room-$room'));
         expect(
           find.descendant(of: group, matching: find.text(room)),
+          findsOneWidget,
+        );
+      }
+      for (final (room, device) in [
+        ('현관', 'styler_01'),
+        ('다용도실', 'washer_01'),
+      ]) {
+        expect(
+          find.descendant(
+            of: find.byKey(ValueKey('device-room-$room')),
+            matching: find.byKey(ValueKey('sample-device-$device')),
+          ),
           findsOneWidget,
         );
       }
