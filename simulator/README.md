@@ -69,6 +69,28 @@ Each World uses a media directory beside its SQLite file. For
 `state/house.db.media/tv-artwork/<sha256>/`. The hash uses the exact
 Server text. The media directory ignores its contents in Git.
 
+### Spotify speaker
+
+Set `SPOTIFY_CLIENT_ID` to a Spotify app's client ID. Register the redirect
+URI for the Simulator's exact port, for example
+`http://127.0.0.1:8730/sim/spotify/callback`, and open the standalone viewer
+at `http://127.0.0.1:8730/sim/viewer`. Use a Spotify Premium account with
+access to that app. The profile must expose `play_music`, `volume`, and
+`off` on the speaker. The live demo profile includes them.
+
+Click **Spotify 연결** and approve the popup. The initial click activates
+audio in the SDK, which registers **SPIRA 스피커** in the viewer tab after
+authorization. Later visits use the stored authorization and need one
+**Spotify 스피커 켜기** click to activate audio in the new tab. Keep that tab
+open for playback. The viewer displays the World reading while Spotify is
+unavailable.
+
+For `WORLD_DB=state/house.db`, the refresh token is stored in
+`state/house.db.media/spotify-refresh-token` with permissions `0600`.
+Spotify search results are cached by exact text for the process lifetime.
+Use Uvicorn's `--no-access-log` option to keep callback query strings out of
+the access log.
+
 ### Demo
 
 Run `scripts/demo-up --no-shell` from the repository root to start the fixture

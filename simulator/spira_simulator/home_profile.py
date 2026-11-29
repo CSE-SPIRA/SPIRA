@@ -74,6 +74,8 @@ def _properties(device: dict, bindings: dict) -> dict:
         else:
             for field, prop in mapping["properties"].items():
                 sch, initial = _field_schema(schema[field])
+                if device["type"] == "speaker" and cmd["cmd"] == "volume" and sch.get("type") == "integer":
+                    sch["type"] = "number"
                 props.setdefault(prop, {"initial": initial, "schema": sch})
     return props
 

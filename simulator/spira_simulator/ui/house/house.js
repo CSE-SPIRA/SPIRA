@@ -1966,6 +1966,17 @@ export function createHouse(stage, {
     return glowing;
   }
 
+  function setSpeakerTrack(id, track, paint) {
+    for (const [key, inset] of insetButtons) {
+      if (id === key && track && !inset.spotifyTrack) {
+        inset.spotifyTrack = document.createElement("span");
+        inset.spotifyTrack.className = "spotify-track house-inset-track";
+        inset.button.append(inset.spotifyTrack);
+      }
+      paint(inset.spotifyTrack, id === key ? track : undefined);
+    }
+  }
+
   function drawInsets() {
     if (!insetButtons.size || manualView) return;
     renderer.setScissorTest(true);
@@ -2281,5 +2292,5 @@ export function createHouse(stage, {
   queue();
   new ResizeObserver(resize).observe(stage);
   return { resize, setPresentation, setMarkers, focus, selectRoom, closeSelection, showChangeMarkers, clearChangeMarkers, onMarker,
-    setScene, clearScene, setSampleReading, setPersonActionClient, anchor: project };
+    setScene, clearScene, setSampleReading, setPersonActionClient, setSpeakerTrack, anchor: project };
 }

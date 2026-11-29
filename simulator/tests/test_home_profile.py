@@ -42,7 +42,11 @@ def test_live_profile_retains_the_previous_hub_bindings(demo_devices):
         new = live_by_id[old.logical_id]
         assert new.room == configured_rooms[old.logical_id]
         assert (new.target, new.device_type, new.commands) == (old.target, old.device_type, old.commands)
-        assert {key: new.properties[key] for key in old.properties} == old.properties
+        expected = dict(old.properties)
+        if old.device_type == "speaker":
+            volume = expected["percent"]
+            expected["percent"] = volume.model_copy(update={"schema_": {**volume.schema_, "type": "number"}})
+        assert {key: new.properties[key] for key in expected} == expected
 
 
 def test_live_home_inventory_renders_room_labels_and_appliance_states(demo_devices, tmp_path):
@@ -183,7 +187,9 @@ def test_live_hub_actions_project_their_observed_values_and_tile_wording(demo_de
         assert wire.read("mqtt:display_01")["values"]["play_mood"] is None
         run("cleaner_01", "clean", {"room": "주방", "mode": "집중"})
         run("speaker_01", "play_music", "가족 모임 음악")
-        run("speaker_01", "volume", {"percent": 65})
+        run("speaker_01", "volume", {"percent": 0})
+        run("speaker_01", "volume", {"percent": 100})
+        run("speaker_01", "volume", {"percent": 65.5})
         run("purifier_01", "mode", {"mode": "deodorize"})
         run("purifier_01", "wind_strength", {"level": "high"})
         run("aircon_01", "mode", {"mode": "cool"})
@@ -207,7 +213,7 @@ def test_live_hub_actions_project_their_observed_values_and_tile_wording(demo_de
             "light_01": "노랑 빛 · 밝기 70%",
             "display_01": "배경화면 · 조용한 저녁",
             "cleaner_01": "청소 중 · 주방 · 집중",
-            "speaker_01": "가족 모임 음악 · 볼륨 65",
+            "speaker_01": "가족 모임 음악 · 볼륨 65.5",
             "purifier_01": "탈취 · 바람 강",
             "aircon_01": "냉방 · 25℃ · 바람 중 · 절전",
             "styler_01": "셔츠 코스 · 3시간 후 완료",
@@ -232,7 +238,7 @@ def test_live_hub_actions_project_their_observed_values_and_tile_wording(demo_de
         assert fridge.findtext(".//button[@class='notice-trigger']/span") == notice
         assert fridge.findtext(".//p[@class='notice-detail']") == notice
         assert json.loads(active["speaker_01"].get("data-values")) == {
-            "play_music": "가족 모임 음악", "power": True, "percent": 65,
+            "play_music": "가족 모임 음악", "power": True, "percent": 65.5,
         }
 
         run("display_01", "off")

@@ -1,0 +1,209 @@
+"""The virtual speaker's Spotify Connect service."""
+
+import asyncio
+import hashlib
+import re
+import tempfile
+import time
+from base64 import urlsafe_b64encode
+from pathlib import Path
+from secrets import token_urlsafe
+from urllib.parse import urlencode
+
+import httpx
+
+from .media_state import prepare_directory
+
+ACCOUNTS = "https://accounts.spotify.com"
+API = "https://api.spotify.com/v1"
+SCOPES = "streaming user-read-email user-read-private user-modify-playback-state user-read-playback-state"
+URI = re.compile(r"spotify:(playlist|track):[A-Za-z0-9]+$")
+WORDS = re.compile(r"[^\W_]+(?:[-'][^\W_]+)*", re.UNICODE)
+FILLER = re.compile(
+    r"(?:틀(?:어(?:줘(?:요)?|주세요)?|고)|재생(?:해(?:줘(?:요)?|주세요)?|할)?|"
+    r"들려(?:줘(?:요)?|주세요)?|듣(?:고|기)|줘(?:요)?|주세요|합니다|"
+    r"부탁(?:해(?:요)?|합니다)?|함께|좋은|들을|수|있는|음악으로|play|please)"
+)
+PARTICLE = re.compile(r"^([가-힣]{2,}?)(?:으로|에서|에게|까지|부터|[을를이가은와과])$")
+
+
+def shorten_query(text: str) -> str:
+    words = []
+    for word in WORDS.findall(text):
+        if FILLER.fullmatch(word.lower()):
+            continue
+        words.append(PARTICLE.sub(r"\1", word))
+    return " ".join(words[-2:])
+
+
+def authorization_url(client_id: str, redirect_uri: str, state: str, verifier: str) -> str:
+    challenge = urlsafe_b64encode(hashlib.sha256(verifier.encode("ascii")).digest()).rstrip(b"=").decode("ascii")
+    return f"{ACCOUNTS}/authorize?" + urlencode({
+        "client_id": client_id,
+        "response_type": "code",
+        "redirect_uri": redirect_uri,
+        "scope": SCOPES,
+        "state": state,
+        "code_challenge_method": "S256",
+        "code_challenge": challenge,
+    })
+
+
+def playable_uri(payload: dict, kind: str) -> str | None:
+    for item in payload.get(f"{kind}s", {}).get("items", ()):
+        if not isinstance(item, dict) or item.get("is_playable") is False or item.get("restrictions") or item.get("is_local"):
+            continue
+        markets = item.get("available_markets")
+        size = item.get("items") or item.get("tracks") or {}
+        if (markets is not None and "KR" not in markets and not item.get("is_playable")) or size.get("total") == 0:
+            continue
+        uri = item.get("uri", "")
+        if URI.fullmatch(uri) and uri.startswith(f"spotify:{kind}:"):
+            return uri
+
+
+class Spotify:
+    def __init__(self, client_id: str, directory: Path, client: httpx.AsyncClient):
+        self.client_id = client_id
+        self.directory = directory
+        self.token_file = directory / "spotify-refresh-token"
+        self.client = client
+        self.refresh_token = self.token_file.read_text(encoding="utf-8").strip() if self.token_file.is_file() else ""
+        self.access_token = ""
+        self.expires_at = 0.0
+        self.flow: dict[str, tuple[str, str, float]] = {}
+        self.lock = asyncio.Lock()
+        self.queue: asyncio.Queue[str] = asyncio.Queue()
+        self.pending: set[str] = set()
+        self.cache: dict[str, str | None] = {}
+        self.retry_at: dict[str, float] = {}
+        self.authorized = asyncio.Event()
+        if self.refresh_token:
+            self.authorized.set()
+
+    def begin(self, redirect_uri: str) -> tuple[str, str]:
+        now = time.monotonic()
+        self.flow = {state: flow for state, flow in self.flow.items() if flow[2] > now}
+        state, verifier = token_urlsafe(32), token_urlsafe(64)
+        self.flow[state] = (verifier, redirect_uri, now + 600)
+        return state, authorization_url(self.client_id, redirect_uri, state, verifier)
+
+    async def exchange(self, state: str, code: str, redirect_uri: str):
+        verifier, original_uri, deadline = self.flow.pop(state, ("", "", 0))
+        if time.monotonic() >= deadline or original_uri != redirect_uri:
+            raise ValueError("Spotify authorization expired")
+        async with self.lock:
+            await self._token_request({
+                "grant_type": "authorization_code", "code": code,
+                "redirect_uri": redirect_uri, "code_verifier": verifier,
+            })
+
+    def _save_refresh_token(self, token: str):
+        prepare_directory(self.directory)
+        with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=self.directory, delete=False) as file:
+            path = Path(file.name)
+            try:
+                file.write(token)
+                file.close()
+                path.replace(self.token_file)
+            finally:
+                path.unlink(missing_ok=True)
+        self.refresh_token = token
+        self.authorized.set()
+
+    async def _token_request(self, fields: dict) -> str:
+        response = await self.client.post(
+            f"{ACCOUNTS}/api/token", data={"client_id": self.client_id, **fields},
+        )
+        if response.status_code == 400 and fields["grant_type"] == "refresh_token":
+            if response.json().get("error") == "invalid_grant":
+                self.refresh_token = self.access_token = ""
+                self.token_file.unlink(missing_ok=True)
+                self.authorized.clear()
+        response.raise_for_status()
+        payload = response.json()
+        if refresh := payload.get("refresh_token"):
+            self._save_refresh_token(refresh)
+        self.access_token = payload["access_token"]
+        self.expires_at = time.monotonic() + max(0, payload["expires_in"] - 30)
+        return self.access_token
+
+    async def token(self, rejected: str | None = None) -> str:
+        async with self.lock:
+            if self.access_token and self.access_token != rejected and time.monotonic() < self.expires_at:
+                return self.access_token
+            if not self.refresh_token:
+                raise ValueError("Spotify access requires authorization")
+            return await self._token_request({
+                "grant_type": "refresh_token", "refresh_token": self.refresh_token,
+            })
+
+    async def _request(self, method: str, path: str, **kwargs) -> httpx.Response:
+        token = await self.token()
+        response = await self.client.request(
+            method, API + path, headers={"Authorization": f"Bearer {token}"}, **kwargs,
+        )
+        if response.status_code == 401:
+            token = await self.token(rejected=token)
+            response = await self.client.request(
+                method, API + path, headers={"Authorization": f"Bearer {token}"}, **kwargs,
+            )
+        response.raise_for_status()
+        return response
+
+    async def search(self, text: str) -> str | None:
+        params = {"q": text, "market": "KR", "type": "playlist", "limit": 10}
+        playlists = await self._request("GET", "/search", params=params)
+        if uri := playable_uri(playlists.json(), "playlist"):
+            return uri
+        query = shorten_query(text) or text
+        fallback = await self._request(
+            "GET", "/search", params={**params, "q": query, "type": "track,playlist"},
+        )
+        payload = fallback.json()
+        return playable_uri(payload, "track") or playable_uri(payload, "playlist")
+
+    def submit(self, text: str):
+        if text.strip() and text not in self.pending and text not in self.cache and time.monotonic() >= self.retry_at.get(text, 0):
+            self.pending.add(text)
+            self.queue.put_nowait(text)
+
+    async def run(self):
+        while True:
+            await self.authorized.wait()
+            text = await self.queue.get()
+            try:
+                await self.authorized.wait()
+                self.cache[text] = await self.search(text)
+                self.retry_at.pop(text, None)
+            except (httpx.HTTPError, OSError, ValueError, KeyError, TypeError, AttributeError) as error:
+                retry = 15
+                if isinstance(error, httpx.HTTPStatusError) and error.response.status_code == 429:
+                    seconds = error.response.headers.get("retry-after", "")
+                    if seconds.isdecimal():
+                        retry = max(retry, int(seconds))
+                self.retry_at[text] = time.monotonic() + retry if self.authorized.is_set() else 0
+            finally:
+                self.pending.discard(text)
+                self.queue.task_done()
+
+    async def play(self, device_id: str, uri: str):
+        playback = {"uris": [uri]} if uri.startswith("spotify:track:") else {"context_uri": uri}
+        await self._request("PUT", "/me/player/play", params={"device_id": device_id}, json=playback)
+
+
+def speaker_desired(world) -> dict:
+    with world.store.lock:
+        for target, device in world.devices.items():
+            if device.device_type != "speaker" or "play_music" not in device.properties:
+                continue
+            state = world.store.state(target)
+            values, revisions = state["values"], state["revisions"]
+            text = values.get("play_music")
+            return {
+                "id": device.logical_id,
+                "text": text if values.get("power") is not False and text and text.strip() else "",
+                "volume": values.get("percent", 40),
+                "revision": f"{revisions.get('play_music', '')}:{revisions.get('power', '')}",
+            }
+    return {"id": "", "text": "", "volume": 40, "revision": ""}

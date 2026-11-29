@@ -30,6 +30,9 @@
       {% elif device.content is not none %}
       <p class="device-value{% if not full %} visually-hidden{% endif %}" title="{{ device.content }}">{{ device.content }}</p>
       {% endif %}
+      {% if spotify_enabled and device.type == "speaker" %}
+      <p class="spotify-track" data-spotify-tile="{{ device.id }}" hidden=""></p>
+      {% endif %}
       {% if device.observation_label %}<p class="observation-warning">{{ device.observation_label }}{% if device.observation == "stale" %} · {{ device.observed_at }}{% endif %}</p>{% endif %}
       {% if device.change and device.change[0] != "spira" %}<p class="change-marker">{{ device.change[1] }}</p>{% endif %}
     </article>

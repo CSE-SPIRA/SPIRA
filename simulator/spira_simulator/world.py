@@ -403,7 +403,7 @@ class World:
         if self.on_media_text is None:
             return
         device = self.devices[target]
-        command = "ai_wallpaper" if device.device_type == "display" else None
+        command = {"display": "ai_wallpaper", "speaker": "play_music"}.get(device.device_type)
         if command and isinstance(text := desired.get(command), str):
             with self.store.lock:
                 if self.store.state(target)["values"].get(command) == text:
@@ -446,7 +446,11 @@ class World:
             }
 
     @staticmethod
-    def _screen_updates(device: Device, values: dict, updates: dict) -> dict:
+    def _media_updates(device: Device, values: dict, updates: dict) -> dict:
+        power = device.properties.get("power")
+        if (device.device_type == "speaker" and updates.get("play_music") and "power" not in updates
+                and power is not None and power.accepts(True) and values.get("power") is False):
+            return {**updates, "power": True}
         # The demo TV has two modes for one screen. Its existing off binding
         # writes play_mood=null, which also turns off a wallpaper.
         if device.device_type != "display" or not {"play_mood", "ai_wallpaper"} <= device.properties.keys():
@@ -489,7 +493,7 @@ class World:
             return "REJECTED", None, []
         if fault == "unchanged":
             return "ACCEPTED", None, []
-        updates = self._screen_updates(device, state["values"], desired)
+        updates = self._media_updates(device, state["values"], desired)
         # Reapplying the brightness command can change the lamp even when the
         # separate percent property already holds that number.
         brightness = _brightness_write(desired) if device.device_type == "light" else None
@@ -584,7 +588,7 @@ class World:
             status = self._validation(device, values, local=True) if not start else None
             if status:
                 raise InvalidMutation(status)
-            updates = self._screen_updates(device, state["values"], values)
+            updates = self._media_updates(device, state["values"], values)
             _, signals = self._effect(
                 device, state, updates, actor, start=start, operator_action=action
             )

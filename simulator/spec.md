@@ -195,8 +195,13 @@ contains a night keyword. The calm `play_mood` scene keeps its nighttime art.
 The TV shows the observed wording as a short label in
 a lower corner and is black when off. The Simulator makes no model calls by
 default.
-The speaker MUST show a lit LED and visible notes in the overview while it is
-playing. Notes scale with observed volume, rise with motion enabled, and stay
+The speaker can resolve `play_music` text through Spotify search in market KR.
+It searches playlists on plan receipt or execution and uses a shorter query
+for tracks and playlists if needed. The standalone viewer's connected Spotify
+player starts playback for the observed command, updates volume from 0 to
+100, and pauses on off. The current track and cover appear with the speaker.
+The inset caption retains the Server text. The speaker MUST show a lit LED and
+visible notes in the overview while it is playing. Notes scale with observed volume, rise with motion enabled, and stay
 static with reduced motion. Off leaves the LED dark and clears the notes.
 
 **SM-1.** The default camera MUST fit the space to the view and MUST stay

@@ -15,6 +15,12 @@
     <header class="home-heading">
       <h1>{{ home }}</h1>
       {% include "home-meta.html" %}
+      {% if spotify_enabled %}
+      <div class="spotify-connect">
+        <button id="spotify-connect" type="button" disabled>Spotify 연결</button>
+        <small id="spotify-status" role="status"></small>
+      </div>
+      {% endif %}
       {% if peers %}
       <nav aria-label="집 바꾸기">
         {% for label, url in peers %}<a href="{{ url }}">{{ label }}</a>{% endfor %}

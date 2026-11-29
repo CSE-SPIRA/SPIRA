@@ -22,7 +22,8 @@ from .media_state import media_directory, plan_texts, prepare_directory
 from .mqtt import Broker, DeviceProtocol
 from .profile import DEFAULT_PROFILE, Profile, load_profile
 from .sources import JsonSource, Source, judge, read_plans, stage_overlay
-from .wallpaper import Wallpaper
+from .spotify import Spotify
+from .spotify_routes import local_origin, router as spotify_router
 from .surfaces import (
     device_controls,
     device_name,
@@ -37,6 +38,7 @@ from .surfaces import (
     viewer_replay,
     viewer_world,
 )
+from .wallpaper import Wallpaper
 from .world import LOCAL_ACTORS, ActionPath, InvalidMutation, World
 
 UI = Path(__file__).with_name("ui")
@@ -144,26 +146,53 @@ def create_app(
         world = World(path, config)
         broker = None
         tasks = []
-        artwork = Wallpaper.from_env(media_directory(path) / "tv-artwork")
+        directory = media_directory(path)
+        artwork = Wallpaper.from_env(directory / "tv-artwork")
+        spotify_client = None
+        app.state.spotify = None
         app.state.artwork = artwork
         app.state.prefetch_media = None
         try:
+            services = {}
             if artwork:
-                prepare_directory(media_directory(path))
+                prepare_directory(directory)
+                services["ai_wallpaper"] = ("display", artwork.submit)
+                tasks.append(asyncio.create_task(artwork.run()))
+            spotify_id = os.getenv("SPOTIFY_CLIENT_ID", "").strip()
+            if spotify_id and any(d.device_type == "speaker" and "play_music" in d.properties for d in config.devices):
+                spotify_client = httpx.AsyncClient(timeout=8)
+                try:
+                    spotify = Spotify(spotify_id, directory, spotify_client)
+                except (OSError, ValueError):
+                    log.warning("Spotify speaker state is unavailable")
+                else:
+                    app.state.spotify = spotify
+                    services["play_music"] = ("speaker", spotify.submit)
+                    tasks.append(asyncio.create_task(spotify.run()))
+
+            if services:
                 loop = asyncio.get_running_loop()
-                screens = {d.logical_id for d in config.devices
-                           if d.device_type == "display" and "ai_wallpaper" in d.properties}
+                devices = {
+                    command: {d.logical_id for d in config.devices
+                              if d.device_type == kind and command in d.properties}
+                    for command, (kind, _submit) in services.items()
+                }
 
                 def prefetch_media(plans):
-                    for text in plan_texts(plans, screens, "ai_wallpaper"):
-                        artwork.submit(text)
+                    for command, (_kind, submit) in services.items():
+                        for text in plan_texts(plans, devices[command], command):
+                            submit(text)
+
+                def on_media_text(command, text):
+                    if command in services:
+                        loop.call_soon_threadsafe(services[command][1], text)
 
                 app.state.prefetch_media = prefetch_media
-                world.on_media_text = lambda command, text: loop.call_soon_threadsafe(artwork.submit, text)
+                world.on_media_text = on_media_text
                 for device in world.snapshot()["devices"]:
-                    if device["logical_id"] in screens:
-                        artwork.submit(device["values"].get("ai_wallpaper") or "")
-                tasks.append(asyncio.create_task(artwork.run()))
+                    for command, (_kind, submit) in services.items():
+                        if device["logical_id"] in devices[command]:
+                            submit(device["values"].get(command) or "")
             if broker_enabled:
                 broker = Broker(
                     world,
@@ -217,6 +246,8 @@ def create_app(
                     world.store.close()
                     if artwork:
                         await artwork.generator.close()
+                    if spotify_client:
+                        await spotify_client.aclose()
 
     application = FastAPI(
         title="SPIRA Simulator",
@@ -225,6 +256,8 @@ def create_app(
         docs_url=None,
         redoc_url=None,
     )
+
+    application.include_router(spotify_router)
 
     def shell_origin():
         return os.getenv("WORLD_HOUSE_SHELL_ORIGIN", "").rstrip("/")
@@ -317,6 +350,7 @@ def create_app(
             {
                 **display,
                 "fragment": fragment,
+                "spotify_enabled": bool(request.app.state.spotify and local_origin(request)),
                 "person_names": [person.name for person in world.profile.demo_people]
                 if request.app.state.operator_enabled else [],
                 "person_controls": {
@@ -362,6 +396,10 @@ def create_app(
     @application.get("/sim/stage.js")
     def stage_js():
         return FileResponse(UI / "stage.js", media_type="text/javascript")
+
+    @application.get("/sim/spotify.js")
+    def spotify_js():
+        return FileResponse(UI / "spotify.js", media_type="text/javascript")
 
     @application.get("/sim/style.css")
     def style():
@@ -612,6 +650,7 @@ def create_app(
                 "/sim/viewer",
                 "/sim/snapshot",
                 "/sim/overlay",
+                "/sim/spotify/",
                 "/health",
             )
         ):
