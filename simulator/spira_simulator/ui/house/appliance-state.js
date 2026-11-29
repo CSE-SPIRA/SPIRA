@@ -39,17 +39,11 @@ export function airconState({ mode, target_temp, celsius, level, power_save }) {
     leaf: Boolean(led && power_save), speed: led ? AIR_SPEED[level] ?? AIR_SPEED.auto : 0 };
 }
 
-function timer(hours) {
-  if (!Number.isFinite(hours)) return "";
-  const minutes = Math.round(hours * 60);
-  return `${Math.floor(minutes / 60)}:${String(minutes % 60).padStart(2, "0")}`;
-}
-
 export function courseState(type, values) {
   const { course_standby, course = course_standby?.course, menu, start_in_hours,
     finish_in_hours = course_standby?.finish_in_hours } = values;
   const name = type === "rice_cooker" ? menu : COURSE[course] ?? course;
-  const time = timer(type === "dishwasher" ? start_in_hours : finish_in_hours);
-  return { text: name ? [name, time].filter(Boolean).join(" · ") : "",
-    running: running(values) };
+  const hours = type === "dishwasher" ? start_in_hours : finish_in_hours;
+  const reserved = Number.isFinite(hours) && hours > 0;
+  return { text: reserved ? `예약 ${hours}h` : name ?? "", reserved, running: running(values) };
 }

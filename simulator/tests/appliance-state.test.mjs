@@ -194,20 +194,23 @@ test("purifier and air conditioner use World level for airflow, and mode for ind
   assert.deepEqual(screen(view, "aircon_display").at(-1), ["fill", "#202421"]);
 });
 
-test("standby appliances paint their own timers and animate only observed jobs", t => {
+test("standby appliances show a reservation with hours and animate only observed jobs", t => {
   const view = houseHarness(t);
   const standby = {
     styler_01: { course_standby: { course: "셔츠", finish_in_hours: 3 } },
-    washer_01: { course: "울", finish_in_hours: 2 },
+    washer_01: { course: "울", finish_in_hours: 12 },
     dishwasher_01: { course: "절약", start_in_hours: 4 },
     rice_cooker_01: { menu: "현미", finish_in_hours: 1 },
   };
   view.markers(standby, { planned: true });
   view.draw(100);
   for (const [name, value] of Object.entries({
-    styler_display: "셔츠 · 3:00", washer_display: "울 · 2:00",
-    dishwasher_display: "절약 · 4:00", rice_cooker_display: "현미 · 1:00",
-  })) assert.equal(text(view, name), value);
+    styler_display: "예약 3h", washer_display: "예약 12h",
+    dishwasher_display: "예약 4h", rice_cooker_display: "예약 1h",
+  })) {
+    assert.equal(text(view, name), value);
+    assert.ok(screen(view, name).some(([kind]) => kind === "stroke"), name);
+  }
   for (const name of ["styler_led", "washer_led", "dishwasher_led", "rice_cooker_led"]) {
     assert.equal(color(view, name), "edc178");
   }
@@ -227,6 +230,29 @@ test("standby appliances paint their own timers and animate only observed jobs",
   view.draw(500);
   assert.equal(visible(view, "dishwasher_floor_light"), false);
   assert.equal(visible(view, "rice_cooker_steam"), false);
+});
+
+test("clearing a washer reservation leaves the course and removes the reservation mark", t => {
+  const view = houseHarness(t);
+  const observe = (revision, finish_in_hours, caption) => view.markers({
+    washer_01: { course: "울", finish_in_hours },
+  }, {
+    dataset: { worldEpoch: "world", worldRevision: String(revision) },
+    captions: { washer_01: `울 코스 · ${caption}` },
+  });
+  observe(1, 0, "대기");
+  view.draw(100);
+  const draws = screen(view, "washer_display");
+  assert.equal(text(view, "washer_display"), "울");
+  assert.ok(!draws.some(([kind]) => kind === "stroke"));
+  observe(2, 12, "12시간 후 완료");
+  view.draw(200);
+  const [inset] = view.stage.children.find(node => node.className === "house-insets").children;
+  assert.equal(inset.children[0].children[0].textContent, "대기 → 12시간 후 완료");
+  assert.deepEqual(draws.slice(-2), [["stroke"], ["text", "예약 12h"]]);
+
+  observe(3, 0, "대기");
+  assert.deepEqual(draws.slice(-2), [["fill", "#202421"], ["text", "울"]]);
 });
 
 test("oven and fridge pair their observed displays with a mode or freeze icon", t => {

@@ -1084,6 +1084,12 @@ export function createHouse(stage, {
     }
   }
 
+  function reservationMark(ctx) {
+    ctx.rect(-.77, -.56, 1.54, 1.32);
+    paths(ctx, [[[-.38,-.81],[-.38,-.36]], [[.38,-.81],[.38,-.36]],
+      [[-.77,-.11],[.77,-.11]], [[-.28,.28],[-.07,.48],[.32,.12]]]);
+  }
+
   function snowflake(ctx) {
     for (let index = 0; index < 6; index++) {
       ctx.save();
@@ -1203,7 +1209,7 @@ export function createHouse(stage, {
 
   function standbyScreen(type, values, screen, led) {
     const state = courseState(type, values);
-    screen(state.text);
+    screen(state.text, state.reserved ? reservationMark : undefined);
     led.color.set(state.running ? "#75deab" : state.text ? "#edc178" : "#514a47");
     return state.running;
   }
