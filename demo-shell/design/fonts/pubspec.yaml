@@ -8,6 +8,7 @@ environment:
 flutter:
   assets:
     - LICENSE.txt
+    - NotoSansKR-OFL.txt
   fonts:
     - family: IBM Plex Sans KR
       fonts:
@@ -19,3 +20,13 @@ flutter:
           weight: 600
         - asset: IBMPlexSansKR-Bold.otf
           weight: 700
+    - family: Noto Sans KR
+      fonts:
+        - asset: NotoSansKR-Regular.otf
+          weight: 400
+        - asset: NotoSansKR-Medium.otf
+          weight: 500
+        - asset: NotoSansKR-Bold.otf
+          weight: 700
+        - asset: NotoSansKR-Black.otf
+          weight: 900

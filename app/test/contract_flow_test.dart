@@ -14,8 +14,12 @@ import 'package:spira_app/api/app_api.dart';
 import 'package:spira_app/app_controller.dart';
 import 'package:spira_app/contracts.dart' as wire;
 import 'package:spira_app/design_tokens.g.dart';
+import 'package:spira_app/f2_tokens.g.dart';
+import 'package:spira_app/features/f2_style.dart';
+import 'package:spira_app/features/house_plan.dart';
+import 'package:spira_app/features/live_preparation.dart';
+import 'package:spira_app/features/preparation_line.dart';
 import 'package:spira_app/features/brand.dart';
-import 'package:spira_app/features/status_badge.dart';
 import 'package:spira_app/household_types.dart';
 import 'package:spira_app/main.dart';
 import 'package:spira_app/features/labels.dart';
@@ -307,7 +311,9 @@ AppController controller(
 class TestAppAssets extends CachingAssetBundle {
   @override
   Future<ByteData> load(String key) =>
-      key == 'assets/sample-home.json' || key == HouseholdTypeCatalog.asset
+      key == 'assets/sample-home.json' ||
+          key == demoHomePlanAsset ||
+          key == HouseholdTypeCatalog.asset
       ? SynchronousFuture(ByteData.sublistView(File(key).readAsBytesSync()))
       : rootBundle.load(key);
 }
@@ -316,23 +322,27 @@ Future<void> openApp(
   WidgetTester tester,
   AppController app, {
   Size size = const Size(850, 1700),
+  double devicePixelRatio = 1,
   bool reducedMotion = true,
   bool devTools = false,
+  GlobalKey? captureKey,
+  AssetBundle? assets,
 }) async {
   tester.binding.platformDispatcher.accessibilityFeaturesTestValue =
       FakeAccessibilityFeatures(reduceMotion: reducedMotion);
   addTearDown(
     tester.binding.platformDispatcher.clearAccessibilityFeaturesTestValue,
   );
-  tester.view.devicePixelRatio = 1;
-  tester.view.physicalSize = size;
+  tester.view.devicePixelRatio = devicePixelRatio;
+  tester.view.physicalSize = size * devicePixelRatio;
   addTearDown(tester.view.resetDevicePixelRatio);
   addTearDown(tester.view.resetPhysicalSize);
+  final root = DefaultAssetBundle(
+    bundle: assets ?? TestAppAssets(),
+    child: SpiraApp(app: app, devTools: devTools),
+  );
   await tester.pumpWidget(
-    DefaultAssetBundle(
-      bundle: TestAppAssets(),
-      child: SpiraApp(app: app, devTools: devTools),
-    ),
+    captureKey == null ? root : RepaintBoundary(key: captureKey, child: root),
   );
   await tester.pumpAndSettle();
 }
@@ -363,11 +373,16 @@ void expectTopBar(WidgetTester tester) {
   final mark = find.descendant(of: topBar, matching: find.byType(SpiraMark));
   final material = find.descendant(of: topBar, matching: find.byType(Material));
   expect(topBar, findsOneWidget);
-  expect(mark, findsOneWidget);
   expect(find.text('SPIRA'), findsOneWidget);
   expect(tester.getSize(topBar).height, kToolbarHeight);
-  expect(tester.getCenter(mark), tester.getCenter(topBar));
-  expect(tester.widget<Material>(material.first).color, DesignTokens.paper);
+  if (tester.widget<SpiraTopBar>(topBar).f2) {
+    expect(tester.getTopLeft(find.text('SPIRA')).dx, lessThan(60));
+    expect(tester.widget<Material>(material.first).color, F2Tokens.paper);
+  } else {
+    expect(mark, findsOneWidget);
+    expect(tester.getCenter(mark), tester.getCenter(topBar));
+    expect(tester.widget<Material>(material.first).color, DesignTokens.paper);
+  }
 }
 
 Future<void> resumeApp(WidgetTester tester) async {
@@ -412,7 +427,7 @@ void main() {
     peer.rationales.remove('ep_9031');
     await openApp(tester, controller(peer, fixture: false));
     expect(find.byKey(const ValueKey('order-progress')), findsOneWidget);
-    expect(find.text('주문을 읽고 있어요'), findsOneWidget);
+    expect(find.text('분석 결과를 기다리고 있어요'), findsOneWidget);
   });
 
   testWidgets('AP-AT-14/16 stored stages reach a card with no episode list', (
@@ -432,9 +447,9 @@ void main() {
     final rationale = peer.rationales.remove('ep_9031')!;
     final intents = rationale['intents'] as List;
     final intent = (intents.first as Map)['intent_text'] as String;
-    const items = '품목 2개를 읽었어요';
-    const context = '일정과 지난 주문을 살펴봤어요';
-    final pulse = find.byKey(const ValueKey('order-progress-pulse'));
+    const wait = '분석 결과를 기다리고 있어요';
+    final bar = find.byType(LinearProgressIndicator);
+    final track = find.byKey(const ValueKey('order-progress-track'));
     int listReads() => peer.requests
         .where((r) => r.url.path == '/v1/households/h_042/episodes')
         .length;
@@ -455,20 +470,19 @@ void main() {
     await tester.pump();
     expect(find.text('받았어요'), findsOneWidget);
     expect(find.byType(Image), findsOneWidget);
-    expect(pulse, findsOneWidget);
-    final opacity = tester.widget<FadeTransition>(pulse).opacity.value;
+    expect(tester.widget<LinearProgressIndicator>(bar).value, isNull);
     await tester.pump(const Duration(milliseconds: 600));
-    expect(tester.widget<FadeTransition>(pulse).opacity.value, isNot(opacity));
+    expect(tester.widget<LinearProgressIndicator>(bar).value, isNull);
 
     tester.binding.platformDispatcher.accessibilityFeaturesTestValue =
         const FakeAccessibilityFeatures(reduceMotion: true);
     await tester.pumpAndSettle();
-    expect(pulse, findsNothing);
+    expect(bar, findsNothing);
+    expect(tester.getSize(track).height, 6);
     final before = peer.pollCount;
     await tester.pump(const Duration(seconds: 12));
     expect(peer.pollCount, greaterThan(before));
-    expect(find.text(items), findsNothing);
-    expect(find.text(context), findsNothing);
+    expect(track, findsOneWidget);
     expect(find.text(intent), findsNothing);
     expect(listReads(), 1);
 
@@ -478,31 +492,27 @@ void main() {
       ..['item_count'] = 2;
     await app.sync();
     await tester.pumpAndSettle();
-    expect(find.text(items), findsOneWidget);
-    expect(find.text('설향 딸기 500g (냉장)'), findsOneWidget);
-    expect(find.text(context), findsNothing);
+    expect(find.text(wait), findsOneWidget);
+    expect(track, findsOneWidget);
+    expect(find.text('품목 2개를 읽었어요'), findsNothing);
+    expect(find.text('설향 딸기 500g (냉장)'), findsNothing);
     expect(find.text(intent), findsNothing);
-    expect(find.byIcon(Icons.check), findsNWidgets(2));
 
     peer.rationales['ep_9031'] = rationale..['intents'] = [];
     await app.sync();
     await tester.pumpAndSettle();
-    expect(find.text(context), findsOneWidget);
+    expect(track, findsOneWidget);
+    expect(find.text('일정과 지난 주문을 살펴봤어요'), findsNothing);
     expect(find.text(intent), findsNothing);
-    expect(find.byIcon(Icons.check), findsNWidgets(3));
 
     rationale['intents'] = intents;
     await app.sync();
     await tester.pumpAndSettle();
+    expect(track, findsOneWidget);
     expect(find.text(intent), findsOneWidget);
-    expect(find.byIcon(Icons.check), findsNWidgets(4));
     expect(
-      tester.getTopLeft(find.text(items)).dy,
-      lessThan(tester.getTopLeft(find.text(context)).dy),
-    );
-    expect(
-      tester.getTopLeft(find.text(context)).dy,
-      lessThan(tester.getTopLeft(find.text(intent)).dy),
+      tester.getTopLeft(find.text(intent)).dy,
+      greaterThan(tester.getBottomLeft(find.byType(Image)).dy),
     );
     expect(mainCards, findsNothing);
     expect(listReads(), 1);
@@ -584,7 +594,7 @@ void main() {
         ..reaction = (_) => receipt.future;
       final app = controller(peer, fixture: false);
       await openApp(tester, app);
-      final toggle = find.byType(Switch);
+      final toggle = find.byType(F2LineSwitch);
       if (reaction == 'stop') {
         await openStopConfirmation(tester);
         await tapText(tester, '멈추기', index: 1);
@@ -601,8 +611,11 @@ void main() {
       if (reaction == 'stop') {
         expect(tester.widget<OutlinedButton>(stopButton).onPressed, isNotNull);
       } else {
-        expect(tester.widget<Switch>(toggle).onChanged, isNotNull);
-        expect(tester.widget<Switch>(toggle).value, reaction != 'line_on');
+        expect(tester.widget<F2LineSwitch>(toggle).onChanged, isNotNull);
+        expect(
+          tester.widget<F2LineSwitch>(toggle).value,
+          reaction != 'line_on',
+        );
       }
       await tester.pump(const Duration(seconds: 12));
       expect(peer.reactions, hasLength(1));
@@ -627,18 +640,14 @@ void main() {
     final peer = Peer()..episodes['ep_9031'] = order;
     final app = controller(peer);
     await openApp(tester, app);
-    final heading = find.text('냉장고에 보관 안내');
+    final heading = find.text('딸기 냉장고에 보관 안내');
     expect(heading, findsOneWidget);
     expect(find.text(tasks.first['text'] as String), findsOneWidget);
     expect(find.text('택배가 들어오면 보여 드려요'), findsOneWidget);
     expect(find.text('냉장고에 띄웠어요'), findsOneWidget);
     expect(
-      tester.getTopLeft(heading).dy,
-      greaterThan(tester.getTopLeft(find.text('설향 딸기 500g (냉장)')).dy),
-    );
-    expect(
-      tester.getTopLeft(heading).dy,
-      lessThan(tester.getTopLeft(find.text('딸기 추가')).dy),
+      tester.getBottomLeft(heading).dy,
+      lessThan(tester.getTopLeft(find.text('설향 딸기 500g (냉장)')).dy),
     );
 
     tasks.first['state'] = 'done';
@@ -994,14 +1003,14 @@ void main() {
       expect(find.byType(Card), findsNWidgets(2));
       expect(stopButton, findsNWidgets(2));
       expect(find.text('승인'), findsNothing);
-      expect(find.text('4개 중 0개 끝남'), findsOneWidget);
+      expect(find.text('0/4'), findsOneWidget);
       expect(find.text('손님 도착을 기다리는 중'), findsOneWidget);
       expect(
         find.text(fixture('card.v1.json')['text'] as String),
         findsOneWidget,
       );
-      expect(find.textContaining('· 파티 전'), findsNWidgets(2));
-      expect(find.textContaining('· 파티 시작에 맞춰'), findsOneWidget);
+      expect(find.textContaining('파티 전'), findsNWidgets(2));
+      expect(find.textContaining('파티 시작에 맞춰'), findsOneWidget);
       expect(find.text('손님이 오면'), findsNWidgets(2));
       expect(find.text('예정됨'), findsWidgets);
       expect(find.textContaining('실행 예정'), findsNothing);
@@ -1042,7 +1051,7 @@ void main() {
       peer.cards = [finalCard];
       await app.sync();
       await tester.pumpAndSettle();
-      expect(find.text('3개 중 3개 끝남'), findsOneWidget);
+      expect(find.text('집이 3가지를 해 뒀어요'), findsOneWidget);
       expect(find.text('꺼짐'), findsOneWidget);
       expect(find.text('바꾸신 그대로 두었어요'), findsOneWidget);
       expect(find.text('사용자가 조명을 바꿔 현재 상태를 유지했어요'), findsOneWidget);
@@ -1062,7 +1071,7 @@ void main() {
       peer.unavailable = true;
       await app.sync();
       await tester.pumpAndSettle();
-      expect(find.text('서버에 연결할 수 없어요 · 마지막 확인 01:02'), findsOneWidget);
+      expect(find.text('서버에 연결할 수 없어요. 마지막 확인 01:02'), findsOneWidget);
       expect(tester.widget<OutlinedButton>(stopButton.first).onPressed, isNull);
     },
   );
@@ -1572,11 +1581,11 @@ void main() {
     peer.cards = [card];
     await openApp(tester, controller(peer));
 
-    expect(find.text('10월 17일 (토) 00:05'), findsOneWidget);
-    expect(find.textContaining('· 파티 시작에 맞춰'), findsOneWidget);
+    expect(find.text('토 00:05 시작'), findsOneWidget);
+    expect(find.textContaining('파티 시작에 맞춰'), findsOneWidget);
     expect(find.text('택배가 들어오면'), findsOneWidget);
     expect(find.text('손님이 오면'), findsOneWidget);
-    expect(find.textContaining('· 파티 시작 후'), findsOneWidget);
+    expect(find.textContaining('파티 시작 후'), findsOneWidget);
     expect(find.textContaining('00:05'), findsNWidgets(2));
   });
 
@@ -1604,7 +1613,7 @@ void main() {
       configuredHousehold: 'h_042',
     );
     await openApp(tester, app);
-    expect(find.text('서버에 연결할 수 없어요'), findsOneWidget);
+    expect(find.text('서버에 연결할 수 없어요.'), findsOneWidget);
     expect(find.textContaining('마지막 확인'), findsNothing);
     expect(find.byType(AlertDialog), findsNothing);
     expect(find.text('준비를 불러오는 중이에요…'), findsNothing);
@@ -1623,7 +1632,7 @@ void main() {
       peer.cards = [card];
       AppController open() =>
           controller(peer, store: store, platform: platform);
-      const offline = '서버에 연결할 수 없어요 · 마지막 확인 01:02';
+      const offline = '서버에 연결할 수 없어요. 마지막 확인 01:02';
       const queued = '연결되면 공유한 주문을 보낼게요.';
       await openApp(tester, open(), size: const Size(412, 1350));
       await tapTab(tester, '우리 집');
@@ -1719,7 +1728,7 @@ void main() {
       );
       await openApp(tester, app, size: const Size(390, 844));
       for (final (tab, title) in [
-        ('메인', '주문'),
+        ('메인', '주문 화면을 보내면 필요한 준비를 찾아드려요.'),
         ('캘린더', '2026년 10월'),
         ('우리 집', '기기'),
       ]) {
@@ -1803,7 +1812,7 @@ void main() {
         final off = find.bySemanticsLabel(RegExp(r'손님 오기 전 거실 청소 끄기'));
         await tester.scrollUntilVisible(stopButton, 200);
         expect(stopButton, findsOneWidget);
-        await tester.ensureVisible(find.byType(Switch));
+        await tester.ensureVisible(find.byType(F2LineSwitch));
         await tester.pumpAndSettle();
         expect(off, findsOneWidget);
         peer.reaction = (_) async {
@@ -1820,13 +1829,13 @@ void main() {
           peer.cards = [next];
           return Peer.response(next);
         };
-        await tester.ensureVisible(find.byType(Switch));
+        await tester.ensureVisible(find.byType(F2LineSwitch));
         await tester.pumpAndSettle();
-        await tester.tap(find.byType(Switch));
+        await tester.tap(find.byType(F2LineSwitch));
         await tester.pumpAndSettle();
         final on = find.bySemanticsLabel(RegExp('손님 오기 전 거실 청소 켜기'));
         expect(on, findsOneWidget);
-        await tester.tap(find.byType(Switch));
+        await tester.tap(find.byType(F2LineSwitch));
         await tester.pumpAndSettle();
         expect(off, findsOneWidget);
         final receipt = Completer<http.Response>();
@@ -1923,11 +1932,10 @@ void main() {
       find.descendant(of: orderScan, matching: find.byType(Image)),
       findsOneWidget,
     );
-    expect(find.text('품목 9개를 읽었어요'), findsNothing);
+    expect(find.text('품목 9개'), findsNothing);
     await tester.tap(orderScan);
     await tester.pumpAndSettle();
-    expect(find.text('받았어요'), findsOneWidget);
-    expect(find.text('품목 9개를 읽었어요'), findsOneWidget);
+    expect(find.text('품목 9개'), findsOneWidget);
     await tester.scrollUntilVisible(find.byKey(const ValueKey('nc_331')), 180);
     expect(mainCards, findsNWidgets(2));
     await tapTab(tester, '우리 집');
@@ -2138,7 +2146,7 @@ void main() {
         await app.sync();
         await tester.pumpAndSettle();
         expect(find.byKey(const ValueKey('order-progress')), findsNothing);
-        expect(find.text('품목 11개를 읽었어요'), findsOneWidget);
+        expect(find.text('품목 11개'), findsOneWidget);
         expect(find.text('설향 딸기 500g (냉장)'), findsOneWidget);
         expect(find.text('2개'), findsOneWidget);
         expect(find.text('가린 품목 2개'), findsOneWidget);
@@ -2228,11 +2236,11 @@ void main() {
       );
       await openApp(tester, app, size: const Size(390, 844));
       expect(find.byKey(const ValueKey('upload-box')), findsOneWidget);
-      expect(find.text('최근 이 집의 기억'), findsOneWidget);
+      expect(find.text('최근 이 집의 기억'), findsNothing);
       const steps = [
-        '1. 온라인 주문 화면 캡처를 올려요',
-        '2. SPIRA가 그날에 맞는 준비를 정해요',
-        '3. 그날 집이 알아서 맞춰 움직여요',
+        '온라인 주문 화면 캡처를 올려요',
+        'SPIRA가 그날에 맞는 준비를 정해요',
+        '그날 집이 알아서 맞춰 움직여요',
       ];
       for (final step in steps) {
         expect(find.text(step), findsOneWidget);
@@ -2242,10 +2250,7 @@ void main() {
       await tapText(tester, '주문 분석하기');
       expect(find.text(steps.first), findsNothing);
       final thumbnail = find.byTooltip('주문 사진 크게 보기');
-      expect(
-        tester.getSize(thumbnail),
-        const Size.square(DesignTokens.space48),
-      );
+      expect(tester.getSize(thumbnail), const Size.square(f2TapSize));
       await tester.tap(thumbnail);
       await tester.pumpAndSettle();
       final viewer = find.byType(InteractiveViewer);
@@ -2273,10 +2278,10 @@ void main() {
       await tester.tap(find.byTooltip('닫기'));
       await tester.pumpAndSettle();
       expect(viewer, findsNothing);
-      expect(find.text('품목 9개를 읽었어요'), findsNothing);
+      expect(find.text('품목 9개'), findsNothing);
       await tester.tap(orderScan);
       await tester.pumpAndSettle();
-      expect(find.text('품목 9개를 읽었어요'), findsOneWidget);
+      expect(find.text('품목 9개'), findsOneWidget);
     },
   );
 
@@ -2305,8 +2310,8 @@ void main() {
     peer.cards = [running];
     final app = controller(peer);
     await openApp(tester, app);
-    final toggle = find.byType(Switch);
-    expect(tester.widget<Switch>(toggle).value, isTrue);
+    final toggle = find.byType(F2LineSwitch);
+    expect(tester.widget<F2LineSwitch>(toggle).value, isTrue);
     expect(find.text('진행 중'), findsOneWidget);
     expect(find.bySemanticsLabel(RegExp('거실 청소 켜기')), findsNothing);
 
@@ -2328,7 +2333,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('요청함'), findsOneWidget);
     expect(find.text('꺼짐'), findsNothing);
-    expect(tester.widget<Switch>(toggle).onChanged, isNull);
+    expect(tester.widget<F2LineSwitch>(toggle).onChanged, isNull);
 
     peer.cards = [off];
     await app.sync();
@@ -2350,17 +2355,9 @@ void main() {
       peer.cards = [scheduled];
       final app = controller(peer);
       await openApp(tester, app);
-      final toggle = find.byType(Switch);
-      final switchStyle = tester.widget<Switch>(toggle);
-      expect(
-        switchStyle.trackColor?.resolve({WidgetState.selected}),
-        DesignTokens.greenSoft,
-      );
-      expect(
-        switchStyle.thumbColor?.resolve({WidgetState.selected}),
-        DesignTokens.greenDeep,
-      );
-      expect(tester.getSize(toggle).height, greaterThanOrEqualTo(48));
+      final toggle = find.byType(F2LineSwitch);
+      expect(tester.widget<F2LineSwitch>(toggle).value, isTrue);
+      expect(tester.getSize(toggle), const Size.square(f2TapSize));
       Future<void> tapToggle() async {
         await tester.tap(toggle);
         await tester.pumpAndSettle();
@@ -2375,7 +2372,7 @@ void main() {
         return Peer.response(off);
       };
       await tapToggle();
-      expect(tester.widget<Switch>(toggle).value, isFalse);
+      expect(tester.widget<F2LineSwitch>(toggle).value, isFalse);
       expect(stopButton, findsOneWidget);
 
       final replacement = phase(scheduled, 3)
@@ -2383,7 +2380,8 @@ void main() {
           {...lines(scheduled).first, 'task_id': 't_clean#7'},
         ];
       peer.reaction = (_) async => Peer.response(replacement);
-      await tapToggle();
+      await tester.drag(toggle, const Offset(35, 0));
+      await tester.pumpAndSettle();
       expect(find.text('요청함'), findsOneWidget);
       expect(peer.reactions.last.$2, {
         'reaction': 'line_on',
@@ -2392,7 +2390,7 @@ void main() {
       peer.cards = [replacement];
       await app.sync();
       await tester.pumpAndSettle();
-      expect(tester.widget<Switch>(toggle).value, isTrue);
+      expect(tester.widget<F2LineSwitch>(toggle).value, isTrue);
       expect(find.text('요청함'), findsNothing);
 
       final secondOff = phase(off, 4)
@@ -2404,7 +2402,7 @@ void main() {
         return Peer.response(secondOff);
       };
       await tapToggle();
-      expect(tester.widget<Switch>(toggle).value, isFalse);
+      expect(tester.widget<F2LineSwitch>(toggle).value, isFalse);
       peer.reaction = (_) async => Peer.response({
         'code': 'line_started',
         'message': 'Already started',
@@ -2498,7 +2496,10 @@ void main() {
       expect(card, findsNothing);
       expect(find.text('확인'), findsOneWidget);
       expect(app.cards, isEmpty);
-      expect(birthdayRationaleReads(), hasLength(rationaleReadsBeforeClose + 1));
+      expect(
+        birthdayRationaleReads(),
+        hasLength(rationaleReadsBeforeClose + 1),
+      );
       expect(store.values.values.join(), isNot(contains('Hidden KB example')));
 
       await tester.pumpWidget(const SizedBox.shrink());
@@ -2577,6 +2578,48 @@ void main() {
     });
   }
 
+  for (final (scenario, savedTypes, selectedTypes) in [
+    (
+      'selects demo chips when saved types are empty',
+      <String>[],
+      ['3~4인', '부부·커플', '영유아 자녀', '맞벌이'],
+    ),
+    (
+      'selects only saved chips when a profile is present',
+      ['2인', '부부·커플'],
+      ['2인', '부부·커플'],
+    ),
+  ]) {
+    testWidgets('Our Home $scenario', (tester) async {
+      final peer = Peer();
+      final store = TestStore()
+        ..values['spira.setup.v1.[true,"https://test.invalid","h_042"]'] =
+            jsonEncode({
+              'household': 'h_042',
+              'step': 'ready',
+              'types': savedTypes,
+            });
+      final app = controller(peer, store: store);
+      await openApp(tester, app);
+      await tapTab(tester, '우리 집');
+
+      for (final type in selectedTypes) {
+        final chip = tester.widget<FilterChip>(
+          find.widgetWithText(FilterChip, type),
+        );
+        expect(chip.selected, isTrue, reason: type);
+      }
+      expect(
+        tester
+            .widgetList<FilterChip>(find.byType(FilterChip))
+            .where((chip) => chip.selected),
+        hasLength(selectedTypes.length),
+      );
+      expect(app.householdTypes, savedTypes.toSet());
+      expect(peer.profiles, isEmpty);
+    });
+  }
+
   testWidgets(
     'AP-AT-11 Google events replace the synced samples until disconnect',
     (tester) async {
@@ -2600,7 +2643,7 @@ void main() {
         disconnect: () async {
           disconnected = true;
         },
-      );
+      )..householdTypes.add('1인');
       await openApp(tester, app);
       await tapTab(tester, '우리 집');
       await tapText(tester, '2인');
@@ -2608,9 +2651,9 @@ void main() {
         find.widgetWithText(FilterChip, '2인'),
       );
       expect(selected.showCheckmark, isFalse);
-      expect(selected.selectedColor, DesignTokens.greenSoft);
-      expect(selected.side!.color, DesignTokens.greenLine);
-      expect(selected.labelStyle!.color, DesignTokens.greenDeep);
+      expect(selected.selectedColor, F2Tokens.ink);
+      expect(selected.side!.color, F2Tokens.ink);
+      expect(selected.labelStyle!.color, F2Tokens.paper);
       await tapText(tester, '가구 유형 저장');
       expect(peer.profiles.single, {
         'household_types': ['2인'],
@@ -2625,7 +2668,10 @@ void main() {
       final bar = find.byKey(const ValueKey('event-upcoming'));
       expect(find.text('예시 일정'), findsNothing);
       expect(
-        find.descendant(of: bar, matching: find.textContaining(event.title)),
+        find.ancestor(
+          of: bar,
+          matching: find.byTooltip(RegExp(RegExp.escape(event.title))),
+        ),
         findsOneWidget,
       );
       expect(find.text(peer.cards.single['text'] as String), findsNothing);
@@ -2649,12 +2695,9 @@ void main() {
     await tapTab(tester, '캘린더');
     final birthday = find.byKey(const ValueKey('2026-10-17'));
     final bar = find.byKey(const ValueKey('event-c1'));
-    const label = '생일 파티 14:00–18:00';
+    const label = '생일 파티 14:00~18:00';
     expect(find.descendant(of: birthday, matching: bar), findsOneWidget);
-    expect(
-      find.descendant(of: bar, matching: find.text('생일 파티')),
-      findsOneWidget,
-    );
+    expect(tester.getSize(bar), const Size.square(6));
     expect(find.byTooltip(label), findsOneWidget);
     expect(peer.calendars.single.events.first.title, '생일 파티');
     expect(peer.calendars.single.events.first.end, '2026-10-17T18:00:00+09:00');
@@ -2668,7 +2711,8 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('2026-10-20')));
     await tester.pumpAndSettle();
     expect(find.text('10월 20일'), findsOneWidget);
-    expect(find.text('예방접종 09:30–10:00'), findsOneWidget);
+    expect(find.text('예방접종'), findsOneWidget);
+    expect(find.text('09:30~10:00'), findsOneWidget);
     await tapText(tester, '오늘');
     final date = seoulDay(DateTime.now().toIso8601String());
     expect(
@@ -2681,68 +2725,64 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('Calendar fits a single chip and its event count at 170% text', (
-    tester,
-  ) async {
-    tester.platformDispatcher.textScaleFactorTestValue = 1.7;
-    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
-    final today = seoulDay(DateTime.now().toIso8601String());
-    final events = [
-      for (final (index, title) in ['예방접종', '가족 저녁', '병원 예약'].indexed)
-        wire.EventElement(
-          id: 'event$index',
-          title: title,
-          start: today.add(Duration(hours: index)).toIso8601String(),
-          end: today.add(Duration(hours: index + 1)).toIso8601String(),
+  testWidgets(
+    'Calendar fits a single event dot and its event count at 170% text',
+    (tester) async {
+      tester.platformDispatcher.textScaleFactorTestValue = 1.7;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      final today = seoulDay(DateTime.now().toIso8601String());
+      final events = [
+        for (final (index, title) in ['예방접종', '가족 저녁', '병원 예약'].indexed)
+          wire.EventElement(
+            id: 'event$index',
+            title: title,
+            start: today.add(Duration(hours: index)).toIso8601String(),
+            end: today.add(Duration(hours: index + 1)).toIso8601String(),
+          ),
+      ];
+      final app = controller(
+        Peer(),
+        calendar: ({required interactive}) async =>
+            wire.Calendar(events: events),
+      );
+      await openApp(tester, app, size: const Size(390, 844));
+      await app.connectGoogle();
+      await tester.pumpAndSettle();
+      await tapTab(tester, '캘린더');
+      final day = find.byKey(
+        ValueKey(today.toIso8601String().substring(0, 10)),
+      );
+      await tester.ensureVisible(day);
+      await tester.pumpAndSettle();
+      final chip = find.byKey(const ValueKey('event-event0'));
+      final label = find.descendant(
+        of: day,
+        matching: find.byWidgetPredicate(
+          (widget) =>
+              widget is Semantics &&
+              (widget.properties.label?.contains('일정 2개 더') ?? false),
         ),
-    ];
-    final app = controller(
-      Peer(),
-      calendar: ({required interactive}) async => wire.Calendar(events: events),
-    );
-    await openApp(tester, app, size: const Size(390, 844));
-    await app.connectGoogle();
-    await tester.pumpAndSettle();
-    await tapTab(tester, '캘린더');
-    final day = find.byKey(ValueKey(today.toIso8601String().substring(0, 10)));
-    await tester.ensureVisible(day);
-    await tester.pumpAndSettle();
-    final chip = find.byKey(const ValueKey('event-event0'));
-    final label = find.descendant(of: chip, matching: find.byType(RichText));
-    final count = find.descendant(of: day, matching: find.text('+2'));
-    final richText = tester.widget<RichText>(label);
-    expect(richText.text.toPlainText(), '예방접종');
-    expect(richText.text.style?.fontSize, DesignTokens.size12);
-    expect(richText.textScaler.scale(10), 17);
-    expect(richText.maxLines, 1);
-    expect(richText.overflow, TextOverflow.ellipsis);
-    final painter = TextPainter(
-      text: richText.text,
-      textDirection: TextDirection.ltr,
-      textScaler: richText.textScaler,
-      maxLines: 1,
-      ellipsis: '…',
-    )..layout(maxWidth: tester.getSize(label).width);
-    addTearDown(painter.dispose);
-    expect(painter.didExceedMaxLines, isTrue);
-    expect(find.byKey(const ValueKey('event-event1')), findsNothing);
-    expect(find.byKey(const ValueKey('event-event2')), findsNothing);
-    expect(
-      tester.getTopLeft(count).dy,
-      greaterThanOrEqualTo(tester.getBottomLeft(chip).dy),
-    );
-    expect(
-      tester.getBottomLeft(count).dy,
-      lessThanOrEqualTo(tester.getBottomLeft(day).dy),
-    );
+      );
+      expect(label, findsOneWidget);
+      expect(find.text('+2'), findsNothing);
+      expect(tester.getSize(chip), const Size.square(6));
+      expect(find.byTooltip('예방접종 09:00~10:00'), findsOneWidget);
+      expect(tester.getSize(day).width, greaterThanOrEqualTo(f2TapSize));
+      expect(tester.getSize(day).height, greaterThanOrEqualTo(f2TapSize));
+      expect(find.byKey(const ValueKey('event-event1')), findsNothing);
+      expect(find.byKey(const ValueKey('event-event2')), findsNothing);
 
-    await tester.tap(day);
-    await tester.pumpAndSettle();
-    expect(find.text('예방접종 09:00–10:00'), findsOneWidget);
-    expect(find.text('가족 저녁 10:00–11:00'), findsOneWidget);
-    expect(find.text('병원 예약 11:00–12:00'), findsOneWidget);
-    expect(tester.takeException(), isNull);
-  });
+      await tester.tap(day);
+      await tester.pumpAndSettle();
+      expect(find.text('예방접종'), findsOneWidget);
+      expect(find.text('09:00~10:00'), findsOneWidget);
+      expect(find.text('가족 저녁'), findsOneWidget);
+      expect(find.text('10:00~11:00'), findsOneWidget);
+      expect(find.text('병원 예약'), findsOneWidget);
+      expect(find.text('11:00~12:00'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
 
   testWidgets('AP-AT-18 sends one sample anchored to the Server clock', (
     tester,
@@ -2754,7 +2794,8 @@ void main() {
     await tapTab(tester, '캘린더');
     expect(find.text('예시 일정'), findsOneWidget);
     expect(find.text('2026년 12월'), findsOneWidget);
-    expect(find.text('생일 파티 00:13–01:13'), findsOneWidget);
+    expect(find.text('생일 파티'), findsOneWidget);
+    expect(find.text('00:13~01:13'), findsOneWidget);
     final sample = peer.calendars.single;
     final birthday = sample.events.first;
     final start = DateTime.parse(birthday.start);
@@ -2890,10 +2931,8 @@ void main() {
   ) async {
     final peer = Peer()
       ..episodeListError = 404
-      ..upload = (_) async => Peer.response({
-        'episode_id': 'ep_9031',
-        'status': 'received',
-      }, 202);
+      ..upload = (_) async =>
+          Peer.response({'episode_id': 'ep_9031', 'status': 'received'}, 202);
     final platform = TestPlatform()
       ..orders.add(
         SharedOrder('cold-share', Peer.initialServerTime, [TestImage()]),
@@ -2969,7 +3008,7 @@ void main() {
     peer.cards = [fixture('card.v1.json')];
     await app.sync();
     await tester.pumpAndSettle();
-    expect(find.text('주문 9개 · $first 외 8개'), findsOneWidget);
+    expect(find.text('주문 9개 케이크 토퍼, 고깔모자, 풍선 외 6개'), findsOneWidget);
     expect(find.text(first), findsNothing);
     expect(guidance, findsNothing);
     expect(mainCards, findsOneWidget);
@@ -3035,12 +3074,23 @@ void main() {
       final app = controller(peer);
       await openApp(tester, app, size: const Size(390, 844));
       await tapTab(tester, '우리 집');
-      expect(find.text('현관'), findsNothing);
       expect(find.text('기기가 없어요.'), findsNothing);
-      for (final room in ['거실', '주방']) {
+      for (final room in ['현관', '거실', '주방', '다용도실']) {
         final group = find.byKey(ValueKey('device-room-$room'));
         expect(
           find.descendant(of: group, matching: find.text(room)),
+          findsOneWidget,
+        );
+      }
+      for (final (room, device) in [
+        ('현관', 'styler_01'),
+        ('다용도실', 'washer_01'),
+      ]) {
+        expect(
+          find.descendant(
+            of: find.byKey(ValueKey('device-room-$room')),
+            matching: find.byKey(ValueKey('sample-device-$device')),
+          ),
           findsOneWidget,
         );
       }
@@ -3052,10 +3102,7 @@ void main() {
         findsOneWidget,
       );
       expect(
-        find.descendant(
-          of: cleaner,
-          matching: find.byIcon(Icons.circle_outlined),
-        ),
+        find.descendant(of: cleaner, matching: find.byType(PlanArt)),
         findsOneWidget,
       );
       final kitchen = find.byKey(const ValueKey('device-room-주방'));
@@ -3066,43 +3113,36 @@ void main() {
       expect(find.text('Hidden inventory evidence'), findsNothing);
       expect(find.byType(Switch), findsNothing);
       expect(find.text('맡기기'), findsNothing);
-      expect(find.text('집 연결 후'), findsNothing);
-      expect(find.text(delegationHint), findsOneWidget);
-      final status = find.descendant(
-        of: cleaner,
-        matching: find.byType(StatusBadge),
-      );
+      expect(find.text(delegationHint), findsNothing);
+      expect(find.text('가열 안 맡김'), findsOneWidget);
+
       final line = lines(running).first;
-      final lineText = tester.widget<Text>(
-        find.descendant(
-          of: cleaner,
-          matching: find.text(line['text'] as String),
-        ),
+      final homeLine = find.byKey(
+        ValueKey((
+          'home-line',
+          running['card_id'] as String,
+          line['task_id'] as String,
+        )),
       );
-      expect(lineText.maxLines, 1);
-      expect(lineText.overflow, TextOverflow.ellipsis);
-      final fridge = find.byKey(const ValueKey('sample-device-fridge_01'));
-      expect(
-        find.descendant(
-          of: fridge,
-          matching: find.byWidgetPredicate((widget) => widget is Text),
-        ),
-        findsOneWidget,
+      final status = find.descendant(
+        of: homeLine,
+        matching: find.byType(F2LineStatus),
       );
-      expect(tester.widget<StatusBadge>(status).label, '진행 중');
+      expect(find.text(line['text'] as String), findsOneWidget);
+      expect(find.text('대상 기기 로봇청소기'), findsOneWidget);
+      expect(tester.widget<F2LineStatus>(status).state, wire.LineState.RUNNING);
 
       final off = find.descendant(
-        of: cleaner,
-        matching: find.widgetWithText(TextButton, '끄기'),
+        of: homeLine,
+        matching: find.widgetWithText(TextButton, '이 준비 끄기'),
       );
-      expect(
-        tester.getTopRight(off).dx,
-        closeTo(tester.getTopRight(cleaner).dx - DesignTokens.space12, 0.1),
-      );
+      await tester.ensureVisible(off);
+      await tester.pumpAndSettle();
+      expect(tester.getSize(off).height, greaterThanOrEqualTo(f2TapSize));
       await tester.tap(off);
       await tester.pump();
       final pending = find.descendant(
-        of: cleaner,
+        of: homeLine,
         matching: find.widgetWithText(TextButton, '요청함'),
       );
       expect(pending, findsOneWidget);
@@ -3112,7 +3152,7 @@ void main() {
         'reaction': 'line_off',
         'task_id': line['task_id'],
       });
-      expect(tester.widget<StatusBadge>(status).label, '진행 중');
+      expect(tester.widget<F2LineStatus>(status).state, wire.LineState.RUNNING);
 
       final updated = phase(running, 1);
       lines(updated).first['state'] = 'off';
@@ -3120,7 +3160,7 @@ void main() {
       reply.complete(Peer.response(updated));
       await tester.pumpAndSettle();
       expect(pending, findsNothing);
-      expect(tester.widget<StatusBadge>(status).label, '꺼짐');
+      expect(tester.widget<F2LineStatus>(status).state, wire.LineState.OFF);
       expect(tester.widget<TextButton>(off).onPressed, isNull);
       expect(
         peer.requests.every(
@@ -3137,7 +3177,7 @@ void main() {
   );
 
   testWidgets(
-    'Delegation route flag restores the switch column in Setup and Our Home',
+    'Our Home shows fixed delegation exceptions even with the Setup switch flag',
     (tester) async {
       final app = controller(Peer(), setup: true, hasDelegationRoute: true);
       await openApp(tester, app);
@@ -3147,14 +3187,15 @@ void main() {
       await tapText(tester, '우리 집 만들기');
       await tapText(tester, '다음');
       expect(find.text('집 기기 확인'), findsOneWidget);
-      expect(find.byType(Switch), findsNWidgets(7));
+      expect(find.byType(Switch), findsNWidgets(14));
       expect(find.text('맡기기'), findsOneWidget);
       expect(find.text(delegationHint), findsNothing);
 
       await tapText(tester, '저장');
       await tapTab(tester, '우리 집');
-      expect(find.byType(Switch), findsNWidgets(7));
-      expect(find.text('맡기기'), findsOneWidget);
+      expect(find.byType(Switch), findsNothing);
+      expect(find.text('맡기기'), findsNothing);
+      expect(find.text('가열 안 맡김'), findsOneWidget);
       expect(find.text(delegationHint), findsNothing);
       expect(find.text('집 연결 후'), findsNothing);
     },
@@ -3303,13 +3344,9 @@ void main() {
         ..episodes['ep_9031'] = (fixture('episode.json')
           ..['status'] = 'notified')
         ..cards = [card];
-      await openApp(
-        tester,
-        controller(peer),
-        size: const Size(390, 844),
-        devTools: true,
-      );
-      final title = find.text(card['text'] as String);
+      final app = controller(peer);
+      await openApp(tester, app, size: const Size(390, 844), devTools: true);
+      final title = find.text('토 12:30 시작');
       final row = find.byKey(const ValueKey(('nc_331', 't_clean#1')));
       final time = find.descendant(
         of: row,
@@ -3317,18 +3354,80 @@ void main() {
       );
       final state = find.descendant(of: row, matching: find.text('예정됨'));
       final qualifier = find.text('미리보기 · 계약 테스트 서버');
-      expect(tester.widget<Text>(title).style!.fontSize, DesignTokens.size27);
+      expect(tester.widget<Text>(title).style!.fontSize, F2Tokens.typeHero);
       expect(
         tester.widget<Text>(qualifier).style!.fontSize,
-        DesignTokens.size13,
+        F2Tokens.typeAside,
       );
-      expect(
-        Theme.of(tester.element(title)).textTheme.bodyMedium!.fontFamily,
-        'packages/spira_fonts/${DesignTokens.font}',
-      );
+      expect(tester.widget<Text>(title).style!.fontFamily, f2Font);
       expect(tester.getTopLeft(time).dx, lessThan(tester.getTopLeft(state).dx));
       expect(tester.getTopLeft(title).dy, lessThan(tester.getTopLeft(time).dy));
+      final running = phase(card, 2);
+      const longLead = '손님들이 오기 전에 거실의 공기와 바닥을 정리해요';
+      lines(running).first
+        ..['state'] = 'running'
+        ..['text'] = longLead;
+      peer.cards = [running];
+      await app.sync();
+      await tester.pumpAndSettle();
+      expect(
+        tester.widget<Text>(find.text(longLead).first).style!.fontSize,
+        F2Tokens.typeTitle,
+      );
       expect(tester.takeException(), isNull);
     },
   );
+
+  testWidgets('a card between lines uses the next available time', (
+    tester,
+  ) async {
+    final card = phase(fixture('card.v1.json'), 1);
+    final rows = lines(card);
+    card['lines'] = rows.take(3).toList();
+    (card['summary'] as Map)
+      ..['done'] = 1
+      ..['total'] = 3;
+    rows[0]['state'] = 'done';
+    rows[2]['when'] = {'time': '2026-10-17T12:45:00+09:00'};
+    final peer = Peer()
+      ..episodes['ep_9031'] = (fixture('episode.json')..['status'] = 'notified')
+      ..cards = [card];
+    final app = controller(peer);
+    await openApp(tester, app);
+
+    final preparation = find.byType(LivePreparation);
+    final leadBlock = find.descendant(
+      of: preparation,
+      matching: find.byWidgetPredicate(
+        (widget) =>
+            widget is DecoratedBox &&
+            widget.decoration ==
+                const BoxDecoration(
+                  color: F2Tokens.raised,
+                  borderRadius: f2Panel,
+                ),
+      ),
+    );
+    expect(find.text('토 12:45 다음'), findsOneWidget);
+    expect(leadBlock, findsOneWidget);
+
+    final untimedLines = [
+      rows[0],
+      {...rows[1], 'when': null},
+      {...rows[2], 'when': null},
+    ];
+    final fallback = phase(card, 2)..['lines'] = untimedLines;
+    peer.cards = [fallback];
+    await app.sync();
+    await tester.pumpAndSettle();
+    expect(find.text('토 14:00 다음'), findsOneWidget);
+
+    peer.cards = [phase(fallback, 3)..['starts_at'] = null];
+    await app.sync();
+    await tester.pumpAndSettle();
+    expect(leadBlock, findsNothing);
+    expect(find.byType(HousePlan), findsNothing);
+    expect(find.text('1/3'), findsOneWidget);
+    expect(find.byType(PreparationLine), findsNWidgets(3));
+  });
 }

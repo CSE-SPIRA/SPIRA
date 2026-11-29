@@ -44,10 +44,11 @@ DateTime seoulDay(String raw) {
   return DateTime.utc(time.year, time.month, time.day);
 }
 
-String seoulDateTime(String raw, {bool fullDate = false}) {
+String seoulDateTime(String raw) => _lineClock(_seoulTime(raw));
+
+(String, String) seoulDateAndTime(String raw) {
   final dt = _seoulTime(raw);
-  if (!fullDate) return _lineClock(dt);
-  return '${dt.month}월 ${dt.day}일 (${_weekday(dt)}) ${_hourMinute(dt)}';
+  return ('${dt.month}월 ${dt.day}일', '(${_weekday(dt)}) ${_hourMinute(dt)}');
 }
 
 String seoulClock(String raw) => _hourMinute(_seoulTime(raw));

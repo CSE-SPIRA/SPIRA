@@ -103,6 +103,7 @@ class AppController extends ChangeNotifier {
   bool needsToken = false;
   bool refreshed = false;
   bool sharingExample = false;
+  String? restoreError;
   String? setupError;
   String? refreshError;
   String? uploadError;
@@ -122,6 +123,7 @@ class AppController extends ChangeNotifier {
   final _captures = <String, List<Uint8List>>{};
   String? _lastIntake;
   String? _mainMemoryId;
+  final _mainMemoryCards = <String, wire.Card>{};
   String? _closedRationaleId;
   ({String episodeId, String sharedAt})? _savedPreviewMemory;
   final _startedTasks = <String, Set<String>>{};
@@ -209,8 +211,13 @@ class AppController extends ChangeNotifier {
       .firstOrNull
       ?.startsAt;
 
+  List<wire.Card> get mainMemoryCards => [
+    for (final id in mainMemoryCardIds) ?_mainMemoryCards[id],
+  ];
+
   Future<void> acknowledgeMemory() async {
     _mainMemoryId = null;
+    _mainMemoryCards.clear();
     _change();
     try {
       await _serialize(_save);
@@ -229,28 +236,6 @@ class AppController extends ChangeNotifier {
     for (final episode in orderedEpisodes)
       if (episode.status != wire.EpisodeStatus.CLOSED) ...cardsFor(episode),
   ];
-
-  Iterable<({wire.Card card, wire.LineElement line})> linesForDevice(
-    wire.Device device,
-  ) sync* {
-    for (final card in activeCards) {
-      if (card.stopped || isMemory(card)) continue;
-      final rationale = _rationales[card.episodeId];
-      if (rationale == null) continue;
-      final tasks = {
-        for (final task in rationale.tasks)
-          if (task.cardId == card.cardId &&
-              task.devices.any((entry) =>
-                  entry.id == device.id &&
-                  entry.type == device.type &&
-                  (entry.room == null || entry.room == device.room)))
-            task.taskId,
-      };
-      for (final line in card.lines) {
-        if (tasks.contains(line.taskId)) yield (card: card, line: line);
-      }
-    }
-  }
 
   List<MemoryDate> get memoryDates => [
     for (final row in _episodeHistory.values)
@@ -285,7 +270,7 @@ class AppController extends ChangeNotifier {
     try {
       await _restore();
     } catch (_) {
-      setupError = '저장된 정보를 불러오지 못했어요.';
+      restoreError = '저장된 정보를 불러오지 못했어요.';
     }
     if (_disposed) return;
     starting = false;
@@ -382,6 +367,10 @@ class AppController extends ChangeNotifier {
     if (cached == null) return;
     final value = jsonDecode(cached) as Map<String, dynamic>;
     final memoryId = value['mainMemoryId'] as String?;
+    for (final data in value['mainMemoryCards'] as List<dynamic>? ?? const []) {
+      final card = wire.Card.fromJson(data as Map<String, dynamic>);
+      if (card.episodeId == memoryId) _mainMemoryCards[card.cardId] = card;
+    }
     if (demoPreview) {
       // A preview peer can restart with the same IDs. Confirm the saved
       // memory against fresh episode history before showing it.
@@ -475,6 +464,9 @@ class AppController extends ChangeNotifier {
       'cursor': _cursor,
       'mainMemoryId': _mainMemoryId,
       'mainMemorySharedAt': mainMemory?.sharedAt,
+      'mainMemoryCards': _mainMemoryCards.values
+          .map((card) => card.toJson())
+          .toList(),
       'accepted': accepted.toList(),
       'lastIntake': _lastIntake,
       'episodes': episodes.values.map((episode) => episode.toJson()).toList(),
@@ -483,12 +475,14 @@ class AppController extends ChangeNotifier {
           .toList(),
       'cards': cards.values.map((card) => card.toJson()).toList(),
       'cardStarts': _cardStarts.values
-          .map((record) => [
-            record.date.episodeId,
-            record.date.cardId,
-            record.date.startsAt,
-            record.sharedAt,
-          ])
+          .map(
+            (record) => [
+              record.date.episodeId,
+              record.date.cardId,
+              record.date.startsAt,
+              record.sharedAt,
+            ],
+          )
           .toList(),
       'started': _startedTasks.map(
         (card, tasks) => MapEntry(card, tasks.toList()),
@@ -715,8 +709,8 @@ class AppController extends ChangeNotifier {
   Future<void> finishDevices() async {
     if (busy) return;
     await _setup(() async {
+      await _saveSetup(nextStep: SetupStep.ready);
       step = SetupStep.ready;
-      await _saveSetup();
     });
     if (step == SetupStep.ready) {
       _requestNotificationPermission();
@@ -948,6 +942,7 @@ class AppController extends ChangeNotifier {
     if (!showIntake) return;
     _lastIntake = episodeId;
     _mainMemoryId = null;
+    _mainMemoryCards.clear();
     _captures.clear();
     if (images.isNotEmpty) _captures[episodeId] = images;
   }
@@ -1111,6 +1106,7 @@ class AppController extends ChangeNotifier {
       }
       if (rewound || _mainMemoryId != orderId || !hasClosedCard) {
         _mainMemoryId = null;
+        _mainMemoryCards.clear();
       }
       if (!rewound &&
           hasClosedCard &&
@@ -1121,6 +1117,13 @@ class AppController extends ChangeNotifier {
                   cardUpdates.any((card) => card.episodeId == orderId)))) {
         _mainMemoryId = orderId;
         _closedRationaleId = null;
+        // Closed episodes no longer carry card bodies. Keep the last received
+        // lines for Main's unacknowledged sheet.
+        for (final card in cards.values.where(
+          (card) => card.episodeId == orderId,
+        )) {
+          _mainMemoryCards[card.cardId] = card;
+        }
       }
       final currentCards = {
         for (final row in listed.values)
@@ -1142,7 +1145,17 @@ class AppController extends ChangeNotifier {
           continue;
         }
         _recordStart(card, row.sharedAt);
-        if (row.status == wire.EpisodeStatus.CLOSED) continue;
+        if (row.status == wire.EpisodeStatus.CLOSED) {
+          if (card.episodeId == _mainMemoryId) {
+            final saved = _mainMemoryCards[card.cardId];
+            if (saved == null ||
+                !DateTime.parse(card.updatedAt)
+                    .isBefore(DateTime.parse(saved.updatedAt))) {
+              _mainMemoryCards[card.cardId] = card;
+            }
+          }
+          continue;
+        }
         cards[card.cardId] = card;
         _confirmControls(card);
         if (platform != null && card.notify) {
@@ -1182,7 +1195,8 @@ class AppController extends ChangeNotifier {
         (id, _) =>
             id != _mainMemoryId &&
             (!listed.containsKey(id) ||
-                listed[id]!.status == wire.EpisodeStatus.CLOSED),
+                (listed[id]!.status == wire.EpisodeStatus.CLOSED &&
+                    listed[id]!.cardIds.isEmpty)),
       );
       _captures.removeWhere(
         (id, _) =>
@@ -1521,11 +1535,10 @@ class AppController extends ChangeNotifier {
         }
       });
 
-  Future<({
-    wire.Episode episode,
-    wire.Rationale rationale,
-    List<String> cardIds,
-  })> readMemory(String id) async {
+  Future<
+    ({wire.Episode episode, wire.Rationale rationale, List<String> cardIds})
+  >
+  readMemory(String id) async {
     final (episode, rationale) = await (
       api.episode(id),
       api.rationale(id),

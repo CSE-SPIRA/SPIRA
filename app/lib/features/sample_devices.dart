@@ -1,277 +1,129 @@
-import 'dart:convert';
-
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 
-import '../app_controller.dart';
-import '../contracts.dart' as wire;
-import '../design_tokens.g.dart';
-import '../design_vocabulary.g.dart';
+import '../f2_tokens.g.dart';
 import '../korean_text.dart';
-import 'labels.dart';
-import 'status_badge.dart';
+import 'f2_style.dart';
+import 'house_plan.dart';
 
-typedef _SampleDevice = ({wire.Device device, String? label});
-
-class DeviceDelegationHint extends StatelessWidget {
-  const DeviceDelegationHint({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Padding(
-      padding: const EdgeInsets.only(bottom: DesignTokens.space8),
-      child: KoreanText(
-        '기기별로 맡길지는 집 허브가 연결되면 고를 수 있어요.',
-        style: theme.textTheme.bodySmall?.copyWith(
-          color: theme.colorScheme.onSurfaceVariant,
-        ),
-      ),
-    );
-  }
-}
-
-class SampleDevices extends StatefulWidget {
-  const SampleDevices({super.key, required this.showDelegation, this.app});
-
-  // Onboarding passes no controller and has no card controls.
-  final AppController? app;
-  final bool showDelegation;
-
-  @override
-  State<SampleDevices> createState() => _SampleDevicesState();
-}
-
-class _SampleDevicesState extends State<SampleDevices> {
-  late final _inventory = _readInventory(DefaultAssetBundle.of(context));
-
-  Future<List<_SampleDevice>> _readInventory(AssetBundle bundle) async {
-    final json = jsonDecode(
-      await bundle.loadString('assets/sample-home.json'),
-    ) as List<dynamic>;
-    return [
-      for (final row in json.cast<Map<String, dynamic>>())
-        (device: wire.Device.fromJson(row), label: row['label'] as String?),
-    ];
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colors = theme.colorScheme;
-    return FutureBuilder(
-      future: _inventory,
-      builder: (context, snapshot) => Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: DesignTokens.space12,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              KoreanText(
-                '예시 집',
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: colors.onSurfaceVariant,
-                ),
-              ),
-              if (widget.showDelegation && snapshot.hasData)
-                KoreanText('맡기기', style: theme.textTheme.bodySmall),
-            ],
-          ),
-          if (snapshot.hasError) const StatusMessage('예시 집을 불러오지 못했어요.'),
-          if (snapshot.data case final inventory?)
-            for (final room in [
-              roomNames['entrance']!,
-              roomNames['living_room']!,
-              roomNames['kitchen']!,
-            ])
-              if (inventory.where((entry) => entry.device.room == room)
-                  case final devices when devices.isNotEmpty)
-                _DeviceRoom(
-                  key: ValueKey('device-room-$room'),
-                  room: room,
-                  devices: devices,
-                  showDelegation: widget.showDelegation,
-                  app: widget.app,
-                ),
-        ],
-      ),
-    );
-  }
-}
-
-class _DeviceRoom extends StatelessWidget {
-  const _DeviceRoom({
+class DemoDeviceRoom extends StatelessWidget {
+  const DemoDeviceRoom(
+    this.room,
+    this.devices, {
     super.key,
-    required this.room,
-    required this.devices,
-    required this.showDelegation,
-    required this.app,
+    this.showDelegation = false,
   });
 
   final String room;
-  final Iterable<_SampleDevice> devices;
   final bool showDelegation;
-  final AppController? app;
+  final List<DemoPlanDevice> devices;
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Semantics(
-          header: true,
-          child: KoreanText(room, style: theme.textTheme.titleMedium),
-        ),
-        const SizedBox(height: DesignTokens.space4),
-        DecoratedBox(
-          decoration: BoxDecoration(
-            color: DesignTokens.paper,
-            borderRadius: BorderRadius.circular(DesignTokens.radius12),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              for (final (index, entry) in devices.indexed) ...[
-                if (index > 0)
-                  const Divider(
-                    height: 1,
-                    indent: DesignTokens.space12,
-                    endIndent: DesignTokens.space12,
-                  ),
-                _DeviceRow(
-                  key: ValueKey('sample-device-${entry.device.id}'),
-                  entry: entry,
-                  showDelegation: showDelegation,
-                  app: app,
-                ),
-              ],
-            ],
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-class _DeviceRow extends StatelessWidget {
-  const _DeviceRow({
-    super.key,
-    required this.entry,
-    required this.showDelegation,
-    required this.app,
-  });
-
-  final _SampleDevice entry;
-  final bool showDelegation;
-  final AppController? app;
-
-  @override
-  Widget build(BuildContext context) {
-    final controller = app;
-    final type = entry.device.type;
-    final theme = Theme.of(context);
-    final name = entry.label ?? deviceNames[type] ?? '기기';
-    return Padding(
-      padding: EdgeInsets.symmetric(
-        horizontal: DesignTokens.space12,
-        vertical: showDelegation ? 0 : DesignTokens.space8,
+    final art = switch (room) {
+      '현관' => 'entrance',
+      '거실' => 'living_room',
+      '주방' => 'kitchen',
+      '다용도실' => 'utility',
+      _ => null,
+    };
+    return Container(
+      key: ValueKey('device-room-$room'),
+      margin: const EdgeInsets.only(top: 14),
+      padding: const EdgeInsets.only(top: 14),
+      decoration: const BoxDecoration(
+        border: Border(top: BorderSide(color: F2Tokens.line)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: 6,
         children: [
-          Row(
-            spacing: DesignTokens.space8,
-            children: [
-              Icon(
-                deviceIcons[type] ?? Icons.devices_other_outlined,
-                size: 22,
-                color: theme.colorScheme.primary,
-              ),
-              Expanded(
-                child: KoreanText(
-                  name,
-                  style: theme.textTheme.titleMedium,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
+          Padding(
+            padding: const EdgeInsets.only(bottom: 2),
+            child: Row(
+              spacing: 8,
+              children: [
+                if (art != null) PlanArt('room-$art', width: 34, height: 18),
+                KoreanText(
+                  room,
+                  style: f2Text(F2Tokens.typeBody, weight: FontWeight.w800),
                 ),
-              ),
-              if (showDelegation)
-                Semantics(
-                  label: '$name 맡기기',
-                  child: const Switch(
-                    value: false,
-                    onChanged: null,
-                    padding: EdgeInsets.zero,
-                  ),
-                ),
-            ],
+              ],
+            ),
           ),
-          if (controller != null)
-            for (final (:card, :line) in controller.linesForDevice(
-              entry.device,
-            ))
-              _DeviceLine(app: controller, card: card, line: line),
+          for (final entry in devices)
+            _DemoDeviceRow(
+              key: ValueKey('sample-device-${entry.device.id}'),
+              entry: entry,
+              showDelegation: showDelegation,
+            ),
         ],
       ),
     );
   }
 }
 
-class _DeviceLine extends StatelessWidget {
-  const _DeviceLine({
-    required this.app,
-    required this.card,
-    required this.line,
+class _DemoDeviceRow extends StatelessWidget {
+  const _DemoDeviceRow({
+    super.key,
+    required this.entry,
+    required this.showDelegation,
   });
 
-  final AppController app;
-  final wire.Card card;
-  final wire.LineElement line;
+  final DemoPlanDevice entry;
+  final bool showDelegation;
 
   @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final pending = app.linePending(card, line);
-    final canTurnOff =
-        line.state != wire.LineState.OFF && app.canSwitch(card, line);
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      spacing: DesignTokens.space8,
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+    decoration: const BoxDecoration(
+      color: F2Tokens.surface,
+      borderRadius: f2Tile,
+    ),
+    child: Row(
+      spacing: 8,
       children: [
+        DecoratedBox(
+          decoration: const BoxDecoration(
+            color: F2Tokens.paper,
+            borderRadius: f2Tile,
+          ),
+          child: Padding(
+            padding: const EdgeInsets.all(4),
+            child: PlanArt(
+              'device-${entry.device.type}',
+              width: 20,
+              height: 20,
+            ),
+          ),
+        ),
         Expanded(
           child: KoreanText(
-            normalizeKelvin(line.text),
-            style: theme.textTheme.bodySmall,
-            maxLines: 1,
-            softWrap: false,
-            overflow: TextOverflow.ellipsis,
+            demoDeviceName(entry),
+            style: f2Text(F2Tokens.typeBody, weight: FontWeight.w700),
           ),
         ),
-        Flexible(
-          child: StatusBadge(
-            lineLabel(line.state),
-            color: lineStatusColor(context, line.state),
+        if (showDelegation)
+          Semantics(
+            label: '${demoDeviceName(entry)} 맡기기',
+            child: const Switch(value: false, onChanged: null),
           ),
-        ),
-        TextButton(
-          style: TextButton.styleFrom(
-            minimumSize: const Size(DesignTokens.space32, DesignTokens.space32),
-            padding: const EdgeInsets.symmetric(
-              horizontal: DesignTokens.space4,
+        if (entry.never.isNotEmpty)
+          Expanded(
+            child: KoreanText(
+              "${entry.never.map(_commandName).join('·')} 안 맡김",
+              textAlign: TextAlign.end,
+              style: f2Text(F2Tokens.typeSupport, color: F2Tokens.muted),
             ),
-            textStyle: theme.textTheme.bodySmall,
           ),
-          onPressed: pending || !canTurnOff
-              ? null
-              : () => app.switchLine(card, line),
-          child: Semantics(
-            liveRegion: pending,
-            child: KoreanText(pending ? '요청함' : '끄기'),
-          ),
-        ),
       ],
-    );
-  }
+    ),
+  );
+
+  static String _commandName(String command) => switch (command) {
+    'purchase' => '구매',
+    'heat' => '가열',
+    'start' => '시작',
+    _ => command,
+  };
 }

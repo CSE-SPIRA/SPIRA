@@ -1,0 +1,154 @@
+// ignore: deprecated_member_use
+import 'package:flutter/material.dart';
+
+import '../f2_tokens.g.dart';
+import '../korean_text.dart';
+
+const f2Font = 'packages/spira_fonts/${F2Tokens.font}';
+const f2TapSize = 44.0;
+// The canon uses a 390 px frame with 1 px edges and 20 px body insets.
+const f2LeadWidth = 390.0 - 2 - 2 * F2Tokens.space20;
+const f2Tile = BorderRadius.all(Radius.circular(F2Tokens.radiusTile));
+const f2Panel = BorderRadius.all(Radius.circular(F2Tokens.radiusPanel));
+const f2Round = BorderRadius.all(Radius.circular(F2Tokens.radiusRound));
+
+TextStyle f2Text(
+  double size, {
+  Color color = F2Tokens.ink,
+  FontWeight weight = FontWeight.w500,
+  double height = 1.45,
+  double tracking = 0,
+  bool numbers = false,
+}) => TextStyle(
+  fontFamily: f2Font,
+  fontSize: size,
+  fontWeight: weight,
+  height: height,
+  letterSpacing: size * tracking,
+  color: color,
+  fontFeatures: numbers ? const [FontFeature.tabularFigures()] : null,
+);
+
+const f2RaisedShadow = BoxShadow(
+  color: Color(0x1A141210),
+  offset: Offset(0, 12),
+  blurRadius: 30,
+);
+
+ButtonStyle f2ButtonStyle({
+  Color background = F2Tokens.surface,
+  Color foreground = F2Tokens.ink,
+  Color disabledBackground = F2Tokens.surfaceDisabled,
+  Color disabledForeground = F2Tokens.muted,
+  OutlinedBorder shape = const StadiumBorder(),
+  EdgeInsets padding = const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+  double fontSize = F2Tokens.typeSupport,
+  BorderSide? side,
+}) => TextButton.styleFrom(
+  minimumSize: const Size.square(f2TapSize),
+  padding: padding,
+  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+  visualDensity: VisualDensity.standard,
+  shape: shape,
+  side: side,
+  backgroundColor: background,
+  foregroundColor: foreground,
+  disabledBackgroundColor: disabledBackground,
+  disabledForegroundColor: disabledForeground,
+  textStyle: f2Text(fontSize, weight: FontWeight.w700),
+);
+
+ButtonStyle f2ActionStyle({bool primary = true}) => f2ButtonStyle(
+  background: primary ? F2Tokens.ink : F2Tokens.surface,
+  foreground: primary ? F2Tokens.paper : F2Tokens.ink,
+  shape: const RoundedRectangleBorder(borderRadius: f2Tile),
+  padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 13),
+  fontSize: F2Tokens.typeBody,
+);
+
+enum F2NoticeWeight { lead, body, support }
+
+class F2Notice extends StatelessWidget {
+  const F2Notice(
+    this.text, {
+    super.key,
+    this.weight = F2NoticeWeight.support,
+    this.error = false,
+    this.action,
+    this.detail,
+  });
+
+  final String? text;
+  final F2NoticeWeight weight;
+  final bool error;
+  final Widget? action;
+  final String? detail;
+
+  @override
+  Widget build(BuildContext context) {
+    final (padding, spacing, style) = switch (weight) {
+      F2NoticeWeight.lead => (
+        const EdgeInsets.symmetric(horizontal: 16, vertical: 18),
+        12.0,
+        f2Text(
+          F2Tokens.typeTitle,
+          color: error ? F2Tokens.error : F2Tokens.ink,
+          weight: FontWeight.w800,
+          height: 1.28,
+        ),
+      ),
+      F2NoticeWeight.body => (
+        const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        8.0,
+        f2Text(
+          F2Tokens.typeBody,
+          color: F2Tokens.error,
+          weight: FontWeight.w700,
+        ),
+      ),
+      F2NoticeWeight.support => (
+        const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        8.0,
+        f2Text(
+          F2Tokens.typeSupport,
+          color: error ? F2Tokens.error : F2Tokens.inkSoft,
+          weight: FontWeight.w600,
+        ),
+      ),
+    };
+    return Container(
+      padding: padding,
+      decoration: BoxDecoration(
+        color: error || weight != F2NoticeWeight.support
+            ? F2Tokens.errorSoft
+            : F2Tokens.surface,
+        borderRadius: f2Tile,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: spacing,
+        children: [
+          if (text case final message?)
+            Semantics(
+              liveRegion: true,
+              child: detail == null
+                  ? KoreanText(message, style: style)
+                  : KoreanText.rich(
+                      TextSpan(
+                        children: [
+                          TextSpan(text: message),
+                          TextSpan(
+                            text: ' $detail',
+                            style: const TextStyle(fontWeight: FontWeight.w500),
+                          ),
+                        ],
+                      ),
+                      style: style.copyWith(color: F2Tokens.ink),
+                    ),
+            ),
+          ?action,
+        ],
+      ),
+    );
+  }
+}

@@ -1,0 +1,124 @@
+{
+  "household_types": [
+    "3~4인",
+    "부부·커플",
+    "영유아 자녀",
+    "맞벌이"
+  ],
+  "devices": [
+    {
+      "id": "cleaner_01",
+      "type": "cleaner",
+      "label": null,
+      "room": "거실",
+      "never": []
+    },
+    {
+      "id": "light_01",
+      "type": "light",
+      "label": null,
+      "room": "거실",
+      "never": []
+    },
+    {
+      "id": "display_01",
+      "type": "display",
+      "label": null,
+      "room": "거실",
+      "never": [
+        "purchase"
+      ]
+    },
+    {
+      "id": "styler_01",
+      "type": "styler",
+      "label": null,
+      "room": "현관",
+      "never": [
+        "start"
+      ]
+    },
+    {
+      "id": "purifier_01",
+      "type": "purifier",
+      "label": null,
+      "room": "거실",
+      "never": []
+    },
+    {
+      "id": "aircon_01",
+      "type": "air_conditioner",
+      "label": null,
+      "room": "거실",
+      "never": []
+    },
+    {
+      "id": "speaker_01",
+      "type": "speaker",
+      "label": "ThinQ ON 스피커",
+      "room": "거실",
+      "never": [
+        "purchase"
+      ]
+    },
+    {
+      "id": "cooktop_01",
+      "type": "cooktop",
+      "label": null,
+      "room": "주방",
+      "never": [
+        "heat"
+      ]
+    },
+    {
+      "id": "oven_01",
+      "type": "oven",
+      "label": null,
+      "room": "주방",
+      "never": [
+        "start"
+      ]
+    },
+    {
+      "id": "fridge_01",
+      "type": "fridge",
+      "label": null,
+      "room": "주방",
+      "never": []
+    },
+    {
+      "id": "plug_kettle",
+      "type": "smart_plug",
+      "label": "전기포트",
+      "room": "주방",
+      "never": []
+    },
+    {
+      "id": "washer_01",
+      "type": "washer",
+      "label": null,
+      "room": "다용도실",
+      "never": [
+        "start"
+      ]
+    },
+    {
+      "id": "dishwasher_01",
+      "type": "dishwasher",
+      "label": null,
+      "room": "주방",
+      "never": [
+        "start"
+      ]
+    },
+    {
+      "id": "rice_cooker_01",
+      "type": "rice_cooker",
+      "label": null,
+      "room": "주방",
+      "never": [
+        "start"
+      ]
+    }
+  ]
+}

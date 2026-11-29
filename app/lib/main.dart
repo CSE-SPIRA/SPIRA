@@ -7,9 +7,10 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 
 import 'api/app_api.dart';
 import 'app_controller.dart';
-import 'design_tokens.g.dart';
+import 'f2_tokens.g.dart';
 import 'features/brand.dart';
 import 'features/calendar.dart';
+import 'features/f2_style.dart';
 import 'features/labels.dart';
 import 'features/our_home.dart';
 import 'features/preparations.dart';
@@ -32,9 +33,8 @@ void main() {
       baseUrl.hasFragment) {
     runApp(
       const MaterialApp(
-        home: Scaffold(
-          body: SafeArea(child: Center(child: KoreanText('서버 주소를 설정해 주세요.'))),
-        ),
+        debugShowCheckedModeBanner: false,
+        home: ConfigurationNotice(),
       ),
     );
     return;
@@ -74,6 +74,37 @@ void main() {
   );
 }
 
+class ConfigurationNotice extends StatelessWidget {
+  const ConfigurationNotice({super.key});
+
+  @override
+  Widget build(BuildContext context) => const Scaffold(
+    backgroundColor: F2Tokens.paper,
+    body: SafeArea(child: _LaunchMessage('서버 주소를 설정해 주세요.')),
+  );
+}
+
+class _LaunchMessage extends StatelessWidget {
+  const _LaunchMessage(this.message);
+
+  final String message;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, constraints) => SingleChildScrollView(
+      padding: EdgeInsets.fromLTRB(32, constraints.maxWidth * .42 + 10, 32, 20),
+      child: Semantics(
+        liveRegion: true,
+        child: KoreanText(
+          message,
+          textAlign: TextAlign.center,
+          style: f2Text(F2Tokens.typeTitle, weight: FontWeight.w800),
+        ),
+      ),
+    ),
+  );
+}
+
 class SpiraApp extends StatelessWidget {
   const SpiraApp({required this.app, this.devTools = false, super.key});
 
@@ -84,6 +115,7 @@ class SpiraApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return MaterialApp(
       title: 'SPIRA',
+      debugShowCheckedModeBanner: false,
       theme: buildAppTheme(
         reduceMotion: MediaQuery.disableAnimationsOf(context),
       ),
@@ -132,22 +164,36 @@ class _HomeState extends State<_Home> with WidgetsBindingObserver {
     super.dispose();
   }
 
+  bool _tokenSaveError = false;
+
   Future<void> _token() async {
     final token = await showDialog<String>(
       context: context,
       animationStyle: MediaQuery.disableAnimationsOf(context)
           ? AnimationStyle.noAnimation
           : null,
-      builder: (_) => const _TokenDialog(title: '서버 접속 토큰', label: '접속 토큰'),
+      barrierColor: F2Tokens.paper,
+      builder: (_) => const Stack(
+        children: [
+          Positioned(
+            top: 0,
+            left: 0,
+            right: 0,
+            height: kToolbarHeight,
+            child: ExcludeSemantics(
+              child: IgnorePointer(child: SpiraTopBar(f2: true)),
+            ),
+          ),
+          _TokenDialog(title: '서버 접속 토큰', label: '접속 토큰'),
+        ],
+      ),
     );
     if (token == null || !mounted) return;
     try {
       await app.useToken(token);
+      if (mounted && _tokenSaveError) setState(() => _tokenSaveError = false);
     } catch (_) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: KoreanText('접속 정보를 저장하지 못했어요.')));
+      if (mounted) setState(() => _tokenSaveError = true);
     }
   }
 
@@ -157,13 +203,15 @@ class _HomeState extends State<_Home> with WidgetsBindingObserver {
     builder: (context, _) {
       final ready = !app.starting && app.step == SetupStep.ready;
       final welcome = app.step == SetupStep.welcome;
-      final theme = Theme.of(context);
       final lastCheck = app.lastServerCheck;
+      final tokenPrompt =
+          _tokenSaveError || (!widget.devTools && app.needsToken);
       return Scaffold(
-        backgroundColor: ready ? theme.colorScheme.surface : null,
-        appBar: welcome
+        backgroundColor: F2Tokens.paper,
+        appBar: welcome || app.starting
             ? null
             : SpiraTopBar(
+                f2: true,
                 showFixtureLabel:
                     widget.devTools &&
                     app.fixture &&
@@ -179,42 +227,29 @@ class _HomeState extends State<_Home> with WidgetsBindingObserver {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              if (!widget.devTools && app.needsToken)
-                Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: DesignTokens.space20,
-                  ),
-                  child: Align(
-                    alignment: Alignment.centerLeft,
-                    child: TextButton(
-                      onPressed: _token,
-                      style: TextButton.styleFrom(
-                        foregroundColor: theme.colorScheme.onSurfaceVariant,
-                      ),
-                      child: const KoreanText('서버 연결에 필요한 접속 토큰 입력'),
-                    ),
+              if (tokenPrompt)
+                _ConnectionNotice(
+                  app,
+                  _tokenSaveError ? '접속 정보를 저장하지 못했어요.' : null,
+                  action: TextButton(
+                    style: f2ActionStyle(),
+                    onPressed: _token,
+                    child: const KoreanText('서버 연결에 필요한 접속 토큰 입력'),
                   ),
                 ),
+              if (app.restoreError case final error?)
+                _ConnectionNotice(app, error),
               if (ready && app.serverUnavailable)
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 0, 20, 4),
-                  child: Semantics(
-                    liveRegion: true,
-                    child: KoreanText(
-                      lastCheck == null
-                          ? '서버에 연결할 수 없어요'
-                          : '서버에 연결할 수 없어요 · 마지막 확인 ${seoulClock(lastCheck)}',
-                      style: theme.textTheme.bodySmall,
-                    ),
-                  ),
+                _ConnectionNotice(
+                  app,
+                  '서버에 연결할 수 없어요.',
+                  detail: lastCheck == null
+                      ? null
+                      : '마지막 확인 ${seoulClock(lastCheck)}',
                 ),
               Expanded(
                 child: app.starting
-                    ? const Center(
-                        child: CircularProgressIndicator(
-                          semanticsLabel: '앱 시작 중',
-                        ),
-                      )
+                    ? const _LaunchMessage('저장된 정보를 불러오는 중이에요')
                     : ready
                     ? switch (_tab) {
                         _HomeTab.main => Preparations(
@@ -233,12 +268,37 @@ class _HomeState extends State<_Home> with WidgetsBindingObserver {
             ? _TabBar(
                 key: const ValueKey('home-tabs'),
                 selected: _tab,
+                f2: true,
                 onSelect: (tab) => setState(() => _tab = tab),
               )
             : null,
       );
     },
   );
+}
+
+class _ConnectionNotice extends StatelessWidget {
+  const _ConnectionNotice(this.app, this.message, {this.action, this.detail});
+
+  final AppController app;
+  final String? message;
+  final Widget? action;
+  final String? detail;
+
+  @override
+  Widget build(BuildContext context) {
+    final welcome = app.step == SetupStep.welcome;
+    return Padding(
+      padding: EdgeInsets.fromLTRB(20, welcome ? 10 : 0, 20, 4),
+      child: F2Notice(
+        message,
+        weight: F2NoticeWeight.lead,
+        error: message != null,
+        action: action,
+        detail: detail,
+      ),
+    );
+  }
 }
 
 enum _HomeTab {
@@ -253,13 +313,20 @@ enum _HomeTab {
 }
 
 class _TabBar extends StatelessWidget {
-  const _TabBar({super.key, required this.selected, required this.onSelect});
+  const _TabBar({
+    super.key,
+    required this.selected,
+    required this.onSelect,
+    required this.f2,
+  });
 
   final _HomeTab selected;
   final ValueChanged<_HomeTab> onSelect;
+  final bool f2;
 
   @override
   Widget build(BuildContext context) {
+    if (f2) return _buildF2();
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     return SafeArea(
@@ -323,6 +390,140 @@ class _TabBar extends StatelessWidget {
       ),
     );
   }
+
+  Widget _buildF2() => Material(
+    color: F2Tokens.paper,
+    shape: const Border(top: BorderSide(color: F2Tokens.line)),
+    child: SafeArea(
+      top: false,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 14),
+        child: Row(
+          spacing: F2Tokens.space4,
+          children: [
+            for (final tab in _HomeTab.values)
+              Expanded(
+                child: Semantics(
+                  selected: tab == selected,
+                  button: true,
+                  child: InkWell(
+                    onTap: () => onSelect(tab),
+                    focusColor: F2Tokens.nowHalo,
+                    borderRadius: f2Tile,
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(minHeight: f2TapSize),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 4,
+                          vertical: 5,
+                        ),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          spacing: F2Tokens.space4,
+                          children: [
+                            CustomPaint(
+                              size: const Size.square(20),
+                              painter: _F2TabIcon(tab, tab == selected),
+                            ),
+                            KoreanText(
+                              tab.label,
+                              textAlign: TextAlign.center,
+                              style: f2Text(
+                                F2Tokens.typeAside,
+                                color: tab == selected
+                                    ? F2Tokens.ink
+                                    : F2Tokens.muted,
+                                weight: tab == selected
+                                    ? FontWeight.w800
+                                    : FontWeight.w600,
+                                tracking: -.01,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+    ),
+  );
+}
+
+class _F2TabIcon extends CustomPainter {
+  const _F2TabIcon(this.tab, this.selected);
+
+  final _HomeTab tab;
+  final bool selected;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final outline = Paint()
+      ..color = F2Tokens.muted
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.7
+      ..strokeJoin = StrokeJoin.round
+      ..strokeCap = StrokeCap.round;
+    switch (tab) {
+      case _HomeTab.main:
+        final home = Path()
+          ..moveTo(selected ? 2.8 : 3.2, 9.4)
+          ..lineTo(10, selected ? 3.2 : 3.6)
+          ..lineTo(selected ? 17.2 : 16.8, 9.4)
+          ..lineTo(selected ? 17.2 : 16.8, 16)
+          ..quadraticBezierTo(17, 17.6, 15.5, 17.4)
+          ..lineTo(4.5, 17.4)
+          ..quadraticBezierTo(3, 17.6, selected ? 2.8 : 3.2, 16)
+          ..close();
+        canvas.drawPath(
+          home,
+          selected ? (Paint()..color = F2Tokens.ink) : outline,
+        );
+        if (selected) {
+          canvas.drawCircle(
+            const Offset(10, 12.5),
+            2.3,
+            Paint()..color = F2Tokens.now,
+          );
+        }
+      case _HomeTab.calendar:
+        canvas.drawRRect(
+          RRect.fromRectAndRadius(
+            const Rect.fromLTWH(3.2, 4.6, 13.6, 12.2),
+            const Radius.circular(2.6),
+          ),
+          outline,
+        );
+        canvas.drawLine(
+          const Offset(3.2, 8.6),
+          const Offset(16.8, 8.6),
+          outline,
+        );
+        for (final x in [7.0, 13.0]) {
+          canvas.drawLine(Offset(x, 2.8), Offset(x, 5.6), outline);
+        }
+      case _HomeTab.ourHome:
+        for (final x in [3.2, 11.2]) {
+          for (final y in [3.2, 11.2]) {
+            canvas.drawRRect(
+              RRect.fromRectAndRadius(
+                Rect.fromLTWH(x, y, 5.6, 5.6),
+                const Radius.circular(1.5),
+              ),
+              outline..strokeWidth = 1.6,
+            );
+          }
+        }
+    }
+  }
+
+  @override
+  bool shouldRepaint(_F2TabIcon oldDelegate) =>
+      tab != oldDelegate.tab || selected != oldDelegate.selected;
 }
 
 class _TokenDialog extends StatefulWidget {
@@ -350,26 +551,96 @@ class _TokenDialogState extends State<_TokenDialog> {
   }
 
   @override
-  Widget build(BuildContext context) => AlertDialog(
-    title: KoreanText(widget.title),
-    content: TextField(
-      controller: _text,
-      obscureText: true,
-      autocorrect: false,
-      enableSuggestions: false,
-      textInputAction: TextInputAction.done,
-      onSubmitted: _submit,
-      decoration: InputDecoration(labelText: widget.label),
-    ),
-    actions: [
-      TextButton(
-        onPressed: () => Navigator.pop(context),
-        child: const KoreanText('취소'),
+  Widget build(BuildContext context) {
+    const border = OutlineInputBorder(
+      borderRadius: f2Tile,
+      borderSide: BorderSide(color: F2Tokens.lineStrong, width: 1.5),
+    );
+    return Dialog(
+      alignment: Alignment.topCenter,
+      insetPadding: const EdgeInsets.fromLTRB(20, kToolbarHeight + 10, 20, 20),
+      constraints: const BoxConstraints(maxWidth: 560),
+      backgroundColor: F2Tokens.raised,
+      surfaceTintColor: Colors.transparent,
+      elevation: 0,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: F2Tokens.raised,
+          borderRadius: f2Panel,
+          border: Border.all(color: F2Tokens.line),
+          boxShadow: const [f2RaisedShadow],
+        ),
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 22),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: 14,
+            children: [
+              KoreanText(
+                widget.title,
+                style: f2Text(
+                  F2Tokens.typeTitle,
+                  weight: FontWeight.w800,
+                  height: 1.22,
+                  tracking: -.035,
+                ),
+              ),
+              TextField(
+                controller: _text,
+                obscureText: true,
+                autocorrect: false,
+                enableSuggestions: false,
+                textInputAction: TextInputAction.done,
+                onSubmitted: _submit,
+                style: f2Text(F2Tokens.typeBody, weight: FontWeight.w600),
+                decoration: InputDecoration(
+                  hintText: widget.label,
+                  hintStyle: f2Text(
+                    F2Tokens.typeBody,
+                    color: F2Tokens.muted,
+                    weight: FontWeight.w600,
+                  ),
+                  filled: true,
+                  fillColor: F2Tokens.paper,
+                  constraints: const BoxConstraints(minHeight: f2TapSize),
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 11,
+                  ),
+                  border: border,
+                  enabledBorder: border,
+                  focusedBorder: border.copyWith(
+                    borderSide: const BorderSide(
+                      color: F2Tokens.nowInk,
+                      width: 2,
+                    ),
+                  ),
+                ),
+              ),
+              Row(
+                spacing: 8,
+                children: [
+                  Expanded(
+                    child: TextButton(
+                      style: f2ActionStyle(primary: false),
+                      onPressed: () => Navigator.pop(context),
+                      child: const KoreanText('취소'),
+                    ),
+                  ),
+                  Expanded(
+                    child: FilledButton(
+                      style: f2ActionStyle(),
+                      onPressed: () => _submit(_text.text),
+                      child: const KoreanText('연결'),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
       ),
-      FilledButton(
-        onPressed: () => _submit(_text.text),
-        child: const KoreanText('연결'),
-      ),
-    ],
-  );
+    );
+  }
 }

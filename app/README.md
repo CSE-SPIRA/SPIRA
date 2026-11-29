@@ -6,10 +6,9 @@ App. [App behavior and acceptance](spec.md) and
 
 [Screen reference](screens.md)
 
-Main shows the Server's progress and the full order until its preparation card
-arrives. Cards and known episode history stay available when the Server has no
-episode list. Tap the order
-summary to see items and guidance. The final memory stays on Main until
+Main shows the Server's analysis progress with the local order photo. Tap the
+order summary above the preparation card to see items and guidance.
+Cards and known episode history stay available when the Server has no episode list. The final memory stays on Main until
 **확인** or a new accepted order. Its Calendar marker remains available.
 Calendar shows a month of events and memory markers. Select a day to see its
 agenda and open a memory. Our Home shows rooms with devices, controls for
@@ -106,14 +105,27 @@ flutter analyze --no-pub
 Widget and unit tests use typed fake Server responses. Android delivery and
 TalkBack require an Android runtime.
 
+From `app/`, regenerate the fixed Main and Our Home plan after a demo inventory change
+with `dart run scripts/build_demo_home_plan.dart`. The inventory test checks
+the asset against `server/dev/home.demo.yaml`.
+
+The F2 render tests cover 84 states at 400 × 900 logical pixels with a device
+pixel ratio of 2 using local fixtures and Noto Sans KR.
+To write an 800 × 1800 PNG for each state:
+
+```sh
+flutter test --no-pub --dart-define=SPIRA_WRITE_F2_SHOTS=true test/f2_render_test.dart
+```
+
+The output folder is `/private/tmp/app-f2-shots/`.
+
 ## Contract boundaries
 
 - Android share redelivery is identified by its ordered content URIs and
   bytes. Gallery selection uses a distinct source identity per selection.
-- Our Home and onboarding show the fixed installation as **예시 집** with
-  delegation disabled. The inventory test compares the bundled device IDs,
-  types, rooms, and names with the Hub example installation.
-- **끄기** on a device sends the matching card's line reaction to the Server.
+- Our Home shows the fixed demo plan as **예시 집** and uses its `never` entries
+  for delegation labels. Onboarding reviews the same fixed demo inventory.
+- **이 준비 끄기** sends the matching card's line reaction to the Server.
   The App keeps accepted reactions pending until a card refresh confirms them.
   A reaction 404 restores the control and shows a message.
 - A missing episode list falls back to direct reads of shared and known

@@ -6,8 +6,12 @@ icons, and short state labels. Short labels and App labels preserve wording
 already used in those contexts.
 
 [`fonts/`](fonts) is the shared `spira_fonts` package with the IBM Plex Sans KR
-OpenType files and licence. The App uses that package directly. The Simulator
-serves generated WOFF2 copies and the licence from its `ui/house/fonts/` directory.
+and Noto Sans KR OpenType files and licences. The App uses that package
+directly. The Simulator serves generated IBM Plex Sans KR WOFF2 copies and
+the licence from its `ui/house/fonts/` directory.
+
+`tokens.app-f2.json` defines the App's F2 palette, named type roles and sizes
+for live Main. The shared build emits these values only into the App.
 
 From the repository root, install the font build dependencies in your Python
 environment with `python3 -m pip install -r demo-shell/design/requirements.txt`. Run
