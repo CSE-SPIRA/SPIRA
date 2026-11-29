@@ -106,6 +106,19 @@ flutter analyze --no-pub
 Widget and unit tests use typed fake Server responses. Android delivery and
 TalkBack require an Android runtime.
 
+From `app/`, regenerate the fixed Main plan after a demo inventory change
+with `dart run scripts/build_demo_home_plan.dart`. The inventory test checks
+the asset against `server/dev/home.demo.yaml`.
+
+The live Main render tests use the birthday contract fixtures and local
+Noto Sans KR fonts. To write the eight 400 × 900 PNGs:
+
+```sh
+flutter test --dart-define=SPIRA_WRITE_F2_SHOTS=true test/f2_render_test.dart
+```
+
+The output folder is `/private/tmp/app-f2-shots/`.
+
 ## Contract boundaries
 
 - Android share redelivery is identified by its ordered content URIs and
