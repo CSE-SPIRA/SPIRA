@@ -15,7 +15,10 @@
 | Stop confirmation | 멈추기 on a card | Confirms stopping one card's preparation. |
 | Memory sheet | Main after close, or a memory on Calendar | What happened and the Server's verdict. |
 
-Main, Calendar, Our Home, and the four numbered Setup steps use the same top bar, with the `SPIRA` wordmark centered at the same height on the same background. Welcome uses the larger mark in the body. Screen titles stay in the body, including Calendar's month and navigation row. [brand.dart](lib/features/brand.dart)
+Live Main uses the F2 bar with the `SPIRA` wordmark at the left. The other
+tab views and the four numbered Setup steps center the wordmark. Welcome
+uses the larger mark in the body. Calendar's month and navigation row are
+in the body. [brand.dart](lib/features/brand.dart)
 
 The App never calls the Hub or the Simulator.
 
@@ -71,7 +74,7 @@ Step 2 shows the first applicable blocked reason directly above `우리 집 만�
 
 ## 메인
 
-Source: [preparations.dart](lib/features/preparations.dart), [order_extraction.dart](lib/features/order_extraction.dart), [memory_sheet.dart](lib/features/memory_sheet.dart).
+Sources include [preparations.dart](lib/features/preparations.dart), [live_preparation.dart](lib/features/live_preparation.dart), [order_extraction.dart](lib/features/order_extraction.dart) and [memory_sheet.dart](lib/features/memory_sheet.dart).
 
 ```text
 +----------------------------------+
@@ -83,7 +86,7 @@ Source: [preparations.dart](lib/features/preparations.dart), [order_extraction.d
 | After a share: [ 주문 분석하기 ]     |
 | Order area (wait / items /       |
 |   collapsed row)                 |
-| Card (title, date, lines)        |
+| Card (hero, plan, lines)         |
 | or memory sheet                  |
 +----------------------------------+
 | 메인 | 캘린더 | 우리 집              |
@@ -103,7 +106,7 @@ Source: [preparations.dart](lib/features/preparations.dart), [order_extraction.d
 | **Staged wait** (M2) | Episode `received`/`reading`, from this phone or shared elsewhere | Loading panel: activity indicator, the stage in progress, a progress bar. Below it, one line per stored stage (see next table). Sent thumbnails (`보낸 사진 N`) between the panel and the lines. | None. |
 | Read failed | Episode `read_failed` | `읽지 못했어요. 다시 보내 주세요` | Share again. |
 | Items, no card (M3, M4a) | Episode judged, no card | `받았어요`; `품목 N개를 읽었어요`; item name and `N개` per row; `가린 품목 N개` when masked; item guidance (below). | None. |
-| Card present (M5) | `card_ids` non-empty | Collapsed row with a rounded 48 × 48 thumbnail when a local screenshot is available, `주문 N개 · {first item} 외 N-1개`, and a chevron. With only masked items, also show `가린 품목 N개`. | Tap the summary text or chevron to toggle the full order. Tap the thumbnail (`주문 사진 크게 보기`) to open the submitted screenshots full screen. Zoom or pan the current screenshot, use `이전 사진` or `다음 사진` when there are multiple screenshots, and dismiss with `닫기`. |
+| Live card (M5) | Open card for the order | Collapsed row with a 32 × 40 thumbnail when a local screenshot is available, `주문 N개`, up to three item names from the card's rationale and the remaining count, and a chevron. Falls back to the first item or `가린 품목 N개`. | Tap the summary or chevron to toggle the full order. Tap the thumbnail (`주문 사진 크게 보기`) to open the submitted screenshots full screen. Zoom or pan, use `이전 사진` or `다음 사진` for multiple screenshots, and dismiss with `닫기`. |
 
 **Staged wait lines** ([order_extraction.dart](lib/features/order_extraction.dart) `OrderExtraction.build`). The panel line names the stage in progress; a finished stage adds a checked line that fades in. Upcoming stages are never listed. The bar moves only when a stage is stored.
 
@@ -125,11 +128,12 @@ Data: `GET /v1/households/{id}/cards`. Text is the Server's template text, verba
 
 | Region | What shows |
 | --- | --- |
-| Title | `card.text`, large. |
-| Meta | Start `M월 D일 (요일) HH:MM`; `N개 중 M개 끝남`; awaited event `일정이 끝나길 기다리는 중` / `손님 도착을 기다리는 중` / `택배가 들어오길 기다리는 중`. |
+| Hero | The first running line, awaited event, or earliest scheduled preparation time. Held and stopped cards lead with `card.text`. An outcome uses the completed count. Long leads use the 24 px title role. |
+| Progress and intent | Count from `summary.done/total` and a proportional bar in the in-progress layout. The intent sentence uses `card.text`. |
+| House plan | The fixed demo inventory. Running tasks light the rooms and mark target devices by matching rationale tasks to the card and line IDs. Four or more rooms use two rows. |
 | Card status | `요청함` while a stop is pending; `이 준비가 중지됐어요.` when stopped; control errors (below). |
-| Each line | Left: time `HH:MM` or trigger (`손님이 오면`, `일정이 끝나면`, `택배가 들어오면`) with relation (`{파티/일정} 전`, `… 시작에 맞춰`, `… 시작 후`); the line text; the restore outcome; the Server's note. Right: state chip; `요청함` while pending; the on/off switch where allowed. |
-| Footer | `멈추기` (or `멈추기 다시 요청` after an unconfirmed stop) when the card offers `stop`. |
+| Each line | Left: weekday and time or trigger, timing relation for times, line text, restore outcome and Server note. Right: state symbol and text, `요청함` while pending, and the switch where allowed. |
+| Stop | `멈추기` above the lines when the card offers `stop`, or `멈추기 다시 요청` after an unconfirmed stop. |
 
 Line state words ([design_vocabulary.g.dart](lib/design_vocabulary.g.dart) `lineWords`): `held` `시간을 기다리는 중`, `scheduled` `예정됨`, `running` `진행 중`, `done` `완료`, `partial` `일부 완료`, `failed` `실패`, `unknown` `결과 확인 불가`, `blocked` `실행하지 못함`, `user_changed` `직접 바꾸셨어요`, `off` `꺼짐`, `stopped` `중지됨`, `cancelled` `취소됨`, `dropped` `준비하지 않음`. Restore outcomes (`endWords`): `restored` `원래대로 돌렸어요`, `kept_user_change` `바꾸신 그대로 두었어요`, `restore_failed` `복원 실패 또는 결과 확인 불가`, `withheld` `행사 끝을 확인하지 못해 안전 설정을 그대로 두었어요.`
 

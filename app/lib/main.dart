@@ -8,8 +8,10 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'api/app_api.dart';
 import 'app_controller.dart';
 import 'design_tokens.g.dart';
+import 'f2_tokens.g.dart';
 import 'features/brand.dart';
 import 'features/calendar.dart';
+import 'features/f2_style.dart';
 import 'features/labels.dart';
 import 'features/our_home.dart';
 import 'features/preparations.dart';
@@ -84,6 +86,7 @@ class SpiraApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return MaterialApp(
       title: 'SPIRA',
+      debugShowCheckedModeBanner: false,
       theme: buildAppTheme(
         reduceMotion: MediaQuery.disableAnimationsOf(context),
       ),
@@ -157,13 +160,22 @@ class _HomeState extends State<_Home> with WidgetsBindingObserver {
     builder: (context, _) {
       final ready = !app.starting && app.step == SetupStep.ready;
       final welcome = app.step == SetupStep.welcome;
+      final f2 =
+          ready &&
+          _tab == _HomeTab.main &&
+          app.activeCards.any((card) => !app.isMemory(card));
       final theme = Theme.of(context);
       final lastCheck = app.lastServerCheck;
       return Scaffold(
-        backgroundColor: ready ? theme.colorScheme.surface : null,
+        backgroundColor: f2
+            ? F2Tokens.paper
+            : ready
+            ? theme.colorScheme.surface
+            : null,
         appBar: welcome
             ? null
             : SpiraTopBar(
+                f2: f2,
                 showFixtureLabel:
                     widget.devTools &&
                     app.fixture &&
@@ -220,6 +232,7 @@ class _HomeState extends State<_Home> with WidgetsBindingObserver {
                         _HomeTab.main => Preparations(
                           app,
                           devTools: widget.devTools,
+                          f2: f2,
                         ),
                         _HomeTab.calendar => PreparationCalendar(app),
                         _HomeTab.ourHome => OurHome(app),
@@ -233,6 +246,7 @@ class _HomeState extends State<_Home> with WidgetsBindingObserver {
             ? _TabBar(
                 key: const ValueKey('home-tabs'),
                 selected: _tab,
+                f2: f2,
                 onSelect: (tab) => setState(() => _tab = tab),
               )
             : null,
@@ -253,13 +267,20 @@ enum _HomeTab {
 }
 
 class _TabBar extends StatelessWidget {
-  const _TabBar({super.key, required this.selected, required this.onSelect});
+  const _TabBar({
+    super.key,
+    required this.selected,
+    required this.onSelect,
+    required this.f2,
+  });
 
   final _HomeTab selected;
   final ValueChanged<_HomeTab> onSelect;
+  final bool f2;
 
   @override
   Widget build(BuildContext context) {
+    if (f2) return _buildF2();
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     return SafeArea(
@@ -323,6 +344,140 @@ class _TabBar extends StatelessWidget {
       ),
     );
   }
+
+  Widget _buildF2() => Material(
+    color: F2Tokens.paper,
+    shape: const Border(top: BorderSide(color: F2Tokens.line)),
+    child: SafeArea(
+      top: false,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 14),
+        child: Row(
+          spacing: F2Tokens.space4,
+          children: [
+            for (final tab in _HomeTab.values)
+              Expanded(
+                child: Semantics(
+                  selected: tab == selected,
+                  button: true,
+                  child: InkWell(
+                    onTap: () => onSelect(tab),
+                    focusColor: F2Tokens.nowHalo,
+                    borderRadius: f2Tile,
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(minHeight: f2TapSize),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 4,
+                          vertical: 5,
+                        ),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          spacing: F2Tokens.space4,
+                          children: [
+                            CustomPaint(
+                              size: const Size.square(20),
+                              painter: _F2TabIcon(tab, tab == selected),
+                            ),
+                            KoreanText(
+                              tab.label,
+                              textAlign: TextAlign.center,
+                              style: f2Text(
+                                F2Tokens.typeAside,
+                                color: tab == selected
+                                    ? F2Tokens.ink
+                                    : F2Tokens.muted,
+                                weight: tab == selected
+                                    ? FontWeight.w800
+                                    : FontWeight.w600,
+                                tracking: -.01,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+    ),
+  );
+}
+
+class _F2TabIcon extends CustomPainter {
+  const _F2TabIcon(this.tab, this.selected);
+
+  final _HomeTab tab;
+  final bool selected;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final outline = Paint()
+      ..color = F2Tokens.muted
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.7
+      ..strokeJoin = StrokeJoin.round
+      ..strokeCap = StrokeCap.round;
+    switch (tab) {
+      case _HomeTab.main:
+        final home = Path()
+          ..moveTo(selected ? 2.8 : 3.2, 9.4)
+          ..lineTo(10, selected ? 3.2 : 3.6)
+          ..lineTo(selected ? 17.2 : 16.8, 9.4)
+          ..lineTo(selected ? 17.2 : 16.8, 16)
+          ..quadraticBezierTo(17, 17.6, 15.5, 17.4)
+          ..lineTo(4.5, 17.4)
+          ..quadraticBezierTo(3, 17.6, selected ? 2.8 : 3.2, 16)
+          ..close();
+        canvas.drawPath(
+          home,
+          selected ? (Paint()..color = F2Tokens.ink) : outline,
+        );
+        if (selected) {
+          canvas.drawCircle(
+            const Offset(10, 12.5),
+            2.3,
+            Paint()..color = F2Tokens.now,
+          );
+        }
+      case _HomeTab.calendar:
+        canvas.drawRRect(
+          RRect.fromRectAndRadius(
+            const Rect.fromLTWH(3.2, 4.6, 13.6, 12.2),
+            const Radius.circular(2.6),
+          ),
+          outline,
+        );
+        canvas.drawLine(
+          const Offset(3.2, 8.6),
+          const Offset(16.8, 8.6),
+          outline,
+        );
+        for (final x in [7.0, 13.0]) {
+          canvas.drawLine(Offset(x, 2.8), Offset(x, 5.6), outline);
+        }
+      case _HomeTab.ourHome:
+        for (final x in [3.2, 11.2]) {
+          for (final y in [3.2, 11.2]) {
+            canvas.drawRRect(
+              RRect.fromRectAndRadius(
+                Rect.fromLTWH(x, y, 5.6, 5.6),
+                const Radius.circular(1.5),
+              ),
+              outline..strokeWidth = 1.6,
+            );
+          }
+        }
+    }
+  }
+
+  @override
+  bool shouldRepaint(_F2TabIcon oldDelegate) =>
+      tab != oldDelegate.tab || selected != oldDelegate.selected;
 }
 
 class _TokenDialog extends StatefulWidget {

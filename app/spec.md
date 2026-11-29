@@ -39,7 +39,7 @@ embed the App's actual web build when it shows the App.
 | M3 | The order area MUST show names and quantities, plus only a count for masked items. Read failure MUST prompt the user to send again. | Episode `items`, `item_count`, `masked_count`, `read_failed` |
 | M4a | The order MUST remain visible with an empty preparation area when no card was produced. In the full order, the App MUST show each item task under the first item of its type, with a label for its kind, the Server text, and its state. Scheduled guidance MUST say when it will appear and completed guidance MUST say where it was shown. | Episode `judged`, empty `card_ids`, `item_tasks[].item`, `kind`, `text`, `state` |
 | M4b | A held card MUST show the Server's text verbatim. | Episode `held`, card held template |
-| M5 | With a card present, the order MUST default to one summary row with a thumbnail when available, item count, first visible item and remaining count, and a chevron. Tapping the summary MUST reveal or hide the full order. Tapping a screenshot thumbnail MUST open the available screenshots full screen. A preparation card MUST show the Server's text verbatim, schedule, timed or triggered lines, progress, and applicable controls. The App MUST deduplicate local notifications by `card_id` and `updated_at`, and honor `notify` for new and newly timed cards. | Card poll `text`, `starts_at`, `lines`, `summary`, `notify` |
+| M5 | With a card present, the order MUST default to one summary row with a thumbnail when available, item count, visible item names and remaining count, and a chevron. Tapping the summary MUST reveal or hide the full order. Tapping a screenshot thumbnail MUST open the available screenshots full screen. A preparation card MUST show the Server's text verbatim, schedule, timed or triggered lines, progress, and applicable controls. The App MUST deduplicate local notifications by `card_id` and `updated_at`, and honor `notify` for new and newly timed cards. | Card poll `text`, `starts_at`, `lines`, `summary`, `notify` |
 | M6 | The App MUST show each supplied line state distinctly, including the Server's note and any awaited event. | Card poll `lines[].state`, `note`, `summary.waiting_for` |
 | M7a | Line off MUST remain available while a line runs. Line on MUST be available only before start. A 409 indicating start MUST remove that control. Stop applies only to its card. Accepted requests MUST remain pending until refreshed card state confirms the change. A reaction 404 MUST show one message, `아직 이 서버에서는 끌 수 없어요`, and restore the control without retrying. | Card `line_off`, `line_on`, `stop` reactions |
 | M7b | A human change MUST show the changed state and Server note. A person-started standby task uses the Server's resulting state. | Card `user_changed`, `note`, `done` |
@@ -139,9 +139,12 @@ Stop. The App MUST provide no Stop All control.
 
 ### A5. Presentation
 
-The App MUST use shared design tokens and IBM Plex Sans KR. The preparation
-card MUST lead with its title and place line timing on the left and state on
-the right. Each screen MUST distinguish one primary action when available.
+Live Main MUST use the F2 tokens and Noto Sans KR from the shared design
+pipeline. Its hero leads with the current preparation state. Line timing
+stays on the left and state on the right. Live Main controls MUST have hit
+areas of at least 44 × 44 logical pixels. Other surfaces use the shared
+design tokens and IBM Plex Sans KR. Each screen MUST distinguish one primary
+action when available.
 Developer builds connected to the fixture MUST use a small qualifier on
 the numbered Setup steps and after Setup.
 User-facing copy MUST use concise, natural Korean and omit internal diagnostics.

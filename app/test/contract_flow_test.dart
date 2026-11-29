@@ -14,6 +14,10 @@ import 'package:spira_app/api/app_api.dart';
 import 'package:spira_app/app_controller.dart';
 import 'package:spira_app/contracts.dart' as wire;
 import 'package:spira_app/design_tokens.g.dart';
+import 'package:spira_app/f2_tokens.g.dart';
+import 'package:spira_app/features/f2_style.dart';
+import 'package:spira_app/features/house_plan.dart';
+import 'package:spira_app/features/preparation_line.dart';
 import 'package:spira_app/features/brand.dart';
 import 'package:spira_app/features/status_badge.dart';
 import 'package:spira_app/household_types.dart';
@@ -307,7 +311,9 @@ AppController controller(
 class TestAppAssets extends CachingAssetBundle {
   @override
   Future<ByteData> load(String key) =>
-      key == 'assets/sample-home.json' || key == HouseholdTypeCatalog.asset
+      key == 'assets/sample-home.json' ||
+          key == demoHomePlanAsset ||
+          key == HouseholdTypeCatalog.asset
       ? SynchronousFuture(ByteData.sublistView(File(key).readAsBytesSync()))
       : rootBundle.load(key);
 }
@@ -318,6 +324,7 @@ Future<void> openApp(
   Size size = const Size(850, 1700),
   bool reducedMotion = true,
   bool devTools = false,
+  GlobalKey? captureKey,
 }) async {
   tester.binding.platformDispatcher.accessibilityFeaturesTestValue =
       FakeAccessibilityFeatures(reduceMotion: reducedMotion);
@@ -328,11 +335,12 @@ Future<void> openApp(
   tester.view.physicalSize = size;
   addTearDown(tester.view.resetDevicePixelRatio);
   addTearDown(tester.view.resetPhysicalSize);
+  final root = DefaultAssetBundle(
+    bundle: TestAppAssets(),
+    child: SpiraApp(app: app, devTools: devTools),
+  );
   await tester.pumpWidget(
-    DefaultAssetBundle(
-      bundle: TestAppAssets(),
-      child: SpiraApp(app: app, devTools: devTools),
-    ),
+    captureKey == null ? root : RepaintBoundary(key: captureKey, child: root),
   );
   await tester.pumpAndSettle();
 }
@@ -584,7 +592,7 @@ void main() {
         ..reaction = (_) => receipt.future;
       final app = controller(peer, fixture: false);
       await openApp(tester, app);
-      final toggle = find.byType(Switch);
+      final toggle = find.byType(F2LineSwitch);
       if (reaction == 'stop') {
         await openStopConfirmation(tester);
         await tapText(tester, '멈추기', index: 1);
@@ -601,8 +609,11 @@ void main() {
       if (reaction == 'stop') {
         expect(tester.widget<OutlinedButton>(stopButton).onPressed, isNotNull);
       } else {
-        expect(tester.widget<Switch>(toggle).onChanged, isNotNull);
-        expect(tester.widget<Switch>(toggle).value, reaction != 'line_on');
+        expect(tester.widget<F2LineSwitch>(toggle).onChanged, isNotNull);
+        expect(
+          tester.widget<F2LineSwitch>(toggle).value,
+          reaction != 'line_on',
+        );
       }
       await tester.pump(const Duration(seconds: 12));
       expect(peer.reactions, hasLength(1));
@@ -994,14 +1005,14 @@ void main() {
       expect(find.byType(Card), findsNWidgets(2));
       expect(stopButton, findsNWidgets(2));
       expect(find.text('승인'), findsNothing);
-      expect(find.text('4개 중 0개 끝남'), findsOneWidget);
+      expect(find.text('0/4'), findsOneWidget);
       expect(find.text('손님 도착을 기다리는 중'), findsOneWidget);
       expect(
         find.text(fixture('card.v1.json')['text'] as String),
         findsOneWidget,
       );
-      expect(find.textContaining('· 파티 전'), findsNWidgets(2));
-      expect(find.textContaining('· 파티 시작에 맞춰'), findsOneWidget);
+      expect(find.textContaining('파티 전'), findsNWidgets(2));
+      expect(find.textContaining('파티 시작에 맞춰'), findsOneWidget);
       expect(find.text('손님이 오면'), findsNWidgets(2));
       expect(find.text('예정됨'), findsWidgets);
       expect(find.textContaining('실행 예정'), findsNothing);
@@ -1042,7 +1053,7 @@ void main() {
       peer.cards = [finalCard];
       await app.sync();
       await tester.pumpAndSettle();
-      expect(find.text('3개 중 3개 끝남'), findsOneWidget);
+      expect(find.text('집이 3가지를 해 뒀어요'), findsOneWidget);
       expect(find.text('꺼짐'), findsOneWidget);
       expect(find.text('바꾸신 그대로 두었어요'), findsOneWidget);
       expect(find.text('사용자가 조명을 바꿔 현재 상태를 유지했어요'), findsOneWidget);
@@ -1572,11 +1583,11 @@ void main() {
     peer.cards = [card];
     await openApp(tester, controller(peer));
 
-    expect(find.text('10월 17일 (토) 00:05'), findsOneWidget);
-    expect(find.textContaining('· 파티 시작에 맞춰'), findsOneWidget);
+    expect(find.text('토 00:05 시작'), findsOneWidget);
+    expect(find.textContaining('파티 시작에 맞춰'), findsOneWidget);
     expect(find.text('택배가 들어오면'), findsOneWidget);
     expect(find.text('손님이 오면'), findsOneWidget);
-    expect(find.textContaining('· 파티 시작 후'), findsOneWidget);
+    expect(find.textContaining('파티 시작 후'), findsOneWidget);
     expect(find.textContaining('00:05'), findsNWidgets(2));
   });
 
@@ -1803,7 +1814,7 @@ void main() {
         final off = find.bySemanticsLabel(RegExp(r'손님 오기 전 거실 청소 끄기'));
         await tester.scrollUntilVisible(stopButton, 200);
         expect(stopButton, findsOneWidget);
-        await tester.ensureVisible(find.byType(Switch));
+        await tester.ensureVisible(find.byType(F2LineSwitch));
         await tester.pumpAndSettle();
         expect(off, findsOneWidget);
         peer.reaction = (_) async {
@@ -1820,13 +1831,13 @@ void main() {
           peer.cards = [next];
           return Peer.response(next);
         };
-        await tester.ensureVisible(find.byType(Switch));
+        await tester.ensureVisible(find.byType(F2LineSwitch));
         await tester.pumpAndSettle();
-        await tester.tap(find.byType(Switch));
+        await tester.tap(find.byType(F2LineSwitch));
         await tester.pumpAndSettle();
         final on = find.bySemanticsLabel(RegExp('손님 오기 전 거실 청소 켜기'));
         expect(on, findsOneWidget);
-        await tester.tap(find.byType(Switch));
+        await tester.tap(find.byType(F2LineSwitch));
         await tester.pumpAndSettle();
         expect(off, findsOneWidget);
         final receipt = Completer<http.Response>();
@@ -2242,10 +2253,7 @@ void main() {
       await tapText(tester, '주문 분석하기');
       expect(find.text(steps.first), findsNothing);
       final thumbnail = find.byTooltip('주문 사진 크게 보기');
-      expect(
-        tester.getSize(thumbnail),
-        const Size.square(DesignTokens.space48),
-      );
+      expect(tester.getSize(thumbnail), const Size.square(f2TapSize));
       await tester.tap(thumbnail);
       await tester.pumpAndSettle();
       final viewer = find.byType(InteractiveViewer);
@@ -2305,8 +2313,8 @@ void main() {
     peer.cards = [running];
     final app = controller(peer);
     await openApp(tester, app);
-    final toggle = find.byType(Switch);
-    expect(tester.widget<Switch>(toggle).value, isTrue);
+    final toggle = find.byType(F2LineSwitch);
+    expect(tester.widget<F2LineSwitch>(toggle).value, isTrue);
     expect(find.text('진행 중'), findsOneWidget);
     expect(find.bySemanticsLabel(RegExp('거실 청소 켜기')), findsNothing);
 
@@ -2328,7 +2336,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('요청함'), findsOneWidget);
     expect(find.text('꺼짐'), findsNothing);
-    expect(tester.widget<Switch>(toggle).onChanged, isNull);
+    expect(tester.widget<F2LineSwitch>(toggle).onChanged, isNull);
 
     peer.cards = [off];
     await app.sync();
@@ -2350,17 +2358,9 @@ void main() {
       peer.cards = [scheduled];
       final app = controller(peer);
       await openApp(tester, app);
-      final toggle = find.byType(Switch);
-      final switchStyle = tester.widget<Switch>(toggle);
-      expect(
-        switchStyle.trackColor?.resolve({WidgetState.selected}),
-        DesignTokens.greenSoft,
-      );
-      expect(
-        switchStyle.thumbColor?.resolve({WidgetState.selected}),
-        DesignTokens.greenDeep,
-      );
-      expect(tester.getSize(toggle).height, greaterThanOrEqualTo(48));
+      final toggle = find.byType(F2LineSwitch);
+      expect(tester.widget<F2LineSwitch>(toggle).value, isTrue);
+      expect(tester.getSize(toggle), const Size.square(f2TapSize));
       Future<void> tapToggle() async {
         await tester.tap(toggle);
         await tester.pumpAndSettle();
@@ -2375,7 +2375,7 @@ void main() {
         return Peer.response(off);
       };
       await tapToggle();
-      expect(tester.widget<Switch>(toggle).value, isFalse);
+      expect(tester.widget<F2LineSwitch>(toggle).value, isFalse);
       expect(stopButton, findsOneWidget);
 
       final replacement = phase(scheduled, 3)
@@ -2383,7 +2383,8 @@ void main() {
           {...lines(scheduled).first, 'task_id': 't_clean#7'},
         ];
       peer.reaction = (_) async => Peer.response(replacement);
-      await tapToggle();
+      await tester.drag(toggle, const Offset(35, 0));
+      await tester.pumpAndSettle();
       expect(find.text('요청함'), findsOneWidget);
       expect(peer.reactions.last.$2, {
         'reaction': 'line_on',
@@ -2392,7 +2393,7 @@ void main() {
       peer.cards = [replacement];
       await app.sync();
       await tester.pumpAndSettle();
-      expect(tester.widget<Switch>(toggle).value, isTrue);
+      expect(tester.widget<F2LineSwitch>(toggle).value, isTrue);
       expect(find.text('요청함'), findsNothing);
 
       final secondOff = phase(off, 4)
@@ -2404,7 +2405,7 @@ void main() {
         return Peer.response(secondOff);
       };
       await tapToggle();
-      expect(tester.widget<Switch>(toggle).value, isFalse);
+      expect(tester.widget<F2LineSwitch>(toggle).value, isFalse);
       peer.reaction = (_) async => Peer.response({
         'code': 'line_started',
         'message': 'Already started',
@@ -2498,7 +2499,10 @@ void main() {
       expect(card, findsNothing);
       expect(find.text('확인'), findsOneWidget);
       expect(app.cards, isEmpty);
-      expect(birthdayRationaleReads(), hasLength(rationaleReadsBeforeClose + 1));
+      expect(
+        birthdayRationaleReads(),
+        hasLength(rationaleReadsBeforeClose + 1),
+      );
       expect(store.values.values.join(), isNot(contains('Hidden KB example')));
 
       await tester.pumpWidget(const SizedBox.shrink());
@@ -2890,10 +2894,8 @@ void main() {
   ) async {
     final peer = Peer()
       ..episodeListError = 404
-      ..upload = (_) async => Peer.response({
-        'episode_id': 'ep_9031',
-        'status': 'received',
-      }, 202);
+      ..upload = (_) async =>
+          Peer.response({'episode_id': 'ep_9031', 'status': 'received'}, 202);
     final platform = TestPlatform()
       ..orders.add(
         SharedOrder('cold-share', Peer.initialServerTime, [TestImage()]),
@@ -2969,7 +2971,7 @@ void main() {
     peer.cards = [fixture('card.v1.json')];
     await app.sync();
     await tester.pumpAndSettle();
-    expect(find.text('주문 9개 · $first 외 8개'), findsOneWidget);
+    expect(find.text('주문 9개 케이크 토퍼, 고깔모자, 풍선 외 6개'), findsOneWidget);
     expect(find.text(first), findsNothing);
     expect(guidance, findsNothing);
     expect(mainCards, findsOneWidget);
@@ -3303,13 +3305,9 @@ void main() {
         ..episodes['ep_9031'] = (fixture('episode.json')
           ..['status'] = 'notified')
         ..cards = [card];
-      await openApp(
-        tester,
-        controller(peer),
-        size: const Size(390, 844),
-        devTools: true,
-      );
-      final title = find.text(card['text'] as String);
+      final app = controller(peer);
+      await openApp(tester, app, size: const Size(390, 844), devTools: true);
+      final title = find.text('토 12:30 시작');
       final row = find.byKey(const ValueKey(('nc_331', 't_clean#1')));
       final time = find.descendant(
         of: row,
@@ -3317,17 +3315,26 @@ void main() {
       );
       final state = find.descendant(of: row, matching: find.text('예정됨'));
       final qualifier = find.text('미리보기 · 계약 테스트 서버');
-      expect(tester.widget<Text>(title).style!.fontSize, DesignTokens.size27);
+      expect(tester.widget<Text>(title).style!.fontSize, F2Tokens.typeHero);
       expect(
         tester.widget<Text>(qualifier).style!.fontSize,
-        DesignTokens.size13,
+        F2Tokens.typeAside,
       );
-      expect(
-        Theme.of(tester.element(title)).textTheme.bodyMedium!.fontFamily,
-        'packages/spira_fonts/${DesignTokens.font}',
-      );
+      expect(tester.widget<Text>(title).style!.fontFamily, f2Font);
       expect(tester.getTopLeft(time).dx, lessThan(tester.getTopLeft(state).dx));
       expect(tester.getTopLeft(title).dy, lessThan(tester.getTopLeft(time).dy));
+      final running = phase(card, 2);
+      const longLead = '손님들이 오기 전에 거실의 공기와 바닥을 정리해요';
+      lines(running).first
+        ..['state'] = 'running'
+        ..['text'] = longLead;
+      peer.cards = [running];
+      await app.sync();
+      await tester.pumpAndSettle();
+      expect(
+        tester.widget<Text>(find.text(longLead).first).style!.fontSize,
+        F2Tokens.typeTitle,
+      );
       expect(tester.takeException(), isNull);
     },
   );
