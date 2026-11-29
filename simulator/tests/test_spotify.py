@@ -318,7 +318,10 @@ def test_loopback_callback_and_speaker_off_then_replay(tmp_path, monkeypatch):
         remote = TestClient(app, base_url="http://sim.test", client=("192.0.2.42", 12345))
         assert remote.get(root + "/connect").status_code == 404
         remote.close()
-        assert "spotify-connect" in client.get("/sim/viewer").text
+        viewer = client.get("/sim/viewer").raise_for_status().text
+        assert 'id="spotify-connect"' in viewer
+        assert 'aria-label="Spotify 스피커 켜기"' in viewer and '<svg viewBox="0 0 24 24"' in viewer
+        assert 'id="spotify-status"' not in viewer
         assert client.post(root + "/token", headers={"Origin": "http://bad.test"}).status_code == 403
 
         async def exchange(state, code, redirect):

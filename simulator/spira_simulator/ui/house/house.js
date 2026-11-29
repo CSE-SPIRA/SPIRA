@@ -294,19 +294,7 @@ export function layoutHouseLabels(markers, viewWidth, viewHeight, { screen, pend
   return placed;
 }
 
-export function replaceHouseMarkers(current, next) {
-  const focused = current.contains(document.activeElement) ? document.activeElement.id : "";
-  const openDetail = CSS.supports("selector(:popover-open)") &&
-    current.querySelector(":is(.notice-detail, .planned-detail):popover-open");
-  current.replaceWith(next);
-  if (focused) document.getElementById(focused)?.focus({ preventScroll: true });
-  if (openDetail) {
-    const detail = document.getElementById(openDetail.id);
-    if (detail && (detail.matches(".notice-detail") || detail.textContent === openDetail.textContent)) {
-      detail.showPopover();
-    }
-  }
-}
+export { replaceHouseMarkers } from "./marker-refresh.js";
 
 const CAPTION_SEPARATOR = " · ";
 const CAPTION_ARROW = " → ";
@@ -2232,8 +2220,7 @@ export function createHouse(stage, {
     fitViewerCamera(fitCamera, viewWidth, viewHeight, outline);
     const rect = stage.getBoundingClientRect();
     const scale = rect.width / viewWidth || 1;
-    const legend = stage.parentElement?.querySelector(".label-legend");
-    const hud = [...roomButtons.values(), legend].flatMap(node => {
+    const hud = [...roomButtons.values()].flatMap(node => {
       const bounds = node?.getBoundingClientRect?.();
       return bounds?.width ? [{
         left: (bounds.left - rect.left) / scale, right: (bounds.right - rect.left) / scale,

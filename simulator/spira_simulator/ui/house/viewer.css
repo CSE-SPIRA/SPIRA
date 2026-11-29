@@ -60,27 +60,6 @@ body.test-home {
 }
 .house-view.ready { animation: settle-in var(--settle) var(--ease) both; }
 @keyframes settle-in { from { opacity: 0; } }
-.label-legend {
-  position: absolute;
-  top: 17px;
-  right: 17px;
-  display: flex;
-  align-items: center;
-  gap: 13px;
-  padding: 5px 10px;
-  border-radius: var(--radius-pill);
-  background: #fffcf5b8;
-  color: var(--muted);
-  font-size: .78rem;
-  white-space: nowrap;
-}
-.label-legend span { display: inline-flex; align-items: center; gap: 5px; }
-.plan-key {
-  width: 13px;
-  height: 9px;
-  border: 1px dashed var(--green-line);
-  border-radius: 3px;
-}
 
 .viewer-room { margin-top: var(--space-16); }
 .viewer-room > h2 { color: var(--muted); font-size: 1rem; margin-bottom: var(--space-8); }
@@ -90,7 +69,10 @@ body.test-home {
   align-items: start;
   gap: var(--space-8);
 }
-.test-home .room-devices { display: flex; flex-wrap: wrap; }
+.test-home :is(.viewer-room, .room-devices) { display: contents; }
+.test-home .viewer-room > h2,
+.test-home .viewer-marker:not(#entrance-observations),
+.test-home #entrance-observations:not(.anchored) { display: none; }
 .viewer-room:not(:has(.viewer-marker:not(.anchored, .unplaced))),
 .viewer-room:not(:has(.viewer-marker:not(.anchored, .unplaced))) .room-devices { display: contents; }
 .viewer-room:not(:has(.viewer-marker:not(.anchored, .unplaced))) > h2 { display: none; }
@@ -153,13 +135,13 @@ body:not(.test-home) .viewer-marker.anchored:not([data-resting])::after {
 }
 .home-device h3 { font-size: inherit; font-weight: 600; }
 .device-value { white-space: pre-wrap; }
-.test-home .device-value, .notice-trigger span {
+:is(.test-home, .operator-observations) .device-value, .notice-trigger span {
   display: -webkit-box;
   overflow: hidden;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
 }
-.test-home .device-value:has(.notice-trigger) { display: block; }
+:is(.test-home, .operator-observations) .device-value:has(.notice-trigger) { display: block; }
 .notice-row + .notice-detail + .notice-row { margin-top: 4px; }
 :is(.notice-trigger, .planned-trigger) {
   display: block;
@@ -192,14 +174,14 @@ body:not(.test-home) .viewer-marker.anchored:not([data-resting])::after {
   overflow-wrap: anywhere;
 }
 .test-home :is(.notice-detail, .planned-detail), .house-view :is(.notice-detail, .planned-detail) { margin: auto; }
-body:not(.test-home) .device-value.visually-hidden {
+body:not(.test-home, .operator) .device-value.visually-hidden {
   position: absolute;
   width: 1px;
   height: 1px;
   clip-path: inset(50%);
   overflow: hidden;
 }
-body:not(.test-home) .viewer-marker[data-resting] .home-device {
+body:not(.test-home, .operator) .viewer-marker[data-resting] .home-device {
   padding: 0 3px;
   border: 0;
   background: transparent;
@@ -275,70 +257,46 @@ body:not(.test-home) .theme .home-device {
   contain: inline-size;
   width: auto;
 }
-.viewer-reports {
-  color: var(--muted);
-  font-size: .9rem;
-}
-.viewer-reports:has(> *) {
-  display: grid;
-  gap: var(--space-8);
-  margin-top: var(--space-12);
-}
-.home-restore, #restore-history {
-  padding: var(--space-8) var(--space-16);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-12);
-  background: var(--surface);
-}
-.home-restore header {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: var(--space-8);
-}
-.home-restore h2 { color: var(--ink); font-size: 1rem; font-weight: 600; }
-.home-restore button {
-  border: 0;
-  padding: 2px var(--space-4);
-  background: transparent;
-  color: var(--green-deep);
-  font: inherit;
-  text-decoration: underline;
-  cursor: pointer;
-}
-.restore-rows li {
-  display: flex;
-  align-items: baseline;
-  gap: var(--space-8);
-  padding-block: 2px;
-  color: var(--ink);
-}
-.restore-rows li + li { border-top: 1px solid var(--line); }
-.restore-rows time {
-  color: var(--muted);
-  white-space: nowrap;
-  font-variant-numeric: tabular-nums;
-}
-#restore-history {
-  max-width: min(30rem, 85vw);
-  max-height: 60svh;
-  overflow: auto;
-}
-
 @media (max-width: 48rem) {
   .test-home main { padding-block: var(--space-16); }
   .test-home .house-view { height: auto; aspect-ratio: 1.42; }
 }
 @container (width < 722px) {
   .test-home .room-key { top: 10px; left: 10px; right: 10px; }
-  .label-legend { inset: auto 10px 7px auto; }
 }
 @media (prefers-reduced-motion: reduce) {
   .house-view.ready { animation: none; }
 }
 
-.spotify-connect { display: flex; align-items: center; gap: 8px; color: var(--muted); }
-.spotify-connect button { color: var(--green-deep); font: inherit; font-size: .8rem; }
+.spotify-connect {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+.spotify-connect[aria-disabled="true"] { cursor: default; }
+.spotify-connect[data-state="connected"] { color: #1ed760; }
+.spotify-connect[data-state="attention"]::after {
+  content: "";
+  position: absolute;
+  top: 9px;
+  right: 9px;
+  width: 7px;
+  height: 7px;
+  border: 2px solid var(--paper);
+  border-radius: 50%;
+  background: #ba3026;
+  pointer-events: none;
+}
+.spotify-connect:focus-visible { outline: 2px solid var(--green); }
+.spotify-connect svg { width: 22px; height: 22px; }
 .spotify-track { display: flex; align-items: center; gap: 6px; margin: 0; min-width: 0; }
 .spotify-track[hidden] { display: none; }
 .spotify-track span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

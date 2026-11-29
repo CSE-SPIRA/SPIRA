@@ -22,15 +22,13 @@ Open the Simulator URL at `/sim/viewer` or `/`. The launcher prints `Viewer:` an
 
 ```text
 +------------------------------------------------------+
-| Home name   Seoul clock   Device status   Other homes |
+| Home name   Seoul clock   Device status   Spotify     |
 | +--------------------------------------------------+ |
-| | Zone buttons                  Observation legend | |
+| | Zone buttons                                     | |
 | |                 Whole-house 3D canvas            | |
 | | Open floor zones, fitted to the canvas               | |
 | | Close-up insets   Selected device + action pane  | |
 | +--------------------------------------------------+ |
-| Room observations / entrance history                |
-| Unplaced waiting work / restore reports             |
 +------------------------------------------------------+
 ```
 
@@ -40,12 +38,11 @@ Open the Simulator URL at `/sim/viewer` or `/`. The launcher prints `Viewer:` an
 | --- | --- |
 | Home heading, clock and peer links | On desktop, the name and clock share a compact line. The name comes from profile `display_name` or `우리 집`. Optional `집 바꾸기` links are configured by `WORLD_PEER_VIEWERS` as comma-separated `label=URL` pairs. |
 | Status and clock | World `now` formats as the Seoul weekday (`월화수목금토일`, one character) and `HH:MM`. `기기 연결됨` or `기기 연결 끊김` comes from the MQTT connection. The previous gap adds ` · 마지막 끊김 {time}` from `mqtt.last_gap_at`. A failed browser refresh has a separate status above this area. |
-| Canvas and zone buttons | The fitted overview shows one open space. Adjacent floor zones share an outer backdrop. The entrance, living room, and kitchen use tile, wood, and tile respectively. Zone buttons select a manual view. World snapshots drive the appliances' own displays, lights, and motion. TV wallpaper shows the observed words as a centered poster in a muted solid color. The view keeps its height as device tiles and restore records grow. The lists remain available if the 3D view cannot open. |
-| Legend, device labels, and selected explanation | `SPIRA가 설정했어요` marks a World-observed SPIRA change and `아직 실행 전이에요` keys the faint planned rows. The legend is upper right on wide views and lower right on narrow views. Resting devices use compact or suppressed value labels. Labels include observed state, any freshness warning, and the latest World change caption. Close-up overlays the selected label and the person panel on the canvas. The panel uses profile `demo_people` and eligible `device_controls`. |
+| Spotify icon | The viewer button has the accessible name `Spotify 스피커 켜기` and a 44 × 44 CSS px minimum target. Grey indicates idle, green indicates a connected speaker, and a dot indicates an error described by the tooltip and accessible description. The click activates the Web Playback SDK in the viewer tab. |
+| Canvas and zone buttons | The fitted overview shows one open space. Adjacent floor zones share an outer backdrop. The entrance, living room, and kitchen use tile, wood, and tile respectively. Zone buttons select a manual view. World snapshots drive the appliances' own displays, lights, and motion. Generated TV wallpaper fills the screen without words. During generation or after failure, the fallback can show a short title. The inset caption remains below the picture. |
+| Selected device | A close-up overlays the device's observed value or freshness warning and, when available, the person panel. The panel uses profile `demo_people` and eligible `device_controls`. |
 | Close-up insets | A fresh device or entrance observation opens an inset over the overview. Each uses a viewport and scissor on the main renderer. At the target desktop sizes each inset is 300 × 210 CSS px and frames the appliance display where available. The insets stay outside the silhouette. When the full-size cards need more room, they stack on the side with more open space and the overview fit adjusts without turning the camera. The Korean value occupies up to two lines, with long readings shortened using `…`. When World identifies who acted, the name and path appear below in smaller type. An existing device updates in place and a fourth distinct entry replaces the oldest. |
 | Entrance | Latest observation and time, with reverse chronological history labelled `현관 관찰 기록`. The World journal projects camera, bell, lock, and presence signals as `택배 들임`, `초인종 울림`, `문 열림 감지`, `손님 있음`, and `손님 나감`. Guest figures reflect matching arrival/departure signals, defaulting to three on arrival unless a count is observed. |
-| Waiting overlays | Optional C-1 plan input supplies `tasks[].actions`, `trigger`, and guest `window`. See the [Simulator dependency note](spec.md#1-purpose-and-boundaries) for plan input wiring. Hub `GET /state` supplies `task_stories[].steps` with run outcomes and trigger evidence. A matching run outcome clears the waiting action regardless of delivery. An item notice's words appear after World observes them. The overlay carries the action label and trigger. A device’s waiting row wraps below its tile within the tile’s width. An action for a device outside the local inventory appears below the house with `기기 · `. |
-| Restore reports | `되돌림 기록` shows latest five rows and `더 보기` opens `이전 되돌림 기록` for older rows. Hub `GET /state` supplies `restoration[].packet.items[]`, packet `at`, `delivered`, and run substrate from `task_stories[].steps`. ` · 전송 대기` means Hub delivery remains outstanding. Standalone replay can use a C-4 evidence file. A restore result and the device's current World observation are independent. |
 
 The source files are [viewer.html](spira_simulator/ui/viewer.html) and [home.html](spira_simulator/ui/home.html) for page wording, [surfaces.py](spira_simulator/surfaces.py) for device, entrance, time and overlay formatting, and [sources.py](spira_simulator/sources.py) for plan and evidence projections. [house.js](spira_simulator/ui/house/house.js) owns canvas and close-up text. MQTT commands reach World on `P/command`. The Hub discovers, reads, and observes effects on the [device protocol](protocol.md), including `P/events`. World state comes from the Simulator's own store.
 
@@ -54,17 +51,16 @@ The source files are [viewer.html](spira_simulator/ui/viewer.html) and [home.htm
 | Condition | What shows | Exact text | Controls available |
 | --- | --- | --- | --- |
 | First load | Server-rendered observations appear and the 3D view initializes on the fitted whole house, or on a room named by a valid fragment. Current job states paint immediately. | Profile home name, or `우리 집` | Peer links, zone buttons, available person actions |
-| No entrance observations or preparation | Entrance has its room name and a title hint. The report area shows that no household preparation is scheduled. An item-only plan can still show notice rows. | `현관`, `관찰된 현관 사건 없음`, `예정된 집 준비 없음` | Room buttons, device actions when enabled |
-| Normal or waiting | Filled values follow observations. Waiting rows show action and time or trigger. Fresh World changes update close-up insets while the overview stays fitted. | `아직 실행 전이에요`, `택배를 들이면`, `손님 오면`, `행사가 끝나면` | Zone buttons, inset/device selection, detail popovers |
+| No entrance observations | Entrance has its room name and a title hint. | `현관`, `관찰된 현관 사건 없음` | Room buttons, device actions when enabled |
+| Normal | Fresh World changes update close-up insets while the overview stays fitted. | Current device or entrance reading | Zone buttons and inset or device selection |
 | Selected | Room or device close-up, an observed-value callout, and applicable person actions | Inset label `{device} · {observed value} · 자세히 보기`. Device action labels `{device} · 조작 보기` or `{device} · 집 전체 보기`. Callout fallback `{device} · 상태 보기`. Panel `누가`, `기기 조작`, `{device} · 사람 조작`, `사용할 수 있는 조작이 없어요.` | Select person or action, toggle or Escape |
 | Person action in progress | Optimistic canvas reading and selected action label appear immediately. Action buttons are marked disabled for the pending device. | `집 상태 확인 중…` | Person selector, Escape, existing navigation |
 | World confirms action | Matching fresh reading replaces the provisional value. The panel status updates. A named person can appear by the device for the observed six-second window. | `집 상태를 확인했어요.`, `{name} · 기기 패널` or `{name} · 가전 앱` | Action buttons re-enable |
 | Fresh reading disagrees or read-back fails | On a mismatch the viewer shows the confirmed actual value. On a failed read it falls back to the last observed value. | `선택한 동작을 확인하지 못했어요.` or `집 상태를 확인하지 못했어요.` | Action buttons re-enable |
 | Stale, missing, or unavailable device reading | Stale has the cached value and timestamp. Missing or unavailable has no current value. An unknown latest actor can be labelled separately on a current observation. | `오래된 관찰값 · {time}`, `관찰값 누락`, `관찰 불가`, `누가 바꿨는지 모름` | Links and available controls remain |
-| Disconnection or optional source unavailable | Failed browser refresh retains the last displayed data. MQTT status and overlay-source errors are independent. | `연결 끊김 · 마지막 관찰값`, `기기 연결 끊김`, `예정 또는 되돌림 정보를 읽을 수 없음` | Existing controls remain, requests need a reachable Simulator |
-| 3D initialization fails | Room observations remain as HTML and the canvas is hidden | `이 화면에서 입체 집을 열 수 없어요.` | Peer links and available HTML popovers |
-| Guest window expires without a matching trigger | The waiting entry becomes an observed-outcome row when the window passes and evidence supports it | `손님이 오지 않아 실행 안 됨` | Other navigation and applicable actions |
-| Run or event ends | The cleaner returns to dock after the run ends. Guest presence clears at departure. Current device values and available restore report rows show the result. | `청소 끝` or `청소 중지`, `손님 나감`, `되돌림 기록` with outcome wording below | Restoration details, insets, zone buttons and peer links |
+| Disconnection | Failed browser refresh retains the last displayed data. MQTT status is independent. | `연결 끊김 · 마지막 관찰값`, `기기 연결 끊김` | Existing controls remain, requests need a reachable Simulator |
+| 3D initialization fails | The viewer shows a warning. Room observations remain available on the operator page. | `이 화면에서 입체 집을 열 수 없어요.` | Peer links |
+| Run or event ends | The cleaner returns to dock after the run ends. Guest presence clears at departure. | `청소 끝` or `청소 중지`, `손님 나감` | Insets, zone buttons and peer links |
 
 ### Device and overlay wording
 
@@ -88,8 +84,6 @@ The [live demo home](../server/dev/home.demo.yaml) uses the entrance for home ev
 | Room button | Local selection, no request | Frames the room and sets `aria-pressed`. Select it again or press Escape to return to the overview. |
 | Inset or eligible canvas device | Local selection, no request | The view moves in and opens the callout. Where person actions are enabled the adjacent panel opens and focuses the selector. Selecting again returns to overview. Escape returns and focuses the initiating control if it is still present. Advancing closes the focused view. |
 | Entrance summary and history | Hover or keyboard focus within entrance card | Shows the stored history, with no request. |
-| Notice or waiting detail | Native popover, no request | Opens the full notice or detail text. Native outside click or Escape dismisses it. |
-| `더 보기` / `닫기` | Native restore popover, no request | Opens or hides older rows. |
 | `누가` | Writes `spira.house.person` to browser local storage when available | Selects the actor for the next action. The birthday house defaults to `엄마` unless a valid saved name is available, and other profiles fall back to their first person. |
 | Person action button | `POST /operator/person?target={target}` with URL-encoded form fields `person`, `control`, and `Accept: application/json`. On `{"applied":true}`, standalone follows with `GET /sim/snapshot`. | Paints immediately, then compares a same-epoch, available `current` reading against the requested values or running job. The panel distinguishes confirmation, mismatch, and failed read. Hub observes the resulting World change over MQTT. The fragment advertises the action endpoint for a configured shell origin. |
 
@@ -124,7 +118,7 @@ The viewer and backup operator use the panel controls. The appliance page uses t
 
 ### House observation fragment
 
-`GET /sim/viewer?fragment=true` serves the same World, plan and Hub observations through [home.html](spira_simulator/ui/home.html). It starts at the clock and MQTT status, followed by room observations, entrance history, and reports. The standalone viewer takes only its live regions from this response. The demo shell uses the same Simulator renderer, room buttons and World-driven camera behaviour. The shell owns its timeline, advance controls and its failure banner. For configured embedding, `WORLD_HOUSE_SHELL_ORIGIN` supplies the exact allowed origin and the marker block includes the Simulator's person endpoint. [test_stage_and_judge.py](tests/test_stage_and_judge.py) checks the fragment for SIM-AT-19–20. [test_person_integration.py](tests/test_person_integration.py) checks the action endpoint metadata for SIM-AT-22.
+`GET /sim/viewer?fragment=true` serves the same World, plan and Hub observations through [home.html](spira_simulator/ui/home.html). It supplies the clock, MQTT status, and room and entrance markers used by the house renderer. The standalone viewer takes only its live regions from this response. The demo shell uses the same Simulator renderer, room buttons and World-driven camera behaviour. The shell owns its timeline, advance controls and its failure banner. For configured embedding, `WORLD_HOUSE_SHELL_ORIGIN` supplies the exact allowed origin and the marker block includes the Simulator's person endpoint. [test_stage_and_judge.py](tests/test_stage_and_judge.py) checks the fragment for SIM-AT-19–20. [test_person_integration.py](tests/test_person_integration.py) checks the action endpoint metadata for SIM-AT-22.
 
 **Not covered by a test.** Browser fragment-refresh failure and recovery in the host.
 
@@ -138,6 +132,7 @@ Open `/operator` or use the launcher line or start-page link `집에서 일어�
 +--------------------------------------------------------+
 | Household events                                       |
 | Package + time | Guests + window and time | End + time |
+| Device observations and restore history                 |
 | Household operator / household ID / viewer / remote    |
 | > Device substrate and panel reporting                 |
 | Person actions / v first person / > other people       |
@@ -154,6 +149,9 @@ Open `/operator` or use the launcher line or start-page link `집에서 일어�
 | --- | --- |
 | Household events | `집에서 일어나는 일` and enabled actions for profile `home_signals` and `home_action_labels`. [profile.py](spira_simulator/profile.py) defaults to `택배 들이기`, `손님 도착`, and `파티 끝`. Under each, World supplies the last matching journal occurrence, its Seoul time and a label from the viewer's entrance vocabulary. An unrecognized observation uses `집에서 변화를 감지했어요`. |
 | Guest window below guest control | `손님 맞이 {HH:MM}–{HH:MM}` from the latest-starting configured plan window, through `GET /operator/guest-window → label, detail`. World clock and matching arrival truth determine its detail. |
+| Device observations | `기기 관찰` groups the live device list and entrance history by room. `SPIRA가 설정했어요` marks a World-observed SPIRA change and `아직 실행 전이에요` keys the faint planned rows. Notice and waiting rows open their full details in native popovers. |
+| Waiting rows | Optional C-1 plan input supplies `tasks[].actions`, `trigger`, and guest `window`. See the [Simulator dependency note](spec.md#1-purpose-and-boundaries) for plan input wiring. Hub `GET /state` supplies `task_stories[].steps` with run outcomes and trigger evidence. A matching run outcome clears the waiting action regardless of delivery. An item notice's words appear after World observes them. The overlay carries the action label and trigger. A device’s waiting row wraps below its tile within the tile’s width. An action for a device outside the local inventory appears below the device list with `기기 · `. |
+| Restore reports | `되돌림 기록` shows latest five rows and `더 보기` opens `이전 되돌림 기록` for older rows. Hub `GET /state` supplies `restoration[].packet.items[]`, packet `at`, `delivered`, and run substrate from `task_stories[].steps`. ` · 전송 대기` means Hub delivery remains outstanding. Standalone replay can use a C-4 evidence file. A restore result and the device's current World observation are independent. |
 | Operator header and inventory | `Household operator`, profile household ID, `Open household stage`, `Open appliance app`. Disclosure `Device substrate and panel reporting` lists logical device ID, `Physical (unqualified)` or `Virtual`, and `Class A (panel reporting assumed)` or `Class B` from installed profile fields. |
 | Named panel actions | `Person actions` within `Named person controls`. One disclosure per profile `demo_people` name, first open. Form buttons say `{person} · 기기 패널 · {device} {action}` using the [named action table](#shared-named-device-actions). |
 | Generic controls | `Home events`, `Device action`, and `Faults` fill from `GET /operator/options` fields `home_actions`, `actors`, and `devices[]`. Selectors list virtual devices only. Device controls use the selected target, editable property names, and whether it supports a local job start. |
@@ -171,7 +169,7 @@ Open `/operator` or use the launcher line or start-page link `집에서 일어�
 | In progress | Top buttons disable together and prior error clears. Evidence fetch clears its own JSON output. Named actions use normal form navigation. | No new waiting text | Other controls stay enabled during a top event |
 | Confirmed | Top row uses the response observation and time. Generic request success is acknowledged in the status line. Named actions redirect to the refreshed operator. | `{time} · {observation}`, `Operator action recorded` | Top buttons re-enable and focus returns to the initiating button |
 | Failed | Top controls retain the last recorded occurrence. Generic controls show HTTP detail or client error. Named form errors render FastAPI's response. | `집에서 일어난 일을 기록하지 못했어요. 다시 눌러 주세요.`, `Request failed ({status})`, `이 화면에서 기기를 조작해 주세요`, or `사용할 수 없는 기기 조작입니다` as applicable | Top buttons re-enable. Use browser Back after a failed form navigation. |
-| Disconnected or stale | A guest-window polling error preserves the previous label and detail. Other failed requests surface on use. The page has no general connection banner. | Prior guest-window words, or request error text | Controls remain, requests need a reachable Simulator |
+| Disconnected or stale | A guest-window polling error preserves the previous label and detail. Other failed requests surface on use. If the observation refresh fails, the device list and restore log retain their last values and show `연결 끊김 · 마지막 관찰값`. | Prior guest-window words, or request error text | Controls remain, requests need a reachable Simulator |
 | End of run | The `파티 끝` action records its configured end signals. Its latest observation time and the private evidence remain visible or refreshable. | `파티 끝`, typically `{time} · 손님 나감` with the bundled profiles | Same event, device and evidence controls |
 
 ### Controls, accessibility, and motion
@@ -187,7 +185,7 @@ Open `/operator` or use the launcher line or start-page link `집에서 일어�
 | `Refresh truth journal`, `Refresh operator snapshot`, `Read received C-3 and compare` | GET `/operator/truth`, `/operator/snapshot`, or `/operator/judge` | Clears evidence output and prints the response JSON. Judge can return `Received C-3 source is unconfigured` or `Received C-3 source unavailable or invalid`. |
 | `Set command marker`, `Count Hub commands` | POST `/operator/judge/marker` with `{}`, or GET `/operator/judge/commands` with optional `start` and `end` from `Start (ISO 8601 with offset)` and `End (ISO 8601 with offset)`. Hint is `Leave both times blank to count since the marker.` | Clears then populates command evidence with a marker or counts. Range includes start and excludes end. Errors include `Provide both start and end, or use the marker`, `End must be later than start`, and `Set a command marker or enter a time range`. |
 
-Tab reaches links, native disclosures, buttons and labelled inputs, and Enter or Space activates a button or disclosure. Focus rings, a polite per-event observation, the live guest detail, and live evidence regions are provided. Top controls explicitly restore focus after submission. There is no custom key binding, page motion, or fixed confirmation delay. The guest window polls after two seconds and schedules its next read two seconds after the previous attempt. The lower controls and evidence update on user action. [style.css](spira_simulator/ui/style.css) defines layout and focus.
+Tab reaches links, native disclosures, buttons and labelled inputs, and Enter or Space activates a button or disclosure. Focus rings, a polite per-event observation, the live guest detail, and live evidence regions are provided. Top controls explicitly restore focus after submission. There is no custom key binding, page motion, or fixed confirmation delay. The guest window polls after two seconds and schedules its next read two seconds after the previous attempt. The observation list and restore log refresh through `GET /operator?fragment=true` one second after each attempt. The lower controls and evidence update on user action. [style.css](spira_simulator/ui/style.css) defines layout and focus.
 
 ### Acceptance
 

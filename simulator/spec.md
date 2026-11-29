@@ -133,15 +133,14 @@ Hub observation path as other person changes.
 ### E5. Household viewer (PC-2, PC-4, PC-5, PC-6)
 
 **E5-R1.** The stage viewer MUST show observed device state, with provisional
-feedback for person actions as specified in D-5-R2. Planned or
-waiting work MUST be shown only as a visually faint, distinct overlay. Stale,
-missing, or unavailable observations MUST remain visibly so; disconnection MUST
+feedback for person actions as specified in D-5-R2. The operator's observation
+list MUST show planned or waiting work as visually faint, distinct rows. Stale,
+missing, or unavailable observations MUST remain visibly so. Disconnection MUST
 NOT change World state.
 
-**E5-R2.** The viewer MUST mark physical devices and display their qualification
-status. The operator MUST identify substrate per device and show Class A
-local-operation reporting as an explicit assumption. The viewer MUST avoid any
-aggregate claim that virtual success qualifies a physical device.
+**E5-R2.** The operator observation list MUST mark physical devices and display
+their qualification status. The operator MUST identify substrate per device
+and show Class A local-operation reporting as an explicit assumption.
 
 **E5-R3.** A no-preparation episode, such as ordinary groceries, MUST be able to
 show no planned or applied household preparation. Viewer controls MUST NOT create
@@ -166,10 +165,10 @@ its short line. The same tile MUST still follow E5-R1 and E5-R2.
 **E5-R6.** The viewer MAY mark who made the latest change to a device from World
 truth (SPIRA, or a person's display name and path). It MUST NOT show the Hub's
 attribution, the judge's verdict, or SPIRA's reasoning, order details, intents,
-rationale or card text. Planned overlays show the device, the action with its
-device-level target value, and its trigger or time. The viewer and operator
-show the plan's guest trigger window. If the guest window passes without a
-matching trigger, the viewer shows that the action did not run.
+rationale or card text. The operator observation list shows the device,
+the action with its device-level target value, and its trigger or time.
+The operator shows the plan's guest trigger window. If the guest window passes
+without a matching trigger, the list shows that the action did not run.
 
 **E5-R7.** The viewer MUST show the wall-clock day of week and time (E9-R1).
 
@@ -270,7 +269,12 @@ house throughout the house stage. Server judgment text MUST stay out of
 Simulator screens and World state.
 
 **SM-6.** The viewer MUST give the house most of the first screen at common
-desktop sizes. The house MUST keep its height when lists below it grow.
+desktop sizes. The device observation list and restore history MUST appear
+on the operator page. The viewer title row MUST use one Spotify icon for
+playback activation when Spotify is configured. A grey icon indicates idle,
+a green icon indicates a connected speaker, and an error dot indicates
+attention. Error text MUST be available from the icon's tooltip and accessible
+description.
 
 <a id="e6"></a>
 
@@ -318,7 +322,7 @@ Judge results and truth details MUST be visible only on the operator side.
 command. It MUST NOT read Hub ownership or decide which properties should be
 restored.
 
-**E7-R2.** The viewer MUST show actual observed state separately from Hub-supplied
+**E7-R2.** The operator MUST show actual observed state separately from Hub-supplied
 restore outcomes, preserving the contract's `restore_item_status` distinctions,
 including `withheld_end_not_observed`. An unknown external change MUST NOT be
 displayed as a known user. Protective release follows
@@ -364,10 +368,10 @@ passing claim until an implementation change supplies bounded evidence.
 | SIM-AT-09 | Inject stale, missing, and unavailable readback after a command | Each condition is explicit while independent World state persists; none is shown as verified completion | E2-R1, E4-R3, E5-R1 | PC-4 | Required |
 | SIM-AT-10 | Open the stage for an active plan and an ordinary-groceries episode | Observed state is filled, waiting work is faint, stale state is marked, and the groceries episode adds no preparation; viewer interaction creates no effect | E5-R1, E5-R3 | PC-2, PC-4 | Required |
 | SIM-AT-14 | Send a multi-property command containing one invalid property | The command is rejected and every value and witness remains unchanged | E2-R3 | PC-4 | Required |
-| SIM-AT-16 | Compose physical Tapo, virtual Class A, and virtual Matter devices | The viewer marks physical devices; the operator identifies each device's substrate and reporting assumption; Tapo and Matter report `local_operation=false`; no physical qualification is inferred | E5-R2, E6-R2, E8-R1, E8-R2 | PC-4, PC-5, PC-6 | **Provisional only for the Class A comparison, pending PQ-01** |
+| SIM-AT-16 | Compose physical Tapo, virtual Class A, and virtual Matter devices | The operator marks physical devices and identifies each device's substrate and reporting assumption. Tapo and Matter report `local_operation=false` | E5-R2, E6-R2, E8-R1, E8-R2 | PC-4, PC-5, PC-6 | **Provisional only for the Class A comparison, pending PQ-01** |
 | SIM-AT-18 | Run the demo with Server `DEMO_MODE=1` | App/Hub/Simulator observations use offset wall-clock timestamps; shortened waits come from Server data and no virtual demo-clock control is present | E9-R1 | PC-4 | Required |
 | SIM-AT-19 | Open both households' viewers during the birthday scene | Each shows one open 3D space with devices on their profile's floor zones and home events at the entrance. Tiles show household wording, the weekday and wall-clock time are visible, and a link reaches the other home | E5-R4, E5-R5, E5-R7 | PC-4 | Required |
-| SIM-AT-20 | Inspect the viewer page and its data during an active plan | Order details, intent, rationale, card text, Hub `by` and judge verdict stay private. Overlays show the planned action and trigger, including any guest window. Fridge notice labels come from observed device values. | E5-R6 | PC-4, PC-5 | Required |
+| SIM-AT-20 | Inspect the viewer page, its data, and the operator observations during an active plan | Order details, intent, rationale, card text, Hub `by` and judge verdict stay private. Operator rows show the planned action and trigger, including any guest window. Fridge notice labels come from observed device values. | E5-R6 | PC-4, PC-5 | Required |
 | SIM-AT-21 | Use a named person control, then change the same device from the appliance-app page | The control emits the panel path with the person's name; the appliance-app change uses `other_app` with `local_operation=false`; both are in the truth journal | E5-R8, E5-R9, E6-R2 | PC-5, PC-6 | **Provisional for the Class A panel signal, pending PQ-01** |
 | SM-AT-1 | Guests arrive and multiple device values change in World | The overview stays fitted. The same scene shows entrance and device close-up insets with changed pieces of observed values on one line and available person attribution on a smaller line below | SM-1 | PC-4 | Required |
 | SM-AT-2 | Select an inset by mouse or keyboard, then press Escape | The close-up and applicable person-action panel open together. Escape restores the overview, closes the panel, and returns focus to the inset if it is still present | SM-2, D-5-R1 | PC-4 | Required |
@@ -375,13 +379,13 @@ passing claim until an implementation change supplies bounded evidence.
 | SM-AT-4 | Inspect Simulator screens and World state | Server judgment text is absent | E5-R6, SM-5 | PC-4, PC-5 | Required |
 | SM-AT-5 | Start the cleaner at its scheduled time | The cleaner moves in its observed zone and its close-up inset appears while the overview stays fixed | SM-1, E5-R10 | PC-4 | Required |
 | SM-AT-6 | Open the demo and small home profiles | The demo has a styler against the entrance wall, a purifier in the living zone, the dishwasher beneath the kitchen sink, and a washer in the tiled utility zone next to the refrigerator. The small home draws only configured floor zones and its entrance | E5-R4 | PC-4 | Required |
-| SM-AT-7 | View the house at 1600×950 and 1920×1080, then show three observed insets including the oven and show restore records | The house view is at least 70% of viewport height and keeps its height as lists grow. The base fit fills at least 85% of the binding dimension. Insets clear the silhouette, using a side column and a reduced fit when needed. The oven display `180° · 20분` is readable | SM-1, SM-6 | PC-4 | Required |
+| SM-AT-7 | View the house at 1600×950 and 1920×1080, then show three observed insets including the oven and inspect restore records on the operator page | The house view is at least 70% of viewport height. The base fit fills at least 85% of the binding dimension. Insets clear the silhouette, using a side column and a reduced fit when needed. The oven display `180° · 20분` is readable. The operator lists current device state and restore outcomes | SM-1, SM-6 | PC-4 | Required |
 | SM-AT-8 | Observe four distinct changes, including a change to a device already shown, and let the scene end | One inset per device or entrance stays until replaced. Repeated changes update the same inset in place. A fourth distinct entry replaces the oldest. Planned actions never open an inset | SM-1, E5-R1 | PC-4 | Required |
 | SM-AT-9 | Select a close-up, deliver another World change, and repeat with reduced motion | The selection and its panel stay open while insets update. Escape returns to the overview with the latest insets. With reduced motion the insets appear without animation | SM-1, SM-2, D-5-R1 | PC-4 | Required |
 | SM-AT-10 | Observe the same World changes in the Simulator viewer and demo shell | Both keep the overview fixed and show the same inset entries and observed wording. The shell supplies no camera direction | SM-1, SM-5 | PC-4 | Required |
 | SIM-AT-22 | Select the light by mouse or keyboard and choose a person's yellow colour action | The close-up and its action panel open together. The house shows yellow immediately, then confirms yellow from World. Hub observes the change with `by: user`. Escape closes both views | D-5-R1, D-5-R2, SM-2, SM-4 | PC-4, PC-5 | **Provisional for the Class A panel signal, pending PQ-01** |
 | SIM-AT-23 | Choose a person action with an unavailable World read-back | The house shows pending feedback immediately, then restores the last observed value and reports the failure | D-5-R2 | PC-4 | Required |
-| SIM-AT-24 | Observe the live demo appliances in standby, running, and off states. Switch TV modes and play the speaker at two volumes with and without reduced motion | Appliances use their own displays, lights, or motion. Other values stay in the Korean tile and inset. Standby waits for a person to start it. The TV shows the selected template with a short corner label, or black when off. The speaker LED is lit during playback and the overview shows notes sized by volume. Reduced motion holds the notes still. Off darkens the LED and removes the notes | E5-R5, E5-R10 | PC-4 | Required |
+| SIM-AT-24 | Observe the live demo appliances in standby, running, and off states. Switch TV modes and play the speaker at two volumes with and without reduced motion | Appliances use their own displays, lights, or motion. Other values stay in the Korean tile and inset. Standby waits for a person to start it. The TV shows generated wallpaper without words, a template with a short corner label when applicable, or black when off. The speaker LED is lit during playback and the overview shows notes sized by volume. Reduced motion holds the notes still. Off darkens the LED and removes the notes | E5-R5, E5-R10 | PC-4 | Required |
 | SIM-AT-25 | Add a device type without a model to a configured zone | A plain appliance box bears its Korean display name or the Korean fallback `가전 기기`. No raw identifier is shown | E5-R4, E5-R5, E5-R10 | PC-4 | Required |
 
 ## 4. Open items

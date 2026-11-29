@@ -684,6 +684,31 @@ def viewer_plan(data: dict, device_names: dict) -> tuple[dict, list[dict]]:
     return {device: list(entries.values()) for device, entries in planned.items()}, restores
 
 
+def house_observations(world: World, overlay: dict) -> dict:
+    display = viewer_world(world)
+    names = {tile["id"]: tile["name"] for tile in display["tiles"]}
+    planned, restores = viewer_plan(overlay, names)
+    groups = {}
+    for tile in display["tiles"]:
+        tile["planned"] = planned.pop(tile["id"], [])
+        groups.setdefault((tile["room"], tile["room_label"]), []).append(tile)
+    entrance = groups.pop(("entrance", ROOM_NAMES["entrance"]), [])
+    rooms = []
+    for index, ((room, label), devices) in enumerate(groups.items()):
+        section = room if label == ROOM_NAMES.get(room) else f"{room}-{index}"
+        rooms.append((section, room, label, devices[0]["scene_zone"], devices))
+    return {
+        **display,
+        "rooms": rooms,
+        "entrance_devices": entrance,
+        "room_names": ROOM_NAMES,
+        "unplaced": planned.items(),
+        "has_preparation": overlay["has_preparation"],
+        "overlay_errors": overlay["errors"],
+        "restores": restores,
+    }
+
+
 @dataclass(frozen=True)
 class Control:
     key: str

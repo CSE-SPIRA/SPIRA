@@ -82,13 +82,34 @@ test("the OAuth click activates the SDK before opening Spotify", async t => {
     Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
     t.after(() => original ? Object.defineProperty(globalThis, key, original) : delete globalThis[key]);
   }
-  const button = { addEventListener: (event, listener) => events.set(event, listener) };
-  const status = {};
-  await connectSpotify(button, status, () => {});
+  const attributes = new Map([["aria-label", "Spotify 스피커 켜기"]]);
+  const button = {
+    dataset: {},
+    addEventListener: (event, listener) => events.set(event, listener),
+    getAttribute: name => attributes.get(name),
+    setAttribute: (name, value) => attributes.set(name, value),
+    removeAttribute: name => attributes.delete(name),
+  };
+  await connectSpotify(button, () => {});
+  assert.equal(button.dataset.state, "idle");
   events.get("click")();
   assert.deepEqual(calls, ["connect", "activate", "popup"]);
   events.get("message")({ origin, source: popup, data: "spira-spotify-ready" });
   await new Promise(resolve => setImmediate(resolve));
   assert.deepEqual(calls, ["connect", "activate", "popup", "authorized"]);
-  assert.equal(button.disabled, true);
+  assert.equal(button.dataset.state, "connected");
+  assert.equal(button.getAttribute("aria-disabled"), "true");
+  events.get("click")();
+  assert.equal(calls.at(-1), "authorized");
+
+  events.get("autoplay_failed")();
+  assert.equal(button.dataset.state, "attention");
+  assert.equal(button.title, "Spotify 스피커를 눌러 재생을 시작해 주세요.");
+  assert.equal(button.getAttribute("aria-description"), button.title);
+  events.get("click")();
+  assert.equal(calls.at(-1), "activate");
+  assert.equal(button.dataset.state, "connected");
+  events.get("not_ready")();
+  assert.equal(button.dataset.state, "idle");
+  assert.equal(button.getAttribute("aria-description"), undefined);
 });

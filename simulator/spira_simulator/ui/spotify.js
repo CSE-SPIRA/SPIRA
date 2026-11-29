@@ -90,16 +90,23 @@ export function paintSpotifyTrack(container, track) {
   }
 }
 
-export async function connectSpotify(button, status, showTrack) {
+export async function connectSpotify(button, showTrack) {
   let player, playback, authorized, popup, deviceId, waitingForToken, retryAt = 0;
   let connecting = false;
+  function renderButton(state, description = "", disabled = state === "connected") {
+    button.dataset.state = state;
+    button.title = description || button.getAttribute("aria-label");
+    if (description) button.setAttribute("aria-description", description);
+    else button.removeAttribute("aria-description");
+    button.setAttribute("aria-disabled", String(disabled));
+  }
+  const showConnected = () => renderButton("connected", "Spotify 스피커가 연결됐어요.");
   const setup = () => {
     if (connecting || deviceId) return;
     connecting = true;
     const failed = () => {
       connecting = false;
-      status.textContent = "Spotify 스피커를 열지 못했어요.";
-      button.disabled = false;
+      renderButton("attention", "Spotify 스피커를 열지 못했어요.");
     };
     player.connect().then(connected => {
       if (!connected) failed();
@@ -107,7 +114,7 @@ export async function connectSpotify(button, status, showTrack) {
   };
   const giveToken = callback => request("/token", {}).then(
     ({ access_token }) => callback(access_token),
-    () => { status.textContent = "Spotify 연결을 확인해 주세요."; },
+    () => { renderButton("attention", "Spotify 연결을 확인해 주세요."); },
   );
 
   try {
@@ -122,28 +129,23 @@ export async function connectSpotify(button, status, showTrack) {
       volume: initial.volume / 100,
     });
   } catch {
-    status.textContent = "Spotify 스피커를 열지 못했어요.";
+    renderButton("attention", "Spotify 스피커를 열지 못했어요.", true);
     return;
   }
 
-  const renderButton = () => {
-    button.textContent = authorized ? "Spotify 스피커 켜기" : "Spotify 연결";
-    button.disabled = Boolean(deviceId);
-  };
-  renderButton();
+  renderButton("idle");
 
   player.addListener("ready", ({ device_id }) => {
     connecting = false;
     deviceId = device_id;
     playback = new SpeakerPlayback(player, revision => request("/play", { device_id, revision }), showTrack);
-    status.textContent = "Spotify 스피커가 연결됐어요.";
-    renderButton();
+    showConnected();
   });
   player.addListener("not_ready", () => {
     connecting = false;
     deviceId = undefined;
     showTrack();
-    renderButton();
+    renderButton("idle");
   });
   player.addListener("player_state_changed", state => {
     if (deviceId) playback.updateTrack(state);
@@ -151,18 +153,14 @@ export async function connectSpotify(button, status, showTrack) {
   for (const event of ["initialization_error", "authentication_error", "account_error", "playback_error"]) {
     player.addListener(event, () => {
       showTrack();
-      status.textContent = "Spotify 연결 또는 재생을 확인해 주세요.";
-      if (!deviceId) {
-        connecting = false;
-        button.disabled = false;
-      }
+      if (!deviceId) connecting = false;
+      renderButton("attention", "Spotify 연결 또는 재생을 확인해 주세요.");
     });
   }
 
   player.addListener("autoplay_failed", () => {
     showTrack();
-    button.disabled = false;
-    status.textContent = "Spotify 스피커를 눌러 재생을 시작해 주세요.";
+    renderButton("attention", "Spotify 스피커를 눌러 재생을 시작해 주세요.");
   });
 
   // Mount the SDK's playback element before the click that starts OAuth.
@@ -172,7 +170,7 @@ export async function connectSpotify(button, status, showTrack) {
   function completeAuthorization() {
     authorized = true;
     popup = undefined;
-    button.disabled = true;
+    renderButton("idle", "", true);
     if (waitingForToken) {
       giveToken(waitingForToken);
       waitingForToken = undefined;
@@ -181,22 +179,24 @@ export async function connectSpotify(button, status, showTrack) {
   }
 
   button.addEventListener("click", () => {
+    if (button.getAttribute("aria-disabled") === "true") return;
     // The SDK needs the click while the browser's user activation is still active.
     player.activateElement().catch(() => {
-      status.textContent = "클릭하여 Spotify 스피커를 켜 주세요.";
+      renderButton("attention", "클릭하여 Spotify 스피커를 켜 주세요.");
     });
     if (deviceId) {
       playback.active = undefined;
-      renderButton();
+      showConnected();
       return;
     }
     if (authorized) {
-      button.disabled = true;
+      renderButton("idle", "", true);
       setup();
       return;
     }
     popup = window.open(ROOT + "/connect", "spira-spotify", "popup,width=520,height=700");
-    status.textContent = popup ? "Spotify에서 연결을 승인해 주세요." : "Spotify 연결 창을 열어 주세요.";
+    if (popup) renderButton("idle", "Spotify에서 연결을 승인해 주세요.");
+    else renderButton("attention", "Spotify 연결 창을 열어 주세요.");
   });
   window.addEventListener("message", message => {
     if (!popup || message.origin !== location.origin || message.source !== popup) return;
@@ -204,7 +204,7 @@ export async function connectSpotify(button, status, showTrack) {
       completeAuthorization();
     } else if (message.data === "spira-spotify-failed") {
       popup = undefined;
-      status.textContent = "Spotify 연결을 완료하지 못했어요.";
+      renderButton("attention", "Spotify 연결을 완료하지 못했어요.");
     }
   });
   window.addEventListener("pagehide", () => player.disconnect());
@@ -218,7 +218,7 @@ export async function connectSpotify(button, status, showTrack) {
           deviceId = undefined;
           authorized = false;
           showTrack();
-          renderButton();
+          renderButton("idle");
         } else if (deviceId && performance.now() >= retryAt) {
           await playback.apply(desired);
         }
@@ -229,7 +229,7 @@ export async function connectSpotify(button, status, showTrack) {
           completeAuthorization();
         } else if (authorized && !connected) {
           authorized = false;
-          renderButton();
+          renderButton("idle");
         }
       }
     } catch {

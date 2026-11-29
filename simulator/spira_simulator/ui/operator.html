@@ -6,10 +6,12 @@
   <title>집에서 일어나는 일</title>
   <link rel="stylesheet" href="/sim/assets/house/tokens.css">
   <link rel="stylesheet" href="/sim/assets/house/fonts.css">
+  <link rel="stylesheet" href="/sim/assets/house/viewer.css">
   <link rel="stylesheet" href="/sim/style.css">
   <script defer src="/operator/ui.js"></script>
+  <script defer src="/sim/stage.js"></script>
 </head>
-<body>
+<body class="operator">
   <main>
     {% if home_events %}
     <section class="house-events" aria-labelledby="house-events-title" data-home-endpoint="/operator/home">
@@ -35,6 +37,8 @@
       <p class="house-event-error" role="status"></p>
     </section>
     {% endif %}
+    <p id="connection-lost" class="observation-warning" role="status" hidden="">연결 끊김 · 마지막 관찰값</p>
+    {% include "operator-observations.html" %}
     <div lang="en">
     <header>
       <h1>Household operator</h1>

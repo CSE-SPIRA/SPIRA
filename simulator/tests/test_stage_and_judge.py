@@ -45,7 +45,7 @@ def test_demo_operator_auth_follows_bind_address(tmp_path, bind_host, status):
     with TestClient(
         operator_app(tmp_path, bind_host=bind_host), base_url="http://127.0.0.1",
     ) as client:
-        for route in ("/operator", "/operator/guest-window", "/operator/options"):
+        for route in ("/operator", "/operator?fragment=true", "/operator/guest-window", "/operator/options"):
             assert client.get(route, headers=headers).status_code == status
             assert client.get(route, headers=headers, auth=AUTH).status_code == 200
 
@@ -168,7 +168,7 @@ def test_overlay_reads_authenticated_plan_and_fixture_executions(
     mock_http_source(monkeypatch, handle)
     with TestClient(operator_app(tmp_path)) as client:
         overlay = client.get("/sim/overlay").raise_for_status().json()
-        assert "예정된 집 준비 없음" not in client.get("/sim/viewer").text
+        assert "예정된 집 준비 없음" not in client.get("/operator", auth=AUTH).text
 
     assert overlay["errors"] == []
     assert overlay["preparation"] == []
@@ -966,7 +966,8 @@ def test_sim_at10_read_only_faint_waiting_and_item_only_episode(tmp_path):
             == [("fridge_01", "show_notice", "package.brought_in", None)] * 2
         )
         grocery_page = client.get("/sim/viewer").text
-        assert "예정된 집 준비 없음" in grocery_page
+        assert "예정된 집 준비 없음" not in grocery_page
+        assert "예정된 집 준비 없음" in client.get("/operator", auth=AUTH).text
         assert all(task["text"] not in grocery_page for task in grocery_episode["item_tasks"])
         grocery_view = ElementTree.fromstring(
             client.get("/sim/viewer?fragment=true").raise_for_status().text
@@ -1097,7 +1098,7 @@ def test_restore_overlay_keeps_report_and_observation_separate(tmp_path, status)
         assert public_value(restores)
 
 
-def test_viewer_shows_five_latest_restore_rows_with_older_rows_in_more(tmp_path):
+def test_operator_shows_live_device_observations_and_latest_restore_rows(tmp_path):
     records = fixture_json("ep_9031/executions.json")
     restore = next(row for row in records if row["kind"] == "restore" and row["task_id"] == "t_safe#2")
     records = [row for row in records if row["kind"] == "run"]
@@ -1108,8 +1109,23 @@ def test_viewer_shows_five_latest_restore_rows_with_older_rows_in_more(tmp_path)
                                 items=[restore["items"][0]]))
     app = operator_app(tmp_path, execution_source=source)
     with TestClient(app) as client:
-        view = ElementTree.fromstring(client.get("/sim/viewer?fragment=true").raise_for_status().text)
-        panel = view.find('.//section[@class="home-restore"]')
+        for path in ("/sim/viewer", "/sim/viewer?fragment=true"):
+            viewer = client.get(path).raise_for_status().text
+            assert "모의 기기" not in viewer
+            assert "되돌림 기록" not in viewer
+        css = client.get("/sim/assets/house/viewer.css").raise_for_status().text
+        assert ".test-home .viewer-marker:not(#entrance-observations)," in css
+        operator = client.get("/operator", auth=AUTH).raise_for_status().text
+        assert 'id="operator-observations"' in operator
+
+        def observations():
+            return ElementTree.fromstring(client.get("/operator?fragment=true", auth=AUTH).raise_for_status().text)
+
+        initial = observations()
+        devices = initial.find('.//div[@id="viewer-markers"]')
+        assert "data-live" not in devices.attrib
+        assert devices.find('.//div[@data-device="light_01"]/article') is not None
+        panel = initial.find('.//section[@class="home-restore"]')
         recent = panel.findall("ul/li/time")
         assert [time.get("datetime") for time in recent] == timestamps[:1:-1]
         assert panel.findtext("header/h2") == "되돌림 기록"
@@ -1118,11 +1134,13 @@ def test_viewer_shows_five_latest_restore_rows_with_older_rows_in_more(tmp_path)
         history = panel.find(f'section[@id="{more.get("popovertarget")}"]')
         assert history.get("popover") == "auto"
         assert [time.get("datetime") for time in history.findall("ul/li/time")] == timestamps[1::-1]
-        assert "모의 기기" not in client.get("/sim/viewer").text
-
+        post(client, "/operator/fault", target=LIGHT, fault="readback", mode="missing")
         source.body = [row for row in records if row.get("at") not in timestamps[:2]]
-        view = ElementTree.fromstring(client.get("/sim/viewer?fragment=true").raise_for_status().text)
-        panel = view.find('.//section[@class="home-restore"]')
+        updated = observations()
+        light = updated.find('.//div[@data-device="light_01"]')
+        assert light.get("data-observation") == "missing"
+        assert light.findtext('article/p[@class="observation-warning"]') == "관찰값 누락"
+        panel = updated.find('.//section[@class="home-restore"]')
         assert len(panel.findall("ul/li")) == 5
         assert panel.find("header/button") is None
 
@@ -1217,8 +1235,10 @@ def test_sim_at19_live_3d_households_and_household_content(tmp_path, monkeypatch
         assert f'<a href="{other_home}">부모님 댁</a>' in page
         assert "javascript:" not in page and "<h1>지아네</h1>" in page
         assert "h_042" not in page
-        assert "h_042" in client.get("/operator", auth=AUTH).raise_for_status().text
-        assert "SPIRA가 설정했어요" in page and "아직 실행 전이에요" in page
+        operator = client.get("/operator", auth=AUTH).raise_for_status().text
+        assert "h_042" in operator
+        assert "SPIRA가 설정했어요" in operator and "아직 실행 전이에요" in operator
+        assert "아직 실행 전이에요" not in page
         assert "패널 조작을 알려 준다고 가정해요" not in page
         view = ElementTree.fromstring(client.get("/sim/viewer?fragment=true").text)
         clock_text = view.find(".//time")

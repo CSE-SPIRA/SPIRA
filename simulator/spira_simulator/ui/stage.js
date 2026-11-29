@@ -1,8 +1,8 @@
 const world = document.getElementById("viewer-world");
+const operatorObservations = document.getElementById("operator-observations");
 const liveRegions = new Map(Array.from(document.querySelectorAll("[data-live]"),
   (node) => [node.id, node.outerHTML]));
 let house;
-let replaceMarkers;
 let repaintSpotify;
 const spotifyButton = document.getElementById("spotify-connect");
 if (spotifyButton) {
@@ -14,7 +14,7 @@ if (spotifyButton) {
       }
       house?.setSpeakerTrack(speaker, track, paintSpotifyTrack);
     };
-    connectSpotify(spotifyButton, document.getElementById("spotify-status"), (id, next) => {
+    connectSpotify(spotifyButton, (id, next) => {
       speaker = id;
       track = next;
       repaintSpotify();
@@ -36,9 +36,8 @@ function renderHouse() {
 async function openHouse() {
   const view = document.getElementById("viewer-house");
   try {
-    const { createHouse, personActionClient, replaceHouseMarkers } =
+    const { createHouse, personActionClient } =
       await import("/sim/assets/house/house.js");
-    replaceMarkers = replaceHouseMarkers;
     house = createHouse(world, { viewer: true });
     house.setPersonActionClient(personActionClient("/operator/person", async () => {
       const response = await fetch("/sim/snapshot", { signal: AbortSignal.timeout(8000) });
@@ -59,7 +58,7 @@ async function openHouse() {
 async function refresh() {
   const warning = document.getElementById("connection-lost");
   const url = new URL(window.location.href);
-  if (world) url.searchParams.set("fragment", "true");
+  if (world || operatorObservations) url.searchParams.set("fragment", "true");
   try {
     const response = await fetch(url, { signal: AbortSignal.timeout(8000) });
     if (!response.ok) throw new Error(response.status);
@@ -70,9 +69,10 @@ async function refresh() {
       if (next.outerHTML === previous) continue;
       liveRegions.set(id, next.outerHTML);
       const current = document.getElementById(id);
-      if (id === "viewer-markers" && replaceMarkers) {
-        replaceMarkers(current, next);
-        renderHouse();
+      if (id === "viewer-markers" || id === "operator-observations") {
+        const { replaceHouseMarkers } = await import("/sim/assets/house/marker-refresh.js");
+        replaceHouseMarkers(current, next);
+        if (id === "viewer-markers") renderHouse();
       } else {
         current.replaceWith(next);
       }

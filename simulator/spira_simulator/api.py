@@ -31,12 +31,11 @@ from .surfaces import (
     guest_window_status,
     home_event_controls,
     home_event_observation,
+    house_observations,
     peer_viewers,
     tiles,
     viewer_journal,
-    viewer_plan,
     viewer_replay,
-    viewer_world,
 )
 from .wallpaper import Wallpaper
 from .world import LOCAL_ACTORS, ActionPath, InvalidMutation, World
@@ -325,34 +324,22 @@ def create_app(
     @application.get("/sim/viewer")
     async def viewer(request: Request, fragment: bool = False):
         world = request.app.state.world
-        overlay_data = await overlay(request)
-        display = viewer_world(world)
-        names = {tile["id"]: tile["name"] for tile in display["tiles"]}
-        planned, restores = viewer_plan(overlay_data, names)
-        groups = {}
+        observations = house_observations(world, await overlay(request))
         artwork = request.app.state.artwork
-        for tile in display["tiles"]:
+        for tile in observations["tiles"]:
             if artwork and tile["type"] == "display":
                 values = tile["observed_values"]
                 if values.get("power") is not False and (text := values.get("ai_wallpaper")):
                     tile["wallpaper_images"] = [
                         f"/sim/assets/house/wallpaper-{name.replace('/', '-')}" for name in artwork.ready(text)
                     ]
-            tile["planned"] = planned.pop(tile["id"], [])
-            groups.setdefault((tile["room"], tile["room_label"]), []).append(tile)
-        entrance = groups.pop(("entrance", ROOM_NAMES["entrance"]), [])
-        rooms = []
-        for index, ((room, label), devices) in enumerate(groups.items()):
-            section = room if label == ROOM_NAMES.get(room) else f"{room}-{index}"
-            zone = devices[0]["scene_zone"]
-            rooms.append((section, room, label, zone, devices))
         mqtt = mqtt_status(request) or {}
         gap = mqtt.get("last_gap_at")
         return templates.TemplateResponse(
             request,
             "home.html" if fragment else "viewer.html",
             {
-                **display,
+                **observations,
                 "fragment": fragment,
                 "spotify_enabled": bool(request.app.state.spotify and local_origin(request)),
                 "person_names": [person.name for person in world.profile.demo_people]
@@ -373,13 +360,6 @@ def create_app(
                 "person_shell_origin": shell_origin() if fragment else "",
                 "home": world.profile.display_name or "우리 집",
                 "peers": request.app.state.peer_viewers,
-                "rooms": rooms,
-                "entrance_devices": entrance,
-                "room_names": ROOM_NAMES,
-                "unplaced": planned.items(),
-                "has_preparation": overlay_data["has_preparation"],
-                "overlay_errors": overlay_data["errors"],
-                "restores": restores,
                 "mqtt_online": mqtt.get("connected", False),
                 "mqtt_gap": display_time(gap) if gap else None,
             },
@@ -425,13 +405,17 @@ def create_app(
         return guest_window_status(request.app.state.world, data["guest_windows"])
 
     @application.get("/operator", dependencies=[Depends(require_operator)])
-    async def operator(request: Request):
+    async def operator(request: Request, fragment: bool = False):
         world = request.app.state.world
-        data = await operator_window(request)
+        data = await overlay(request)
+        observations = house_observations(world, data)
+        if fragment:
+            return templates.TemplateResponse(request, "operator-observations.html", observations)
         return templates.TemplateResponse(
             request,
             "operator.html",
             {
+                **observations,
                 "home_events": home_event_controls(world),
                 "guest_window": guest_window_status(world, data["guest_windows"]),
                 "household_id": world.profile.household_id,

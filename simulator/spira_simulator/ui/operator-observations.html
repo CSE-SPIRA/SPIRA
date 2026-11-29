@@ -1,0 +1,49 @@
+{% from "device-markers.html" import planned_row %}
+{% macro restore_rows(rows) %}
+  <ul class="restore-rows">
+    {% for row in rows %}
+    <li>
+      <time datetime="{{ row.occurred_at }}">{{ row.at }}</time>
+      <span>{{ row.device }} · {{ row.outcome }}{% if row.substrate %} · {{ row.substrate }}{% endif %}{% if row.pending %} · 전송 대기{% endif %}</span>
+    </li>
+    {% endfor %}
+  </ul>
+{% endmacro %}
+<section id="operator-observations" class="control operator-observations" aria-labelledby="observations-title" data-live="">
+  <h2 id="observations-title">기기 관찰</h2>
+  <div class="observation-legend">
+    <span><i class="spira-dot" aria-hidden="true"></i> SPIRA가 설정했어요</span>
+    <span><i class="plan-key" aria-hidden="true"></i> 아직 실행 전이에요</span>
+  </div>
+  {% with operator_observations=true %}{% include "device-markers.html" %}{% endwith %}
+  <div class="operator-reports">
+    {% for device, entries in unplaced %}
+    {% for entry in entries %}{{ planned_row(entry, 'planned-' ~ device ~ '-' ~ loop.index, unplaced=true) }}{% endfor %}
+    {% endfor %}
+    {% if overlay_errors %}
+    <p class="observation-warning">예정 또는 되돌림 정보를 읽을 수 없음</p>
+    {% elif not has_preparation %}
+    <p>예정된 집 준비 없음</p>
+    {% endif %}
+    {% if restores %}
+    <section class="home-restore" aria-labelledby="restore-title">
+      <header>
+        <h2 id="restore-title">되돌림 기록</h2>
+        {% if restores | length > 5 %}
+        <button id="restore-more" type="button" popovertarget="restore-history">더 보기</button>
+        {% endif %}
+      </header>
+      {{ restore_rows(restores[:5]) }}
+      {% if restores | length > 5 %}
+      <section id="restore-history" popover="auto" aria-labelledby="restore-history-title">
+        <header>
+          <h2 id="restore-history-title">이전 되돌림 기록</h2>
+          <button id="restore-close" type="button" popovertarget="restore-history" popovertargetaction="hide">닫기</button>
+        </header>
+        {{ restore_rows(restores[5:]) }}
+      </section>
+      {% endif %}
+    </section>
+    {% endif %}
+  </div>
+</section>

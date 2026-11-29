@@ -33,7 +33,8 @@ birthday home, the person selector starts at **엄마** and remembers the last
 choice. An action paints immediately while World confirms the reading. On
 failure the house restores the last observed value and shows the failure.
 Escape returns to the overview. The zone links frame a selected floor zone
-and jump to its observations.
+and show its devices. The live room-by-room observations and restore log are
+on `/operator`.
 
 Open `/sim/library` for the active v0 look sample. It applies the birthday goods, garland, and balloons through the scene input, with separate sample readings and a sample guest arrival. The sample TV reading displays the children's party template. The shelf shows isolated slot samples. The preview starts with the sample living-room light off. **무드등 빛 퍼짐** turns the sample light pink and plays the floor effect. **조명 끄기** turns the sample light off again. The preview is local to the browser.
 Select the light marker after either action to inspect the change.
@@ -79,12 +80,13 @@ at `http://127.0.0.1:8730/sim/viewer`. Use a Spotify Premium account with
 access to that app. The profile must expose `play_music`, `volume`, and
 `off` on the speaker. The live demo profile includes them.
 
-Click **Spotify 연결** and approve the popup. The initial click activates
+Click the Spotify icon and approve the popup. The initial click activates
 audio in the SDK, which registers **SPIRA 스피커** in the viewer tab after
 authorization. Later visits use the stored authorization and need one
-**Spotify 스피커 켜기** click to activate audio in the new tab. Keep that tab
-open for playback. The viewer displays the World reading while Spotify is
-unavailable.
+click on the icon to activate audio in the new tab. Keep that tab open for
+playback. The glyph is grey when idle and Spotify green when connected.
+An error dot indicates that the tooltip has more information. The viewer
+displays the World reading while Spotify is unavailable.
 
 For `WORLD_DB=state/house.db`, the refresh token is stored in
 `state/house.db.media/spotify-refresh-token` with permissions `0600`.
