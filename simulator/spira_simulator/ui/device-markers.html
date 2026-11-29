@@ -41,7 +41,7 @@
     {% endfor %}
   </div>
 {% endmacro %}
-<div id="viewer-markers" class="viewer-markers"{% if not operator_observations %} data-live=""{% endif %} data-world-epoch="{{ world_epoch }}" data-world-revision="{{ world_revision }}"{% if person_names %} data-person-names="{{ person_names | tojson | forceescape }}"{% endif %}{% if person_endpoint %} data-person-endpoint="{{ person_endpoint }}" data-person-shell-origin="{{ person_shell_origin }}"{% endif %}>
+<div id="viewer-markers" class="viewer-markers"{% if not operator_observations %} data-live=""{% endif %} data-world-epoch="{{ world_epoch }}" data-world-revision="{{ world_revision }}"{% if episode_changes is defined and episode_changes is not none %} data-episode-changes="{{ episode_changes | tojson | forceescape }}"{% endif %}{% if person_names %} data-person-names="{{ person_names | tojson | forceescape }}"{% endif %}{% if person_endpoint %} data-person-endpoint="{{ person_endpoint }}" data-person-shell-origin="{{ person_shell_origin }}"{% endif %}>
   {% for section, room, label, zone, devices in rooms %}
   <section id="viewer-room-{{ section }}" class="viewer-room" data-room="{{ room }}" data-scene-zone="{{ zone }}">
     <h2>{{ label }}</h2>

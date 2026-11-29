@@ -44,7 +44,8 @@ export const HOUSE_ROOM_VIEWS = {
   ...Object.fromEntries([...layoutRooms(["utility", "dressing_room", "bedroom", "laundry", "main_bedroom"]
     .map(zone => ({ zone })))].map(([zone, room]) => [zone, secondaryRoomView(room)])),
 };
-const INSET_NUMBERS = ["①", "②", "③"];
+const INSET_LIMIT = 3;
+const orderNumber = number => number <= 20 ? String.fromCodePoint(0x245f + number) : String(number);
 const INSET_GLOW_MS = 750;
 const WARM_WHITE = new THREE.Color("#ffa85f");
 const NEUTRAL_WHITE = new THREE.Color("#ffd8b7");
@@ -937,6 +938,14 @@ export function createHouse(stage, {
   const insetLayer = document.createElement("div");
   insetLayer.className = "house-insets";
   stage.append(insetLayer);
+  const orderStrip = document.createElement("div");
+  orderStrip.className = "house-order-strip";
+  orderStrip.setAttribute("role", "group");
+  orderStrip.setAttribute("aria-label", "순서 띠");
+  orderStrip.hidden = true;
+  stage.append(orderStrip);
+  let episodeHistory, episodeId, episodeOrder = 0, orderWidth;
+  let orderRows = [], episodeMarks = [];
   const insetButtons = new Map();
   const insetNumbers = document.createElement("div");
   insetNumbers.className = "house-inset-numbers";
@@ -945,7 +954,7 @@ export function createHouse(stage, {
   const floorRings = group(0, 0, 0, scene);
   floorRings.name = "house_floor_rings";
   const floorPoint = new THREE.Vector3();
-  const insetMarks = INSET_NUMBERS.map(() => {
+  function createFloorMark() {
     const root = group(0, 0, 0, floorRings);
     const ink = new THREE.MeshBasicMaterial({ color: "#ffd16a", toneMapped: false, depthTest: false, depthWrite: false });
     const glow = new THREE.MeshBasicMaterial({ color: "#ffe7a6", toneMapped: false,
@@ -957,9 +966,11 @@ export function createHouse(stage, {
       mesh.renderOrder = 10;
     }
     const number = document.createElement("span");
+    number.className = "house-order-number";
     insetNumbers.append(number);
     return { root, halo, glow, number };
-  });
+  }
+  const insetMarks = Array.from({ length: INSET_LIMIT }, createFloorMark);
   let slots = [];
   let previousObservation, manualView, selectedRoom, selectionButton;
   const modelsByType = {
@@ -1628,6 +1639,11 @@ export function createHouse(stage, {
     if (epoch !== markerEpoch) {
       actions.clear();
       insetQueue.clear();
+      episodeHistory = undefined;
+      episodeOrder = 0;
+      orderRows = [];
+      episodeMarks = [];
+      orderWidth = undefined;
       if (previousObservation) closeSelection();
     }
     markerEpoch = epoch;
@@ -1653,16 +1669,12 @@ export function createHouse(stage, {
     });
     previousObservation = observation.state;
     insetQueue.retain(new Set(labels.keys()));
-    insetQueue.add(observation.changes.map(change => {
-      const { name, observed, room, roomLabel, person } = describeDevice(change.id);
-      const parts = insetTransition(change, placements.get(change.id)?.type, observed);
-      const reading = observedValues.get(change.id);
-      const cleaningRoom = change.id === primaryIds.get("cleaner") && reading && running(reading)
-        ? cleanerZone(reading.clean?.room) : undefined;
-      const location = rooms.get(cleaningRoom)?.name || roomLabel || rooms.get(room)?.name;
-      const detail = [name, location !== name && location, person].filter(Boolean).join(" · ");
-      return { id: change.id, name, parts, detail };
-    }));
+    const history = root.dataset?.episodeChanges;
+    if (history !== undefined) {
+      syncEpisode(history);
+    } else {
+      insetQueue.add(observation.changes.map(change => insetEntry(change)));
+    }
     syncInsets();
     personNames = JSON.parse(root.dataset?.personNames ?? "[]");
     personControls = new Map(devices.filter(({ dataset }) => dataset.personActions)
@@ -1683,6 +1695,88 @@ export function createHouse(stage, {
         { at: dataset.personAt, kind: dataset.personFigure, place: placements.get(dataset.device) }])));
     syncDeviceButtons();
     queue();
+  }
+
+  function insetEntry(change, number) {
+    const { name, observed, room, roomLabel, person } = describeDevice(change.id);
+    const parts = insetTransition(change, placements.get(change.id)?.type, observed);
+    const reading = observedValues.get(change.id);
+    const cleaningRoom = change.id === primaryIds.get("cleaner") && reading && running(reading)
+      ? cleanerZone(reading.clean?.room) : undefined;
+    const location = rooms.get(cleaningRoom)?.name || roomLabel || rooms.get(room)?.name;
+    const detail = [name, location !== name && location, person].filter(Boolean).join(" · ");
+    return { id: change.id, name, parts, detail, number, at: change.at };
+  }
+
+  function syncEpisode(history) {
+    if (history === episodeHistory) return;
+    const { episode, entries } = JSON.parse(history);
+    if (episode !== episodeId) {
+      insetQueue.clear();
+      episodeOrder = 0;
+      episodeMarks = [];
+      episodeId = episode;
+    }
+    episodeHistory = history;
+    const latest = new Map();
+    orderRows = entries.map((change, index) => {
+      const entry = insetEntry(change, index + 1);
+      if (change.order > episodeOrder) insetQueue.add([entry]);
+      latest.set(entry.id, entry);
+      return entry;
+    });
+    episodeOrder = entries.at(-1)?.order ?? 0;
+    const previous = new Map(episodeMarks.map(mark => [mark.id, mark]));
+    const since = performance.now();
+    episodeMarks = [...latest.values()].map(({ id, number }) => {
+      const mark = previous.get(id);
+      return mark?.number === number ? mark : { id, number, since };
+    });
+    orderWidth = undefined;
+  }
+
+  function layoutOrderStrip() {
+    if (orderWidth === viewWidth) return;
+    orderWidth = viewWidth;
+    orderStrip.hidden = !orderRows.length;
+    if (orderStrip.hidden) {
+      orderStrip.replaceChildren();
+    } else {
+      const collapsed = document.createElement("span");
+      collapsed.className = "house-order-collapsed";
+      const rows = orderRows.map(({ id, number, at, name, parts }) => {
+        const row = document.createElement("span");
+        const badge = document.createElement("span");
+        const time = document.createElement("time");
+        const caption = document.createElement("span");
+        row.className = "house-order-entry";
+        badge.className = "house-order-number";
+        badge.textContent = orderNumber(number);
+        time.textContent = at;
+        caption.className = "house-order-caption";
+        caption.textContent = [id !== "entrance" && name, parts.join(CAPTION_ARROW)].filter(Boolean).join(" ");
+        row.title = `${at} ${caption.textContent}`;
+        row.append(badge, time, caption);
+        return row;
+      });
+      const show = hidden => {
+        collapsed.textContent = `+${hidden}`;
+        collapsed.setAttribute("aria-label", `이전 변경 ${hidden}건`);
+        orderStrip.replaceChildren(...(hidden ? [collapsed] : []), ...rows.slice(hidden));
+        return orderStrip.scrollHeight <= orderStrip.clientHeight;
+      };
+      if (!show(0)) {
+        let low = 1, high = rows.length - 1;
+        while (low < high) {
+          const middle = Math.floor((low + high) / 2);
+          if (show(middle)) high = middle;
+          else low = middle + 1;
+        }
+        show(low);
+      }
+    }
+    stage.style.setProperty("--house-order-height", `${orderStrip.hidden ? 0 : orderStrip.offsetHeight}px`);
+    fitDirty = true;
   }
 
   function renderReadings(instantId) {
@@ -1901,7 +1995,7 @@ export function createHouse(stage, {
       const current = insetLayer.children[slot];
       if (button !== current) insetLayer.insertBefore(button, current ?? null);
       inset.slot = slot;
-      number.textContent = INSET_NUMBERS[slot];
+      number.textContent = orderNumber(entry.number ?? slot + 1);
       if (inset.entry !== entry) {
         inset.since = performance.now();
         valueLine.textContent = value;
@@ -1915,6 +2009,7 @@ export function createHouse(stage, {
 
   document.fonts?.addEventListener?.("loadingdone", () => {
     for (const inset of insetButtons.values()) inset.captionWidth = undefined;
+    orderWidth = undefined;
     fitDirty = true;
     queue();
   });
@@ -1946,27 +2041,27 @@ export function createHouse(stage, {
   }
 
   function drawInsetMarks(now) {
-    const shown = [];
-    if (!manualView) {
-      for (const inset of insetButtons.values()) {
-        if (slots[inset.slot]) shown[inset.slot] = inset;
-      }
-    }
+    const shown = manualView ? [] : episodeHistory !== undefined ? episodeMarks :
+      [...insetButtons.values()].map(({ entry, slot, since }) => slots[slot]
+        ? { id: entry.id, number: slot + 1, since } : undefined);
+    while (insetMarks.length < shown.length) insetMarks.push(createFloorMark());
     let glowing = false;
     for (const [index, mark] of insetMarks.entries()) {
-      const inset = shown[index];
-      const place = placements.get(inset?.entry.id);
-      mark.root.visible = Boolean(place);
-      mark.number.hidden = !place;
-      if (!place) continue;
-      mark.number.textContent = inset.number.textContent;
-      const [x, , z] = place.type === "cleaner" && primaryIds.get("cleaner") === place.id
-        ? cleanerAnchor() : place.anchor;
+      const change = shown[index];
+      const place = placements.get(change?.id);
+      const entrance = episodeHistory !== undefined && change?.id === "entrance" && rooms.get("entrance");
+      const anchor = place?.type === "cleaner" && primaryIds.get("cleaner") === place.id
+        ? cleanerAnchor() : place?.anchor ?? (entrance && roomCenter(entrance, 0));
+      mark.root.visible = Boolean(anchor);
+      mark.number.hidden = !anchor;
+      if (!anchor) continue;
+      mark.number.textContent = orderNumber(change.number);
+      const [x, , z] = anchor;
       mark.root.position.set(x, .097, z);
       floorPoint.copy(mark.root.position).project(camera);
       mark.number.style.left = `${(floorPoint.x + 1) * viewWidth / 2}px`;
       mark.number.style.top = `${(1 - floorPoint.y) * viewHeight / 2}px`;
-      const progress = Math.max(0, now - inset.since) / INSET_GLOW_MS;
+      const progress = Math.max(0, now - change.since) / INSET_GLOW_MS;
       const pulse = !motion.matches && progress < 1 ? Math.sin(progress * Math.PI) : 0;
       mark.glow.opacity = .48 * pulse;
       mark.halo.visible = pulse > 0;
@@ -2220,7 +2315,7 @@ export function createHouse(stage, {
     fitViewerCamera(fitCamera, viewWidth, viewHeight, outline);
     const rect = stage.getBoundingClientRect();
     const scale = rect.width / viewWidth || 1;
-    const hud = [...roomButtons.values()].flatMap(node => {
+    const hud = [orderStrip, ...roomButtons.values()].flatMap(node => {
       const bounds = node?.getBoundingClientRect?.();
       return bounds?.width ? [{
         left: (bounds.left - rect.left) / scale, right: (bounds.right - rect.left) / scale,
@@ -2259,6 +2354,7 @@ export function createHouse(stage, {
     request = 0;
     if (!stage.clientWidth || !stage.clientHeight) return;
     syncViewport();
+    layoutOrderStrip();
     sampleCamera(now);
     orient();
     livingLight.render(now, motion.matches);

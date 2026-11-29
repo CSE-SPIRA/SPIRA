@@ -32,6 +32,7 @@ from .surfaces import (
     home_event_controls,
     home_event_observation,
     house_observations,
+    observe_viewer_episode,
     peer_viewers,
     tiles,
     viewer_journal,
@@ -300,6 +301,12 @@ def create_app(
     @application.get("/sim/overlay")
     async def overlay(request: Request):
         state = request.app.state
+
+        def observe_plans(plans):
+            observe_viewer_episode(state.world, plans)
+            if state.prefetch_media:
+                state.prefetch_media(plans)
+
         return await stage_overlay(
             state.world.profile.household_id,
             state.plans,
@@ -307,7 +314,7 @@ def create_app(
             now=state.world.clock(),
             from_hub=state.evidence_from_hub,
             rehearsal_reset=state.world.rehearsal_reset(),
-            on_plans=state.prefetch_media,
+            on_plans=observe_plans,
         )
 
     @application.get("/sim/journal")
@@ -324,7 +331,7 @@ def create_app(
     @application.get("/sim/viewer")
     async def viewer(request: Request, fragment: bool = False):
         world = request.app.state.world
-        observations = house_observations(world, await overlay(request))
+        observations = house_observations(world, await overlay(request), history=True)
         artwork = request.app.state.artwork
         for tile in observations["tiles"]:
             if artwork and tile["type"] == "display":

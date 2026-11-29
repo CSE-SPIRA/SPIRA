@@ -144,7 +144,7 @@ class WorldStorage:
         # Keep command receipts so an old QoS duplicate cannot apply an effect again.
         self.db.execute("DELETE FROM devices")
         self.db.execute("DELETE FROM truth_journal")
-        self.db.execute("DELETE FROM control WHERE key='legacy_light'")
+        self.db.execute("DELETE FROM control WHERE key IN ('legacy_light', 'viewer_episode')")
         revision = self.revision + 1
         self.save_control("world_revision", str(revision))
         self.save_control("world_epoch", identity("we"))

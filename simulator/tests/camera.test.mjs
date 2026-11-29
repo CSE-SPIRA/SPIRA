@@ -174,7 +174,7 @@ for (const [viewer, reducedMotion] of [[true, false], [false, true]]) {
   });
 }
 
-test("a fourth device pushes out the top inset and renumbers the remaining floor rings", t => {
+test("recordings without episode history keep numbered inset positions", t => {
   const view = houseHarness(t, { width: 1040, height: 600 });
   const layer = view.stage.children.find(node => node.className === "house-insets");
   const marks = view.stage.children.find(node => node.className === "house-inset-numbers");
@@ -212,6 +212,50 @@ test("a fourth device pushes out the top inset and renumbers the remaining floor
   assert.deepEqual(rings[0].position.toArray(), speakerFloor);
   assert.deepEqual(rings[1].position.toArray(), ovenFloor);
   assert.notDeepEqual(rings[2].position.toArray(), lightFloor);
+});
+
+test("episode strip folds older observations and keeps floor rings after insets leave", t => {
+  const view = houseHarness(t, { width: 1040, height: 600, reducedMotion: true, orderItemsPerRow: 2 });
+  const strip = view.stage.children.find(node => node.className === "house-order-strip");
+  const insets = view.stage.children.find(node => node.className === "house-insets");
+  const marks = view.stage.children.find(node => node.className === "house-inset-numbers");
+  const readings = {
+    light_01: { power: false }, speaker_01: { power: true }, oven_01: { preset: null },
+    display_01: { power: true },
+  };
+  const entries = [
+    { id: "light_01", after: "따뜻한 빛" },
+    { id: "light_01", after: "노란 빛" },
+    { id: "speaker_01", after: "재생" },
+    { id: "oven_01", after: "180°" },
+    { id: "display_01", after: "그림" },
+    { id: "entrance", after: "손님 나감" },
+  ].map((entry, index) => ({ ...entry, order: index + 1, at: "20:45" }));
+  function observe(episode, changes, revision, now, epoch = "world") {
+    view.markers(readings, { dataset: {
+      worldEpoch: epoch, worldRevision: String(revision),
+      episodeChanges: JSON.stringify({ episode, entries: changes }),
+    } });
+    view.draw(now);
+  }
+  observe("episode-a", entries.slice(0, 2), 2, 100);
+  assert.deepEqual(strip.children.map(row => row.children[0].textContent), ["①", "②"]);
+  assert.equal(strip.children[1].children[1].textContent, "20:45");
+  assert.match(strip.children[1].children[2].textContent, /거실 조명 노란 빛/);
+  observe("episode-a", entries, 6, 200);
+  assert.equal(strip.children[0].textContent, "+3");
+  assert.deepEqual(strip.children.slice(1).map(row => row.children[0].textContent), ["④", "⑤", "⑥"]);
+  assert.deepEqual(insets.children.map(inset => inset.children[1].textContent), ["④", "⑤", "⑥"]);
+  const visibleMarks = () => marks.children.filter(mark => !mark.hidden).map(mark => mark.textContent);
+  assert.deepEqual(visibleMarks(), ["②", "③", "④", "⑤", "⑥"]);
+  observe("episode-a", entries, 6, 30_000);
+  assert.deepEqual(visibleMarks(), ["②", "③", "④", "⑤", "⑥"]);
+  observe("episode-b", [{ ...entries[0], order: 7 }], 7, 30_100);
+  assert.deepEqual(visibleMarks(), ["①"]);
+  assert.deepEqual(strip.children.map(row => row.children[0].textContent), ["①"]);
+  observe(null, [], 8, 30_200, "reset");
+  assert.equal(strip.hidden, true);
+  assert.deepEqual(visibleMarks(), []);
 });
 
 test("a first journal reading without a before value opens one numbered ring", t => {

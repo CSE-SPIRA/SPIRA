@@ -230,12 +230,15 @@ previous screen label and `꺼짐`. Shorten long readings at the end with `…`
 to fit the value on one line, keeping both sides of the transition visible
 where space permits. The smaller line names the device, room, and actor and
 path when available. The whole caption uses at most two lines.
-Visible insets are numbered from top to bottom, and from left to right when
-they share a height. New entries go last. At most three insets stay visible,
-and the first leaves when a fourth arrives. Repeated changes update their
-inset in place. Every visible device inset marks its floor position with a
-brief glow and a ring that shares the inset's current number. Reduced motion
-shows a static ring. The cleaner inset follows the cleaner's current position
+The top edge of the house shows the episode's World observations in sequence,
+with Seoul time, household device names and the inset's change wording.
+The strip uses up to two rows and counts earlier entries as `+N` when it
+overflows. A device's floor ring and inset show its latest observation's
+number. New entries go last. At most three insets stay visible, and the first
+leaves when a fourth arrives. Repeated changes update their inset in place.
+Floor rings briefly glow and remain with the strip through scene end. The
+next episode or an operator reset clears them. Reduced motion shows a static
+ring. The cleaner inset follows the cleaner's current position
 and shows its observed cleaning zone while it is running. At 1600×950
 and 1920×1080, insets MUST clear the house silhouette and keep appliance display
 text readable, with 14 screen pixels as the target. If the large insets would

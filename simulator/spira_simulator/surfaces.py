@@ -1,11 +1,13 @@
 """Presentation data and device controls for the Simulator's household pages."""
 
+import json
 from collections import defaultdict
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from math import ceil
 
 from pydantic import HttpUrl, ValidationError
+from spira_contracts.plan import Plan
 
 from .design_vocabulary import DEVICE_NAMES, ROOM_NAMES, STATE_WORDS
 from .home_profile import scene_zone
@@ -372,6 +374,55 @@ def changed_device(fact: dict) -> bool:
                  or fact["event_type"].endswith(".started")))
 
 
+def observe_viewer_episode(world: World, plans: list[Plan]) -> None:
+    if not plans:
+        return
+    with world.store.transaction():
+        episode = json.loads(world.store.control("viewer_episode") or "{}")
+        seen = set(episode.get("seen", []))
+        starts = {}
+        for plan in plans:
+            if plan.plan_id not in seen:
+                at = datetime.fromisoformat(plan.sent_at)
+                starts[plan.plan_id] = min(at, starts.get(plan.plan_id, at))
+        if starts:
+            latest = max(starts, key=starts.__getitem__)
+            # A new share can rewind story time. Keep prior observations behind
+            # the last known journal position as well as using the plan's time.
+            episode = {"id": latest, "at": starts[latest].isoformat(),
+                       "seen": sorted(seen | starts.keys()), "after": episode.get("through", 0)}
+        if episode and episode.get("through") != world.store.revision:
+            episode["through"] = world.store.revision
+            world.store.save_control("viewer_episode", json.dumps(episode))
+
+
+def episode_changes(world: World, arrivals: set, departures: set) -> dict:
+    episode = json.loads(world.store.control("viewer_episode") or "{}")
+    start = datetime.fromisoformat(episode["at"]) if episode else None
+    entries = []
+    for fact in world.store.truth(episode.get("after", 0)):
+        occurred = datetime.fromisoformat(fact["occurred_at"])
+        if start is not None and occurred < start:
+            continue
+        order = fact["sequence"]
+        at = occurred.astimezone(SEOUL).strftime("%H:%M")
+        if fact["logical_id"] is None:
+            if entry := entrance_reading(fact, arrivals, departures):
+                entries.append({"id": "entrance", "order": order, "at": at, "after": entry["label"]})
+        elif fact["target"] in world.devices and changed_device(fact):
+            kind = world.devices[fact["target"]].device_type
+            entry = {"id": fact["logical_id"], "order": order, "at": at,
+                     "before": journal_content(kind, fact, "before"),
+                     "after": journal_content(kind, fact, "after")}
+            if kind == "light":
+                for side in ("before", "after"):
+                    kelvin = ((fact[side] or {}).get("color") or {}).get("kelvin")
+                    if kelvin is not None:
+                        entry[f"{side}Kelvin"] = kelvin
+            entries.append(entry)
+    return {"episode": episode.get("id"), "entries": entries}
+
+
 def entrance_roles(world: World) -> tuple[set, set]:
     signals = world.profile.home_signals
     arrivals = {(fact.target, fact.event_type) for fact in signals.get("guests_arrive", ())}
@@ -516,7 +567,7 @@ def viewer_journal(world: World, after: int, epoch: str | None) -> dict:
         return {"world_epoch": current_epoch, "world_revision": revision, "changes": changes}
 
 
-def viewer_world(world: World) -> dict:
+def viewer_world(world: World, *, history: bool = False) -> dict:
     home_signals = world.profile.home_signals
     arrivals, departures = entrance_roles(world)
     home_types = set(ENTRANCE_EVENTS) | {kind for _, kind in arrivals | departures}
@@ -544,6 +595,7 @@ def viewer_world(world: World) -> dict:
                     kind = "child" if fact["actor"] == "child" and fact["actor_name"] in children else "adult"
                     person_actions[target] = {"at": occurred_at, "figure": kind}
         home_truth = world.store.home_truth(tuple(home_types))
+        timeline = episode_changes(world, arrivals, departures) if history else None
         notices = {
             report["target"]: world.store.fridge_notices(report["target"])
             for report in snapshot["devices"]
@@ -579,6 +631,7 @@ def viewer_world(world: World) -> dict:
         "clock_at": now.isoformat(),
         "tiles": devices,
         "entrance": entrance,
+        "episode_changes": timeline,
         "has_entrance": bool(entrance) or any(
             fact.event_type in home_types for facts in home_signals.values() for fact in facts
         ),
@@ -684,8 +737,8 @@ def viewer_plan(data: dict, device_names: dict) -> tuple[dict, list[dict]]:
     return {device: list(entries.values()) for device, entries in planned.items()}, restores
 
 
-def house_observations(world: World, overlay: dict) -> dict:
-    display = viewer_world(world)
+def house_observations(world: World, overlay: dict, *, history: bool = False) -> dict:
+    display = viewer_world(world, history=history)
     names = {tile["id"]: tile["name"] for tile in display["tiles"]}
     planned, restores = viewer_plan(overlay, names)
     groups = {}

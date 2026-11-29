@@ -1,6 +1,7 @@
 import json
 import re
 from datetime import UTC, datetime, timedelta
+from html import unescape
 from html.parser import HTMLParser
 from pathlib import Path
 from uuid import uuid4
@@ -66,6 +67,46 @@ def mock_http_source(monkeypatch, handle):
             **kwargs,
         ),
     )
+
+
+def test_viewer_episode_history_keeps_every_observation_until_next_plan_or_reset(tmp_path, clock):
+    plan = fixture_json("ep_9031/plan.v3.json")
+    plan["sent_at"] = clock().isoformat()
+    source = SourceStub(plan)
+    with TestClient(operator_app(tmp_path, plan_source=source)) as client:
+        world = client.app.state.world
+        world._wall_time = clock
+        wire = Wire(world)
+
+        def history():
+            page = client.get("/sim/viewer?fragment=true").raise_for_status().text
+            value = re.search(r'data-episode-changes="([^"]+)"', page).group(1)
+            return json.loads(unescape(value))
+
+        clock.advance(6 * 3600 + 45 * 60)
+        wire.command(LIGHT, {"power": False})
+        wire.command(LIGHT, {"power": True})
+        world.home_event("event_end")
+        first = history()
+        assert first["episode"] == plan["plan_id"]
+        lights = [entry for entry in first["entries"] if entry["id"] == "light_01"]
+        assert len(lights) == 2 and all(entry["at"] == "20:45" for entry in lights)
+        assert first["entries"][-1]["id"] == "entrance"
+        assert [entry["order"] for entry in first["entries"]] == sorted(
+            entry["order"] for entry in first["entries"]
+        )
+        source.body = {**plan, "plan_version": plan["plan_version"] + 1, "sent_at": clock().isoformat()}
+        assert history() == first
+        source.body = {"household_id": plan["household_id"], "paused": False,
+                       "devices_revision": plan["devices_revision"], "plans": []}
+        assert history() == first
+        clock.now -= timedelta(hours=1)
+        source.body = {**plan, "plan_id": "ep_9032", "sent_at": clock().isoformat()}
+        assert history() == {"episode": "ep_9032", "entries": []}
+        wire.command(LIGHT, {"power": False})
+        assert len(history()["entries"]) == 1
+        client.post("/operator/reset", auth=AUTH).raise_for_status()
+        assert history()["entries"] == []
 
 
 def test_operator_reset_reseeds_world_and_clears_viewer_history(tmp_path, monkeypatch, clock):
