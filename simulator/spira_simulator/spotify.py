@@ -180,7 +180,7 @@ class Spotify:
         for kind in ("playlist", "track"):
             for query in queries:
                 response = await self._request("GET", "/search", params={
-                    "q": query, "market": "KR", "type": kind, "limit": 20,
+                    "q": query, "market": "KR", "type": kind, "limit": 10,
                 })
                 best, best_score = None, 0
                 for item in playable_items(response.json(), kind):

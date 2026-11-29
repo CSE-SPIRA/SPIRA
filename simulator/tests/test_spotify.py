@@ -42,7 +42,7 @@ def test_shorten_query(text, expected):
 def test_ranked_playlist_search(tmp_path):
     def mock(request):
         assert request.method == "GET" and request.url.path == "/v1/search"
-        assert dict(request.url.params) == {"q": SHORT_QUERY, "type": "playlist", "market": "KR", "limit": "20"}
+        assert dict(request.url.params) == {"q": SHORT_QUERY, "type": "playlist", "market": "KR", "limit": "10"}
         return httpx.Response(200, json={"playlists": {"items": [
             {"uri": "spotify:playlist:slow", "name": "잔잔한 노래"},
             {"uri": "spotify:playlist:blocked", "name": SHORT_QUERY, "description": SHORT_QUERY,
@@ -142,7 +142,7 @@ def test_mocked_authorization_ranked_track_fallback_and_cache(tmp_path, caplog):
             assert request.url.params["device_id"] == "sdk-device"
             assert request.read() == b'{"uris":["spotify:track:track2"]}'
             return httpx.Response(204)
-        assert request.url.params["market"] == "KR" and request.url.params["limit"] == "20"
+        assert request.url.params["market"] == "KR" and request.url.params["limit"] == "10"
         if request.url.params["type"] == "playlist":
             return httpx.Response(200, json={"playlists": {"items": [
                 None, {"uri": "spotify:playlist:unavailable", "available_markets": []},
