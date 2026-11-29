@@ -1,6 +1,7 @@
 import { fridgeValues } from "./artwork/fridge.js";
 import { tvReading, tvValues } from "./artwork/tv.js";
 import { displayTime } from "./story-time.js";
+import { houseEventTiming, receivedGuestWindows } from "./presenter-cues.js";
 
 const DELIVERED = "package.brought_in";
 const EVENTS = { [DELIVERED]: "delivery", guest_arrived: "guests", event_end: "end" };
@@ -29,7 +30,8 @@ export function worldFacts(markers) {
   return facts;
 }
 
-export function buildMoments({ chain, actions = {}, relations = {}, facts = [], journal, tags = [], wording, since }) {
+export function buildMoments({ chain, actions = {}, relations = {}, guestWindows, published, facts = [], journal,
+  tags = [], wording, since }) {
   if (!chain.receipt) return [];
   const inventory = new Map(chain.devices.map((device) => [device.logicalId, device]));
   const tasks = new Map(chain.tasks.map((task) => [task.id, task]));
@@ -125,7 +127,15 @@ export function buildMoments({ chain, actions = {}, relations = {}, facts = [], 
       }
     }
     if (!occurrences.length || pending.size) {
-      addMoment({ id: `waiting:${event}`, ready: false, kind, attached: [...pending] });
+      let at;
+      if (event === "guest_arrived") {
+        if (!pending.size) continue;
+        const endedAt = events.get("event_end")?.reduce((first, fact) => Math.min(first, time(fact.at)), Infinity);
+        const { guest } = houseEventTiming(chain, receivedGuestWindows(relations, guestWindows), published, endedAt);
+        if (!guest) continue;
+        at = new Date(guest.target).toISOString();
+      }
+      addMoment({ id: `waiting:${event}`, at, ready: false, kind, attached: [...pending] });
     }
   }
 

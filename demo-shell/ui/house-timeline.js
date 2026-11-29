@@ -22,6 +22,7 @@ export function createHouseTimeline(context, ui) {
     return buildMoments({
       chain: state.chain, actions: state.hub?.plan_actions?.[state.episodeId],
       relations: state.hub?.plan_lines?.[state.episodeId],
+      guestWindows: state.hub?.guest_windows?.[state.episodeId], published: ui.presenter.publishedHouseMoments(),
       facts: journal.filter(({ event }) => event), journal, tags: state.tags,
       wording: state.scenes.house, since: state.episode?.shared_at,
     });

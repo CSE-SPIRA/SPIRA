@@ -221,9 +221,13 @@ when available. Otherwise it keeps its read-only rehearsal behavior against the
 running stack.
 
 The house timeline lists timed plan lines and World events. A timed line opens
-when the Simulator journal records a change from its Hub operation. A guest
-arrival opens its entrance moment, then the resulting device change opens its
-own moment. Pending timeline entries show 대기. The house shows 실행 중 between
+when the Simulator journal records a change from its Hub operation. The automatic
+손님 맞이 cue and its waiting step require a `guest_arrived` line with a valid
+trigger window. The cue targets a time inside that window and before the event
+end. The Simulator journal places actual guest arrivals at their observed times,
+even for episodes without a guest-triggered line. An arrival opens its entrance
+moment, then any resulting device change opens its own moment. Pending timeline
+entries show 대기. The house shows 실행 중 between
 a presenter request and its observation. The story time appears in the title,
 and the clock advances over one second.
 이전 and 다음 move between observed moments. The Simulator fits the house and

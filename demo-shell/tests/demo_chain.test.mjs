@@ -1258,6 +1258,89 @@ test("without a clock, timed cues are absent and the schedule end still gates th
     "공유", "준비 카드", "집 보기", "택배 들이기", "손님 맞이", "일정 끝내기", "7 기록",
   ]);
   assert.equal(cues.find(({ id }) => id === "event_end").target, Date.parse("2026-10-17T17:00:00+09:00"));
+  const input = birthdayCues();
+  const shorterEnd = "2026-10-17T14:01:00+09:00";
+  input.guestWindows["t_mood#3"] = { ...input.guestWindows["t_mood#3"], to: shorterEnd };
+  const shorter = buildPresenterCues({ ...input, path: "house", clock: false });
+  assert.equal(shorter.find(({ id }) => id === "event_end").target, Date.parse(shorterEnd));
+});
+
+const GUEST_TASK = "t_mood#3";
+const GUEST_EVENT = "guest_arrived";
+
+function guestSteps({ chain, relations, guestWindows, published, facts, clock = true }) {
+  const timeline = buildMoments({ chain, relations, guestWindows, published: clock ? published : [], facts, wording });
+  const cues = buildPresenterCues({ path: "house", chain, guestWindows, published, timeline, clock });
+  return { timeline, cues };
+}
+
+test("the automatic guest cue and waiting step stay inside the window and before event end", () => {
+  const { chain, relations } = birthdayCues();
+  const end = "2026-10-17T17:00:00+09:00";
+  const from = "2026-10-17T13:30:00+09:00";
+  const afterEnd = "2026-10-17T18:00:00+09:00";
+  const guestWindows = { [GUEST_TASK]: { from, to: afterEnd } };
+  for (const [at, expected] of [["2026-10-17T13:00:00+09:00", Date.parse(from)],
+    [end, Date.parse(end) - 5000], [afterEnd, Date.parse(end) - 5000]]) {
+    const published = [{ event: GUEST_EVENT, at }, { event: "event_end", at: end }];
+    const { timeline, cues } = guestSteps({ chain, relations, guestWindows, published });
+    const guest = cues.find(({ id }) => id === GUEST_EVENT);
+    const endCue = cues.find(({ id }) => id === "event_end");
+    const waiting = timeline.find(({ id }) => id === `waiting:${GUEST_EVENT}`);
+    assert.equal(guest.label, "손님 맞이");
+    assert.equal(endCue.target, Date.parse(end));
+    assert.equal(guest.until, endCue.target);
+    assert.ok(guest.target >= Date.parse(from) && guest.target < endCue.target);
+    assert.equal(guest.target, expected);
+    assert.ok(cues.indexOf(guest) < cues.indexOf(endCue));
+    assert.equal(waiting.title, "손님 도착");
+    assert.equal(waiting.ready, false);
+    assert.equal(Date.parse(waiting.at), guest.target);
+    assert.ok(timeline.indexOf(waiting) < timeline.findIndex(({ kind }) => kind === "end"));
+  }
+});
+
+test("a guest line needs a valid trigger window that opens before event end", () => {
+  const { chain, published } = birthdayCues();
+  for (const window of [undefined,
+    { from: "2026-10-17T15:00:00+09:00", to: "2026-10-17T14:00:00+09:00" },
+    { from: "2026-10-17T17:00:00+09:00", to: "2026-10-17T18:00:00+09:00" }]) {
+    const guestWindows = { [GUEST_TASK]: window };
+    const { timeline, cues } = guestSteps({ chain, guestWindows, published });
+    assert.ok(!cues.some(({ id }) => id === GUEST_EVENT));
+    assert.ok(!timeline.some(({ event, kind }) => event === GUEST_EVENT || kind === "guests"));
+  }
+});
+
+function withoutGuestLine(chain) {
+  return { ...chain, cards: chain.cards.map((card) => ({
+    ...card, lines: card.lines.filter(({ when }) => when?.event !== GUEST_EVENT),
+  })) };
+}
+
+test("a published guest time and a leftover Hub window cannot create a guest step without a card line", () => {
+  const input = birthdayCues();
+  const { timeline, cues } = guestSteps({ ...input, chain: withoutGuestLine(input.chain), facts: [] });
+  assert.ok(!cues.some(({ id }) => id === GUEST_EVENT));
+  assert.ok(!timeline.some(({ event, kind }) => event === GUEST_EVENT || kind === "guests"));
+  assert.ok(cues.some(({ id }) => id === "event_end"));
+});
+
+test("an observed guest arrival with no guest line keeps its time even after event end", () => {
+  const input = birthdayCues();
+  const at = "2026-10-17T18:00:00+09:00";
+  const facts = [input.facts.find(({ event }) => event === "event_end"), { event: GUEST_EVENT, at }];
+  for (const clock of [true, false]) {
+    const { timeline, cues } = guestSteps({ ...input, chain: withoutGuestLine(input.chain), facts, clock });
+    const guests = timeline.filter(({ kind }) => kind === "guests");
+    assert.deepEqual(guests.map(({ at, ready, title }) => [at, ready, title]), [[at, true, "손님 도착"]]);
+    assert.ok(timeline.indexOf(guests[0]) > timeline.findIndex(({ kind }) => kind === "end"));
+    const guest = cues.find(({ id }) => id === GUEST_EVENT);
+    assert.equal(guest.at, Date.parse(at));
+    assert.equal(guest.label, "손님 도착");
+    assert.equal(guest.target, undefined);
+    assert.ok(cues.indexOf(guest) > cues.findIndex(({ id }) => id === "event_end"));
+  }
 });
 
 test("cue keys send once, wait for observations and reach the scheduled time before ending", async (t) => {

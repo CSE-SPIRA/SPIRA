@@ -106,7 +106,7 @@ test("SH-AT-18 waits for a World fact or verified device effect before sending i
   const delivered = run({ facts: input.facts.filter(({ event }) => event === "package.brought_in") });
   const guest = delivered.moments.find(({ kind }) => kind === "guests");
   assert.equal(guest.ready, false);
-  assert.equal(guest.at, undefined);
+  assert.equal(Date.parse(guest.at), Date.parse(input.relations[mood.task_id].trigger.window.from));
   assert.equal(delivered.scenes[delivered.moments.indexOf(guest)], null);
   assert.deepEqual(delivered.at("delivery").slots.map(({ slot }) => slot), goods);
 

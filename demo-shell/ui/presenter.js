@@ -1,5 +1,5 @@
 import { rehearsalControls } from "./wire.js";
-import { buildPresenterCues, canObserveLine } from "./presenter-cues.js";
+import { buildPresenterCues, canObserveLine, receivedGuestWindows } from "./presenter-cues.js";
 import { STAGE_NAMES } from "./flow.js";
 
 export function createPresenter(context, ui) {
@@ -306,15 +306,16 @@ export function createPresenter(context, ui) {
         JSON.stringify(readings.get(device)[cmd]) === JSON.stringify(values[cmd]))));
   }
 
+  function publishedHouseMoments() {
+    if (state.clock && !state.cueClockMissing && momentRead?.reader === state.reader) return state.publishedMoments;
+  }
+
   function nextCue(moments, current) {
     const clock = Boolean(state.clock && !state.cueClockMissing);
-    const relations = state.hub?.plan_lines?.[state.episodeId] ?? {};
-    const guestWindows = Object.fromEntries(Object.entries(relations).flatMap(([id, { trigger }]) =>
-      trigger?.event === "guest_arrived" && trigger.window ? [[id, trigger.window]] : []));
     const cues = buildPresenterCues({
       path: state.draft || !state.episodeId ? ui.phone.draftPath() : state.runPath, chain: state.chain, timeline: moments,
-      published: momentRead?.reader === state.reader ? state.publishedMoments : undefined,
-      guestWindows: { ...guestWindows, ...state.hub?.guest_windows?.[state.episodeId] }, clock,
+      published: publishedHouseMoments(), clock,
+      guestWindows: receivedGuestWindows(state.hub?.plan_lines?.[state.episodeId], state.hub?.guest_windows?.[state.episodeId]),
     });
     const named = (id) => cues.find((cue) => cue.id === id);
     if (state.sharing) return { wait: "주문 접수" };
@@ -679,6 +680,6 @@ export function createPresenter(context, ui) {
 
   return {
     clockNow, renderControls, enterHouse, canUsePhoneMap, resolveHouseLink, readClock, moveClockTo,
-    bindControls, tickClock,
+    bindControls, tickClock, publishedHouseMoments,
   };
 }
