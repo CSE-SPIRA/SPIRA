@@ -61,3 +61,16 @@ def test_same_as_contracts_check():
         pytest.skip("contracts/check without the household check")
     for types in _combinations():
         assert (check.household_problem(types) is None) == (check_types(types) is None), types
+
+
+@pytest.mark.parametrize("types,intent_id,fit", [
+    (["3~4인", "부부·커플", "초등 자녀"], "kid_birthday_party", True),
+    (["2인", "부부·커플", "직장인"], "kid_birthday_party", False),
+    (["1인", "대학생"], "school_start", True),
+    (["2인", "부부·커플", "은퇴·노년"], "wfh_start", False),
+    (["1인", "직장인"], "wfh_start", True),
+    (["1인", "직장인"], "deep_cleaning", None),
+])
+def test_intent_fit(types, intent_id, fit):
+    from spira_server.kb.household import intent_fit
+    assert intent_fit(types, intent_id) is fit
