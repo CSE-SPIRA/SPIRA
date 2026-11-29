@@ -36,6 +36,25 @@ def rule_level(types: list[str], lists: KbLists | None = None) -> str | None:
     return None
 
 
+def intent_fit(types: list[str] | set[str], intent_id: str, lists: KbLists | None = None) -> bool | None:
+    """Whether a home with `types` meets the household requirement of `intent_id` (`intent_requirements`).
+    None when the intent has no requirement."""
+    hh = (lists or get_lists()).household
+    req = hh.get("intent_requirements", {}).get(intent_id)
+    if not req:
+        return None
+
+    def expand(xs: list[str]) -> set[str]:
+        return {y for x in xs for y in (hh[x] if isinstance(hh.get(x), list) else [x])}
+
+    t = set(types)
+    if "any_of" in req and not t & expand(req["any_of"]):
+        return False
+    if "none_of" in req and t & expand(req["none_of"]):
+        return False
+    return True
+
+
 def check_types(types: list[str], lists: KbLists | None = None) -> str | None:
     """None if acceptable (rare is accepted); otherwise a reason for 422 household_types_invalid."""
     lists = lists or get_lists()

@@ -25,6 +25,7 @@ from ..config import Config, get_config
 from ..db.engine import kb_engine, session_scope
 from ..db.models import CalendarEvent, Episode, Household, OrderItem
 from ..kb import embedding
+from ..kb.household import intent_fit
 from ..kb.lists import KbLists, get_lists
 from ..kb.search import KbCase, KbUnavailable, base_counts, search
 from ..settings import Settings, get_settings
@@ -188,8 +189,17 @@ def context_bonus(c: KbCase, cal_tags: set[str], house: set[str], home: bool, n)
     if not home:
         return 0.0, 0.0
     cal = n.w_cal if cal_tags & set(c.when.get("calendar_tags") or []) else 0.0
-    hh = n.w_house if house & set(c.household.get("types") or []) else 0.0
+    hh = n.w_house if house_fits(house, c.intent_id) else 0.0
     return cal, hh
+
+
+def house_fits(house: set[str], intent_id: str) -> bool:
+    """This home meets the `any_of` household requirement of the case's intent (R65). Intents without one, or
+    with only `none_of`, get no household bonus; the case's own household types are not compared."""
+    if not house:
+        return False
+    req = get_lists().household.get("intent_requirements", {}).get(intent_id) or {}
+    return "any_of" in req and intent_fit(house, intent_id) is True
 
 
 def rank_similar(cases: list[KbCase], calendar: list[dict], household_types: list[str], *, home: bool, n,
