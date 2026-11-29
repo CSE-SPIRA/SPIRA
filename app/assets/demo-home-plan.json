@@ -1,0 +1,86 @@
+[
+  {
+    "id": "cleaner_01",
+    "type": "cleaner",
+    "label": null,
+    "room": "거실"
+  },
+  {
+    "id": "light_01",
+    "type": "light",
+    "label": null,
+    "room": "거실"
+  },
+  {
+    "id": "display_01",
+    "type": "display",
+    "label": null,
+    "room": "거실"
+  },
+  {
+    "id": "styler_01",
+    "type": "styler",
+    "label": null,
+    "room": "거실"
+  },
+  {
+    "id": "purifier_01",
+    "type": "purifier",
+    "label": null,
+    "room": "거실"
+  },
+  {
+    "id": "aircon_01",
+    "type": "air_conditioner",
+    "label": null,
+    "room": "거실"
+  },
+  {
+    "id": "speaker_01",
+    "type": "speaker",
+    "label": "ThinQ ON 스피커",
+    "room": "거실"
+  },
+  {
+    "id": "cooktop_01",
+    "type": "cooktop",
+    "label": null,
+    "room": "주방"
+  },
+  {
+    "id": "oven_01",
+    "type": "oven",
+    "label": null,
+    "room": "주방"
+  },
+  {
+    "id": "fridge_01",
+    "type": "fridge",
+    "label": null,
+    "room": "주방"
+  },
+  {
+    "id": "plug_kettle",
+    "type": "smart_plug",
+    "label": "전기포트",
+    "room": "주방"
+  },
+  {
+    "id": "washer_01",
+    "type": "washer",
+    "label": null,
+    "room": "주방"
+  },
+  {
+    "id": "dishwasher_01",
+    "type": "dishwasher",
+    "label": null,
+    "room": "주방"
+  },
+  {
+    "id": "rice_cooker_01",
+    "type": "rice_cooker",
+    "label": null,
+    "room": "주방"
+  }
+]

@@ -24,6 +24,7 @@ dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_lints: ^6.0.0
+  yaml: ^3.1.4
 
 flutter:
   uses-material-design: true
@@ -31,3 +32,5 @@ flutter:
     - assets/example-order.png
     - assets/household-types.json
     - assets/sample-home.json
+    - assets/demo-home-plan.json
+    - assets/f2/

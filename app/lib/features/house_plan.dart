@@ -1,0 +1,302 @@
+import 'dart:convert';
+
+// ignore: deprecated_member_use
+import 'package:flutter/material.dart';
+
+import '../contracts.dart' as wire;
+import '../design_vocabulary.g.dart';
+import '../f2_tokens.g.dart';
+import '../korean_text.dart';
+import 'f2_style.dart';
+
+const demoHomePlanAsset = 'assets/demo-home-plan.json';
+
+typedef _PlanDevice = ({wire.Device device, String? label});
+
+class HousePlan extends StatefulWidget {
+  const HousePlan({super.key, required this.targets, required this.outlined});
+
+  final Set<String> targets;
+  final bool outlined;
+
+  @override
+  State<HousePlan> createState() => _HousePlanState();
+}
+
+class _HousePlanState extends State<HousePlan> {
+  late final _inventory = _loadInventory();
+
+  Future<Map<String?, List<_PlanDevice>>> _loadInventory() async {
+    final json = await DefaultAssetBundle.of(context)
+        .loadString(demoHomePlanAsset);
+    final rows = (jsonDecode(json) as List).cast<Map<String, dynamic>>();
+    final rooms = <String?, List<_PlanDevice>>{};
+    for (final row in rows) {
+      final device = wire.Device.fromJson(row);
+      (rooms[device.room] ??= []).add((
+        device: device,
+        label: row['label'] as String?,
+      ));
+    }
+    return rooms;
+  }
+
+  @override
+  Widget build(BuildContext context) => FutureBuilder(
+    future: _inventory,
+    builder: (context, snapshot) {
+      final inventory = snapshot.data;
+      if (inventory == null || inventory.isEmpty) {
+        return const SizedBox.shrink();
+      }
+      final firstRooms = [
+        roomNames['entrance']!,
+        roomNames['living_room']!,
+        roomNames['kitchen']!,
+      ];
+      final rooms = [
+        ...firstRooms.where(inventory.containsKey),
+        ...inventory.keys.where(
+          (room) => room != null && !firstRooms.contains(room),
+        ),
+        if (inventory.containsKey(null)) null,
+      ];
+      final split = rooms.length < 4 ? rooms.length : (rooms.length + 1) ~/ 2;
+      final rows = [
+        rooms.take(split).toList(),
+        if (split < rooms.length) rooms.skip(split).toList(),
+      ];
+      final standardThree =
+          rooms.length == 3 && rooms.every(firstRooms.contains);
+      final weights = [
+        for (final row in rows)
+          [
+            for (final room in row)
+              if (rows.length > 1)
+                inventory[room]!.length <= 2 ? 1.0 : 3.0
+              else
+                1.0,
+          ],
+      ];
+      final columns = weights.map(_sum).reduce((a, b) => a > b ? a : b);
+      return Semantics(
+        container: true,
+        label: '우리 집 평면',
+        child: LayoutBuilder(
+          builder: (context, constraints) => Column(
+            spacing: 6,
+            children: [
+              for (final (index, row) in rows.indexed)
+                _buildRow(
+                  row,
+                  weights[index],
+                  columns,
+                  inventory,
+                  constraints.maxWidth,
+                  standardThree: standardThree,
+                ),
+            ],
+          ),
+        ),
+      );
+    },
+  );
+
+  Widget _buildRow(
+    List<String?> rooms,
+    List<double> weights,
+    double columns,
+    Map<String?, List<_PlanDevice>> inventory,
+    double width, {
+    required bool standardThree,
+  }) {
+    // In the two-row plan the first largest room absorbs any unused columns.
+    final largest = weights.indexOf(weights.reduce((a, b) => a > b ? a : b));
+    final extra = columns - _sum(weights);
+    const gap = 6.0;
+    final unit = (width - (columns - 1) * gap) / columns;
+    final List<double> widths;
+    if (standardThree) {
+      final available = width - 2 * gap;
+      final entrance = (available * .42 / 2.57).clamp(48.0, available);
+      final living = (available - entrance) / 2.15;
+      widths = [entrance, living, available - entrance - living];
+    } else {
+      widths = [
+        for (final (index, weight) in weights.indexed)
+          (weight + (index == largest ? extra : 0)) * (unit + gap) - gap,
+      ];
+    }
+    return IntrinsicHeight(
+      child: Row(
+        spacing: gap,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (final (index, room) in rooms.indexed)
+            SizedBox(
+              width: widths[index],
+              child: _Room(
+                room: room,
+                devices: inventory[room]!,
+                targets: widget.targets,
+                outlined: widget.outlined,
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  double _sum(List<double> values) => values.fold(0, (a, b) => a + b);
+}
+
+class _Room extends StatelessWidget {
+  const _Room({
+    required this.room,
+    required this.devices,
+    required this.targets,
+    required this.outlined,
+  });
+
+  final String? room;
+  final List<_PlanDevice> devices;
+  final Set<String> targets;
+  final bool outlined;
+
+  @override
+  Widget build(BuildContext context) {
+    final lit =
+        room != null &&
+        devices.any((entry) => targets.contains(entry.device.id));
+    final art = switch (room) {
+      '현관' => 'entrance',
+      '거실' => lit ? 'living_room-lit' : 'living_room',
+      '주방' => 'kitchen',
+      '다용도실' => 'utility',
+      _ => null,
+    };
+    final border = lit
+        ? const BorderSide(color: F2Tokens.now, width: 1.5)
+        : outlined
+        ? const BorderSide(color: F2Tokens.lineStrong)
+        : BorderSide.none;
+    return Container(
+      key: ValueKey(('plan-room', room, lit)),
+      constraints: const BoxConstraints(minHeight: 82),
+      decoration: BoxDecoration(
+        color: lit
+            ? F2Tokens.nowSoft
+            : outlined
+            ? null
+            : F2Tokens.surface,
+        borderRadius: f2Tile,
+        border: Border.fromBorderSide(border),
+      ),
+      padding: const EdgeInsets.fromLTRB(7, 9, 7, 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            height: 16,
+            child: art == null
+                ? null
+                : Opacity(
+                    opacity: .78,
+                    child: _PlanArt('room-$art', width: 32, height: 16),
+                  ),
+          ),
+          const SizedBox(height: 5),
+          KoreanText(
+            room ?? '방 미지정',
+            style: f2Text(
+              F2Tokens.typeAside,
+              color: lit ? F2Tokens.nowInk : F2Tokens.muted,
+              weight: lit ? FontWeight.w800 : FontWeight.w700,
+              tracking: -.015,
+            ),
+          ),
+          const Spacer(),
+          Padding(
+            padding: const EdgeInsets.only(top: 7),
+            child: Wrap(
+              spacing: F2Tokens.space4,
+              runSpacing: F2Tokens.space4,
+              children: [
+                for (final entry in devices)
+                  _DevicePin(entry, target: targets.contains(entry.device.id)),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _DevicePin extends StatelessWidget {
+  const _DevicePin(this.entry, {required this.target});
+
+  final _PlanDevice entry;
+  final bool target;
+
+  @override
+  Widget build(BuildContext context) {
+    final type = entry.device.type;
+    final label =
+        entry.label ??
+        deviceNames[type] ??
+        switch (type) {
+          'washer' => '세탁기',
+          'dishwasher' => '식기세척기',
+          'rice_cooker' => '밥솥',
+          _ => '기기',
+        };
+    final art = target && (type == 'light' || type == 'display')
+        ? '$type-lit'
+        : type;
+    return Container(
+      key: ValueKey(('plan-device', entry.device.id, target)),
+      decoration: BoxDecoration(
+        color: target ? F2Tokens.raised : null,
+        borderRadius: f2Tile,
+      ),
+      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 3),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        spacing: 2,
+        children: [
+          _PlanArt('device-$art', width: 20, height: 20),
+          KoreanText(
+            label,
+            semanticsLabel: target ? '$label, 준비 대상 기기' : null,
+            textAlign: TextAlign.center,
+            style: f2Text(
+              F2Tokens.typeAside,
+              color: target ? F2Tokens.ink : F2Tokens.inkSoft,
+              weight: FontWeight.w600,
+              height: 1.15,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _PlanArt extends StatelessWidget {
+  const _PlanArt(this.name, {required this.width, required this.height});
+
+  final String name;
+  final double width;
+  final double height;
+
+  @override
+  Widget build(BuildContext context) => Image.asset(
+    'assets/f2/$name.png',
+    width: width,
+    height: height,
+    fit: BoxFit.contain,
+    excludeFromSemantics: true,
+    errorBuilder: (_, _, _) => SizedBox(width: width, height: height),
+  );
+}
