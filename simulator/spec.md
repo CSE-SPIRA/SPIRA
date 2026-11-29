@@ -185,7 +185,7 @@ lets a person change their values. A change from it MUST travel the
 appear only in the inset caption and the device tile.
 The TV MUST render an observed `ai_wallpaper` value as centered text on a single
 muted background selected deterministically from the value. The wallpaper
-inset captions the received value as `AI 배경화면: {text}`.
+inset uses the same observed wording as the device tile.
 The speaker MUST show a lit LED and visible notes in the overview while it is
 playing. Notes scale with observed volume, rise with motion enabled, and stay
 static with reduced motion. Off leaves the LED dark and clears the notes.
@@ -193,8 +193,13 @@ static with reduced motion. Off leaves the LED dark and clears the notes.
 **SM-1.** The default camera MUST fit the space to the view and MUST stay
 on the same overview. Each observed device change or home event MUST open a close-up inset
 of that device or the entrance: a second view of the same scene with a caption.
-The observed value MUST appear in full across at most two lines, followed by
-the known actor and path in smaller type when available. One inset per device,
+The caption MUST show the observed transition in the device tile's wording
+(`꺼짐 → 따뜻한 빛`), or the new value alone when the prior observation is unknown.
+The smaller line names the device, room, and actor and path when available.
+Every visible device inset marks its floor position with a brief glow
+and a ring that remains for the life of the inset. With multiple insets,
+matching circled numbers link the device insets and rings. Reduced motion
+shows a static ring. One inset per device,
 updated in place; at most three,
 the oldest leaves when a fourth arrives; insets stay until replaced. At 1600×950
 and 1920×1080, insets MUST clear the house silhouette and keep appliance display

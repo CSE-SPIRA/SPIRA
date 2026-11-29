@@ -41,6 +41,8 @@ export const HOUSE_ROOM_VIEWS = {
   ...Object.fromEntries([...layoutRooms(["utility", "dressing_room", "bedroom", "laundry", "main_bedroom"]
     .map(zone => ({ zone })))].map(([zone, room]) => [zone, secondaryRoomView(room)])),
 };
+const INSET_NUMBERS = ["①", "②", "③"];
+const INSET_GLOW_MS = 750;
 const WARM_WHITE = new THREE.Color("#ffa85f");
 const NEUTRAL_WHITE = new THREE.Color("#ffd8b7");
 const COOL_WHITE = new THREE.Color("#fff9fb");
@@ -1016,6 +1018,28 @@ export function createHouse(stage, {
   insetLayer.className = "house-insets";
   stage.append(insetLayer);
   const insetButtons = new Map();
+  const insetNumbers = document.createElement("div");
+  insetNumbers.className = "house-inset-numbers";
+  insetNumbers.setAttribute("aria-hidden", "true");
+  stage.append(insetNumbers);
+  const floorRings = group(0, 0, 0, scene);
+  floorRings.name = "house_floor_rings";
+  const floorPoint = new THREE.Vector3();
+  const insetMarks = INSET_NUMBERS.map(() => {
+    const root = group(0, 0, 0, floorRings);
+    const ink = new THREE.MeshBasicMaterial({ color: "#ffd16a", toneMapped: false, depthTest: false, depthWrite: false });
+    const glow = new THREE.MeshBasicMaterial({ color: "#ffe7a6", toneMapped: false,
+      transparent: true, depthTest: false, depthWrite: false });
+    const outline = ring(.26, .027, ink, 0, 0, 0, root);
+    const halo = ring(.33, .038, glow, 0, 0, 0, root);
+    for (const mesh of [outline, halo]) {
+      mesh.castShadow = mesh.receiveShadow = false;
+      mesh.renderOrder = 10;
+    }
+    const number = document.createElement("span");
+    insetNumbers.append(number);
+    return { root, halo, glow, number };
+  });
   let slots = [];
   let previousObservation, manualView, selectedRoom, selectionButton;
   const modelsByType = {
@@ -1700,17 +1724,21 @@ export function createHouse(stage, {
       devices: devices.map(node => {
         const { device: id, observation, jobId, changeOrder } = node.dataset;
         const status = observation ?? node.querySelector(".home-device")?.dataset.observation ?? "current";
+        const { beforeContent, afterContent } = node.dataset;
         return { id, room: placements.get(id).zone, current: status === "current", jobId,
-          order: Number(changeOrder) || undefined, values: observedValues.get(id) };
+          order: Number(changeOrder) || undefined, values: observedValues.get(id), content: describeDevice(id).observed,
+          transition: afterContent === undefined ? undefined : { before: beforeContent, after: afterContent } };
       }),
     });
     previousObservation = observation.state;
     insetQueue.retain(new Set(labels.keys()));
     insetQueue.add(observation.changes.map(change => {
-      const { name, observed, person } = describeDevice(change.id);
-      const wallpaper = placements.get(change.id)?.type === "display" && displayWallpaper(observedValues.get(change.id));
-      const value = wallpaper ? `AI 배경화면: ${wallpaper}` : observed || "상태가 바뀌었어요";
-      return { id: change.id, name, value, person };
+      const { name, observed, room, roomLabel, person } = describeDevice(change.id);
+      const after = change.after || observed || "상태가 바뀌었어요";
+      const value = change.before ? `${change.before} → ${after}` : after;
+      const location = roomLabel || rooms.get(room)?.name;
+      const detail = [name, location !== name && location, person].filter(Boolean).join(" · ");
+      return { id: change.id, name, value, detail, entrance: change.entrance };
     }));
     syncInsets();
     personNames = JSON.parse(root.dataset?.personNames ?? "[]");
@@ -1923,10 +1951,12 @@ export function createHouse(stage, {
       insetButtons.delete(id);
     }
     const occupied = new Set([...insetButtons.values()].map(({ slot }) => slot));
-    for (const { id, name, value, person } of entries) {
+    for (const entry of entries) {
+      const { id, value, detail } = entry;
       if (!insetButtons.has(id)) {
         const button = document.createElement("button");
         const caption = document.createElement("span");
+        const number = document.createElement("span");
         const valueLine = document.createElement("span");
         const personLine = document.createElement("span");
         const slot = [0, 1, 2].find(index => !occupied.has(index));
@@ -1934,21 +1964,25 @@ export function createHouse(stage, {
         button.className = "house-inset";
         button.type = "button";
         caption.className = "house-inset-caption";
+        number.className = "house-inset-number";
+        number.setAttribute("aria-hidden", "true");
         valueLine.className = "house-inset-value";
         personLine.className = "house-inset-person";
         caption.append(valueLine, personLine);
-        button.append(caption);
+        button.append(caption, number);
         button.addEventListener("keydown", keepSpaceForButton);
         button.addEventListener("click", () => selectChange(id, button));
         insetLayer.append(button);
-        insetButtons.set(id, { button, valueLine, personLine, slot });
+        insetButtons.set(id, { button, number, valueLine, personLine, slot });
       }
-      const { button, valueLine, personLine } = insetButtons.get(id);
+      const inset = insetButtons.get(id);
+      const { button, valueLine, personLine } = inset;
+      if (inset.entry !== entry) inset.since = performance.now();
+      inset.entry = entry;
       if (valueLine.textContent !== value) valueLine.textContent = value;
-      if (personLine.textContent !== (person ?? "")) personLine.textContent = person ?? "";
-      personLine.hidden = !person;
-      button.title = [value, person].filter(Boolean).join("\n");
-      button.setAttribute("aria-label", [name, value, person, "자세히 보기"].filter(Boolean).join(" · "));
+      if (personLine.textContent !== detail) personLine.textContent = detail;
+      button.title = [value, detail].join("\n");
+      button.setAttribute("aria-label", [detail, value, "자세히 보기"].join(" · "));
     }
   }
 
@@ -1970,6 +2004,38 @@ export function createHouse(stage, {
       else fits = size;
     }
     line.style.fontSize = `${fits}px`;
+  }
+
+  function drawInsetMarks(now) {
+    const shown = manualView ? [] : [...insetButtons.values()].filter(({ slot }) => slots[slot]);
+    const devices = shown.filter(({ entry }) => !entry.entrance);
+    let glowing = false;
+    for (const [index, mark] of insetMarks.entries()) {
+      const inset = devices[index];
+      const entry = inset?.entry;
+      const place = placements.get(entry?.id);
+      mark.root.visible = Boolean(place);
+      mark.number.hidden = !place || shown.length === 1;
+      if (!place) continue;
+      const number = shown.length > 1 ? INSET_NUMBERS[index] : "";
+      inset.number.textContent = mark.number.textContent = number;
+      inset.number.hidden = !number;
+      const [x, , z] = place.type === "cleaner" && primaryIds.get("cleaner") === place.id
+        ? cleanerAnchor() : place.anchor;
+      mark.root.position.set(x, .097, z);
+      floorPoint.copy(mark.root.position).project(camera);
+      mark.number.style.left = `${(floorPoint.x + 1) * viewWidth / 2}px`;
+      mark.number.style.top = `${(1 - floorPoint.y) * viewHeight / 2}px`;
+      const progress = Math.max(0, now - inset.since) / INSET_GLOW_MS;
+      const pulse = !motion.matches && progress < 1 ? Math.sin(progress * Math.PI) : 0;
+      mark.glow.opacity = .48 * pulse;
+      mark.halo.visible = pulse > 0;
+      glowing ||= !motion.matches && progress < 1;
+    }
+    for (const { number, entry } of shown) {
+      if (entry.entrance) number.hidden = true;
+    }
+    return glowing;
   }
 
   function drawInsets() {
@@ -2272,11 +2338,14 @@ export function createHouse(stage, {
     const peopleMoving = people.draw(now, motion.matches);
     const sceneMoving = activeScene?.draw(Math.max(0, now - sceneStartedAt) / 1000, motion.matches);
     if (peopleMoving) renderer.shadowMap.needsUpdate = true;
+    floorRings.visible = true;
+    const ringGlowing = drawInsetMarks(now);
     renderer.render(scene, camera);
+    floorRings.visible = false;
     drawInsets();
     if (labels.size) placeLabels();
     if (changeButtons.size || selectedChange) placeChangeMarkers();
-    const moving = transition || sceneMoving || peopleMoving ||
+    const moving = transition || sceneMoving || peopleMoving || ringGlowing ||
       (!motion.matches && (now < readyAt || jobRunning || washerRunning || applianceMoving));
     if (!request && moving) request = requestAnimationFrame(frame);
   }

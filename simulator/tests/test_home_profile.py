@@ -272,3 +272,18 @@ def test_unknown_appliance_has_a_korean_fallback_name(demo_devices, tmp_path):
         assert tile["content"] == "켜짐"
     finally:
         world.store.close()
+
+
+def test_viewer_insets_use_the_latest_journal_transition_even_if_polls_miss_it(demo_devices, tmp_path):
+    profile = Profile.model_validate(profile_for(demo_devices))
+    app = create_app(tmp_path / "transitions.db", profile=profile, operator_enabled=False, broker_enabled=False)
+    with TestClient(app) as client:
+        world = app.state.world
+        world.local_change("mqtt:light_01", "resident", {"power": True, "color": {"kelvin": 3000}})
+        world.local_change("mqtt:light_01", "resident", {"power": False})
+        world.local_change("mqtt:light_01", "resident", {"power": True})
+        view = ElementTree.fromstring(client.get("/sim/viewer?fragment=true").raise_for_status().text)
+        light = view.find(".//div[@data-device='light_01']")
+        assert light.get("data-before-content") == "꺼짐"
+        assert light.get("data-after-content").startswith("따뜻한 빛")
+        assert light.get("data-after-content") == light.get("data-observed-content")

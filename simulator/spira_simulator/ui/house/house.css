@@ -22,3 +22,8 @@
 .room-key{position:absolute;top:17px;left:17px;right:17px;display:flex;flex-wrap:wrap;gap:6px;align-items:center;justify-content:center;z-index:2;pointer-events:none}
 .room-key button{font:500 .85rem/1.35 var(--sans);color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:var(--radius-pill);padding:4px 9px;cursor:pointer;pointer-events:auto}
 .room-key button[aria-pressed="true"]{border-color:var(--green);color:var(--green-deep)}
+.house-inset-numbers{position:absolute;inset:0;z-index:2;pointer-events:none}
+.house-inset-numbers span,.house-inset-number{position:absolute;display:grid;place-items:center;width:23px;height:23px;border-radius:50%;background:#3b3028;color:#fff2cc;font:700 17px/1 var(--sans)}
+.house-inset-numbers span{transform:translate(-50%,-50%)}
+.house-inset-number{top:8px;left:8px}
+.house-inset-numbers span[hidden],.house-inset-number[hidden]{display:none}

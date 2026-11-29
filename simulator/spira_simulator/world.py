@@ -346,6 +346,10 @@ class World:
                 "before": before["values"],
                 "after": after["values"],
                 "job_id": after["job_id"],
+                **({
+                    "before_display_brightness": _light_brightness(before),
+                    "after_display_brightness": _light_brightness(after),
+                } if device.device_type == "light" else {}),
                 **details,
             }
         )

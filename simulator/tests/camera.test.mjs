@@ -74,6 +74,7 @@ for (const [viewer, reducedMotion] of [[true, false], [false, true]]) {
   test(`World insets keep the overview fixed, share its renderer and retain manual selection (viewer: ${viewer})`, (t) => {
     const view = houseHarness(t, { viewer, reducedMotion, width: 1040, height: 600 });
     const layer = view.stage.children.find(node => node.className === "house-insets");
+    const marks = view.stage.children.find(node => node.className === "house-inset-numbers");
     const panel = () => view.stage.children.find(node => node.className === "house-person-panel");
     view.house.setPersonActionClient(async () => {});
     const before = { light_01: { power: true }, cleaner_01: { job_status: "idle" }, oven_01: { preset: null } };
@@ -84,7 +85,7 @@ for (const [viewer, reducedMotion] of [[true, false], [false, true]]) {
         ...options,
       });
     }
-    observe(1, before, { planned: true });
+    observe(1, before, { planned: true, captions: { light_01: "켜짐" } });
     view.draw(100);
     const overview = view.camera.matrixWorld.toArray();
     assert.deepEqual(layer.children, []);
@@ -92,7 +93,7 @@ for (const [viewer, reducedMotion] of [[true, false], [false, true]]) {
 
     observe(2, { ...before, light_01: { power: false } }, {
       signals: [{ signal: "package", changeOrder: "3" }],
-      inventory: { light_01: { changeOrder: "2" } },
+      inventory: { light_01: { changeOrder: "2", beforeContent: "꺼짐", afterContent: "따뜻한 빛" } },
       captions: { light_01: "분홍 빛 · 밝기 80%" }, namedChanges: { light_01: "엄마 · 가전 앱" },
     });
     view.draw(500);
@@ -100,10 +101,15 @@ for (const [viewer, reducedMotion] of [[true, false], [false, true]]) {
     assert.equal(light.type, "button");
     const [value, person] = light.children[0].children;
     assert.equal(value.className, "house-inset-value");
-    assert.equal(value.textContent, "분홍 빛 · 밝기 80%");
+    assert.equal(value.textContent, "꺼짐 → 따뜻한 빛");
+    assert.equal(light.children[1].textContent, "①");
+    assert.equal(marks.children[0].textContent, "①");
+    assert.equal(marks.children[0].hidden, false);
+    const rings = view.scene.getObjectByName("house_floor_rings");
+    assert.equal(rings.children[0].visible, true);
+    assert.equal(rings.children[0].children[1].visible, !reducedMotion);
     assert.equal(person.className, "house-inset-person");
-    assert.equal(person.textContent, "엄마 · 가전 앱");
-    assert.equal(person.hidden, false);
+    assert.equal(person.textContent, "거실 조명 · 거실 · 엄마 · 가전 앱");
     assert.match(light.getAttribute("aria-label"), /^거실 조명/);
     assert.match(entrance.getAttribute("aria-label"), /^현관 · 현관 소식/);
     assert.equal(view.renders.length, 3);
@@ -123,14 +129,15 @@ for (const [viewer, reducedMotion] of [[true, false], [false, true]]) {
     view.draw(1800);
     assert.equal(layer.children[0], light);
     assert.deepEqual([light.style.left, light.style.top], position);
-    assert.equal(value.textContent, "켜짐");
-    assert.equal(person.hidden, true);
+    assert.equal(value.textContent, "분홍 빛 · 밝기 80% → 켜짐");
+    assert.equal(person.textContent, "거실 조명 · 거실");
 
     light.onclick();
     view.draw(2400);
     const selected = view.camera.position.toArray();
     assert.equal(panel().hidden, false);
     assert.equal(layer.hidden, true);
+    assert.equal(rings.children[0].visible, false);
     assert.equal(view.renders.length, 1);
     assert.notDeepEqual(selected, main.eye);
     observe(5, { ...before, cleaner_01: { job_status: "running" } }, { signals: ["package"] });
@@ -153,9 +160,29 @@ for (const [viewer, reducedMotion] of [[true, false], [false, true]]) {
     assert.equal(layer.children.length, 3);
     assert.equal(layer.children[0], entrance);
     assert.ok(!layer.children.includes(light));
+    assert.equal(layer.children[1].children[1].textContent, "①");
+    assert.equal(layer.children[2].children[1].textContent, "②");
     view.draw(30_000);
+    assert.equal(rings.children[0].children[1].visible, false);
     assert.equal(layer.children.length, 3);
     assert.deepEqual(view.camera.matrixWorld.toArray(), overview);
     assert.deepEqual(view.camera.projectionMatrix.toArray(), insetFit);
   });
 }
+
+test("a first journal reading without a before value opens one unnumbered ring", t => {
+  const view = houseHarness(t);
+  const layer = view.stage.children.find(node => node.className === "house-insets");
+  const observe = (revision, inventory) => view.markers({ speaker_01: { play_music: "생일 축하 노래" } }, {
+    dataset: { worldEpoch: "world", worldRevision: String(revision) }, inventory,
+  });
+  observe(1, { speaker_01: { observation: "missing" } });
+  view.draw(100);
+  assert.equal(layer.children.length, 0);
+  observe(2, { speaker_01: { changeOrder: "2", beforeContent: "", afterContent: "생일 축하 노래" } });
+  view.draw(200);
+  const [inset] = layer.children;
+  assert.equal(inset.children[0].children[0].textContent, "생일 축하 노래");
+  assert.equal(inset.children[1].hidden, true);
+  assert.equal(view.scene.getObjectByName("house_floor_rings").children[0].visible, true);
+});

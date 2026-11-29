@@ -249,7 +249,7 @@ def household_content(tile: dict, *, household_light: bool = False) -> str | Non
                 return " · ".join(filter(None, [
                     PLAYLISTS.get(music, music), f"볼륨 {number_text(volume)}" if volume is not None else "",
                 ]))
-            return "재생 안 함"
+            return "정지"
         case "purifier":
             if values.get("power") is False:
                 return STATE_WORDS["off"]
@@ -282,6 +282,15 @@ def household_content(tile: dict, *, household_light: bool = False) -> str | Non
     if "power" in values:
         return STATE_WORDS["on"] if values["power"] else STATE_WORDS["off"]
     return None
+
+
+def journal_content(device_type: str, fact: dict, side: str) -> str:
+    values = fact.get(side) or {}
+    reading = {"device_type": device_type, "values": values}
+    brightness = fact.get(f"{side}_display_brightness")
+    if brightness is not None:
+        reading["display_brightness"] = brightness
+    return household_content(reading, household_light=True) or ""
 
 
 def latest_change(fact: dict) -> tuple[str, str] | None:
@@ -368,12 +377,12 @@ def viewer_world(world: World) -> dict:
         now = world.clock()
         snapshot = world.snapshot(for_display=True)
         changes = {}
-        change_order = {}
+        latest = {}
         inset_people = {}
         person_actions = {}
         for fact in world.store.latest_truth():
             target = fact["target"]
-            change_order[target] = fact["sequence"]
+            latest[target] = fact
             change = latest_change(fact)
             if change and change[0] == "person":
                 inset_people[target] = change[1]
@@ -424,7 +433,10 @@ def viewer_world(world: World) -> dict:
         device["display_brightness"] = report.get("display_brightness")
         if report["observation"] == "current":
             device["job_id"] = report["job_id"]
-            device["change_order"] = change_order.get(report["target"])
+            if fact := latest.get(report["target"]):
+                device["change_order"] = fact["sequence"]
+                device["before_content"] = journal_content(device["type"], fact, "before")
+                device["after_content"] = journal_content(device["type"], fact, "after")
             device["inset_person"] = inset_people.get(report["target"])
             device["person_action"] = person_actions.get(report["target"])
         notice = report["values"].get("show_notice")

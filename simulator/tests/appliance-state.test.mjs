@@ -30,6 +30,7 @@ test("TV wallpaper uses a deterministic solid color and large centered observed 
   const view = houseHarness(t, { width: 1534, height: 796 });
   const observe = (revision, values) => view.markers({ display_01: values }, {
     dataset: { worldEpoch: "world", worldRevision: String(revision) },
+    captions: { display_01: values.ai_wallpaper ? `배경화면 · ${values.ai_wallpaper}` : "꺼짐" },
   });
   observe(1, { play_mood: null, ai_wallpaper: "" });
   view.draw(100);
@@ -45,7 +46,7 @@ test("TV wallpaper uses a deterministic solid color and large centered observed 
     align: "center", baseline: "middle",
   });
   const [inset] = view.stage.children.find(node => node.className === "house-insets").children;
-  assert.equal(inset.children[0].children[0].textContent, `AI 배경화면: ${wallpaper}`);
+  assert.equal(inset.children[0].children[0].textContent, `꺼짐 → 배경화면 · ${wallpaper}`);
   const bezel = model(view, "display_01").children[0];
   const shader = { uniforms: {}, vertexShader: "", fragmentShader: "" };
   bezel.material.onBeforeCompile(shader);

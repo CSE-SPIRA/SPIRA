@@ -59,7 +59,7 @@ export function compareObservations(previous, observation) {
   if (sameWorld && entrance.length > previous.entranceCount) {
     changes.push({ id: "entrance", room: "entrance", entrance: true, order: entranceOrder });
   }
-  for (const { id, room, current, jobId, values, order } of devices) {
+  for (const { id, room, current, jobId, values, order, content, transition } of devices) {
     const before = sameWorld ? previous.readings.get(id) : undefined;
     if (!current) {
       if (before) readings.set(id, before);
@@ -70,8 +70,12 @@ export function compareObservations(previous, observation) {
       order > (before ? before.order ?? 0 : previous.revision);
     const restarted = before && values.job_status === "running" && jobId && before.jobId !== jobId;
     const changed = before && Object.keys(values).some(key => !sameValue(before.values[key], values[key]));
-    if (changedInJournal || restarted || changed) changes.push({ id, room, order });
-    readings.set(id, { jobId, order, values: { ...before?.values, ...values } });
+    if (changedInJournal || restarted || changed) {
+      const exact = changedInJournal && transition;
+      changes.push({ id, room, order, before: exact ? exact.before : before?.content,
+        after: exact ? exact.after || content : content });
+    }
+    readings.set(id, { jobId, order, content, values: { ...before?.values, ...values } });
   }
   return { state: { epoch, revision, readings, entranceCount: entrance.length },
     changes: changes.sort((a, b) => (a.order ?? 0) - (b.order ?? 0)) };
