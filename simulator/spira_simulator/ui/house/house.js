@@ -1738,7 +1738,7 @@ export function createHouse(stage, {
       const value = change.before ? `${change.before} → ${after}` : after;
       const location = roomLabel || rooms.get(room)?.name;
       const detail = [name, location !== name && location, person].filter(Boolean).join(" · ");
-      return { id: change.id, name, value, detail, entrance: change.entrance };
+      return { id: change.id, name, value, detail };
     }));
     syncInsets();
     personNames = JSON.parse(root.dataset?.personNames ?? "[]");
@@ -1950,8 +1950,7 @@ export function createHouse(stage, {
       button.remove();
       insetButtons.delete(id);
     }
-    const occupied = new Set([...insetButtons.values()].map(({ slot }) => slot));
-    for (const entry of entries) {
+    for (const [slot, entry] of entries.entries()) {
       const { id, value, detail } = entry;
       if (!insetButtons.has(id)) {
         const button = document.createElement("button");
@@ -1959,8 +1958,6 @@ export function createHouse(stage, {
         const number = document.createElement("span");
         const valueLine = document.createElement("span");
         const personLine = document.createElement("span");
-        const slot = [0, 1, 2].find(index => !occupied.has(index));
-        occupied.add(slot);
         button.className = "house-inset";
         button.type = "button";
         caption.className = "house-inset-caption";
@@ -1972,11 +1969,14 @@ export function createHouse(stage, {
         button.append(caption, number);
         button.addEventListener("keydown", keepSpaceForButton);
         button.addEventListener("click", () => selectChange(id, button));
-        insetLayer.append(button);
-        insetButtons.set(id, { button, number, valueLine, personLine, slot });
+        insetButtons.set(id, { button, number, valueLine, personLine });
       }
       const inset = insetButtons.get(id);
-      const { button, valueLine, personLine } = inset;
+      const { button, number, valueLine, personLine } = inset;
+      const current = insetLayer.children[slot];
+      if (button !== current) insetLayer.insertBefore(button, current ?? null);
+      inset.slot = slot;
+      number.textContent = INSET_NUMBERS[slot];
       if (inset.entry !== entry) inset.since = performance.now();
       inset.entry = entry;
       if (valueLine.textContent !== value) valueLine.textContent = value;
@@ -2007,19 +2007,20 @@ export function createHouse(stage, {
   }
 
   function drawInsetMarks(now) {
-    const shown = manualView ? [] : [...insetButtons.values()].filter(({ slot }) => slots[slot]);
-    const devices = shown.filter(({ entry }) => !entry.entrance);
+    const shown = [];
+    if (!manualView) {
+      for (const inset of insetButtons.values()) {
+        if (slots[inset.slot]) shown[inset.slot] = inset;
+      }
+    }
     let glowing = false;
     for (const [index, mark] of insetMarks.entries()) {
-      const inset = devices[index];
-      const entry = inset?.entry;
-      const place = placements.get(entry?.id);
+      const inset = shown[index];
+      const place = placements.get(inset?.entry.id);
       mark.root.visible = Boolean(place);
-      mark.number.hidden = !place || shown.length === 1;
+      mark.number.hidden = !place;
       if (!place) continue;
-      const number = shown.length > 1 ? INSET_NUMBERS[index] : "";
-      inset.number.textContent = mark.number.textContent = number;
-      inset.number.hidden = !number;
+      mark.number.textContent = inset.number.textContent;
       const [x, , z] = place.type === "cleaner" && primaryIds.get("cleaner") === place.id
         ? cleanerAnchor() : place.anchor;
       mark.root.position.set(x, .097, z);
@@ -2031,9 +2032,6 @@ export function createHouse(stage, {
       mark.glow.opacity = .48 * pulse;
       mark.halo.visible = pulse > 0;
       glowing ||= !motion.matches && progress < 1;
-    }
-    for (const { number, entry } of shown) {
-      if (entry.entrance) number.hidden = true;
     }
     return glowing;
   }
@@ -2285,16 +2283,7 @@ export function createHouse(stage, {
       const { x, y } = point.clone().project(fitCamera);
       return { x: (x + 1) * viewWidth / 2, y: (1 - y) * viewHeight / 2 };
     }), hud, insetButtons.size);
-    slots = layout.slots;
-    // Free slots may disappear on a profile change or a narrower viewport.
-    const used = new Set([...insetButtons.values()].map(({ slot }) => slot).filter(slot => slot < slots.length));
-    for (const inset of insetButtons.values()) {
-      if (inset.slot < slots.length) continue;
-      const available = slots.findIndex((_, index) => !used.has(index));
-      if (available === -1) break;
-      used.add(available);
-      inset.slot = available;
-    }
+    slots = layout.slots.slice(0, insetButtons.size).sort((a, b) => a.top - b.top || a.left - b.left);
     if (layout.scale !== 1 || layout.shift) {
       const width = (fitCamera.right - fitCamera.left) / layout.scale;
       const height = (fitCamera.top - fitCamera.bottom) / layout.scale;

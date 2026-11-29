@@ -196,12 +196,12 @@ of that device or the entrance: a second view of the same scene with a caption.
 The caption MUST show the observed transition in the device tile's wording
 (`꺼짐 → 따뜻한 빛`), or the new value alone when the prior observation is unknown.
 The smaller line names the device, room, and actor and path when available.
-Every visible device inset marks its floor position with a brief glow
-and a ring that remains for the life of the inset. With multiple insets,
-matching circled numbers link the device insets and rings. Reduced motion
-shows a static ring. One inset per device,
-updated in place; at most three,
-the oldest leaves when a fourth arrives; insets stay until replaced. At 1600×950
+Visible insets are numbered from top to bottom, and from left to right when
+they share a height. New entries go last. At most three insets stay visible,
+and the first leaves when a fourth arrives. Repeated changes update their
+inset in place. Every visible device inset marks its floor position with a
+brief glow and a ring that shares the inset's current number. Reduced motion
+shows a static ring. At 1600×950
 and 1920×1080, insets MUST clear the house silhouette and keep appliance display
 text readable, with 14 screen pixels as the target. If the large insets would
 overlap the house, stack them on the side with more open space and reduce the

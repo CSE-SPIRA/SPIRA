@@ -103,6 +103,7 @@ for (const [viewer, reducedMotion] of [[true, false], [false, true]]) {
     assert.equal(value.className, "house-inset-value");
     assert.equal(value.textContent, "꺼짐 → 따뜻한 빛");
     assert.equal(light.children[1].textContent, "①");
+    assert.equal(entrance.children[1].textContent, "②");
     assert.equal(marks.children[0].textContent, "①");
     assert.equal(marks.children[0].hidden, false);
     const rings = view.scene.getObjectByName("house_floor_rings");
@@ -160,19 +161,62 @@ for (const [viewer, reducedMotion] of [[true, false], [false, true]]) {
     assert.equal(layer.children.length, 3);
     assert.equal(layer.children[0], entrance);
     assert.ok(!layer.children.includes(light));
-    assert.equal(layer.children[1].children[1].textContent, "①");
-    assert.equal(layer.children[2].children[1].textContent, "②");
+    assert.deepEqual(layer.children.map(inset => inset.children[1].textContent), ["①", "②", "③"]);
+    assert.equal(marks.children[0].hidden, true);
+    assert.equal(marks.children[1].textContent, "②");
+    assert.equal(marks.children[2].textContent, "③");
     view.draw(30_000);
-    assert.equal(rings.children[0].children[1].visible, false);
+    assert.equal(rings.children[1].children[1].visible, false);
     assert.equal(layer.children.length, 3);
     assert.deepEqual(view.camera.matrixWorld.toArray(), overview);
     assert.deepEqual(view.camera.projectionMatrix.toArray(), insetFit);
   });
 }
 
-test("a first journal reading without a before value opens one unnumbered ring", t => {
+test("a fourth device pushes out the top inset and renumbers the remaining floor rings", t => {
+  const view = houseHarness(t, { width: 1040, height: 600 });
+  const layer = view.stage.children.find(node => node.className === "house-insets");
+  const marks = view.stage.children.find(node => node.className === "house-inset-numbers");
+  const readings = {
+    light_01: { power: false }, speaker_01: { power: false },
+    oven_01: { preset: null }, display_01: { power: false },
+  };
+  function observe(revision) {
+    view.markers(readings, { dataset: { worldEpoch: "world", worldRevision: String(revision) } });
+    view.draw(revision * 100);
+  }
+  function assertNumbers() {
+    const topToBottom = [...layer.children].sort((a, b) =>
+      parseFloat(a.style.top) - parseFloat(b.style.top) || parseFloat(a.style.left) - parseFloat(b.style.left));
+    assert.deepEqual(topToBottom, layer.children);
+    assert.deepEqual(topToBottom.map(inset => inset.children[1].textContent), ["①", "②", "③"]);
+    assert.deepEqual(marks.children.filter(mark => !mark.hidden).map(mark => mark.textContent), ["①", "②", "③"]);
+  }
+
+  observe(1);
+  readings.light_01 = { power: true };
+  readings.speaker_01 = { power: true };
+  readings.oven_01 = { preset: { temp_c: 180, minutes: 20 } };
+  observe(2);
+  assertNumbers();
+  const [light, speaker, oven] = layer.children;
+  const rings = view.scene.getObjectByName("house_floor_rings").children;
+  const [lightFloor, speakerFloor, ovenFloor] = rings.map(ring => ring.position.toArray());
+
+  readings.display_01 = { power: true };
+  observe(3);
+  assertNumbers();
+  assert.deepEqual(layer.children.slice(0, 2), [speaker, oven]);
+  assert.ok(!layer.children.includes(light));
+  assert.deepEqual(rings[0].position.toArray(), speakerFloor);
+  assert.deepEqual(rings[1].position.toArray(), ovenFloor);
+  assert.notDeepEqual(rings[2].position.toArray(), lightFloor);
+});
+
+test("a first journal reading without a before value opens one numbered ring", t => {
   const view = houseHarness(t);
   const layer = view.stage.children.find(node => node.className === "house-insets");
+  const marks = view.stage.children.find(node => node.className === "house-inset-numbers");
   const observe = (revision, inventory) => view.markers({ speaker_01: { play_music: "생일 축하 노래" } }, {
     dataset: { worldEpoch: "world", worldRevision: String(revision) }, inventory,
   });
@@ -183,6 +227,8 @@ test("a first journal reading without a before value opens one unnumbered ring",
   view.draw(200);
   const [inset] = layer.children;
   assert.equal(inset.children[0].children[0].textContent, "생일 축하 노래");
-  assert.equal(inset.children[1].hidden, true);
+  assert.equal(inset.children[1].textContent, "①");
+  assert.equal(marks.children[0].textContent, "①");
+  assert.equal(marks.children[0].hidden, false);
   assert.equal(view.scene.getObjectByName("house_floor_rings").children[0].visible, true);
 });

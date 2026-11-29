@@ -25,6 +25,12 @@ export function houseHarness(t, { width = 680, height = 450, reducedMotion = fal
     return {
       children: [],
       append(...children) { this.children.push(...children); for (const child of children) child.parent = this; },
+      insertBefore(child, reference) {
+        if (child.parent) child.remove();
+        const index = reference === null ? this.children.length : this.children.indexOf(reference);
+        this.children.splice(index, 0, child);
+        child.parent = this;
+      },
       replaceChildren(...children) { this.children = []; this.append(...children); },
       addEventListener(type, callback) { this[`on${type}`] = callback; },
       focus() { document.activeElement = this; },
