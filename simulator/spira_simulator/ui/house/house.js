@@ -423,19 +423,33 @@ export function createFridgePanel(paint, invalidate, makeImage = () => new Image
   return { show, redraw };
 }
 
-function insetTransition(before, after) {
-  if (!before) return after;
+const CAPTION_SEPARATOR = " · ";
+const CAPTION_ARROW = " → ";
 
-  const separator = " · ";
-  const afterPieces = after.split(separator);
-  const beforePieces = before.split(separator).filter(piece => {
+function insetTransition(change, type, observed) {
+  const normalize = text => text?.replace(/\s+/gu, " ").trim();
+  const before = normalize(change.before);
+  const after = normalize(change.after) || normalize(observed) || "상태가 바뀌었어요";
+  if (!before) return [after];
+
+  const originalBefore = before.split(CAPTION_SEPARATOR);
+  if (type === "display" && after === "꺼짐" && before !== after) return [originalBefore[0], after];
+
+  const afterPieces = after.split(CAPTION_SEPARATOR);
+  const beforePieces = originalBefore.filter(piece => {
     const match = afterPieces.indexOf(piece);
     if (match === -1) return true;
     afterPieces.splice(match, 1);
     return false;
   });
-  if (!beforePieces.length && !afterPieces.length) return "";
-  return [beforePieces.join(separator), "→", afterPieces.join(separator)].filter(Boolean).join(" ");
+  const pieces = [beforePieces.join(CAPTION_SEPARATOR), afterPieces.join(CAPTION_SEPARATOR)].filter(Boolean);
+  if (pieces.length) return pieces;
+
+  const { beforeKelvin, afterKelvin } = change;
+  if (type === "light" && Number.isFinite(beforeKelvin) && Number.isFinite(afterKelvin) && beforeKelvin !== afterKelvin) {
+    return [`${beforeKelvin}K`, `${afterKelvin}K`];
+  }
+  return [after];
 }
 
 // The shared cutaway uses one scene for the overview, insets, and manual selection.
@@ -1739,21 +1753,22 @@ export function createHouse(stage, {
       devices: devices.map(node => {
         const { device: id, observation, jobId, changeOrder } = node.dataset;
         const status = observation ?? node.querySelector(".home-device")?.dataset.observation ?? "current";
-        const { beforeContent, afterContent } = node.dataset;
+        const { beforeContent, afterContent, beforeKelvin } = node.dataset;
         return { id, room: placements.get(id).zone, current: status === "current", jobId,
           order: Number(changeOrder) || undefined, values: observedValues.get(id), content: describeDevice(id).observed,
-          transition: afterContent === undefined ? undefined : { before: beforeContent, after: afterContent } };
+          transition: afterContent === undefined ? undefined : {
+            before: beforeContent, after: afterContent, beforeKelvin: beforeKelvin === undefined ? undefined : Number(beforeKelvin),
+          } };
       }),
     });
     previousObservation = observation.state;
     insetQueue.retain(new Set(labels.keys()));
     insetQueue.add(observation.changes.map(change => {
       const { name, observed, room, roomLabel, person } = describeDevice(change.id);
-      const after = change.after || observed || "상태가 바뀌었어요";
-      const value = insetTransition(change.before, after);
+      const parts = insetTransition(change, placements.get(change.id)?.type, observed);
       const location = roomLabel || rooms.get(room)?.name;
       const detail = [name, location !== name && location, person].filter(Boolean).join(" · ");
-      return { id: change.id, name, value, detail };
+      return { id: change.id, name, parts, detail };
     }));
     syncInsets();
     personNames = JSON.parse(root.dataset?.personNames ?? "[]");
@@ -1966,7 +1981,8 @@ export function createHouse(stage, {
       insetButtons.delete(id);
     }
     for (const [slot, entry] of entries.entries()) {
-      const { id, value, detail } = entry;
+      const { id, parts, detail } = entry;
+      const value = parts.join(CAPTION_ARROW);
       if (!insetButtons.has(id)) {
         const button = document.createElement("button");
         const caption = document.createElement("span");
@@ -1992,9 +2008,11 @@ export function createHouse(stage, {
       if (button !== current) insetLayer.insertBefore(button, current ?? null);
       inset.slot = slot;
       number.textContent = INSET_NUMBERS[slot];
-      if (inset.entry !== entry) inset.since = performance.now();
+      if (inset.entry !== entry) {
+        inset.since = performance.now();
+        valueLine.textContent = value;
+      }
       inset.entry = entry;
-      if (valueLine.textContent !== value) valueLine.textContent = value;
       if (personLine.textContent !== detail) personLine.textContent = detail;
       button.title = [value, detail].filter(Boolean).join("\n");
       button.setAttribute("aria-label", [detail, value, "자세히 보기"].filter(Boolean).join(" · "));
@@ -2007,18 +2025,25 @@ export function createHouse(stage, {
     queue();
   });
 
-  function fitInsetLine(line, pixels, height) {
-    line.style.fontSize = "";
-    if (line.scrollHeight <= height || !line.scrollHeight) return;
-    // Free-form values must fit without discarding characters.
-    let fits = 0, exceeds = pixels;
-    while (exceeds - fits > .125) {
-      const size = (fits + exceeds) / 2;
-      line.style.fontSize = `${size}px`;
-      if (line.scrollHeight > height) exceeds = size;
-      else fits = size;
+  function fitInsetValue(line, parts) {
+    const height = 36;
+    line.textContent = parts.join(CAPTION_ARROW);
+    if (!(line.clientHeight > height)) return;
+
+    // Keep both sides of a transition visible when either reading is long.
+    const characters = parts.map(part => Array.from(part));
+    const shorten = limit => parts.map((part, index) => {
+      const letters = characters[index];
+      return letters.length > limit ? `${letters.slice(0, limit).join("").trimEnd()}…` : part;
+    }).join(CAPTION_ARROW);
+    let fits = 1, exceeds = Math.max(...characters.map(part => part.length));
+    while (exceeds - fits > 1) {
+      const limit = Math.floor((fits + exceeds) / 2);
+      line.textContent = shorten(limit);
+      if (line.clientHeight > height) exceeds = limit;
+      else fits = limit;
     }
-    line.style.fontSize = `${fits}px`;
+    line.textContent = shorten(fits);
   }
 
   function drawInsetMarks(now) {
@@ -2056,18 +2081,17 @@ export function createHouse(stage, {
     renderer.setScissorTest(true);
     renderer.setClearColor("#ece6d9", 1);
     for (const [id, inset] of insetButtons) {
-      const { button, slot, valueLine, personLine } = inset;
+      const { button, slot, valueLine } = inset;
       const area = slots[slot];
       const view = closeView(id, describeDevice(id).room);
       button.hidden = !area || !view;
       if (button.hidden) continue;
       const { left, top, width, height } = area;
       Object.assign(button.style, { left: `${left}px`, top: `${top}px`, width: `${width}px`, height: `${height}px` });
-      if (width !== inset.captionWidth || button.title !== inset.captionText) {
-        fitInsetLine(valueLine, 14, 34);
-        if (!personLine.hidden) fitInsetLine(personLine, 11, 14);
+      if (width !== inset.captionWidth || inset.entry !== inset.fittedEntry) {
+        fitInsetValue(valueLine, inset.entry.parts);
         inset.captionWidth = width;
-        inset.captionText = button.title;
+        inset.fittedEntry = inset.entry;
       }
       // Viewport coordinates use stage pixels and WebGL's bottom-left origin.
       const imageWidth = width - 12, imageHeight = height - 7 - INSET_CAPTION_HEIGHT;

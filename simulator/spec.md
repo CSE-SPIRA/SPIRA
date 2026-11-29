@@ -195,9 +195,13 @@ on the same overview. Each observed device change or home event MUST open a clos
 of that device or the entrance: a second view of the same scene with a caption.
 The first caption line MUST show changed pieces of the device tile's observed
 wording, in their original order on each side of the arrow (`꺼짐 → 따뜻한 빛`).
-Split each reading on ` · ` and omit matching pieces from both sides. When
-the prior observation is unknown, show the full new wording. When all pieces
-match, leave the first line empty.
+Split each reading on ` · ` and omit matching pieces from both sides. Show a
+single changed piece without an arrow when the other side is empty. When the
+prior observation is unknown, show the new wording. When all pieces match,
+show the changed value in household wording if available (such as the light's
+Kelvin setting), or show the observed wording. For TV power-off, use the
+previous screen label and `꺼짐`. Shorten long readings at the end with `…`
+to fit at most two lines while keeping both sides of the transition visible.
 The smaller line names the device, room, and actor and path when available.
 Visible insets are numbered from top to bottom, and from left to right when
 they share a height. New entries go last. At most three insets stay visible,

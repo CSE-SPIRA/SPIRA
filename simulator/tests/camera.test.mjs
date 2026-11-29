@@ -239,10 +239,11 @@ for (const [device, beforeContent, afterContent, expected] of [
   ["display_01", "배경화면 · A", "배경화면 · B", "A → B"],
   ["light_01", "꺼짐", "따뜻한 빛", "꺼짐 → 따뜻한 빛"],
   ["oven_01", "170° · 25분 · 열풍 · 대기", "170° · 열풍 · 굽는 중", "25분 · 대기 → 굽는 중"],
-  ["speaker_01", "생일 축하 노래", "생일 축하 노래 · 볼륨 60", "→ 볼륨 60"],
-  ["light_01", "따뜻한 빛", "따뜻한 빛", ""],
+  ["speaker_01", "생일 축하 노래", "생일 축하 노래 · 볼륨 60", "볼륨 60"],
+  ["light_01", "따뜻한 빛", "따뜻한 빛", "따뜻한 빛"],
+  ["display_01", `배경화면 · ${"연둣빛 나무 사이로 ".repeat(80)}`, "꺼짐", "배경화면 → 꺼짐"],
 ]) {
-  test(`inset caption for ${beforeContent} to ${afterContent} is ${JSON.stringify(expected)}`, t => {
+  test(`${device} inset caption reads ${expected}`, t => {
     const view = houseHarness(t);
     const layer = view.stage.children.find(node => node.className === "house-insets");
     view.markers({ [device]: {} }, { dataset: { worldEpoch: "world", worldRevision: "1" } });
@@ -253,5 +254,49 @@ for (const [device, beforeContent, afterContent, expected] of [
     view.draw(200);
     const [inset] = layer.children;
     assert.equal(inset.children[0].children[0].textContent ?? "", expected);
+  });
+}
+
+for (const [device, beforeContent, afterContent, beforeStart, afterStart] of [
+  ["display_01", "배경화면 · 비 내리는 숲\n창가에 켜 둔 작은 등불",
+    `배경화면 · ${"연둣빛 나무 사이로 아침 햇살이 내려오고 ".repeat(40)}`, "비 내리는 숲", "연둣빛 나무"],
+  ["fridge_01", "딸기는 씻지 말고 냉장 보관\n먹기 직전에 씻어 주세요",
+    "과일은 겉에 묻은 물기를 닦아 아래 칸에 넣고 ".repeat(40), "딸기는 씻지 말고", "과일은 겉에 묻은"],
+]) {
+  test(`${device} inset fits two lines at the regular font size with both reading prefixes`, t => {
+    const view = houseHarness(t, { insetValueHeight: text => Math.ceil(Array.from(text).length / 22) * 18 });
+    view.markers({ [device]: {} }, { dataset: { worldEpoch: "world", worldRevision: "1" } });
+    view.markers({ [device]: {} }, {
+      dataset: { worldEpoch: "world", worldRevision: "2" },
+      inventory: { [device]: { changeOrder: "2", beforeContent, afterContent } },
+    });
+    view.draw(200);
+    const [inset] = view.stage.children.find(node => node.className === "house-insets").children;
+    const [value] = inset.children[0].children;
+    const [before, after] = value.textContent.split(" → ");
+    assert.ok(before.startsWith(beforeStart));
+    assert.ok(after.startsWith(afterStart));
+    assert.ok(after.endsWith("…"));
+    assert.equal(value.clientHeight, 36);
+    assert.equal(value.style.fontSize, undefined);
+    assert.ok(inset.title.includes(afterContent.replace(/^배경화면 · /, "").trim()));
+  });
+}
+
+for (const beforeKelvin of ["2700", undefined]) {
+  test(`warm light inset shows Kelvin using the ${beforeKelvin ? "journal" : "prior observation"}`, t => {
+    const view = houseHarness(t);
+    const order = revision => ({ worldEpoch: "world", worldRevision: String(revision) });
+    const caption = "따뜻한 빛 · 밝기 70%";
+    view.markers({ light_01: { color: { kelvin: beforeKelvin ? 2400 : 2700 } } }, {
+      dataset: order(1), captions: { light_01: caption },
+    });
+    view.markers({ light_01: { color: { kelvin: 3000 } } }, {
+      dataset: order(2), captions: { light_01: caption },
+      inventory: { light_01: { changeOrder: "2", beforeContent: caption, afterContent: caption, beforeKelvin } },
+    });
+    view.draw(200);
+    const [inset] = view.stage.children.find(node => node.className === "house-insets").children;
+    assert.equal(inset.children[0].children[0].textContent, "2700K → 3000K");
   });
 }

@@ -291,6 +291,20 @@ def test_viewer_insets_use_the_latest_journal_transition_even_if_polls_miss_it(d
         assert light.get("data-after-content") == light.get("data-observed-content")
 
 
+def test_viewer_keeps_the_previous_kelvin_when_the_household_words_match(demo_devices, tmp_path):
+    profile = Profile.model_validate(profile_for(demo_devices))
+    app = create_app(tmp_path / "warm-light.db", profile=profile, operator_enabled=False, broker_enabled=False)
+    with TestClient(app) as client:
+        world = app.state.world
+        world.local_change("mqtt:light_01", "resident", {"power": True, "color": {"kelvin": 2700}})
+        world.local_change("mqtt:light_01", "resident", {"color": {"kelvin": 3000}})
+        view = ElementTree.fromstring(client.get("/sim/viewer?fragment=true").raise_for_status().text)
+        light = view.find(".//div[@data-device='light_01']")
+        assert light.get("data-before-kelvin") == "2700"
+        assert light.get("data-before-content") == light.get("data-after-content") == light.get("data-observed-content")
+        assert light.get("data-observed-content").startswith("따뜻한 빛")
+
+
 def test_viewer_journal_returns_world_changes_in_order_with_the_operation(demo_devices, tmp_path):
     profile = Profile.model_validate(profile_for(demo_devices))
     app = create_app(tmp_path / "journal.db", profile=profile, operator_enabled=False, broker_enabled=False)

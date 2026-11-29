@@ -564,6 +564,8 @@ def viewer_world(world: World) -> dict:
                 device["change_order"] = fact["sequence"]
                 device["before_content"] = journal_content(device["type"], fact, "before")
                 device["after_content"] = journal_content(device["type"], fact, "after")
+                if device["type"] == "light" and fact.get("before_available", True):
+                    device["before_kelvin"] = ((fact["before"] or {}).get("color") or {}).get("kelvin")
             device["inset_person"] = inset_people.get(report["target"])
             device["person_action"] = person_actions.get(report["target"])
         notice = report["values"].get("show_notice")

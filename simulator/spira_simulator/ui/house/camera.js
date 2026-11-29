@@ -73,7 +73,9 @@ export function compareObservations(previous, observation) {
     if (changedInJournal || restarted || changed) {
       const exact = changedInJournal && transition;
       changes.push({ id, room, order, before: exact ? exact.before : before?.content,
-        after: exact ? exact.after || content : content });
+        after: exact ? exact.after || content : content,
+        beforeKelvin: exact?.beforeKelvin ?? before?.values.color?.kelvin,
+        afterKelvin: values.color?.kelvin });
     }
     readings.set(id, { jobId, order, content, values: { ...before?.values, ...values } });
   }
