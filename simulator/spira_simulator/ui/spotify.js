@@ -41,7 +41,8 @@ export class SpeakerPlayback {
   updateTrack(state) {
     const track = state?.track_window?.current_track;
     const desired = this.active;
-    const matches = desired?.uri.startsWith("spotify:playlist:")
+    const isPlaylist = desired?.uri.startsWith("spotify:playlist:");
+    const matches = isPlaylist
       ? state?.context?.uri === desired.uri : track?.uri === desired?.uri;
     if (!desired || !track || state.paused || !matches) {
       this.showTrack();
@@ -49,8 +50,9 @@ export class SpeakerPlayback {
     }
     const artist = track.artists?.map(item => item.name).filter(Boolean).join(", ");
     const image = track.album?.images?.find(item => /^https:\/\//.test(item.url))?.url;
+    const labels = isPlaylist ? [desired.name, track.name, artist] : [desired.name || track.name, artist];
     this.showTrack(desired.id, {
-      title: `재생 중: ${[track.name, artist].filter(Boolean).join(" · ")}`, image,
+      title: `재생 중: ${labels.filter(Boolean).join(" · ")}`, image,
     });
   }
 }

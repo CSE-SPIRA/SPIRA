@@ -68,10 +68,14 @@ async def state(request: Request):
     spotify, _origin = service(request)
     desired = speaker_desired(request.app.state.world)
     spotify.submit(desired["text"])
+    connected = spotify.authorized.is_set()
+    result = spotify.cache.get(desired["text"]) if connected else None
     return {
-        "connected": spotify.authorized.is_set(),
+        "connected": connected,
         "id": desired["id"], "volume": desired["volume"], "revision": desired["revision"],
-        "uri": spotify.cache.get(desired["text"]) if spotify.authorized.is_set() else None,
+        "uri": result.uri if result else None,
+        "query": result.query if result else None,
+        "name": result.name if result else None,
     }
 
 
@@ -95,11 +99,11 @@ class Playback(BaseModel):
 async def play(request: Request, playback: Playback):
     spotify, _origin = service(request)
     desired = speaker_desired(request.app.state.world)
-    uri = spotify.cache.get(desired["text"])
-    if not uri or playback.revision != desired["revision"]:
+    result = spotify.cache.get(desired["text"])
+    if not result or playback.revision != desired["revision"]:
         raise HTTPException(409)
     try:
-        await spotify.play(playback.device_id, uri)
+        await spotify.play(playback.device_id, result.uri)
     except (httpx.HTTPError, OSError, ValueError, KeyError):
         raise HTTPException(503, "Spotify playback unavailable") from None
     return Response(status_code=204)

@@ -5,8 +5,12 @@ from contextlib import suppress
 from urllib.parse import parse_qs, urlsplit
 
 import httpx
+import pytest
 
-from spira_simulator.spotify import SCOPES, Spotify, authorization_url, shorten_query
+from spira_simulator.spotify import SCOPES, SearchResult, Spotify, authorization_url, shorten_query
+
+TEXT = "아이들이 즐길 수 있는 신나는 동요"
+SHORT_QUERY = "신나는 동요"
 
 
 def test_pkce_url_and_scope():
@@ -22,13 +26,101 @@ def test_pkce_url_and_scope():
     }
 
 
-def test_shorten_query():
-    assert shorten_query("아이들이 함께 부를 수 있는 신나는 동요를 틀어 줘") == "신나는 동요"
-    assert shorten_query("잔잔한 재즈를 재생해주세요!") == "잔잔한 재즈"
-    assert shorten_query("  Play upbeat jazz, please ") == "upbeat jazz"
+@pytest.mark.parametrize(("text", "expected"), [
+    (TEXT, SHORT_QUERY),
+    ("아이들이 함께 부를 수 있는 신나는 동요를 틀어 줘", SHORT_QUERY),
+    ("잔잔한 재즈 음악", "잔잔한 재즈"),
+    ("잔잔한 재즈를 재생해주세요!", "잔잔한 재즈"),
+    ("집에서 듣기 좋은 편안한 클래식 음악을 틀어주세요", "편안한 클래식"),
+    ("신나는 동요를 부탁드립니다", SHORT_QUERY),
+    ("  Play upbeat jazz, please ", "upbeat jazz"),
+])
+def test_shorten_query(text, expected):
+    assert shorten_query(text) == expected
 
 
-def test_mocked_tokens_playlist_first_then_kr_fallback_and_cache(tmp_path):
+def test_ranked_playlist_search(tmp_path):
+    def mock(request):
+        assert request.method == "GET" and request.url.path == "/v1/search"
+        assert dict(request.url.params) == {"q": SHORT_QUERY, "type": "playlist", "market": "KR", "limit": "20"}
+        return httpx.Response(200, json={"playlists": {"items": [
+            {"uri": "spotify:playlist:slow", "name": "잔잔한 노래"},
+            {"uri": "spotify:playlist:blocked", "name": SHORT_QUERY, "description": SHORT_QUERY,
+             "available_markets": []},
+            {"uri": "spotify:playlist:description", "name": "동요", "description": "신나는 동요 동요"},
+            {"uri": "spotify:playlist:nameonly", "name": SHORT_QUERY},
+            {"uri": "spotify:playlist:upbeat", "name": "신 나 는 · 동-요", "description": "신나는 노래"},
+            {"uri": "spotify:playlist:tie", "name": "신나는 동요 모음", "description": "동요 모음"},
+        ]}})
+
+    result = mocked_search(tmp_path, TEXT, mock)
+    assert result == SearchResult(SHORT_QUERY, "spotify:playlist:upbeat", "신 나 는 · 동-요")
+
+
+def test_full_query_playlist_match_precedes_track_search(tmp_path):
+    requests = []
+
+    def mock(request):
+        assert request.url.params["type"] == "playlist"
+        query = request.url.params["q"]
+        requests.append(query)
+        name = "신나는 노래" if query == TEXT else "잔잔한 노래"
+        return httpx.Response(200, json={"playlists": {"items": [
+            {"uri": "spotify:playlist:demo", "name": name},
+        ]}})
+
+    assert mocked_search(tmp_path, TEXT, mock) == SearchResult(TEXT, "spotify:playlist:demo", "신나는 노래")
+    assert requests == [SHORT_QUERY, TEXT]
+
+
+@pytest.mark.parametrize("first_playlist_playable", [True, False])
+def test_zero_score_falls_back_only_to_first_playable_playlist_from_short_query(tmp_path, first_playlist_playable):
+    requests = []
+
+    def mock(request):
+        kind, query = request.url.params["type"], request.url.params["q"]
+        requests.append((kind, query))
+        if kind == "playlist" and query == SHORT_QUERY:
+            items = [None, {"uri": "spotify:playlist:empty", "name": SHORT_QUERY, "tracks": {"total": 0}}]
+            if first_playlist_playable:
+                items += [
+                    {"uri": "spotify:playlist:first", "name": "클래식 모음"},
+                    {"uri": "spotify:playlist:second", "name": "재즈 모음"},
+                ]
+        else:
+            items = [{"uri": f"spotify:{kind}:other", "name": "클래식 모음"}]
+        return httpx.Response(200, json={f"{kind}s": {"items": items}})
+
+    result = mocked_search(tmp_path, TEXT, mock)
+    assert requests == [("playlist", SHORT_QUERY), ("playlist", TEXT), ("track", SHORT_QUERY), ("track", TEXT)]
+    expected = SearchResult(SHORT_QUERY, "spotify:playlist:first", "클래식 모음") if first_playlist_playable else None
+    assert result == expected
+
+
+def test_unchanged_short_query_is_searched_once_per_type(tmp_path):
+    requests = []
+
+    def mock(request):
+        requests.append((request.url.params["type"], request.url.params["q"]))
+        return httpx.Response(200, json={})
+
+    assert mocked_search(tmp_path, SHORT_QUERY, mock) is None
+    assert requests == [("playlist", SHORT_QUERY), ("track", SHORT_QUERY)]
+
+
+def mocked_search(tmp_path, text, mock):
+    async def exercise():
+        async with httpx.AsyncClient(transport=httpx.MockTransport(mock)) as client:
+            spotify = Spotify("client", tmp_path, client)
+            spotify.access_token = "mock-access"
+            spotify.expires_at = float("inf")
+            return await spotify.search(text)
+
+    return asyncio.run(exercise())
+
+
+def test_mocked_authorization_ranked_track_fallback_and_cache(tmp_path, caplog):
+    caplog.set_level("INFO", logger="uvicorn.error")
     requests = []
     text = "우리 집에서 틀 신나는 동요를 재생해 주세요"
 
@@ -50,17 +142,18 @@ def test_mocked_tokens_playlist_first_then_kr_fallback_and_cache(tmp_path):
             assert request.url.params["device_id"] == "sdk-device"
             assert request.read() == b'{"uris":["spotify:track:track2"]}'
             return httpx.Response(204)
-        assert request.url.params["market"] == "KR"
+        assert request.url.params["market"] == "KR" and request.url.params["limit"] == "20"
         if request.url.params["type"] == "playlist":
-            assert request.url.params["q"] == text
             return httpx.Response(200, json={"playlists": {"items": [
                 None, {"uri": "spotify:playlist:unavailable", "available_markets": []},
+                {"uri": "spotify:playlist:slow", "name": "잔잔한 재즈"},
             ]}})
-        assert request.url.params["type"] == "track,playlist"
-        assert request.url.params["q"] == "신나는 동요"
+        assert request.url.params["type"] == "track"
+        name = "신나는\n동요" if request.url.params["q"] == text else "재즈"
         return httpx.Response(200, json={"tracks": {"items": [
-            {"uri": "spotify:track:track1", "is_playable": False},
-            {"uri": "spotify:track:track2", "is_playable": True},
+            {"uri": "spotify:track:blocked", "name": SHORT_QUERY, "is_playable": False},
+            {"uri": "spotify:track:track1", "name": "잔잔한 노래", "is_playable": True},
+            {"uri": "spotify:track:track2", "name": name, "is_playable": True},
         ]}})
 
     async def exercise():
@@ -77,14 +170,20 @@ def test_mocked_tokens_playlist_first_then_kr_fallback_and_cache(tmp_path):
             assert not requests
             await spotify.exchange(state, "demo-code", redirect)
             await spotify.queue.join()
-            assert spotify.cache[text] == "spotify:track:track2"
-            await spotify.play("sdk-device", spotify.cache[text])
-            assert [request.method for request in requests] == ["POST", "POST", "GET", "GET", "PUT"]
+            result = spotify.cache[text]
+            assert result == SearchResult(text, "spotify:track:track2", "신나는\n동요")
+            await spotify.play("sdk-device", result.uri)
+            assert [request.method for request in requests] == ["POST", "POST", "GET", "GET", "GET", "GET", "PUT"]
+            assert [(request.url.params["type"], request.url.params["q"]) for request in requests[2:-1]] == [
+                ("playlist", SHORT_QUERY), ("playlist", text), ("track", SHORT_QUERY), ("track", text),
+            ]
             assert spotify.token_file.stat().st_mode & 0o777 == 0o600
             assert (tmp_path / ".gitignore").read_text() == "*\n"
-            assert Spotify("client", tmp_path, client).authorized.is_set()
             spotify.submit(text)
             assert spotify.queue.empty()
+            assert [message for message in caplog.messages if message.startswith("spotify search:")] == [
+                f"spotify search: query={text} picked={SHORT_QUERY}",
+            ]
             worker.cancel()
             with suppress(asyncio.CancelledError):
                 await worker
@@ -119,8 +218,7 @@ def test_loopback_callback_and_speaker_off_then_replay(tmp_path, monkeypatch):
             app.state.spotify.authorized.set()
 
         monkeypatch.setattr(app.state.spotify, "exchange", exchange)
-        text = "신나는 동요"
-        app.state.spotify.cache[text] = "spotify:playlist:demo"
+        app.state.spotify.cache[TEXT] = SearchResult(SHORT_QUERY, "spotify:playlist:demo", "신나는 동요 모음")
         response = client.get(root + "/connect", follow_redirects=False)
         state = parse_qs(urlsplit(response.headers["Location"]).query)["state"][0]
         params = {"state": state, "code": "fake-code"}
@@ -129,13 +227,25 @@ def test_loopback_callback_and_speaker_off_then_replay(tmp_path, monkeypatch):
 
         world = app.state.world
         target = "mqtt:speaker_01"
-        world.command("play1", target, {"play_music": text}, {})
+        world.command("play1", target, {"play_music": TEXT}, {})
         playing = client.get(root + "/state").json()
         assert playing["uri"] == "spotify:playlist:demo"
+        assert playing["query"] == SHORT_QUERY
+        assert playing["name"] == "신나는 동요 모음"
+
+        async def play(device_id, uri):
+            assert (device_id, uri) == ("sdk-device", playing["uri"])
+
+        monkeypatch.setattr(app.state.spotify, "play", play)
+        headers = {"Origin": endpoint}
+        assert client.post(root + "/play", headers=headers, json={
+            "device_id": "sdk-device", "revision": playing["revision"],
+        }).status_code == 204
         world.command("mute", target, {"percent": 0}, {})
         assert client.get(root + "/state").json() == {**playing, "volume": 0}
         world.command("off", target, {"power": False}, {})
-        assert client.get(root + "/state").json()["uri"] is None
-        world.command("play2", target, {"play_music": text}, {})
+        stopped = client.get(root + "/state").json()
+        assert stopped["uri"] is stopped["query"] is stopped["name"] is None
+        world.command("play2", target, {"play_music": TEXT}, {})
         replay = client.get(root + "/state").json()
         assert replay["uri"] == playing["uri"] and replay["revision"] != playing["revision"]

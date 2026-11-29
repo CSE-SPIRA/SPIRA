@@ -13,14 +13,28 @@ test("Spotify maps 0–100 to SDK volume, starts once, and pauses on off", async
   };
   let shown;
   const player = new SpeakerPlayback(sdk, async revision => calls.push(["start", revision]), (id, info) => { shown = [id, info]; });
-  const desired = { id: "speaker_01", revision: "r1", uri, volume: 0 };
+  const desired = { id: "speaker_01", revision: "r1", uri, name: "선택한 노래", volume: 0 };
   await player.apply(desired);
-  assert.deepEqual(shown, ["speaker_01", { title: "재생 중: 노래 · 가수", image: "https://example.test/cover" }]);
+  assert.deepEqual(shown, ["speaker_01", { title: "재생 중: 선택한 노래 · 가수", image: "https://example.test/cover" }]);
   await player.apply({ ...desired, volume: 100 });
   await player.apply({ ...desired, revision: "r2", uri: null, volume: 100 });
   assert.deepEqual(shown, [undefined, undefined]);
   await player.apply({ ...desired, revision: "r3", volume: 100 });
   assert.deepEqual(calls, [["volume", 0], ["start", "r1"], ["volume", 1], ["pause"], ["start", "r3"]]);
+});
+
+test("Spotify shows the selected playlist name alongside the confirmed track", async () => {
+  const uri = "spotify:playlist:playlist1";
+  const track = { uri: "spotify:track:song1", name: "손뼉을 쳐요", artists: [{ name: "가수" }] };
+  const state = { paused: false, context: { uri }, track_window: { current_track: track } };
+  const sdk = { setVolume: async () => {}, getCurrentState: async () => state };
+  let shown;
+  const player = new SpeakerPlayback(sdk, async () => {}, (id, info) => { shown = [id, info]; });
+
+  await player.apply({ id: "speaker_01", revision: "r1", uri, name: "신나는 동요 모음", volume: 40 });
+  assert.deepEqual(shown, ["speaker_01", { title: "재생 중: 신나는 동요 모음 · 손뼉을 쳐요 · 가수", image: undefined }]);
+  player.updateTrack({ ...state, context: { uri: "spotify:playlist:other" } });
+  assert.deepEqual(shown, [undefined, undefined]);
 });
 
 test("the OAuth click activates the SDK before opening Spotify", async t => {

@@ -2,37 +2,42 @@
 
 import asyncio
 import hashlib
+import logging
 import re
 import tempfile
 import time
 from base64 import urlsafe_b64encode
+from collections.abc import Iterator
 from pathlib import Path
 from secrets import token_urlsafe
+from typing import NamedTuple
+from unicodedata import normalize
 from urllib.parse import urlencode
 
 import httpx
 
 from .media_state import prepare_directory
 
+log = logging.getLogger("uvicorn.error")
 ACCOUNTS = "https://accounts.spotify.com"
 API = "https://api.spotify.com/v1"
 SCOPES = "streaming user-read-email user-read-private user-modify-playback-state user-read-playback-state"
 URI = re.compile(r"spotify:(playlist|track):[A-Za-z0-9]+$")
 WORDS = re.compile(r"[^\W_]+(?:[-'][^\W_]+)*", re.UNICODE)
 FILLER = re.compile(
-    r"(?:틀(?:어(?:줘(?:요)?|주세요)?|고)|재생(?:해(?:줘(?:요)?|주세요)?|할)?|"
+    r"(?:틀(?:어(?:줘(?:요)?|주세요)?|고)?|재생(?:해(?:줘(?:요)?|주세요)?|할)?|"
     r"들려(?:줘(?:요)?|주세요)?|듣(?:고|기)|줘(?:요)?|주세요|합니다|"
-    r"부탁(?:해(?:요)?|합니다)?|함께|좋은|들을|수|있는|음악으로|play|please)"
+    r"부탁(?:해(?:요)?|합니다|드려요|드립니다)?|함께|좋은|즐길|들을|부를|수|있는|음악|play|please)"
 )
 PARTICLE = re.compile(r"^([가-힣]{2,}?)(?:으로|에서|에게|까지|부터|[을를이가은와과])$")
 
 
 def shorten_query(text: str) -> str:
     words = []
-    for word in WORDS.findall(text):
-        if FILLER.fullmatch(word.lower()):
-            continue
-        words.append(PARTICLE.sub(r"\1", word))
+    for word in WORDS.findall(normalize("NFKC", text)):
+        stem = PARTICLE.sub(r"\1", word)
+        if not FILLER.fullmatch(stem.casefold()):
+            words.append(stem)
     return " ".join(words[-2:])
 
 
@@ -49,17 +54,33 @@ def authorization_url(client_id: str, redirect_uri: str, state: str, verifier: s
     })
 
 
-def playable_uri(payload: dict, kind: str) -> str | None:
-    for item in payload.get(f"{kind}s", {}).get("items", ()):
+def playable_items(payload: dict, kind: str) -> Iterator[dict]:
+    for item in (payload.get(f"{kind}s") or {}).get("items") or ():
         if not isinstance(item, dict) or item.get("is_playable") is False or item.get("restrictions") or item.get("is_local"):
             continue
         markets = item.get("available_markets")
         size = item.get("items") or item.get("tracks") or {}
         if (markets is not None and "KR" not in markets and not item.get("is_playable")) or size.get("total") == 0:
             continue
-        uri = item.get("uri", "")
-        if URI.fullmatch(uri) and uri.startswith(f"spotify:{kind}:"):
-            return uri
+        uri = item.get("uri")
+        if isinstance(uri, str) and URI.fullmatch(uri) and uri.startswith(f"spotify:{kind}:"):
+            yield item
+
+
+def search_key(text: str) -> str:
+    return "".join(char for char in normalize("NFKC", text).casefold() if char.isalnum())
+
+
+def keyword_score(item: dict, keywords: set[str]) -> int:
+    name = search_key(item.get("name") or "")
+    description = search_key(item.get("description") or "")
+    return sum(2 * (word in name) + (word in description) for word in keywords)
+
+
+class SearchResult(NamedTuple):
+    query: str
+    uri: str
+    name: str
 
 
 class Spotify:
@@ -75,7 +96,7 @@ class Spotify:
         self.lock = asyncio.Lock()
         self.queue: asyncio.Queue[str] = asyncio.Queue()
         self.pending: set[str] = set()
-        self.cache: dict[str, str | None] = {}
+        self.cache: dict[str, SearchResult | None] = {}
         self.retry_at: dict[str, float] = {}
         self.authorized = asyncio.Event()
         if self.refresh_token:
@@ -151,17 +172,27 @@ class Spotify:
         response.raise_for_status()
         return response
 
-    async def search(self, text: str) -> str | None:
-        params = {"q": text, "market": "KR", "type": "playlist", "limit": 10}
-        playlists = await self._request("GET", "/search", params=params)
-        if uri := playable_uri(playlists.json(), "playlist"):
-            return uri
-        query = shorten_query(text) or text
-        fallback = await self._request(
-            "GET", "/search", params={**params, "q": query, "type": "track,playlist"},
-        )
-        payload = fallback.json()
-        return playable_uri(payload, "track") or playable_uri(payload, "playlist")
+    async def search(self, text: str) -> SearchResult | None:
+        shortened = shorten_query(text)
+        queries = (shortened, text) if shortened and shortened != text else (text,)
+        keywords = {search_key(word) for word in shortened.split()}
+        fallback = None
+        for kind in ("playlist", "track"):
+            for query in queries:
+                response = await self._request("GET", "/search", params={
+                    "q": query, "market": "KR", "type": kind, "limit": 20,
+                })
+                best, best_score = None, 0
+                for item in playable_items(response.json(), kind):
+                    result = SearchResult(query, item["uri"], item.get("name") or "")
+                    if fallback is None and kind == "playlist" and query == queries[0]:
+                        fallback = result
+                    score = keyword_score(item, keywords)
+                    if score > best_score:
+                        best, best_score = result, score
+                if best is not None:
+                    return best
+        return fallback
 
     def submit(self, text: str):
         if text.strip() and text not in self.pending and text not in self.cache and time.monotonic() >= self.retry_at.get(text, 0):
@@ -174,7 +205,13 @@ class Spotify:
             text = await self.queue.get()
             try:
                 await self.authorized.wait()
-                self.cache[text] = await self.search(text)
+                result = await self.search(text)
+                self.cache[text] = result
+                if result is not None:
+                    log.info(
+                        "spotify search: query=%s picked=%s",
+                        " ".join(result.query.split()), " ".join(result.name.split()),
+                    )
                 self.retry_at.pop(text, None)
             except (httpx.HTTPError, OSError, ValueError, KeyError, TypeError, AttributeError) as error:
                 retry = 15

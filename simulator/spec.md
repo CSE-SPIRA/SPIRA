@@ -198,10 +198,18 @@ The TV shows the observed wording as a short label in
 a lower corner and is black when off. The Simulator makes no model calls by
 default.
 The speaker can resolve `play_music` text through Spotify search in market KR.
-It searches playlists on plan receipt or execution and uses a shorter query
-for tracks and playlists if needed. The standalone viewer's connected Spotify
-player starts playback for the observed command, updates volume from 0 to
-100, and pauses on off. The current track and cover appear with the speaker.
+On plan receipt or execution, it searches playlists using the shortened query
+first and the original text second. Each search requests up to 20 results. It
+scores playable results by matches to the shortened query's keywords, worth
+two points in the name and one in the description, ignoring whitespace and
+punctuation. It takes the highest positive score in the first query with a
+match, keeping Spotify's order for ties. If neither playlist query matches,
+it ranks tracks the same way, then falls back to the first playable playlist
+from the initial query if there is still no match. The speaker playback state
+and search log record the chosen query and name. The standalone viewer's
+connected Spotify player starts playback for the observed command, updates
+volume from 0 to 100, and pauses on off. The chosen name appears with the
+current track and cover.
 The inset caption retains the Server text. The speaker MUST show a lit LED and
 visible notes in the overview while it is playing. Notes scale with observed volume, rise with motion enabled, and stay
 static with reduced motion. Off leaves the LED dark and clears the notes.
