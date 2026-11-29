@@ -3,18 +3,18 @@ import { roomCenter } from "./rooms.js";
 export const HOUSE_CAMERA_MOVE = 400;
 
 const closeViews = {
-  dishwasher: { aim: [7.96, .66, -2.57], offset: [1.3, 3.2, 12], zoom: 3.65 },
-  rice_cooker: { aim: [7.14, 1.62, -2.84], offset: [1.1, 3.2, 12], zoom: 4.1 },
+  dishwasher: { aim: [5.98, .55, -2.57], offset: [1.3, 3.2, 12], zoom: 3.65 },
+  rice_cooker: { aim: [3.56, 1.36, -2.89], offset: [1.1, 3.2, 12], zoom: 4.1 },
   cleaner: { aim: [.82, .32, -2.59], offset: [-7, 9, 13], zoom: 2.2 },
   cooktop: { aim: [2.29, 1.13, -2.80], offset: [-.5, 6.5, 10], zoom: 3.05 },
   display: { aim: [-.95, 1.65, -2.55], offset: [1.6, 2.1, 12], zoom: 2.85 },
-  oven: { aim: [3.73, .92, -2.42], offset: [-3, 3.2, 11], zoom: 3.65 },
-  fridge: { aim: [6.10, 1.27, -2.65], offset: [2, 2.8, 12], zoom: 3.35 },
+  oven: { aim: [2.24, .92, -2.42], offset: [-3, 3.2, 11], zoom: 3.65 },
+  fridge: { aim: [7.71, 1.27, -2.65], offset: [2, 2.8, 12], zoom: 3.35 },
   light: { aim: [-1.42, 1.96, -.4], offset: [8.6, 9.84, 17.4], zoom: 2.65 },
-  smart_plug: { aim: [5.15, 1.23, -3.1], offset: [2, 4, 12], zoom: 3.5 },
+  smart_plug: { aim: [4.58, 1.23, -3.1], offset: [2, 4, 12], zoom: 3.5 },
   purifier: { aim: [-3.65, .74, -1.98], offset: [2.5, 4.6, 12], zoom: 3.45 },
-  styler: { aim: [-6.05, 1.14, .74], offset: [2.5, 3.5, 12], zoom: 3.0 },
-  speaker: { aim: [-2.30, .82, -2.98], offset: [1.5, 3.8, 12], zoom: 3.6 },
+  styler: { aim: [-6.10, 1.14, -1.10], offset: [2.5, 3.5, 12], zoom: 3.0 },
+  speaker: { aim: [-1.38, 1.10, -2.93], offset: [1.5, 3.8, 12], zoom: 3.6 },
   air_conditioner: { aim: [.90, 2.29, -3.42], offset: [1.2, 2.5, 12], zoom: 3.6 },
   washer: { aim: [-5.98, .81, -.58], offset: [2.5, 4.6, 12], zoom: 3.25 },
 };
@@ -30,7 +30,8 @@ export function secondaryRoomView(room) {
 export function deviceView(device, room) {
   const view = Object.hasOwn(closeViews, device.type) && closeViews[device.type];
   if (view && device.offset && !room.secondary) {
-    return viewFromOffset(view.aim.map((value, i) => value + device.offset[i]), view.offset, view.zoom);
+    const offset = device.type === "styler" && device.zone === "entrance" ? [12, 3.5, 2.5] : view.offset;
+    return viewFromOffset(view.aim.map((value, i) => value + device.offset[i]), offset, view.zoom);
   }
   if (room.secondary) {
     const [x, , z] = device.anchor;

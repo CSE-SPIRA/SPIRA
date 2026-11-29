@@ -29,7 +29,7 @@ const INSET_VIEWS = {
   rice_cooker: { anchor: "rice_cooker_display", width: .69 },
   smart_plug: { anchor: "plug_indicator", width: 2.10, eyeOffset: [-3, 4, 12], aimOffset: [.09, .01, .16] },
   // Shift toward the notes so their full path fits beside the speaker.
-  speaker: { anchor: "speaker_led", width: 2.50, eyeOffset: [2, 6, 5], aimOffset: [-.305, -.22, -.03] },
+  speaker: { anchor: "speaker_led", width: 1.44, eyeOffset: [1, 1.15, 5], aimOffset: [-.18, .107, .13] },
   styler: { anchor: "styler_display", width: .90 },
   washer: { anchor: "washer_display", width: .80, eyeOffset: CONTROL_PANEL_EYE },
 };
@@ -598,6 +598,8 @@ export function createHouse(stage, {
   const backing = new THREE.Mesh(new THREE.PlaneGeometry(120,120),new THREE.ShadowMaterial({opacity:.16}));
   backing.rotation.x=-Math.PI/2;backing.position.y=-.48;backing.receiveShadow=true;scene.add(backing);
   const foundation = material("#d6b498");
+  const utilityTile = material("#aeb5ae");
+  const utilityGrout = material("#d2d5cc");
   const mainRooms = new Map();
   function roomShell(zone, room) {
     const parent = group(0, 0, 0, scene);
@@ -606,7 +608,8 @@ export function createHouse(stage, {
     const width = room.x[1] - room.x[0], depth = room.z[1] - room.z[0];
     box(width, .42, depth, foundation, x, -.22, z, .05, parent);
     const bedroom = zone === "bedroom" || zone === "main_bedroom";
-    box(width, .12, depth, bedroom ? oak : stone, x, -.026, z, .018, parent);
+    const utility = zone === "utility";
+    box(width, .12, depth, utility ? utilityGrout : bedroom ? oak : stone, x, -.026, z, .018, parent);
     const high = 2.7;
     box(width, high, .22, wall, x, high / 2 + .02, room.z[0] + .125, .05, parent);
     if (!room.secondary) {
@@ -624,7 +627,14 @@ export function createHouse(stage, {
       for (const end of [1.76, 2.96]) box(.075, 1.18, .075, wood, left + end, .65, back + .56, .015, parent);
       box(1.27, .07, .07, brass, left + 2.36, 1.21, back + .56, .016, parent);
     }
-    if (zone === "utility" || zone === "laundry") {
+    if (utility) {
+      for (let row = 0; row < 10; row++) for (let col = 0; col < 3; col++) {
+        box(.56, .025, .778, utilityTile, left + .29 + col * .58, .047, back + (row + .5) * depth / 10, .006, parent);
+      }
+      box(.13, 1.58, 2.94, wall, left + .065, .856, back + 1.47, .024, parent).name = "utility_partition";
+      box(.56, .055, .072, sage, x, 1.60, back + .29, .012, parent);
+    }
+    if (zone === "laundry") {
       box(1.14, .075, .48, oak, left + 2.39, .91, back + .50, .016, parent);
       box(1.14, .075, .48, oak, left + 2.39, .38, back + .50, .016, parent);
       for (const end of [1.86, 2.92]) box(.08, .9, .48, wood, left + end, .49, back + .50, .016, parent);
@@ -644,15 +654,17 @@ export function createHouse(stage, {
     }
   }
   furnishings = mainRooms.get("kitchen");
-  for(let row=0;row<10;row++) for(let col=0;col<12;col++){
-    box(.722,.028,.735,(row+col)%4===0?stone:tile,1.848+col*(8.84/12),.052,-3.38+row*.75,.006);
+  const kitchenTileWidth = (MAIN_ROOMS.kitchen.x[1] - MAIN_ROOMS.kitchen.x[0]) / 10;
+  for(let row=0;row<10;row++) for(let col=0;col<10;col++){
+    box(kitchenTileWidth - .014,.028,.735,(row+col)%4===0?stone:tile,
+      MAIN_ROOMS.kitchen.x[0] + (col + .5) * kitchenTileWidth,.052,-3.38+row*.75,.006);
   }
   furnishings = mainRooms.get("entrance");
   for(let row=0;row<10;row++) for(let col=0;col<3;col++){
     box(.52,.025,.737,(row+col)%2===0?tile:stone,-6.35+col*.535,.052,-3.38+row*.75,.006);
   }
 
-  box(.22,2.7,2.3,wall,-6.61,1.37,-2.78,.035);
+  box(.22,2.7,3.29,wall,-6.61,1.37,-2.30,.035);
   box(1.43,2.36,.10,oak,-5.73,1.23,-3.685,.048).name = "entrance_door";
   box(1.16,2.13,.06,wood,-5.73,1.23,-3.61,.045);
   box(.028,1.78,.023,oak,-6.11,1.23,-3.57,.006);
@@ -667,7 +679,8 @@ export function createHouse(stage, {
   box(.089,.427,.474,cream,0,.23,0,.006,parcel);
   box(.20,.012,.12,ivory,.12,.449,.055,.003,parcel);
 
-  const styler = group(-6.14,.075,.58,scene);
+  const styler = group(-6.21,.075,-1.10,scene);
+  styler.rotation.y = Math.PI / 2;
   box(.65,1.96,.57,material("#baa391"),0,.98,0,.062,styler);
   box(.58,1.85,.063,ivory,0,1.02,.307,.046,styler);
   box(.041,.43,.047,brass,.207,1.05,.35,.013,styler);
@@ -745,7 +758,7 @@ export function createHouse(stage, {
       const leaf=sphere(.092,.036,.23,foliage[i%3],dx,top,dz,plantGroup);leaf.rotation.set(.35-i*.08,angle,.10);
     }
   }
-  plant(1.00,.075,-1.96,1.35);plant(-4.45,.075,2.90,.79);
+  plant(.94,.075,3.42,1.35);plant(-4.45,.075,2.90,.79);
 
   const purifier=group(-3.95,.075,-2.16,scene);
   disk(.228,.055,dark,0,.028,0,purifier);
@@ -756,13 +769,14 @@ export function createHouse(stage, {
   ring(.211,.012,purifierLed,0,.709,0,purifier).name = "purifier_ring";
   for(let i=-2;i<=2;i++) box(.24,.011,.015,steel,0,.721,i*.052,.004,purifier);
 
-  const speaker=group(-2.46,.08,-3.19,scene);
+  const speaker=group(-1.34,.59,-3.02,scene);
   speaker.visible = false;
-  box(.38,.72,.35,dark,0,.36,0,.06,speaker);
-  box(.32,.62,.055,textile("#514a47","#a99989"),0,.36,.18,.035,speaker);
+  disk(.13,.29,dark,0,.145,0,speaker);
+  disk(.132,.205,textile("#514a47","#a99989"),0,.122,0,speaker);
+  disk(.11,.020,steel,0,.286,0,speaker);
   const speakerLedOff = "#342c27";
   const speakerLed = new THREE.MeshBasicMaterial({ color: speakerLedOff, toneMapped: false });
-  sphere(.070,.070,.027,speakerLed,.085,.61,.22,speaker).name = "speaker_led";
+  sphere(.060,.060,.028,speakerLed,.035,.222,.131,speaker).name = "speaker_led";
 
   box(2.27,.48,.60,oak,-.72,.35,-3.15,.055);
   for(let i=0;i<3;i++){
@@ -844,31 +858,41 @@ export function createHouse(stage, {
 
   furnishings = mainRooms.get("kitchen");
   const cabinet=material("#aba68b");
-  box(4.31,.87,.98,cabinet,3.72,.52,-3.10,.047);
-  box(4.43,.105,1.09,ivory,3.72,1.015,-3.08,.047);
-  box(4.45,.34,.036,stone,3.73,1.235,-3.712,.010);
-  for(let i=0;i<14;i++) box(.012,.29,.016,tile,1.66+i*.314,1.245,-3.685,.003);
-  for(const x of [1.96,2.52,3.09,4.51,5.04,5.56]){
-    box(.51,.72,.048,cabinet,x,.54,-2.585,.033);
-    box(.496,.676,.019,sage,x,.54,-2.556,.023);
-    box(.397,.562,.019,cabinet,x,.54,-2.543,.018);
+  for (const [left, right] of [[1.55, 1.71], [2.77, 5.54], [6.42, 7.10]]) {
+    box(right - left,.87,.98,cabinet,(left + right) / 2,.52,-3.10,.028);
+  }
+  // Leave an opening for the sink basin in the worktop and for both appliance doors below.
+  for (const [width, depth, x, z] of [
+    [3.96, 1.09, 3.53, -3.08], [.70, 1.09, 6.75, -3.08],
+    [.89, .24, 5.955, -3.505], [.89, .23, 5.955, -2.65],
+  ]) box(width,.105,depth,ivory,x,1.015,z,.015);
+  box(5.55,.34,.036,stone,4.325,1.235,-3.712,.010);
+  for(let i=0;i<17;i++) box(.012,.29,.016,tile,1.66+i*.321,1.245,-3.685,.003);
+  for(const x of [3.09,3.67,4.25,4.83,5.31,6.75]){
+    box(.45,.72,.048,cabinet,x,.54,-2.585,.033);
+    box(.437,.676,.019,sage,x,.54,-2.556,.023);
+    box(.36,.562,.019,cabinet,x,.54,-2.543,.018);
     box(.17,.022,.049,brass,x,.795,-2.505,.008);
   }
 
-  box(3.50,.105,1.09,ivory,8.40,1.249,-3.08,.047);
-  box(3.50,.28,.036,stone,8.40,1.419,-3.712,.010);
-  for (const x of [6.75, 8.54, 10.03]) box(.17,1.13,.99,cabinet,x,.638,-3.10,.036);
-  box(.63,1.13,.99,cabinet,7.14,.638,-3.10,.036);
+  const sink = group(5.955,1.068,-3.07);
+  sink.name = "kitchen_sink";
+  box(.86,.034,.59,steel,0,-.111,0,.03,sink);
+  for (const x of [-.423, .423]) box(.035,.111,.61,steel,x,-.057,0,.01,sink);
+  for (const z of [-.299, .299]) box(.86,.111,.035,steel,0,-.057,z,.01,sink);
+  disk(.056,.008,dark,0,-.09,.05,sink);
+  tube([[.14,0,-.40],[.14,.32,-.40],[.14,.36,-.25],[.14,.28,-.16]],.027,brass,sink);
+  box(.16,.032,.038,brass,.21,.10,-.40,.012,sink);
 
-  const dishwasher = group(7.96,.075,-3.09,scene);
+  const dishwasher = group(5.98,.075,-3.09,scene);
   dishwasher.visible = false;
-  box(.85,1.12,.93,steel,0,.56,0,.052,dishwasher);
-  box(.81,1.00,.065,ivory,0,.57,.455,.042,dishwasher);
-  box(.73,.11,.031,dark,0,.954,.496,.016,dishwasher);
-  box(.48,.031,.053,brass,0,.848,.51,.009,dishwasher);
-  const dishwasherScreen = applianceDisplay("dishwasher_display", .40,.082,[-.032,.953,.514], dishwasher);
+  box(.85,.87,.93,steel,0,.435,0,.046,dishwasher);
+  box(.81,.78,.065,ivory,0,.45,.455,.040,dishwasher);
+  box(.73,.11,.031,dark,0,.745,.496,.016,dishwasher);
+  box(.48,.031,.053,brass,0,.634,.51,.009,dishwasher);
+  const dishwasherScreen = applianceDisplay("dishwasher_display", .40,.082,[-.032,.745,.514], dishwasher);
   const dishwasherLed = new THREE.MeshBasicMaterial({ color: "#514a47", toneMapped: false });
-  sphere(.017,.017,.010,dishwasherLed,.223,.953,.519,dishwasher).name = "dishwasher_led";
+  sphere(.017,.017,.010,dishwasherLed,.223,.745,.519,dishwasher).name = "dishwasher_led";
   const dishwasherSpot = disk(.13,.003,new THREE.MeshBasicMaterial({
     color: "#fa6e52", toneMapped: false,
   }),0,.005,.75,dishwasher);
@@ -876,7 +900,8 @@ export function createHouse(stage, {
   dishwasherSpot.name = "dishwasher_floor_light";
   dishwasherSpot.castShadow = dishwasherSpot.receiveShadow = false;
 
-  const riceCooker = group(7.14,1.302,-3.04,scene);
+  const riceCooker = group(3.56,1.068,-3.04,scene);
+  riceCooker.scale.setScalar(1.42);
   riceCooker.visible = false;
   box(.65,.36,.60,ivory,0,.19,0,.13,riceCooker);
   box(.65,.10,.60,dark,0,.35,0,.048,riceCooker);
@@ -909,9 +934,9 @@ export function createHouse(stage, {
   const lockShackle=ring(.039,.011,lockMaterial,2.25,1.13,-2.807,cooktop);
 
   const oven=group(0,0,0,scene);
-  box(1.05,.73,.14,dark,3.73,.59,-2.569,.052,oven);
-  box(.93,.47,.053,glass,3.73,.49,-2.477,.036,oven);
-  box(.82,.35,.015,dark,3.73,.49,-2.447,.048,oven);
+  box(1.05,.73,.14,dark,2.24,.59,-2.569,.052,oven);
+  box(.93,.47,.053,glass,2.24,.49,-2.477,.036,oven);
+  box(.82,.35,.015,dark,2.24,.49,-2.447,.048,oven);
   const ovenInterior = canvasTexture(128, 64, (ctx, w, h) => {
     const heat = ctx.createRadialGradient(w * .62, h * .21, 2, w * .54, h * .42, w * .52);
     heat.addColorStop(0, "#ffe0a7");
@@ -927,47 +952,50 @@ export function createHouse(stage, {
   const ovenWindow=material("#292332",{
     roughness:.29, emissive:"#fff2dc", emissiveMap:ovenInterior.texture, emissiveIntensity:0,
   });
-  const ovenDoor = plane(.74,.28,ovenWindow,3.73,.49,-2.437,oven);
+  const ovenDoor = plane(.74,.28,ovenWindow,2.24,.49,-2.437,oven);
   ovenDoor.name = "oven_window";
-  box(.76,.039,.064,steel,3.73,.711,-2.42,.012,oven);
+  box(.76,.039,.064,steel,2.24,.711,-2.42,.012,oven);
   const ovenTexture=canvasTexture(600,150);
   const ovenScreenMaterial=new THREE.MeshBasicMaterial({map:ovenTexture.texture,toneMapped:false});
-  const ovenScreen = plane(.77,.17,ovenScreenMaterial,3.73,.846,-2.488,oven);
+  const ovenScreen = plane(.77,.17,ovenScreenMaterial,2.24,.846,-2.488,oven);
   ovenScreen.name = "oven_screen";
 
   const kettle=group(0,0,0,scene);
-  box(.21,.27,.12,ivory,5.14,1.27,-3.53,.027,kettle);
+  box(.21,.27,.12,ivory,4.57,1.27,-3.53,.027,kettle);
   const plugLed=material("#778875",{emissive:"#78d6ae",emissiveIntensity:0});
-  const plugIndicator = disk(.025,.012,plugLed,5.14,1.29,-3.452,kettle);
+  const plugIndicator = disk(.025,.012,plugLed,4.57,1.29,-3.452,kettle);
   plugIndicator.name = "plug_indicator";
   plugIndicator.rotation.x = Math.PI / 2;
-  tube([[5.14,1.17,-3.45],[5.23,1.08,-3.40],[5.38,1.11,-3.28]],.022,dark,kettle);
-  disk(.203,.059,dark,5.43,1.10,-3.16,kettle);
-  disk(.154,.39,material("#d1a37c"),5.43,1.32,-3.16,kettle,.176);
-  disk(.154,.035,brass,5.43,1.522,-3.16,kettle);disk(.046,.05,wood,5.43,1.558,-3.16,kettle);
-  tube([[5.55,1.44,-3.16],[5.67,1.43,-3.16],[5.67,1.22,-3.16],[5.55,1.22,-3.16]],.033,dark,kettle);
-  tube([[5.30,1.31,-3.13],[5.22,1.39,-3.12],[5.20,1.47,-3.11]],.041,brass,kettle);
+  tube([[4.57,1.17,-3.45],[4.66,1.08,-3.40],[4.81,1.11,-3.28]],.022,dark,kettle);
+  disk(.203,.059,dark,4.86,1.10,-3.16,kettle);
+  disk(.154,.39,material("#d1a37c"),4.86,1.32,-3.16,kettle,.176);
+  disk(.154,.035,brass,4.86,1.522,-3.16,kettle);disk(.046,.05,wood,4.86,1.558,-3.16,kettle);
+  tube([[4.98,1.44,-3.16],[5.10,1.43,-3.16],[5.10,1.22,-3.16],[4.98,1.22,-3.16]],.033,dark,kettle);
+  tube([[4.73,1.31,-3.13],[4.65,1.39,-3.12],[4.63,1.47,-3.11]],.041,brass,kettle);
 
   const fridge=group(0,0,0,scene);
-  box(.95,2.20,1.04,steel,6.12,1.17,-3.23,.08,fridge);
-  box(.91,1.57,.075,ivory,6.12,1.48,-2.665,.046,fridge).name = "fridge_door";
-  box(.91,.55,.075,ivory,6.12,.382,-2.665,.046,fridge).name = "freezer_door";
-  box(.034,.44,.069,steel,5.79,1.39,-2.603,.014,fridge);
-  box(.38,.034,.070,steel,6.09,.56,-2.603,.013,fridge);
+  box(.95,2.20,1.04,steel,7.73,1.17,-3.23,.08,fridge);
+  box(.91,1.57,.075,ivory,7.73,1.48,-2.665,.046,fridge).name = "fridge_door";
+  box(.91,.55,.075,ivory,7.73,.382,-2.665,.046,fridge).name = "freezer_door";
+  box(.034,.44,.069,steel,7.40,1.39,-2.603,.014,fridge);
+  box(.38,.034,.070,steel,7.70,.56,-2.603,.013,fridge);
   const fridgeTexture=canvasTexture(360,420);
-  box(.68,.79,.034,dark,6.18,1.64,-2.616,.025,fridge);
+  box(.68,.79,.034,dark,7.79,1.64,-2.616,.025,fridge);
   // The notice stays legible while the appliance rests.
-  const noticeScreen = emissiveScreen(.64, .75, fridgeTexture.texture, [6.18, 1.64, -2.595], fridge);
+  const noticeScreen = emissiveScreen(.64, .75, fridgeTexture.texture, [7.79, 1.64, -2.595], fridge);
   noticeScreen.name = "fridge_notice";
-  wordmark("LG", .10, .042, "#7d7a74", 6.18, 2.08, -2.596, fridge);
+  wordmark("LG", .10, .042, "#7d7a74", 7.79, 2.08, -2.596, fridge);
 
-  const freezerScreen = applianceDisplay("freezer_display", .18,.115, [6.40,.36,-2.622], fridge);
+  const freezerScreen = applianceDisplay("freezer_display", .18,.115, [8.01,.36,-2.622], fridge);
 
-  const tableTop=disk(.82,.094,oak,4.15,.86,1.50);tableTop.scale.x=1.23;
+  const tableTop=disk(.82,.094,oak,4.15,.86,1.50);
+  tableTop.name = "dining_table";tableTop.scale.x=1.23;
   disk(.18,.74,wood,4.15,.44,1.50,furnishings,.25);disk(.36,.08,wood,4.15,.13,1.50);
   disk(.22,.065,ivory,4.15,.938,1.53,furnishings,.14);
-  for(const [x,z,rotation] of [[4.03,2.69,0],[2.87,1.27,Math.PI/2],[5.43,1.55,-Math.PI/2]]){
-    const chair=group(x,.08,z);chair.rotation.y=rotation;
+  for(const [x,z] of [[4.03,2.69],[2.87,1.27],[5.43,1.55]]){
+    const chair=group(x,.08,z);
+    chair.name = "dining_chair";
+    chair.rotation.y = Math.atan2(x - tableTop.position.x, z - tableTop.position.z);
     box(.61,.09,.58,oak,0,.49,0,.047,chair);
     box(.61,.37,.095,sage,0,.86,.255,.037,chair);
     for(const a of [-.23,.23])for(const b of [-.21,.21])disk(.038,b > 0 ? .76 : .45,wood,a,b > 0 ? .38 : .23,b,chair,.031);
@@ -1256,18 +1284,22 @@ export function createHouse(stage, {
 
   const noteInk = new THREE.MeshBasicMaterial({ color: "#71452e", toneMapped: false });
   // Lead the notes forward and left of the speaker to clear the pendant in the overview.
-  const noteTracks = [-.55, -.72, -.89].map((x, i) => ({
-    from: [x, .83 + .02 * i, .76 + .10 * i], to: [x - .10, 1.53 + .07 * i, 1.02 + .10 * i],
+  const noteTracks = [-.18, -.37, -.56].map((x, i) => ({
+    from: [x, .255 + .025 * i, .30 + .035 * i], to: [x, .366 + .025 * i, .39 + .035 * i],
   }));
   const notes = motionCue(speaker, "speaker_notes", noteTracks, parent => {
     const note = group(0, 0, 0, parent);
     sphere(.075, .050, .024, noteInk, 0, 0, 0, note).rotation.z = .28;
     box(.029, .206, .028, noteInk, .058, .094, 0, .010, note);
     box(.087, .037, .028, noteInk, .092, .174, 0, .011, note).rotation.z = -.38;
+    for (const part of note.children) {
+      part.scale.multiplyScalar(.85);
+      part.position.multiplyScalar(.85);
+    }
     return note;
   });
   // Reserve the LED and the full note path so device labels stay clear during playback.
-  const speakerCueBounds = boxCorners([-1.13, .16], [.54, 2.01], [.19, 1.27]);
+  const speakerCueBounds = boxCorners([-.65, .14], [.17, .66], [.11, .59]);
   let speakerPlaying = false;
 
   function airflowCue(parent, name, tracks, color, length, descend = false) {
@@ -1531,6 +1563,7 @@ export function createHouse(stage, {
       model.visible = true;
       const origin = modelOrigins[type];
       model.position.set(origin.x + offset[0], origin.y + offset[1], origin.z + offset[2]);
+      if (type === "styler") model.rotation.y = place.zone === "entrance" ? Math.PI / 2 : 0;
       models.set(id, model);
       primaryIds.set(type, id);
     }
@@ -1969,7 +2002,9 @@ export function createHouse(stage, {
       if (anchor) {
         const { width: framingWidth, aimOffset = [0, 0, 0], eyeOffset = [.35, 1.35, 12] } = framing;
         const aim = anchor.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(...aimOffset));
-        const eye = aim.clone().add(new THREE.Vector3(...eyeOffset));
+        const direction = new THREE.Vector3(...eyeOffset);
+        if (type === "styler") direction.applyQuaternion(models.get(id).quaternion);
+        const eye = aim.clone().add(direction);
         const zoom = 2 * Math.max(5.35 * aspect, 7.56) / framingWidth;
         orientHouseCamera(insetCamera, eye, aim, zoom, aspect);
       } else {
@@ -2155,7 +2190,12 @@ export function createHouse(stage, {
       ...boxCorners(room.x, [-.43, .075], room.z),
       ...boxCorners(room.x, [2.72], [room.z[0] + .125]),
     ]);
-    if (rooms.has("entrance")) outline.push(new THREE.Vector3(-6.72, 2.72, -1.63));
+    if (rooms.has("entrance")) outline.push(new THREE.Vector3(-6.72, 2.72, -.655));
+    const partition = secondaryGeometry.get("utility")?.getObjectByName("utility_partition");
+    if (partition) {
+      const { min, max } = new THREE.Box3().setFromObject(partition);
+      outline.push(...boxCorners([min.x, max.x], [min.y, max.y], [min.z, max.z]));
+    }
     scene.updateMatrixWorld(true);
     for (const model of models.values()) {
       if (!model.visible) continue;

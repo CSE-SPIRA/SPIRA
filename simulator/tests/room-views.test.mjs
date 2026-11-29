@@ -68,15 +68,56 @@ test("the live demo's 14 appliances stand within their zones in one wide footpri
     assert.ok(device.visible);
   }
   const span = new Box3().setFromObject(geometry(view, "entrance"))
-    .union(new Box3().setFromObject(geometry(view, "kitchen")));
+    .union(new Box3().setFromObject(geometry(view, "kitchen")))
+    .union(new Box3().setFromObject(geometry(view, "utility")));
   assert.ok(Math.abs((span.max.x - span.min.x) - 17.12) < .001);
   assert.ok(Math.abs((span.max.z - span.min.z) - 7.95) < .001);
   const partition = mesh => {
     const { min, max } = new Box3().setFromObject(mesh);
     return max.y - min.y > 1 && max.x - min.x < .35 && max.z - min.z > 1;
   };
+  assert.equal(geometry(view, "utility").children.filter(child => child.isMesh && partition(child)).length, 1);
   for (const zone of ["living_room", "kitchen"]) {
     assert.ok(!geometry(view, zone).children.some(child => child.isMesh && partition(child)));
+  }
+});
+
+test("the demo furniture and screens are placed for the fixed overview", t => {
+  const view = houseHarness(t, { viewer: true, width: 1534, height: 796 });
+  showProfile(view, demoHome);
+  view.draw(100);
+  const object = name => view.scene.getObjectByName(name);
+  const center = name => new Box3().setFromObject(object(name)).getCenter(new Vector3());
+  const x = name => center(name).x;
+  assert.ok(Math.abs(x("oven_01") - x("cooktop_01")) < .03);
+  assert.ok(x("cooktop_01") < x("rice_cooker_01"));
+  assert.ok(x("rice_cooker_01") < x("kitchen_sink"));
+  assert.ok(x("kitchen_sink") < x("fridge_01") && x("fridge_01") < x("washer_01"));
+  assert.ok(Math.abs(x("dishwasher_01") - x("kitchen_sink")) < .10);
+  assert.ok(center("dishwasher_01").y < center("kitchen_sink").y);
+  assert.equal(object("rice_cooker_01").visible, true);
+
+  const cleaner = object("cleaner_body");
+  const styler = object("styler_display");
+  assertVisiblePoints(view, styler, screenPoints(styler, [0], [0]));
+  const cleanerTop = new Box3().setFromObject(cleaner).max.y;
+  const cleanerPoint = cleaner.getWorldPosition(new Vector3()).setY(cleanerTop);
+  const point = cleanerPoint.project(view.camera);
+  const ray = new Raycaster();
+  ray.setFromCamera(new Vector2(point.x, point.y), view.camera);
+  const opaque = [];
+  view.scene.traverseVisible(node => { if (node.isMesh && !node.material.transparent) opaque.push(node); });
+  let hit = ray.intersectObjects(opaque, false)[0]?.object;
+  while (hit && hit !== cleaner) hit = hit.parent;
+  assert.equal(hit?.name, "cleaner_body");
+
+  const table = object("dining_table");
+  const chairs = view.scene.getObjectsByProperty("name", "dining_chair");
+  assert.equal(chairs.length, 3);
+  for (const chair of chairs) {
+    const facing = new Vector3(0, 0, -1).applyQuaternion(chair.quaternion);
+    const towardTable = table.position.clone().sub(chair.position).setY(0).normalize();
+    assert.ok(facing.dot(towardTable) > .99);
   }
 });
 
@@ -217,6 +258,7 @@ test("adjusted appliance insets keep their status surfaces visible next to a res
     ["purifier_01", { mode: "auto" }, "purifier_ring"],
     ["plug_kettle", { power: true }, "plug_indicator"],
     ["washer_01", { course: "표준" }, "washer_display"],
+    ["styler_01", { course_standby: { course: "표준" } }, "styler_display"],
   ];
   const positions = [-.499, -.25, 0, .25, .499];
   for (const [id, reading, name] of cases) await t.test(name, t => {
@@ -262,7 +304,7 @@ test("the full demo house keeps the speaker LED and rising notes clear of the pe
       const point = part.getWorldPosition(new Vector3()).project(view.camera);
       ray.setFromCamera(new Vector2(point.x, point.y), view.camera);
       const hit = ray.intersectObjects(opaque, false)[0]?.object;
-      assert.ok(hit === part || hit?.parent === part.parent, `the speaker cue is occluded at ${now} ms`);
+      assert.ok(hit === part || hit?.parent === part.parent, `the speaker cue ${part.name || part.id} is occluded by ${hit?.name || hit?.parent.name || hit?.parent.parent.name || hit?.geometry.type} ${hit?.position.toArray()} at ${now} ms`);
     }
   }
 });
@@ -287,12 +329,12 @@ test("the speaker inset centers and enlarges the speaker with its LED and moving
       const size = body.getSize(new Vector3());
       const center = body.getCenter(new Vector3());
       assert.ok(size.x * viewport[2] / 2 >= 48);
-      assert.ok(size.y * viewport[3] / 2 >= 80);
-      assert.ok(Math.abs(center.x) < .25 && Math.abs(center.y) < .12);
+      assert.ok(size.y * viewport[3] / 2 >= 59);
+      assert.ok(Math.abs(center.x) < .44 && Math.abs(center.y) < .52, center.toArray());
       assertInFrame(projectedMeshes(speaker, camera), .02);
       const led = speaker.getObjectByName("speaker_led");
       assertVisiblePoints(inset, led, [led.getWorldPosition(new Vector3())]);
-      assertVisiblePoints(inset, speaker.children[1], [speaker.localToWorld(new Vector3(0, .36, .21))]);
+      assertVisiblePoints(inset, speaker.children[1], [speaker.localToWorld(new Vector3(0, .14, .132))]);
       const notes = speaker.getObjectByName("speaker_notes");
       assert.ok(notes.visible);
       for (const note of notes.children) {

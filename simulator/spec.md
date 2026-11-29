@@ -148,8 +148,10 @@ show no planned or applied household preparation. Viewer controls MUST NOT creat
 execution success. Faults and judge output MUST remain on the operator side.
 
 **E5-R4.** The household viewer MUST draw the profile's devices in one open
-3D space. Rooms are zones of that space, marked by floor, not by walls; zones
-without devices are omitted. The entrance zone is the place of home events.
+3D space. Floors mark each room and zones without devices are omitted.
+다용도실 is the only zone with a partition. It uses a narrow tiled strip at the
+kitchen's right end beside the refrigerator, within the same house footprint.
+The entrance zone is the place of home events.
 A viewer MUST be able to link to the viewers of the other configured households.
 
 **E5-R5.** Each device tile MUST state its observed value as household content,
@@ -331,7 +333,7 @@ passing claim until an implementation change supplies bounded evidence.
 | SM-AT-3 | A person switches off the running cleaner | The cleaner stops in World, the Hub reports `cleaner.stopped` with `by: user`, and the interrupted run has an `unknown` result | SM-3 | PC-5 | **Provisional for the Class A panel signal, pending PQ-01** |
 | SM-AT-4 | Inspect Simulator screens and World state | Server judgment text is absent | E5-R6, SM-5 | PC-4, PC-5 | Required |
 | SM-AT-5 | Start the cleaner at its scheduled time | The cleaner moves in its observed zone and its close-up inset appears while the overview stays fixed | SM-1, E5-R10 | PC-4 | Required |
-| SM-AT-6 | Open the demo and small home profiles | The demo has an open entrance, living zone with the styler and purifier, and kitchen zone with the washer, dishwasher and rice cooker. The small home draws only configured floor zones and its entrance | E5-R4 | PC-4 | Required |
+| SM-AT-6 | Open the demo and small home profiles | The demo has a styler against the entrance wall, a purifier in the living zone, the dishwasher beneath the kitchen sink, and a washer in the tiled utility zone next to the refrigerator. The small home draws only configured floor zones and its entrance | E5-R4 | PC-4 | Required |
 | SM-AT-7 | View the house at 1600×950 and 1920×1080, then show three observed insets including the oven and show restore records | The house view is at least 70% of viewport height and keeps its height as lists grow. The base fit fills at least 85% of the binding dimension. Insets clear the silhouette, using a side column and a reduced fit when needed. The oven display `180° · 20분` is readable | SM-1, SM-6 | PC-4 | Required |
 | SM-AT-8 | Observe four distinct changes, including a change to a device already shown, and let the scene end | One inset per device or entrance stays until replaced. Repeated changes update the same inset in place. A fourth distinct entry replaces the oldest. Planned actions never open an inset | SM-1, E5-R1 | PC-4 | Required |
 | SM-AT-9 | Select a close-up, deliver another World change, and repeat with reduced motion | The selection and its panel stay open while insets update. Escape returns to the overview with the latest insets. With reduced motion the insets appear without animation | SM-1, SM-2, D-5-R1 | PC-4 | Required |

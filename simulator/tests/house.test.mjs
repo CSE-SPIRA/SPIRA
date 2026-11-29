@@ -160,7 +160,7 @@ test("device types select detailed models or labelled appliance boxes", (t) => {
   assert.ok(isGeneric("light_kitchen") && isGeneric("sensor_01"));
   assert.equal(label("sensor_01"), "온도 센서");
   assert.ok(model("house_person_light_kitchen").position.x > 1.5);
-  assert.deepEqual(model("styler_guest").position.toArray(), [-6.14, .075, .58]);
+  assert.deepEqual(model("styler_guest").position.toArray(), [-6.21, .075, -1.10]);
   assert.ok(model("washer_new").visible && !isGeneric("washer_new"));
   assert.ok(model("aircon_extra").visible && model("aircon_extra").position.x > 1.5);
   const buttons = view.stage.children.find(({ className }) => className === "house-change-markers");
@@ -380,7 +380,7 @@ test("the viewer fits the house at desktop and phone widths and keeps labels cle
     view.house.resize();
     view.draw(100);
     const { camera } = view;
-    const outline = [[-6.8, -.43, 3.975], [10.32, -.43, -3.975], [-6.72, 2.73, -3.96], [10.32, -.43, 3.975]]
+    const outline = [[-6.8, -.43, 3.975], [8.58, -.43, -3.975], [-6.72, 2.73, -3.96], [8.58, -.43, 3.975]]
       .map(point => new Vector3(...point).project(camera));
     assert.ok(outline.every(({ x, y }) => Math.abs(x) < 1 && Math.abs(y) < 1));
     assert.ok(outline[1].x - outline[0].x > 1.7);
