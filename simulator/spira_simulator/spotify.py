@@ -25,19 +25,27 @@ SCOPES = "streaming user-read-email user-read-private user-modify-playback-state
 URI = re.compile(r"spotify:(playlist|track):[A-Za-z0-9]+$")
 WORDS = re.compile(r"[^\W_]+(?:[-'][^\W_]+)*", re.UNICODE)
 FILLER = re.compile(
-    r"(?:틀(?:어(?:줘(?:요)?|주세요)?|고)?|재생(?:해(?:줘(?:요)?|주세요)?|할)?|"
-    r"들려(?:줘(?:요)?|주세요)?|듣(?:고|기)|줘(?:요)?|주세요|합니다|"
-    r"부탁(?:해(?:요)?|합니다|드려요|드립니다)?|함께|좋은|즐길|들을|부를|수|있는|음악|play|please)"
+    r"(?:틀(?:어(?:줘(?:요)?|주세요)?|고)?|트는|재생(?:해(?:줘(?:요)?|주세요)?|할)?|"
+    r"들려(?:줘(?:요)?|주세요)?|듣(?:고|기|는)|줘(?:요)?|주세요|합니다|"
+    r"부탁(?:해(?:요)?|합니다|드려요|드립니다)?|어울리는|어울릴|즐기는|즐길|즐겨|"
+    r"좋아하는|좋아할|함께하는|함께할|함께|따라|들을|부르는|부를|수|있는|play|please)"
 )
-PARTICLE = re.compile(r"^([가-힣]{2,}?)(?:으로|에서|에게|까지|부터|[을를이가은와과])$")
+PARTICLE = re.compile(r"^([가-힣]{2,}?)(?:으로|에서|에게|까지|부터|[을를이가와과에의])$")
+GENERIC_NOUNS = {"분위기", "느낌", "스타일"}
+DESCRIPTIVE_ENDINGS = tuple("은는한운란른픈쁜찬진된센큰긴쓴")
 
 
 def shorten_query(text: str) -> str:
-    words = []
-    for word in WORDS.findall(normalize("NFKC", text)):
-        stem = PARTICLE.sub(r"\1", word)
-        if not FILLER.fullmatch(stem.casefold()):
-            words.append(stem)
+    stems = [PARTICLE.sub(r"\1", word) for word in WORDS.findall(normalize("NFKC", text))]
+    words = [stem for stem in stems if stem not in GENERIC_NOUNS and not FILLER.fullmatch(stem.casefold())]
+    if not words:
+        return "분위기" if "분위기" in stems else ""
+    # Keep the music noun after a mood, but drop it after a genre.
+    if len(words) > 1 and words[-1] == "음악" and not words[-2].endswith(DESCRIPTIVE_ENDINGS):
+        words.pop()
+    for index in range(len(words) - 2, -1, -1):
+        if words[index].endswith(DESCRIPTIVE_ENDINGS):
+            return " ".join(words[index:])
     return " ".join(words[-2:])
 
 
@@ -77,6 +85,16 @@ def keyword_score(item: dict, keywords: set[str]) -> int:
     return sum(2 * (word in name) + (word in description) for word in keywords)
 
 
+def log_search_failure(error: Exception):
+    step, status, reason = "search", "-", type(error).__name__
+    if isinstance(error, httpx.HTTPStatusError):
+        if error.request.url.path == "/api/token":
+            step = "token refresh"
+        status = str(error.response.status_code)
+        reason = httpx.codes.get_reason_phrase(error.response.status_code) or "HTTP error"
+    log.warning("spotify: %s failed: %s %s", step, status, reason)
+
+
 class SearchResult(NamedTuple):
     query: str
     uri: str
@@ -98,6 +116,8 @@ class Spotify:
         self.pending: set[str] = set()
         self.cache: dict[str, SearchResult | None] = {}
         self.retry_at: dict[str, float] = {}
+        # Keep rejected candidates out of subsequent attempts for the same text.
+        self.rejected_queries: dict[str, set[str]] = {}
         self.authorized = asyncio.Event()
         if self.refresh_token:
             self.authorized.set()
@@ -169,7 +189,6 @@ class Spotify:
             response = await self.client.request(
                 method, API + path, headers={"Authorization": f"Bearer {token}"}, **kwargs,
             )
-        response.raise_for_status()
         return response
 
     async def search(self, text: str) -> SearchResult | None:
@@ -177,11 +196,23 @@ class Spotify:
         queries = (shortened, text) if shortened and shortened != text else (text,)
         keywords = {search_key(word) for word in shortened.split()}
         fallback = None
+        rejected_queries = self.rejected_queries.get(text, set())
         for kind in ("playlist", "track"):
             for query in queries:
+                if query in rejected_queries:
+                    continue
                 response = await self._request("GET", "/search", params={
                     "q": query, "market": "KR", "type": kind, "limit": 10,
                 })
+                try:
+                    response.raise_for_status()
+                except httpx.HTTPStatusError as error:
+                    if not response.is_client_error or response.status_code == 429:
+                        raise
+                    log_search_failure(error)
+                    rejected_queries.add(query)
+                    self.rejected_queries[text] = rejected_queries
+                    continue
                 best, best_score = None, 0
                 for item in playable_items(response.json(), kind):
                     result = SearchResult(query, item["uri"], item.get("name") or "")
@@ -213,7 +244,9 @@ class Spotify:
                         " ".join(result.query.split()), " ".join(result.name.split()),
                     )
                 self.retry_at.pop(text, None)
+                self.rejected_queries.pop(text, None)
             except (httpx.HTTPError, OSError, ValueError, KeyError, TypeError, AttributeError) as error:
+                log_search_failure(error)
                 retry = 15
                 if isinstance(error, httpx.HTTPStatusError) and error.response.status_code == 429:
                     seconds = error.response.headers.get("retry-after", "")
@@ -226,7 +259,8 @@ class Spotify:
 
     async def play(self, device_id: str, uri: str):
         playback = {"uris": [uri]} if uri.startswith("spotify:track:") else {"context_uri": uri}
-        await self._request("PUT", "/me/player/play", params={"device_id": device_id}, json=playback)
+        response = await self._request("PUT", "/me/player/play", params={"device_id": device_id}, json=playback)
+        response.raise_for_status()
 
 
 def speaker_desired(world) -> dict:

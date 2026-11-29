@@ -199,14 +199,16 @@ a lower corner and is black when off. The Simulator makes no model calls by
 default.
 The speaker can resolve `play_music` text through Spotify search in market KR.
 On plan receipt or execution, it searches playlists using the shortened query
-first and the original text second. Each search requests up to 20 results. It
+first and the original text second. Each search requests up to 10 results. It
 scores playable results by matches to the shortened query's keywords, worth
 two points in the name and one in the description, ignoring whitespace and
 punctuation. It takes the highest positive score in the first query with a
 match, keeping Spotify's order for ties. If neither playlist query matches,
 it ranks tracks the same way, then falls back to the first playable playlist
-from the initial query if there is still no match. The speaker playback state
-and search log record the chosen query and name. The standalone viewer's
+from the initial query if there is still no match. Rate limits and transient
+failures keep the search eligible for retry. Other 4xx search responses advance
+to the next query. The speaker playback state and search log record the chosen
+query and name. The standalone viewer's
 connected Spotify player starts playback for the observed command, updates
 volume from 0 to 100, and pauses on off. The chosen name appears with the
 current track and cover.

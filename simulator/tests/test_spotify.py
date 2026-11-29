@@ -1,5 +1,6 @@
 import asyncio
 import hashlib
+import time
 from base64 import urlsafe_b64encode
 from contextlib import suppress
 from urllib.parse import parse_qs, urlsplit
@@ -28,6 +29,16 @@ def test_pkce_url_and_scope():
 
 @pytest.mark.parametrize(("text", "expected"), [
     (TEXT, SHORT_QUERY),
+    ("아이들이 따라 부를 수 있는 신나는 동요", SHORT_QUERY),
+    ("가족 모임에 어울리는 따뜻한 음악", "따뜻한 음악"),
+    ("어른들이 좋아하는 부드러운 음악", "부드러운 음악"),
+    ("친구들과 함께하는 신나는 음악", "신나는 음악"),
+    ("저녁 식사에 어울리는 편안한 어쿠스틱 팝 음악", "편안한 어쿠스틱 팝"),
+    ("산책하며 들을 수 있는 경쾌한 라틴 음악", "경쾌한 라틴"),
+    ("독서할 때 듣는 차분한 피아노 연주곡", "차분한 피아노 연주곡"),
+    ("편안한 보사노바 분위기", "편안한 보사노바"),
+    ("해질 무렵 즐길 수 있는 몽환적인 인디 음악", "몽환적인 인디"),
+    ("어울리는 분위기", "분위기"),
     ("아이들이 함께 부를 수 있는 신나는 동요를 틀어 줘", SHORT_QUERY),
     ("잔잔한 재즈 음악", "잔잔한 재즈"),
     ("잔잔한 재즈를 재생해주세요!", "잔잔한 재즈"),
@@ -106,6 +117,104 @@ def test_unchanged_short_query_is_searched_once_per_type(tmp_path):
 
     assert mocked_search(tmp_path, SHORT_QUERY, mock) is None
     assert requests == [("playlist", SHORT_QUERY), ("track", SHORT_QUERY)]
+
+
+def test_bad_query_advances_to_the_original_query(tmp_path, caplog):
+    requests = []
+
+    def mock(request):
+        kind, query = request.url.params["type"], request.url.params["q"]
+        requests.append((kind, query))
+        if query == SHORT_QUERY:
+            return httpx.Response(400, extensions={"reason_phrase": b"https://example.test/?token=mock-access"})
+        if kind == "playlist":
+            return httpx.Response(200, json={})
+        return httpx.Response(200, json={"tracks": {"items": [
+            {"uri": "spotify:track:demo", "name": SHORT_QUERY},
+        ]}})
+
+    assert mocked_search(tmp_path, TEXT, mock) == SearchResult(TEXT, "spotify:track:demo", SHORT_QUERY)
+    assert requests == [("playlist", SHORT_QUERY), ("playlist", TEXT), ("track", TEXT)]
+    assert caplog.messages == ["spotify: search failed: 400 Bad Request"]
+
+
+@pytest.mark.parametrize(("failure", "message", "retry"), [
+    (400, "spotify: search failed: 400 Bad Request", None),
+    (429, "spotify: search failed: 429 Too Many Requests", 45),
+    (503, "spotify: search failed: 503 Service Unavailable", 15),
+    ("transport", "spotify: search failed: - ConnectError", 15),
+    ("refresh", "spotify: token refresh failed: 400 Bad Request", 15),
+])
+def test_worker_logs_once_and_retries_transient_failures(tmp_path, caplog, failure, message, retry):
+    requests = []
+
+    def mock(request):
+        requests.append(request.url.path)
+        if failure == "transport":
+            raise httpx.ConnectError("https://example.test/?token=mock-access")
+        if failure == "refresh":
+            return httpx.Response(400, json={"error": "invalid_client", "detail": "mock-refresh"})
+        return httpx.Response(failure, headers={"Retry-After": "45"})
+
+    async def exercise():
+        async with httpx.AsyncClient(transport=httpx.MockTransport(mock)) as client:
+            spotify = Spotify("client", tmp_path, client)
+            if failure == "refresh":
+                spotify.refresh_token = "mock-refresh"
+            else:
+                spotify.access_token = "mock-access"
+                spotify.expires_at = float("inf")
+            spotify.authorized.set()
+            spotify.submit(SHORT_QUERY)
+            started = time.monotonic()
+            worker = asyncio.create_task(spotify.run())
+            try:
+                await asyncio.wait_for(spotify.queue.join(), timeout=1)
+                assert not spotify.pending
+                if retry is None:
+                    assert spotify.cache == {SHORT_QUERY: None}
+                    assert not spotify.retry_at
+                else:
+                    assert not spotify.cache
+                    assert started + retry <= spotify.retry_at[SHORT_QUERY] <= time.monotonic() + retry
+                spotify.submit(SHORT_QUERY)
+                assert spotify.queue.empty()
+            finally:
+                worker.cancel()
+                with suppress(asyncio.CancelledError):
+                    await worker
+
+    asyncio.run(exercise())
+    assert requests == ["/api/token" if failure == "refresh" else "/v1/search"]
+    assert caplog.messages == [message]
+
+
+def test_transient_failure_retries_only_queries_not_rejected(tmp_path, caplog):
+    requests = []
+
+    def mock(request):
+        kind, query = request.url.params["type"], request.url.params["q"]
+        requests.append((kind, query))
+        if query == SHORT_QUERY:
+            return httpx.Response(400)
+        if len(requests) == 2:
+            return httpx.Response(503)
+        return httpx.Response(200, json={"playlists": {"items": [
+            {"uri": "spotify:playlist:demo", "name": SHORT_QUERY},
+        ]}})
+
+    async def exercise():
+        async with httpx.AsyncClient(transport=httpx.MockTransport(mock)) as client:
+            spotify = Spotify("client", tmp_path, client)
+            spotify.access_token = "mock-access"
+            spotify.expires_at = float("inf")
+            with pytest.raises(httpx.HTTPStatusError, match="503"):
+                await spotify.search(TEXT)
+            assert await spotify.search(TEXT) == SearchResult(TEXT, "spotify:playlist:demo", SHORT_QUERY)
+
+    asyncio.run(exercise())
+    assert requests == [("playlist", SHORT_QUERY), ("playlist", TEXT), ("playlist", TEXT)]
+    assert caplog.messages == ["spotify: search failed: 400 Bad Request"]
 
 
 def mocked_search(tmp_path, text, mock):
