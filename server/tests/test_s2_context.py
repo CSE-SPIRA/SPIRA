@@ -240,3 +240,26 @@ def test_pick_reps(counts, expected):
     c = Counter(counts)
     order = sorted(c, key=lambda k: -c[k])
     assert pick_reps(order, c, sum(c.values()), 0.8, 0.10, 3) == expected
+
+
+def test_r65_household_bonus_follows_intent_requirement():
+    from types import SimpleNamespace
+
+    from spira_server.kb.search import KbCase
+    from spira_server.pipeline.s2_context import context_bonus
+
+    n = SimpleNamespace(w_cal=0.05, w_house=0.03)
+    kids = {"3~4인", "부부·커플", "초등 자녀", "직장인"}
+    couple = {"2인", "부부·커플", "직장인"}
+
+    def case(intent_id, types):
+        return KbCase(case_id="c", items=[], intent_id=intent_id, intent_text=None, situation={}, when={},
+                      household={"types": types}, sim=0.8)
+
+    assert context_bonus(case("kid_birthday_party", None), set(), kids, True, n) == (0.0, 0.03)
+    assert context_bonus(case("kid_birthday_party", ["3~4인", "초등 자녀"]), set(), couple, True, n) == (0.0, 0.0)
+    assert context_bonus(case("adult_birthday", ["2인", "부부·커플", "직장인"]), set(), couple, True, n) == (0.0, 0.0)
+    assert context_bonus(case("wfh_start", ["1인"]), set(), couple, True, n) == (0.0, 0.0)
+    assert context_bonus(case("anniversary_dinner", None), set(), couple, True, n) == (0.0, 0.03)
+    assert context_bonus(case("kid_birthday_party", None), set(), set(), True, n) == (0.0, 0.0)
+    assert context_bonus(case("kid_birthday_party", None), set(), kids, False, n) == (0.0, 0.0)
