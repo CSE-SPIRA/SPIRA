@@ -4,6 +4,12 @@
     python scripts/tune.py s1                 images/TUNE-*.png -> S1 once -> eval/tuning/s1_out.json
     python scripts/tune.py sweep              s1_out.json -> one KB search per order -> grid -> eval/tuning/out/
     python scripts/tune.py report             s1_out.json -> KB block per order (C1, C2) -> eval/tuning/out/report.html
+    python scripts/tune.py run --label r1     S2 -> S3 (C1, C2) -> S4 (C2) per order -> eval/tuning/out/r1/
+    python scripts/tune.py run --label r2a --only TUNE-07,TUNE-04   only these orders
+    python scripts/tune.py rescore --label r0 re-check out/r0/results.json against the current answers (no LLM)
+
+run seeds one fake household per order in the local server DB (DATABASE_URL), with the order's home devices and
+its calendar tags written directly, then calls the real LLM for S3 twice and S4 once.
 
 s1 calls the real LLM (server/.env) and is run once; the result is kept so every later run reads the same items.
 sweep calls no LLM: it embeds each order (BGE-M3), searches the KB once (KB_VERSION in .env) and recomputes the
@@ -218,9 +224,199 @@ def run_report(orders_path: Path, s1_path: Path, out_dir: Path) -> int:
     return 0
 
 
+SITUATION = ("event", "guests", "activity", "theme")
+
+
+def home_devices(name: str) -> list[dict]:
+    from spira_server.config import load_yaml
+    from spira_server.paths import REPO_ROOT
+
+    basic = json.loads((REPO_ROOT / "contracts" / "fixtures" / "ep_9031" / "devices.json").read_text(encoding="utf-8"))
+    if name == "demo":
+        return list(load_yaml((SERVER / "dev" / "home.demo.yaml").read_text(encoding="utf-8"))["extra_devices"])
+    if name == "basic":
+        return list(basic["devices"])
+    return [d for d in basic["devices"] if d["id"] in {"light_01", "fridge_01", "plug_kettle"}]
+
+
+def seed_order(o: dict, rows: list[dict], k: int) -> tuple[str, object]:
+    from spira_server import clock
+    from spira_server.db.engine import session_scope
+    from spira_server.db.models import CalendarEvent, Episode, OrderItem
+    from spira_server.dev.seed import Home, seed, when
+
+    now = clock.parse(o["shared_at"])
+    hid, eid = f"h_tune{k:02d}", f"ep_tune{k:02d}"
+    devices = {"household_id": hid, "revision": 1, "devices": home_devices(o["home"])}
+    seed(Home(hid, o["home_context"]["household_types"], devices, [], []), now)
+    with session_scope() as s:
+        s.add(Episode(id=eid, household_id=hid, status="judged", shared_at=now, received_at=now, source_ids=[],
+                      judged=True, plan_version=0, next_item_n=len(rows) + 1, next_task_n=1, next_card_ordinal=1,
+                      rerun_pending=False, stage="done"))
+        s.flush()
+        for n, r in enumerate(rows, start=1):
+            s.add(OrderItem(episode_id=eid, id=f"it_{n}", name=r["name"], type=r["type"], grp=r["grp"],
+                            label=r["label"] or "clue", qty=r["qty"], attributes=r["attributes"] or [],
+                            masked=bool(r["masked"])))
+        for n, e in enumerate(o["home_context"]["calendar"], start=1):
+            s.add(CalendarEvent(household_id=hid, id=f"c{n}", start=clock.parse(when(e["start"], now)),
+                                end=clock.parse(when(e["end"], now)), tags=list(e["tags"]), tagged=True,
+                                fingerprint="tune"))
+    return eid, now
+
+
+def auto_checks(decision: dict, answer: dict) -> dict:
+    bundles = decision.get("bundles") or []
+    got = bundles[0]["intent_id"] if bundles else "none"
+    situation = bundles[0]["situation"] if bundles else {}
+    made_up = [k for k in SITUATION if answer.get(k) == "없음" and situation.get(k)] if bundles else []
+    return {"intent": got, "match": got == answer["intent_id"],
+            "false_positive": answer["intent_id"] == "none" and bool(bundles),
+            "made_up": made_up, "format_fail": decision.get("none_reason") == "format_fail"}
+
+
+def run_round(orders_path: Path, s1_path: Path, out_dir: Path, split: str, only: set[str] | None = None) -> int:
+    import os
+
+    os.environ["KB_MODE"] = "on"
+    from spira_server.db.engine import session_scope
+    from spira_server.db.models import Episode
+    from spira_server.pipeline import s2_context, s4_tasks
+    from spira_server.pipeline.s3_intent import build_intent_message, judge_from_context
+    from spira_server.settings import get_settings
+
+    s1 = json.loads(s1_path.read_text(encoding="utf-8"))
+    results = []
+    for k, o in enumerate(load_orders(orders_path), start=1):
+        if only and o["test_id"] not in only:
+            continue
+        if not only and split != "all" and o["split"] != split:
+            continue
+        rows = s1[o["test_id"]]
+        eid, now = seed_order(o, rows, k)
+        items = [{"type": r["type"], "qty": r["qty"], "attributes": r["attributes"] or []} for r in rows if not r["masked"]]
+        rec = {"order": o, "s3": {}}
+        for cond, home in (("C1", "off"), ("C2", "on")):
+            os.environ["HOME_CONTEXT"] = home
+            get_settings.cache_clear()
+            ctx = s2_context.build_context(eid)
+            decision = judge_from_context(ctx, items, episode_id=eid)
+            rec["s3"][cond] = {"message": build_intent_message(ctx, items), "decision": decision,
+                               "checks": auto_checks(decision, o["answer"])}
+        with session_scope() as s:
+            s.get(Episode, eid).intent = rec["s3"]["C2"]["decision"]
+        prepared = s4_tasks.prepare(eid, now=now)
+        result = s4_tasks.generate(eid, now=now)
+        situation = [d for d in result.drafts if d.source == "situation"]
+        rec["s4"] = {"message": prepared.message, "dropped": result.dropped,
+                     "drafts": [{"source": d.source, "way": d.way, "need": d.need, "line": d.line,
+                                 "room": d.target_room, "actions": d.actions, "trigger": d.trigger, "end": d.end}
+                                for d in result.drafts],
+                     "situation_tasks": len(situation), "held": sum(1 for d in situation if d.held)}
+        results.append(rec)
+        c1, c2 = rec["s3"]["C1"]["checks"], rec["s3"]["C2"]["checks"]
+        print(o["test_id"], "C1", c1["intent"], "C2", c2["intent"], "S4", len(situation), "tasks")
+    out_dir.mkdir(parents=True, exist_ok=True)
+    (out_dir / "results.json").write_text(json.dumps(results, ensure_ascii=False, indent=1, default=str),
+                                          encoding="utf-8")
+    (out_dir / "review.html").write_text(review_html(results, out_dir.name), encoding="utf-8")
+    print("wrote", out_dir / "review.html")
+    return 0
+
+
+def rescore(orders_path: Path, out_dir: Path) -> int:
+    answers = {o["test_id"]: o for o in load_orders(orders_path)}
+    path = out_dir / "results.json"
+    results = json.loads(path.read_text(encoding="utf-8"))
+    for rec in results:
+        rec["order"] = answers[rec["order"]["test_id"]]
+        for c in ("C1", "C2"):
+            rec["s3"][c]["checks"] = auto_checks(rec["s3"][c]["decision"], rec["order"]["answer"])
+    path.write_text(json.dumps(results, ensure_ascii=False, indent=1, default=str), encoding="utf-8")
+    (out_dir / "review.html").write_text(review_html(results, out_dir.name), encoding="utf-8")
+    print("rescored", out_dir / "review.html")
+    return 0
+
+
+def flagged(rec: dict) -> bool:
+    checks = [rec["s3"][c]["checks"] for c in ("C1", "C2")]
+    no_tasks = rec["order"]["answer"]["intent_id"] != "none" and rec["s4"]["situation_tasks"] == 0
+    return no_tasks or any(not x["match"] or x["false_positive"] or x["made_up"] or x["format_fail"] for x in checks)
+
+
+def review_html(results: list[dict], label: str) -> str:
+    import html
+
+    from spira_server.kb.lists import get_lists
+
+    lists = get_lists()
+    esc = lambda x: html.escape(str(x))  # noqa: E731
+
+    def s3_box(cond: str, r: dict) -> str:
+        d, c = r["decision"], r["checks"]
+        flags = " · ".join(x for x in [
+            "의도 맞음" if c["match"] else "의도 틀림", "거짓 양성" if c["false_positive"] else "",
+            f"지어냄 {', '.join(c['made_up'])}" if c["made_up"] else "", "형식 실패" if c["format_fail"] else ""] if x)
+        body = ""
+        for b in d.get("bundles") or []:
+            sit = " · ".join(f"{k} {b['situation'].get(k) or '—'}" for k in SITUATION)
+            body += (f"<p><b>{esc(lists.intent_name(b['intent_id']))}</b> — {esc(b.get('intent_text') or '')}</p>"
+                     f"<p class='sub'>{esc(sit)} · 일정 {esc(b.get('calendar_event_id') or '—')}</p>"
+                     f"<p class='sub'>물건: {esc(', '.join(b['items']))}</p>")
+        if not d.get("bundles"):
+            body = f"<p>의도 없음 ({esc(d.get('none_reason') or '')})</p>"
+        cls = "ok" if c["match"] and not c["made_up"] and not c["false_positive"] else "bad"
+        return (f"<div><h3>S3 {cond} <span class='{cls}'>{esc(flags)}</span></h3>{body}"
+                f"<details><summary>입력 메시지</summary><pre>{esc(r['message'])}</pre></details></div>")
+
+    def s4_box(r: dict) -> str:
+        rows = ""
+        for t in r["drafts"]:
+            acts = "; ".join(f"{a.get('device')}.{a.get('cmd')} {json.dumps(a.get('value'), ensure_ascii=False)}"
+                             if a.get("value") is not None else f"{a.get('device')}.{a.get('cmd')}" for a in t["actions"])
+            rows += (f"<tr><td>{esc(t['source'])}/{esc(t['way'])}</td><td>{esc(t['line'] or t['need'] or '')}</td>"
+                     f"<td>{esc(acts)}</td><td>{esc(json.dumps(t['trigger'], ensure_ascii=False))}</td>"
+                     f"<td>{esc(json.dumps(t['end'], ensure_ascii=False))}</td></tr>")
+        dropped = f"<p class='sub'>버린 할 일: {esc(r['dropped'])}</p>" if r["dropped"] else ""
+        table = (f"<table><tr><th>종류</th><th>줄</th><th>동작</th><th>방아쇠</th><th>끝</th></tr>{rows}</table>"
+                 if rows else "<p>할 일 없음</p>")
+        msg = f"<details><summary>입력 메시지</summary><pre>{esc(r['message'])}</pre></details>" if r["message"] else ""
+        return f"<h3>S4 (C2 결과) 상황 할 일 {r['situation_tasks']}개 · 보류 {r['held']}</h3>{table}{dropped}{msg}"
+
+    parts = []
+    for rec in sorted(results, key=lambda r: (not flagged(r), r["order"]["test_id"])):
+        o, a = rec["order"], rec["order"]["answer"]
+        cal = ", ".join(f"{e['start']}~{e['end']} {'/'.join(e['tags'])}" for e in o["home_context"]["calendar"]) or "없음"
+        ans = " · ".join(f"{k} {a[k]}" for k in ("core", *SITUATION, "when"))
+        parts.append(
+            f"<section class='{'flag' if flagged(rec) else ''}'><h2>{esc(o['test_id'])} · {esc(o['type'])} · "
+            f"{esc(o['home'])} 집 · 정답 {esc(lists.intent_name(a['intent_id']))}</h2>"
+            f"<p class='sub'>정답: {esc(ans)}</p><p class='sub'>가구: {esc(', '.join(o['home_context']['household_types']))}"
+            f" · 캘린더: {esc(cal)}</p><div class='two'>{s3_box('C1', rec['s3']['C1'])}{s3_box('C2', rec['s3']['C2'])}</div>"
+            f"{s4_box(rec['s4'])}</section>")
+    n = len(results)
+    stat = lambda c, key: sum(1 for r in results if r["s3"][c]["checks"][key])  # noqa: E731
+    head = (f"<p>{n}개 · 의도 맞음 C1 {stat('C1', 'match')}/{n} · C2 {stat('C2', 'match')}/{n} · "
+            f"거짓 양성 C1 {stat('C1', 'false_positive')} · C2 {stat('C2', 'false_positive')} · "
+            f"지어냄 C1 {stat('C1', 'made_up')} · C2 {stat('C2', 'made_up')} · "
+            f"할 일 0개(의도 있음) {sum(1 for r in results if r['order']['answer']['intent_id'] != 'none' and r['s4']['situation_tasks'] == 0)}"
+            f" · 확인할 주문(위쪽) {sum(1 for r in results if flagged(r))}</p>")
+    style = ("body{font-family:sans-serif;max-width:1200px;margin:24px auto;color:#111}section{border-top:1px solid #ccc;"
+             "padding:12px 0}section.flag h2::before{content:'● ';color:#a00}h2{font-size:17px;margin:4px 0}"
+             "h3{font-size:14px;margin:8px 0 4px}.sub{color:#555;margin:2px 0;font-size:13px}p{margin:3px 0}"
+             ".two{display:flex;gap:28px}.two>div{flex:1}.ok{color:#060;font-weight:normal}.bad{color:#a00;font-weight:normal}"
+             "table{border-collapse:collapse;font-size:12px;width:100%}td,th{border:1px solid #ddd;padding:3px 6px;"
+             "vertical-align:top;text-align:left}pre{white-space:pre-wrap;font-size:11px;background:#f6f6f6;padding:8px}")
+    return (f"<!DOCTYPE html><meta charset='utf-8'><title>튜닝 {label}</title><style>{style}</style>"
+            f"<h1>튜닝 검토 {esc(label)}</h1>{head}{''.join(parts)}")
+
+
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("command", choices=["s1", "sweep", "report"])
+    p.add_argument("command", choices=["s1", "sweep", "report", "run", "rescore"])
+    p.add_argument("--label", default="r0", help="run: round name, output folder out/<label>")
+    p.add_argument("--split", choices=["dev", "check", "all"], default="dev", help="run: which orders")
+    p.add_argument("--only", help="run: comma-separated test ids, e.g. TUNE-07,TUNE-15 (overrides --split)")
     p.add_argument("--orders", type=Path, default=TUNING / "orders.json")
     p.add_argument("--images", type=Path, default=TUNING / "images")
     p.add_argument("--s1", type=Path, default=TUNING / "s1_out.json")
@@ -228,6 +424,11 @@ def main(argv: list[str] | None = None) -> int:
     a = p.parse_args(argv)
     if a.command == "s1":
         return run_s1(a.orders, a.images, a.s1)
+    if a.command == "rescore":
+        return rescore(a.orders, a.out / a.label)
+    if a.command == "run":
+        only = {x.strip() for x in a.only.split(",")} if a.only else None
+        return run_round(a.orders, a.s1, a.out / a.label, a.split, only)
     if a.command == "report":
         return run_report(a.orders, a.s1, a.out)
     return run_sweep(a.orders, a.s1, a.out)

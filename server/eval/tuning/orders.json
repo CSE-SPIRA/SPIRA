@@ -1,6 +1,6 @@
 {
  "set": "tuning",
- "version": 2,
+ "version": 3,
  "status": "draft",
  "kb_version": "kb-v3",
  "intents_version": 2,
@@ -58,7 +58,7 @@
    "answer": {
     "core": "설 차례상과 명절 음식 준비",
     "event": "설날",
-    "guests": "가족·친척",
+    "guests": "없음",
     "activity": "전 부치기·차례상 차리기",
     "theme": "없음",
     "when": "나흘 뒤 설날 아침",
@@ -349,8 +349,8 @@
    "answer": {
     "core": "아이 생일을 집에서 축하",
     "event": "아이 생일",
-    "guests": "가족",
-    "activity": "없음",
+    "guests": "없음",
+    "activity": "생일 파티",
     "theme": "없음",
     "when": "사흘 뒤 오후",
     "intent_id": "kid_birthday_party"
@@ -412,7 +412,7 @@
     "core": "어른 생일을 집에서 축하",
     "event": "어른 생일",
     "guests": "없음",
-    "activity": "없음",
+    "activity": "생일 파티",
     "theme": "없음",
     "when": "사흘 뒤 오후",
     "intent_id": "adult_birthday"
@@ -526,7 +526,7 @@
    "answer": {
     "core": "부모님을 모시고 집에서 식사 대접",
     "event": "가족 모임",
-    "guests": "부모님",
+    "guests": "손님",
     "activity": "손님상 차리기",
     "theme": "없음",
     "when": "없음",
@@ -593,7 +593,7 @@
    "answer": {
     "core": "캠핑 준비",
     "event": "캠핑",
-    "guests": "가족",
+    "guests": "없음",
     "activity": "1박 캠핑",
     "theme": "없음",
     "when": "다음 주말",
@@ -660,7 +660,7 @@
    "answer": {
     "core": "가족 여행으로 집을 비움",
     "event": "여행",
-    "guests": "가족",
+    "guests": "없음",
     "activity": "2박 여행",
     "theme": "없음",
     "when": "다음 주말",
@@ -722,7 +722,7 @@
    "answer": {
     "core": "경기를 여럿이 함께 보며 응원",
     "event": "경기 관람",
-    "guests": "친구·가족",
+    "guests": "여러 명",
     "activity": "응원하며 야식",
     "theme": "없음",
     "when": "내일 저녁",
@@ -897,8 +897,8 @@
    "answer": {
     "core": "지인을 불러 집에서 대접",
     "event": "손님 초대",
-    "guests": "지인",
-    "activity": "없음",
+    "guests": "여러 명",
+    "activity": "대접",
     "theme": "없음",
     "when": "없음",
     "intent_id": "home_party"
