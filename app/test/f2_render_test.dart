@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:ui' as ui;
 
@@ -6,7 +7,15 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:google_sign_in/google_sign_in.dart';
+import 'package:http/http.dart' as http;
 import 'package:spira_app/api/app_api.dart';
+import 'package:spira_app/app_controller.dart';
+import 'package:spira_app/contracts.dart' as wire;
+import 'package:spira_app/features/labels.dart';
+import 'package:spira_app/main.dart' show ConfigurationNotice;
+import 'package:spira_app/platform/android_bridge.dart';
+import 'package:spira_app/platform/google_calendar.dart';
 import 'package:spira_app/f2_tokens.g.dart';
 import 'package:spira_app/features/f2_style.dart';
 import 'package:spira_app/features/house_plan.dart';
@@ -20,6 +29,7 @@ import 'contract_flow_test.dart'
         TestAppAssets,
         TestImage,
         TestPlatform,
+        TestStore,
         controller,
         fixture,
         lines,
@@ -64,6 +74,87 @@ const _memoryStates = [
   'memory-02-stopped',
   'memory-05-ack',
   'calendar-03-memory-dot',
+];
+
+const _calendarStates = [
+  'calendar-01-new',
+  'calendar-02-event',
+  'calendar-04-agenda',
+  'calendar-05-empty',
+  'calendar-06-overflow',
+  'calendar-07-all-day',
+  'calendar-08-google',
+  'calendar-09-google-empty',
+  'calendar-10-sync-failed',
+  'calendar-11-sample-failed',
+  'calendar-12-memory-loading',
+  'calendar-13-memory-failed',
+  'calendar-14-real-anchor',
+  'calendar-15-memory-ack-dot',
+];
+
+const _householdStates = <String, (List<String>, String?)>{
+  'setup-07-household-empty': ([], null),
+  'setup-08-household-size': (['3~4인'], null),
+  'setup-09-household-size-block': (
+    ['1인', '부부·커플'],
+    '선택한 가구 구성에 맞게 인원을 늘려 주세요.',
+  ),
+  'setup-10-household-roommate': (
+    ['3~4인', '부부·커플', '룸메이트·셰어하우스'],
+    '룸메이트·셰어하우스는 가족 구성과 함께 고를 수 없어요.',
+  ),
+  'setup-11-household-dual': (['3~4인', '맞벌이'], '맞벌이는 부부·커플과 함께 골라 주세요.'),
+  'setup-12-household-retired': (
+    ['3~4인', '은퇴·노년', '재택근무'],
+    '은퇴·노년은 맞벌이 또는 재택근무와 함께 고를 수 없어요.',
+  ),
+  'setup-13-household-rare': (['3~4인', '대학생', '재택근무'], null),
+  'setup-14-household-ready': (['3~4인', '부부·커플', '영유아 자녀', '맞벌이'], null),
+  'setup-15-profile-invalid': (['3~4인', '영유아 자녀'], null),
+};
+
+final _setupStates = [
+  'setup-01-welcome',
+  'setup-02-google-no-client',
+  'setup-03-google',
+  'setup-04-google-cancel',
+  'setup-05-google-signin-failed',
+  'setup-06-google-calendar-error',
+  ..._householdStates.keys,
+  'setup-16-connection-code',
+  'setup-17-connection-copied',
+  'setup-18-devices',
+  'setup-19-setup-save',
+  'setup-20-setup-save-error',
+  'c-setup-devices-loading',
+  'c-setup-devices-load-error',
+];
+
+const _exceptionStates = [
+  'exceptions-01-invalid-url',
+  'exceptions-02-restoring',
+  'exceptions-03-token-required',
+  'exceptions-04-token-dialog',
+  'exceptions-05-token-save-error',
+  'exceptions-06-unreachable',
+  'exceptions-07-last-seen',
+  'exceptions-08-storage-error',
+  'exceptions-09-refresh-error',
+  'exceptions-10-sending',
+  'exceptions-11-queued',
+  'exceptions-12-reject-count',
+  'exceptions-13-reject-size',
+  'exceptions-14-reject-format',
+  'exceptions-15-reject-image',
+  'exceptions-16-reject-open',
+  'exceptions-17-gallery-count',
+  'exceptions-18-gallery-read',
+  'exceptions-19-retry',
+  'exceptions-21-list-404',
+  'exceptions-22-list-405',
+  'exceptions-23-list-501',
+  'exceptions-24-stored-household',
 ];
 
 class _F2RenderBinding extends AutomatedTestWidgetsFlutterBinding {
@@ -448,6 +539,24 @@ void main() {
       await _capture(tester, captureKey, id);
     });
   }
+
+  for (final id in _calendarStates) {
+    testWidgets('F2 renders $id at 400 × 900', (tester) async {
+      await _renderCalendar(tester, id);
+    });
+  }
+
+  for (final id in _setupStates) {
+    testWidgets('F2 renders $id at 400 × 900', (tester) async {
+      await _renderSetup(tester, id);
+    });
+  }
+
+  for (final id in _exceptionStates) {
+    testWidgets('F2 renders $id at 400 × 900', (tester) async {
+      await _renderException(tester, id);
+    });
+  }
 }
 
 const _birthdaySummary = '주문 9개 케이크 토퍼, 고깔모자, 풍선 외 6개';
@@ -471,6 +580,526 @@ void _share(
   );
   peer.upload = (_) async =>
       Peer.response({'episode_id': episodeId, 'status': 'received'}, 202);
+}
+
+Future<void> _renderCalendar(WidgetTester tester, String id) async {
+  const october = '2026-10-17';
+  final today = seoulDay(DateTime.now().toIso8601String());
+  final todayKey = today.toIso8601String().substring(0, 10);
+  final currentMonth =
+      id == 'calendar-02-event' || id == 'calendar-09-google-empty';
+  const memoryStates = {
+    'calendar-12-memory-loading',
+    'calendar-13-memory-failed',
+    'calendar-15-memory-ack-dot',
+  };
+  final realAnchor = id == 'calendar-14-real-anchor';
+  final readsGoogle =
+      currentMonth ||
+      const {
+        'calendar-06-overflow',
+        'calendar-07-all-day',
+        'calendar-08-google',
+        'calendar-10-sync-failed',
+      }.contains(id);
+  final peer = Peer()..failCalendar = id == 'calendar-11-sample-failed';
+  if (memoryStates.contains(id)) {
+    peer.episodes['ep_9031'] = fixture('episode.json')..['status'] = 'notified';
+    peer.rationales['ep_9031'] = fixture('rationale.json');
+    peer.cards = [fixture('card.final.json')];
+  }
+
+  final allDay = id == 'calendar-07-all-day';
+  final day = currentMonth ? todayKey : october;
+  final nextDay = DateTime.parse('${day}T00:00:00Z')
+      .add(const Duration(days: 1));
+  final nextKey = nextDay.toIso8601String().substring(0, 10);
+  final events = [
+    if (id != 'calendar-09-google-empty')
+      GoogleCalendarEvent(
+        id: 'party',
+        title: '지아 생일파티 🎂',
+        start: allDay ? '${day}T00:00:00+09:00' : '${day}T14:00:00+09:00',
+        end: allDay ? '${nextKey}T00:00:00+09:00' : '${day}T17:00:00+09:00',
+        allDay: allDay,
+      ),
+    if (id == 'calendar-06-overflow')
+      wire.EventElement(
+        id: 'family',
+        title: '가족 모임',
+        start: '${day}T18:00:00+09:00',
+        end: '${day}T19:00:00+09:00',
+      ),
+    if (allDay)
+      GoogleCalendarEvent(
+        id: 'midnight',
+        title: '야간 일정',
+        start: '${nextKey}T00:00:00+09:00',
+        end:
+            '${nextDay.add(const Duration(days: 1)).toIso8601String().substring(0, 10)}T00:00:00+09:00',
+        allDay: false,
+      ),
+  ];
+  final app = controller(
+    peer,
+    fixture: !realAnchor,
+    calendar: readsGoogle
+        ? ({required interactive}) async => wire.Calendar(events: events)
+        : null,
+  );
+  final captureKey = GlobalKey();
+  await openApp(tester, app, size: _viewport, captureKey: captureKey);
+  if (readsGoogle) {
+    peer.failCalendar = id == 'calendar-10-sync-failed';
+    await app.connectGoogle();
+    await tester.pumpAndSettle();
+  }
+  if (memoryStates.contains(id)) {
+    peer.birthday['status'] = 'closed';
+    peer.cards = [];
+    await app.sync();
+    await tester.pumpAndSettle();
+    if (id == 'calendar-15-memory-ack-dot') {
+      await tapText(tester, '확인');
+    }
+  }
+  await tapTab(tester, '캘린더');
+  if (readsGoogle && !currentMonth) {
+    final monthsBack = (today.year - 2026) * 12 + today.month - 10;
+    for (var index = 0; index < monthsBack.abs(); index++) {
+      await tester.tap(find.byTooltip(monthsBack > 0 ? '이전 달' : '다음 달'));
+      await tester.pumpAndSettle();
+    }
+  }
+
+  Future<void> select(String date) async {
+    final target = find.byKey(ValueKey(date));
+    final size = tester.getSize(target);
+    expect(size.width, greaterThanOrEqualTo(f2TapSize));
+    expect(size.height, greaterThanOrEqualTo(f2TapSize));
+    await tester.tap(target);
+    await tester.pumpAndSettle();
+  }
+
+  final reply = Completer<http.Response>();
+  final pendingMemory = id == 'calendar-12-memory-loading';
+  final failedMemory = id == 'calendar-13-memory-failed';
+  if (id == 'calendar-04-agenda') {
+    await select('2026-10-20');
+    expect(find.text('예방접종'), findsOneWidget);
+    await select(october);
+  } else if (id == 'calendar-05-empty') {
+    await select('2026-10-18');
+    expect(find.text('이날의 일정과 기억이 없어요.'), findsOneWidget);
+  } else if (readsGoogle && !currentMonth) {
+    if (allDay) {
+      await select(nextKey);
+      expect(find.text('00:00~00:00'), findsOneWidget);
+      expect(find.text('종일'), findsNothing);
+    }
+    await select(october);
+  } else if (memoryStates.contains(id)) {
+    await select(october);
+    expect(find.byKey(const ValueKey('memory-dot-ep_9031')), findsOneWidget);
+    if (pendingMemory || failedMemory) {
+      peer.readRationale = () => reply.future;
+      await tapText(tester, '준비 기억');
+      if (failedMemory) {
+        reply.complete(
+          Peer.response({'code': 'not_found', 'message': 'missing'}, 404),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('기억을 불러오지 못했어요.'), findsOneWidget);
+        expect(find.text('다시 시도'), findsOneWidget);
+      } else {
+        expect(find.text('기억을 불러오는 중이에요'), findsOneWidget);
+      }
+    }
+  }
+
+  if (currentMonth) {
+    expect(find.byKey(const ValueKey('calendar-today')), findsOneWidget);
+  }
+  if (id == 'calendar-06-overflow') {
+    expect(find.text('가족 모임'), findsOneWidget);
+    expect(find.byKey(const ValueKey('event-family')), findsNothing);
+  }
+  if (allDay) expect(find.text('종일'), findsOneWidget);
+  if (realAnchor) expect(peer.calendars.single.events, hasLength(3));
+  if (readsGoogle) expect(find.text('예시 일정'), findsNothing);
+  if (peer.failCalendar) {
+    expect(
+      find.text(readsGoogle ? '캘린더를 동기화하지 못했어요.' : '예시 일정을 보내지 못했어요.'),
+      findsOneWidget,
+    );
+  }
+  await _capture(tester, captureKey, id);
+  if (pendingMemory) reply.complete(Peer.response(peer.rationales['ep_9031']));
+  if (failedMemory) {
+    peer.readRationale = null;
+    await tapText(tester, '다시 시도');
+    expect(find.byType(MemorySheet), findsOneWidget);
+  }
+  await tester.pumpAndSettle();
+}
+
+Future<void> _renderSetup(WidgetTester tester, String id) async {
+  final peer = _RenderPeer()..invalidProfile = id == 'setup-15-profile-invalid';
+  final store = _RenderStore();
+  final waiting = id == 'c-setup-devices-loading';
+  final broken = id == 'c-setup-devices-load-error';
+  final loadingPlan = _DelayedHomePlan();
+  final app = controller(
+    peer,
+    setup: true,
+    store: store,
+    calendar: id == 'setup-02-google-no-client'
+        ? null
+        : ({required interactive}) async {
+            if (id == 'setup-04-google-cancel') {
+              throw const GoogleSignInException(
+                code: GoogleSignInExceptionCode.canceled,
+              );
+            }
+            if (id == 'setup-05-google-signin-failed') {
+              throw const GoogleAuthorizationException('Test failure');
+            }
+            if (id == 'setup-06-google-calendar-error') {
+              throw StateError('Calendar unavailable');
+            }
+            return wire.Calendar(events: []);
+          },
+  );
+  final captureKey = GlobalKey();
+  await openApp(
+    tester,
+    app,
+    size: _viewport,
+    captureKey: captureKey,
+    assets: waiting
+        ? loadingPlan
+        : broken
+        ? _BrokenHomePlan()
+        : null,
+  );
+  if (id != 'setup-01-welcome') await tapText(tester, '시작하기');
+  if (const ['setup-04', 'setup-05', 'setup-06'].any(id.startsWith)) {
+    await tapText(tester, 'Google로 계속');
+    expect(app.step, SetupStep.calendar);
+    if (id.startsWith('setup-05')) {
+      expect(find.textContaining('Google에 연결하지 못했어요.'), findsOneWidget);
+    } else if (id.startsWith('setup-06')) {
+      expect(find.text('캘린더를 동기화하지 못했어요.'), findsOneWidget);
+    } else {
+      expect(app.calendarError, isNull);
+    }
+  }
+
+  if (_householdStates[id] case (final types, final blocked)?) {
+    await tapText(tester, '건너뛰기');
+    for (final type in types) {
+      final chip = find.widgetWithText(FilterChip, type);
+      final before = tester.getSize(chip);
+      expect(before.width, greaterThanOrEqualTo(f2TapSize));
+      expect(before.height, greaterThanOrEqualTo(f2TapSize));
+      await tapText(tester, type);
+      expect(tester.widget<FilterChip>(chip).selected, isTrue);
+      expect(tester.getSize(chip), before);
+    }
+    final create = find.widgetWithText(FilledButton, '우리 집 만들기');
+    expect(
+      tester.widget<FilledButton>(create).onPressed == null,
+      types.isEmpty || blocked != null,
+    );
+    if (blocked != null) expect(find.text(blocked), findsOneWidget);
+    if (peer.invalidProfile) {
+      await tapText(tester, '우리 집 만들기');
+      expect(find.text('가구 인원과 구성의 조합을 확인해 주세요'), findsOneWidget);
+    }
+    await tester.ensureVisible(create);
+    await tester.pumpAndSettle();
+  }
+
+  if (id.startsWith('c-setup') ||
+      const [
+        'setup-16',
+        'setup-17',
+        'setup-18',
+        'setup-19',
+        'setup-20',
+      ].any(id.startsWith)) {
+    await tapText(tester, '건너뛰기');
+    await tapText(tester, '2인');
+    await tapText(tester, '우리 집 만들기');
+    expect(find.text('집 허브 연결 코드'), findsOneWidget);
+    if (id.startsWith('setup-17')) {
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        (_) async => null,
+      );
+      addTearDown(
+        () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+          SystemChannels.platform,
+          null,
+        ),
+      );
+      await tapText(tester, '연결 코드 복사');
+      expect(find.text('연결 코드를 복사했어요'), findsOneWidget);
+    } else if (!id.startsWith('setup-16')) {
+      await tapText(tester, '다음');
+      final save = find.widgetWithText(FilledButton, '저장');
+      expect(
+        tester.widget<FilledButton>(save).onPressed == null,
+        waiting || broken,
+      );
+      if (waiting || broken) {
+        expect(
+          find.text(waiting ? '집 기기를 불러오는 중이에요' : '집 기기를 불러오지 못했어요.'),
+          findsOneWidget,
+        );
+        await tester.tap(save);
+        expect(app.step, SetupStep.devices);
+      } else {
+        expect(find.text('SPIRA가 하지 않는 일'), findsOneWidget);
+        expect(find.text('가열 안 맡김'), findsOneWidget);
+      }
+      if (id.startsWith('setup-19') || id.startsWith('setup-20')) {
+        store.failSetupWrite = id.startsWith('setup-20');
+        if (!store.failSetupWrite) store.waitForSetupWrite = Completer<void>();
+        await tapText(tester, '저장');
+        expect(app.step, SetupStep.devices);
+        if (store.failSetupWrite) {
+          expect(find.text('설정을 저장하지 못했어요. 다시 시도해 주세요.'), findsOneWidget);
+          expect(tester.widget<FilledButton>(save).onPressed, isNotNull);
+        }
+      }
+    }
+  }
+  await _capture(tester, captureKey, id);
+  if (waiting) {
+    loadingPlan.reply.complete(await TestAppAssets().load(demoHomePlanAsset));
+    await tester.pumpAndSettle();
+    expect(
+      tester
+          .widget<FilledButton>(find.widgetWithText(FilledButton, '저장'))
+          .onPressed,
+      isNotNull,
+    );
+  }
+  if (store.waitForSetupWrite case final wait?) {
+    wait.complete();
+    await tester.pumpAndSettle();
+    expect(app.step, SetupStep.ready);
+  }
+}
+
+Future<void> _renderException(WidgetTester tester, String id) async {
+  final captureKey = GlobalKey();
+  if (id.startsWith('exceptions-01')) {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = _viewport;
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetPhysicalSize);
+    await tester.pumpWidget(
+      RepaintBoundary(
+        key: captureKey,
+        child: const MaterialApp(
+          debugShowCheckedModeBanner: false,
+          home: ConfigurationNotice(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('서버 주소를 설정해 주세요.'), findsOneWidget);
+    await _capture(tester, captureKey, id);
+    return;
+  }
+
+  final number = int.parse(id.split('-')[1]);
+  final peer = _RenderPeer()
+    ..requiresToken = number >= 3 && number <= 5
+    ..unavailable = number == 6
+    ..episodeListError = switch (number) {
+      9 => 400,
+      21 => 404,
+      22 => 405,
+      23 => 501,
+      _ => null,
+    };
+  final platform = _RenderPlatform()
+    ..issue = switch (number) {
+      12 => 'count',
+      13 => 'size',
+      14 => 'format',
+      16 => 'open',
+      _ => null,
+    };
+  final store = _RenderStore()
+    ..failSnapshotRead = number == 8
+    ..failTokenWrite = number == 5;
+  if (number == 2) store.waitForRestore = Completer<void>();
+  if (number == 24) {
+    final saved = controller(peer, store: store, setup: true);
+    await saved.start();
+    await saved.startSetup();
+    await saved.finishCalendar(connect: false);
+    await saved.submitHousehold({'2인'});
+    await saved.completeConnection();
+    await saved.finishDevices();
+    saved.dispose();
+  }
+  final reply = Completer<http.Response>();
+  if ({10, 11, 15, 19, 21, 22, 23}.contains(number)) {
+    const episode = 'ep_9031';
+    platform.orders.add(
+      SharedOrder('f2-exception-order', Peer.initialServerTime, [TestImage()]),
+    );
+    peer.upload = (_) => switch (number) {
+      10 => reply.future,
+      11 => Future.value(
+        Peer.response({'code': 'internal', 'message': 'offline'}, 503),
+      ),
+      15 => Future.value(
+        Peer.response({
+          'code': 'invalid_image',
+          'message': 'invalid image',
+        }, 422),
+      ),
+      19 => Future.value(
+        Peer.response({'code': 'validation_error', 'message': 'retry'}, 400),
+      ),
+      _ => Future.value(
+        Peer.response({'episode_id': episode, 'status': 'received'}, 202),
+      ),
+    };
+    if (number >= 21) {
+      peer.episodes[episode] = fixture('episode.json')..['status'] = 'notified';
+      peer.cards = [fixture('card.v1.json')];
+    }
+  }
+
+  final app = controller(
+    peer,
+    platform: platform,
+    store: store,
+    setup: number == 24,
+    gallery: () async => switch (number) {
+      17 => throw const GalleryException('사진을 1~3장 골라 주세요.'),
+      18 => throw const FileSystemException('Test exception'),
+      _ => const <GalleryImage>[],
+    },
+  );
+  await openApp(tester, app, size: _viewport, captureKey: captureKey);
+  if (number == 7) {
+    peer.unavailable = true;
+    await app.sync();
+    await tester.pumpAndSettle();
+  }
+  if (number == 4 || number == 5) {
+    await tapText(tester, '서버 연결에 필요한 접속 토큰 입력');
+    final field = find.byType(TextField);
+    expect(tester.widget<TextField>(field).obscureText, isTrue);
+    expect(tester.getSize(field).height, greaterThanOrEqualTo(f2TapSize));
+    if (number == 5) {
+      await tester.enterText(field, 'test-app-token');
+      await tapText(tester, '연결');
+    }
+  }
+  if (number == 17 || number == 18) await tapText(tester, '주문 분석하기');
+
+  final expected = switch (number) {
+    2 => '저장된 정보를 불러오는 중이에요',
+    3 => '서버 연결에 필요한 접속 토큰 입력',
+    4 => '서버 접속 토큰',
+    5 => '접속 정보를 저장하지 못했어요.',
+    6 => '서버에 연결할 수 없어요.',
+    7 => '서버에 연결할 수 없어요. 마지막 확인 01:02',
+    8 => '저장된 정보를 불러오지 못했어요.',
+    9 => '새로 불러오지 못했어요. 다시 시도해 주세요.',
+    10 => '공유한 주문을 보내는 중이에요…',
+    11 => '연결되면 공유한 주문을 보낼게요.',
+    12 => '주문 화면을 한 번에 1~3장 공유해 주세요.',
+    13 => '이미지 한 장은 5MB 이하여야 해요.',
+    14 => 'JPG 또는 PNG 주문 화면을 공유해 주세요.',
+    15 => '서버가 이미지를 읽을 수 없어요. 새 캡처를 공유해 주세요.',
+    16 => '공유한 이미지를 열 수 없어요. 주문 화면을 다시 공유해 주세요.',
+    17 => '사진을 1~3장 골라 주세요.',
+    18 => '선택한 사진을 열 수 없어요. 다시 골라 주세요.',
+    19 => '주문을 보내지 못했어요. 다시 시도해 주세요.',
+    21 || 22 || 23 => _birthdaySummary,
+    _ => '주문 분석하기',
+  };
+  expect(find.text(expected), findsOneWidget);
+  await _capture(tester, captureKey, id);
+  store.waitForRestore?.complete();
+  if (number == 10) {
+    reply.complete(
+      Peer.response({'code': 'invalid_image', 'message': 'test'}, 422),
+    );
+  }
+  await tester.pumpAndSettle();
+}
+
+class _RenderPeer extends Peer {
+  bool requiresToken = false;
+
+  @override
+  Future<http.Response> handle(http.Request request) async {
+    if (requiresToken &&
+        request.headers['authorization'] != 'Bearer test-app-token') {
+      return Peer.response({'code': 'unauthorized', 'message': 'test'}, 401);
+    }
+    if (request.method == 'POST' && request.url.path == '/v1/households') {
+      return Peer.response({
+        ...fixture('household.created.json'),
+        'hub_api_key': 'EXAMPLE-CONNECTION-CODE',
+      }, 201);
+    }
+    return super.handle(request);
+  }
+}
+
+class _RenderPlatform extends TestPlatform {
+  String? issue;
+
+  @override
+  Future<ShareInbox> inbox(String scope) async {
+    final pending = await super.inbox(scope);
+    return ShareInbox(pending.orders, issue);
+  }
+}
+
+class _RenderStore extends TestStore {
+  Completer<void>? waitForRestore;
+  Completer<void>? waitForSetupWrite;
+  bool failSnapshotRead = false;
+  bool failTokenWrite = false;
+
+  @override
+  Future<String?> read(String key) async {
+    if (key.startsWith('spira.setup.')) await waitForRestore?.future;
+    if (failSnapshotRead && key.startsWith('spira.snapshot.')) {
+      throw StateError('Snapshot unavailable');
+    }
+    return super.read(key);
+  }
+
+  @override
+  Future<void> write(String key, String value) async {
+    if (key.startsWith('spira.setup.')) await waitForSetupWrite?.future;
+    if (failTokenWrite && key.startsWith('spira.server-token.')) {
+      throw StateError('Token storage unavailable');
+    }
+    await super.write(key, value);
+  }
+}
+
+class _DelayedHomePlan extends TestAppAssets {
+  final reply = Completer<ByteData>();
+
+  @override
+  Future<ByteData> load(String key) =>
+      key == demoHomePlanAsset ? reply.future : super.load(key);
 }
 
 class _BrokenHomePlan extends TestAppAssets {

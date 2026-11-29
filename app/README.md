@@ -109,7 +109,7 @@ From `app/`, regenerate the fixed Main and Our Home plan after a demo inventory 
 with `dart run scripts/build_demo_home_plan.dart`. The inventory test checks
 the asset against `server/dev/home.demo.yaml`.
 
-The F2 render tests cover 23 states using local fixtures and Noto Sans KR.
+The F2 render tests cover 82 states using local fixtures and Noto Sans KR.
 To write a 400 × 900 PNG for each state:
 
 ```sh
@@ -123,7 +123,7 @@ The output folder is `/private/tmp/app-f2-shots/`.
 - Android share redelivery is identified by its ordered content URIs and
   bytes. Gallery selection uses a distinct source identity per selection.
 - Our Home shows the fixed demo plan as **예시 집** and uses its `never` entries
-  for delegation labels. Onboarding shows the Hub example installation.
+  for delegation labels. Onboarding reviews the same fixed demo inventory.
 - **이 준비 끄기** sends the matching card's line reaction to the Server.
   The App keeps accepted reactions pending until a card refresh confirms them.
   A reaction 404 restores the control and shows a message.
