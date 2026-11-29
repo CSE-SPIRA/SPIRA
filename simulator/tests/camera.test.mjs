@@ -308,6 +308,38 @@ for (const beforeKelvin of ["2700", undefined]) {
   });
 }
 
+test("the first cleaner inset follows the route when the frame timestamp predates cleaning", t => {
+  const view = houseHarness(t, { viewer: true, width: 1600, height: 950 });
+  function observe(revision, reading, caption) {
+    view.markers({ cleaner_01: reading }, {
+      dataset: { worldEpoch: "world", worldRevision: String(revision) },
+      captions: { cleaner_01: caption },
+    });
+  }
+  observe(1, { clean: null, in_use: false, job_status: "idle" }, "대기 중");
+  view.draw(100);
+  assert.equal(view.renders.length, 1);
+
+  const clock = t.mock.method(performance, "now", () => 120);
+  observe(2, { clean: { room: "거실", mode: "일반" }, in_use: true, job_status: "running" },
+    "청소 중 · 거실 · 일반");
+  view.draw(119);
+  clock.mock.restore();
+
+  function insetCenter() {
+    const inset = view.renders.find(render => render.scissor);
+    assert.ok(inset, "the cleaner inset renders");
+    const cleaner = view.scene.getObjectByName("cleaner_body");
+    const center = cleaner.getWorldPosition(new Vector3()).add(new Vector3(0, .14, 0));
+    const { x, y } = center.clone().project(inset.camera);
+    assert.ok(Math.abs(x) < .1 && Math.abs(y) < .1, "the inset camera aims at the cleaner");
+    return center.toArray();
+  }
+  const firstCenter = insetCenter();
+  view.draw(1000);
+  assert.notDeepEqual(insetCenter(), firstCenter, "the cleaner moves along the route");
+});
+
 for (const reducedMotion of [false, true]) {
   test(`the cleaner stays centered and visible in the kitchen inset (reduced motion: ${reducedMotion})`, t => {
     const view = houseHarness(t, { width: 1040, height: 600, reducedMotion });

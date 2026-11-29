@@ -2366,7 +2366,9 @@ export function createHouse(stage, {
     const applianceMoving = activeMotion.map(cue => cue.draw(now)).some(Boolean);
     if (washerRunning) drum.rotation.z = motion.matches ? 0 : (now - washerSince) * .004;
     if (jobRunning) {
-      const progress = motion.matches ? .30 : ((now - cleanSince) % 6800) / 3400;
+      // The frame timestamp can be earlier than the time the reading was applied.
+      const elapsed = Math.max(0, now - cleanSince);
+      const progress = motion.matches ? .30 : (elapsed % 6800) / 3400;
       const distance = 1 - Math.abs(1 - progress);
       routeCurve.getPoint(distance, cleanPosition);
       cleaner.position.set(cleanPosition.x, .064, cleanPosition.z);
