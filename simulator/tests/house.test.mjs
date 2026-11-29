@@ -248,21 +248,25 @@ test("a guest departure leaves the latest entrance signal in place", () => {
     { packagePresent: false, signal: undefined });
 });
 
-test("the TV paints the new scene as soon as an on reading arrives", (t) => {
+test("scene artwork only overrides its current TV reading", (t) => {
   const view = houseHarness(t);
   view.markers({ display_01: { play_mood: null } });
   view.draw(100);
   const tv = view.canvas(1024);
-  const before = tv.length;
-  view.markers({ display_01: { play_mood: { scene: "calm" } } });
-  assert.ok(tv.slice(before).some(([kind, gradient]) => kind === "fill" && gradient.stops?.[0][1] === "#314f5e"));
+  view.markers({ display_01: { ai_wallpaper: "조용한 저녁" } });
+  const calm = view.images.at(-1);
+  view.load(calm);
+  assert.deepEqual(tv.slice(-3)[0], ["image", calm.src]);
   view.house.setScene({ slots: [], artwork: { tv: "/calm.jpg" } });
   view.load(view.images.at(-1));
-  assert.deepEqual(tv.at(-1), ["image", "/calm.jpg"]);
-  const withArtwork = tv.length;
+  assert.deepEqual(tv.slice(-3)[0], ["image", "/calm.jpg"]);
+  view.markers({ display_01: { ai_wallpaper: "느린 오후" } });
+  assert.deepEqual(tv.slice(-3)[0], ["image", calm.src]);
   view.markers({ display_01: { play_mood: { scene: "party" } } });
-  assert.ok(tv.slice(withArtwork).some(([kind, gradient]) => kind === "fill" && gradient.stops?.[0][1] === "#5a204b"));
-  assert.ok(!tv.slice(withArtwork).some(([kind]) => kind === "image"));
+  const party = view.images.at(-1);
+  assert.match(decodeURIComponent(party.src), /id="party-garlands"/u);
+  view.load(party);
+  assert.deepEqual(tv.slice(-3)[0], ["image", party.src]);
 });
 
 test("selecting a fridge inset frames the notice and the shell's kitchen scene props", (t) => {

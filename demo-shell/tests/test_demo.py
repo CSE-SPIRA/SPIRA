@@ -204,6 +204,22 @@ def test_shell_has_no_simulator_screen_proxy(client):
     assert client.get("/sim/screens/tv", params={"scene": "kids_party"}).status_code == 404
 
 
+def test_tv_template_modules_are_proxied_live_and_cached_for_replay(client, monkeypatch):
+    async def fake_get(self, url, headers):
+        name = url.rsplit("/", 1)[1]
+        return httpx.Response(200, text=f"export const module = '{name}';",
+                              headers={"content-type": "text/javascript"})
+
+    monkeypatch.setattr(httpx.AsyncClient, "get", fake_get)
+    for name in ("tv.js", "motifs.js", "palettes.js"):
+        live = client.get(f"/sim/assets/house/artwork/{name}").raise_for_status()
+        assert live.text == f"export const module = '{name}';"
+        replay = client.get(f"/demo/replay-house/artwork/{name}").raise_for_status()
+        assert replay.content == live.content
+        assert replay.headers["content-type"].startswith("text/javascript")
+    assert client.get("/sim/assets/house/artwork/gallery.js").status_code == 404
+
+
 def test_fixture_mode_only_changes_the_config_flag(client, monkeypatch):
     ordinary = client.get("/demo/api/config").json()
     monkeypatch.setenv("DEMO_FIXTURE_EPISODE", "ep_9031")

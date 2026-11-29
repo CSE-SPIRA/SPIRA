@@ -6,10 +6,27 @@ import { FRIDGE_ICONS, fridgeValues, renderFridge } from "../ui/artwork/fridge.j
 import { previewGallery } from "../ui/artwork/gallery.js";
 import { MOTIFS } from "../ui/artwork/motifs.js";
 import { PALETTES } from "../ui/artwork/palettes.js";
-import { TV_DEFAULTS, tvValues, renderTv } from "../ui/artwork/tv.js";
+import { TV_DEFAULTS, tvReading, tvValues, renderTv } from "../ui/artwork/tv.js";
 
 const lists = JSON.parse(readFileSync(new URL("../tag-lists.json", import.meta.url)));
 const itemTypes = JSON.parse(readFileSync(new URL("../ui/item-types.json", import.meta.url)));
+
+test("TV rules prefer supplied codes, then map Korean and English keywords with a calm fallback", () => {
+  for (const scene of Object.keys(TV_DEFAULTS)) {
+    assert.equal(tvReading({ play_mood: { scene } }).template, scene);
+  }
+  for (const [label, template] of [
+    ["calm", "calm"], ["어린이 생일 파티", "kids_party"], ["Movie night", "cinema"],
+    ["축하 파티", "party"], ["느린 오후", "calm"], ["Department meeting", "calm"],
+  ]) {
+    assert.deepEqual(tvReading({ ai_wallpaper: label }), { template, label, command: "ai_wallpaper" });
+  }
+  assert.equal(tvReading({ play_mood: { scene: "cinema" }, ai_wallpaper: "어린이 생일" }).template, "cinema");
+  assert.equal(tvReading({ play_mood: { mood: "party" } }).template, "party");
+  assert.equal(tvReading({ play_mood: { scene: "Friday film" } }).template, "cinema");
+  assert.equal(tvReading({ ai_wallpaper: "Movie night", power: false }), undefined);
+  assert.equal(tvReading({ ai_wallpaper: " " }), undefined);
+});
 
 function checkSvg(svg, viewBox) {
   assert.ok(Buffer.byteLength(svg) < 40 * 1024);

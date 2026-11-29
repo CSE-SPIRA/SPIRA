@@ -1,5 +1,5 @@
 import * as THREE from "./vendor/three.module.min.js";
-import { airconState, courseState, displayWallpaper, purifierState, running, shortDisplayText, speakerState } from "./appliance-state.js";
+import { airconState, courseState, purifierState, running, shortDisplayText, speakerState } from "./appliance-state.js";
 import { cameraEase, compareObservations, createInsetQueue, deviceView, HOUSE_CAMERA_MOVE, INSET_CAPTION_HEIGHT, insetLayout, secondaryRoomView } from "./camera.js";
 import { layoutRooms, MAIN_ROOMS, roomCenter } from "./rooms.js";
 import { ROOM_NAMES } from "./vocabulary.js";
@@ -9,6 +9,7 @@ import { createCleanerBody, roundedGeometry } from "./geometry.js";
 import { createHousePeople } from "./people.js";
 import { createPersonPanel, keepSpaceForButton, optimisticReading } from "./person-actions.js";
 import { createSceneLayer, validateScene } from "./scene.js";
+import { renderTv, tvReading, tvValues } from "./artwork/tv.js";
 
 export { validateScene };
 export { personActionClient } from "./person-actions.js";
@@ -112,71 +113,24 @@ export function createLivingLight(lamp, source, glowLevel, cove) {
   };
 }
 
-const TV_LOOKS = {
-  kids_party: { sky: ["#9669bd", "#e997ac"], spill: ["#ffb47f", "#db8fde"] },
-  party: { sky: ["#5a204b", "#c35777"], spill: ["#fba46d", "#ec679e"] },
-  calm: { sky: ["#314f5e", "#b3cdab"], spill: ["#66a29c", "#b3cdab"] },
-  cinema: { sky: ["#13162d", "#545b93"], spill: ["#7776ba", "#a0a7ef"] },
+const TV_SPILL = {
+  kids_party: ["#ffb47f", "#db8fde"],
+  party: ["#fba46d", "#ec679e"],
+  calm: ["#66a29c", "#b3cdab"],
+  cinema: ["#7776ba", "#a0a7ef"],
 };
-const WALLPAPER_COLORS = ["#475b54", "#455764", "#654e46", "#615463", "#575c44", "#625647"];
-const posterGraphemes = new Intl.Segmenter("ko", { granularity: "grapheme" });
 
-function wallpaperColor(text) {
-  let hash = 2166136261;
-  for (const char of text) hash = Math.imul(hash ^ char.codePointAt(0), 16777619);
-  return WALLPAPER_COLORS[(hash >>> 0) % WALLPAPER_COLORS.length];
-}
-
-function posterLines(ctx, text, width) {
-  const lines = [];
-  for (const paragraph of text.split(/\r\n?|\n/u)) {
-    let line = "";
-    for (const word of paragraph.match(/\S+/gu) ?? []) {
-      const next = line ? `${line} ${word}` : word;
-      if (ctx.measureText(next).width <= width) {
-        line = next;
-        continue;
-      }
-      if (line) lines.push(line);
-      line = "";
-      for (const { segment } of posterGraphemes.segment(word)) {
-        if (line && ctx.measureText(line + segment).width > width) {
-          lines.push(line);
-          line = "";
-        }
-        line += segment;
-      }
-    }
-    lines.push(line);
-  }
-  return lines;
-}
-
-function paintTvWallpaper(ctx, width, height, wallpaper, background) {
-  ctx.fillStyle = background;
-  ctx.fillRect(0, 0, width, height);
-  const text = Array.from(posterGraphemes.segment(wallpaper), ({ segment }) =>
-    /\p{Emoji_Presentation}|\uFE0F|\u20E3/u.test(segment) ? "" : segment).join("").trim();
-  if (!text) return;
-  const font = size => `600 ${size}px "IBM Plex Sans KR", sans-serif`;
-  let size = 1, low = 1, high = 120, lines = [];
-  while (low <= high) {
-    const candidate = Math.floor((low + high) / 2);
-    ctx.font = font(candidate);
-    const wrapped = posterLines(ctx, text, width * .82);
-    if (wrapped.length * candidate * 1.18 <= height * .80) {
-      size = candidate;
-      lines = wrapped;
-      low = candidate + 1;
-    } else {
-      high = candidate - 1;
-    }
-  }
-  ctx.font = font(size);
-  ctx.fillStyle = "#f7f0e2";
-  ctx.textAlign = "center";
+function paintTvLabel(ctx, width, height, label) {
+  ctx.font = '600 44px "IBM Plex Sans KR", sans-serif';
+  const line = shortDisplayText(ctx, label, width * .46);
+  if (!line) return;
+  const x = width * .035, y = height * .90;
+  ctx.fillStyle = "#403936";
+  ctx.fillRect(x, y - 29, ctx.measureText(line).width + 28, 58);
+  ctx.fillStyle = "#efe4ca";
+  ctx.textAlign = "left";
   ctx.textBaseline = "middle";
-  lines.forEach((line, i) => ctx.fillText(line, width / 2, height / 2 + (i - (lines.length - 1) / 2) * size * 1.18));
+  ctx.fillText(line, x + 14, y);
 }
 
 export function entrancePresentation(signals) {
@@ -1118,8 +1072,9 @@ export function createHouse(stage, {
   let personPanel, personNames = [], observedValues = new Map();
   let personControls = new Map(), sampleSelections = new Set();
   const actions = new Map();
-  let jobRunning = false, cleanSince = 0, tvScene, tvWallpaper = "", tvWallpaperTint;
-  let sceneTvImage, sceneTvMood;
+  let jobRunning = false, cleanSince = 0, tv, tvKey;
+  const tvImages = new Map();
+  let sceneTvImage, sceneTvKey;
   let activeScene, sceneArtwork, sceneStartedAt;
   let entranceSignal;
   let viewWidth = 0, viewHeight = 0, request = 0, readyAt = 0;
@@ -1135,21 +1090,22 @@ export function createHouse(stage, {
     queue();
   }
 
+  function loadTvImage(source) {
+    const image = new Image();
+    image.onload = () => {
+      if (image !== sceneTvImage && image !== tvImages.get(tv?.template)) return;
+      paintTv();
+      queue();
+    };
+    image.src = source;
+    return image;
+  }
+
   function showArtwork(artwork) {
     if (sceneArtwork?.tv !== artwork?.tv) {
-      sceneTvImage = null;
-      sceneTvMood = observedValues.get(primaryIds.get("display"))?.play_mood?.scene ?? tvScene;
-      if (artwork?.tv) {
-        const image = new Image();
-        sceneTvImage = image;
-        image.onload = () => {
-          if (sceneTvImage !== image) return;
-          paintTv();
-          queue();
-        };
-        image.src = artwork.tv;
-      }
+      sceneTvImage = artwork?.tv ? loadTvImage(artwork.tv) : undefined;
     }
+    sceneTvKey = tvKey;
     sceneArtwork = artwork;
     paintTv();
     fridgePanel.show(readings.get("fridge")?.values.show_notice, sceneArtwork?.fridge_panel);
@@ -1185,71 +1141,16 @@ export function createHouse(stage, {
 
   function paintTv() {
     tvTexture.paint((ctx, w, h) => {
-      if (tvWallpaper) {
-        paintTvWallpaper(ctx, w, h, tvWallpaper, tvWallpaperTint);
-        return;
-      }
-      const look = TV_LOOKS[tvScene];
-      ctx.fillStyle = "#08090a";
+      ctx.fillStyle = "#000000";
       ctx.fillRect(0, 0, w, h);
-      if (!look) return;
-      if (sceneTvImage) sceneTvMood ??= tvScene;
-      const image = sceneTvMood === tvScene ? sceneTvImage : null;
-      if (image?.naturalWidth) {
-        const scale = Math.max(w / image.naturalWidth, h / image.naturalHeight);
-        const width = image.naturalWidth * scale, height = image.naturalHeight * scale;
-        ctx.drawImage(image, (w - width) / 2, (h - height) / 2, width, height);
-        return;
-      }
-
-      const sky = ctx.createLinearGradient(0, 0, 0, h);
-      sky.addColorStop(0, look.sky[0]);
-      sky.addColorStop(1, look.sky[1]);
-      ctx.fillStyle = sky;
-      ctx.fillRect(0, 0, w, h);
-      if (tvScene === "party") {
-        for (const [x, y, radius, color] of [
-          [.23, .34, 103, "rgba(255,183,128,.63)"],
-          [.51, .65, 158, "rgba(253,142,188,.64)"],
-          [.78, .32, 134, "rgba(255,210,150,.59)"],
-        ]) {
-          const bokeh = ctx.createRadialGradient(w * x, h * y, 6, w * x, h * y, radius);
-          bokeh.addColorStop(0, color);
-          bokeh.addColorStop(1, "transparent");
-          ctx.fillStyle = bokeh;
-          ctx.fillRect(w * x - radius, h * y - radius, 2 * radius, 2 * radius);
-        }
-      } else if (tvScene === "calm") {
-        ctx.fillStyle = "#dce5c7";
-        ctx.beginPath();
-        ctx.arc(.73 * w, .31 * h, .084 * h, 0, 2 * Math.PI);
-        ctx.fill();
-        ctx.fillStyle = "#456d69";
-        ctx.beginPath();
-        ctx.moveTo(0, .68 * h);
-        ctx.bezierCurveTo(.28 * w, .23 * h, .48 * w, 1.06 * h, w, .55 * h);
-        ctx.lineTo(w, h);
-        ctx.lineTo(0, h);
-        ctx.fill();
-      } else if (tvScene === "cinema") {
-        ctx.fillStyle = "#c3c5f2";
-        ctx.beginPath();
-        ctx.arc(.39 * w, .46 * h, .19 * h, 0, 2 * Math.PI);
-        ctx.fill();
-        ctx.fillStyle = "#191b37";
-        ctx.beginPath();
-        ctx.moveTo(0, .79 * h);
-        ctx.lineTo(.24 * w, .48 * h);
-        ctx.lineTo(.45 * w, .75 * h);
-        ctx.lineTo(.66 * w, .53 * h);
-        ctx.lineTo(w, .77 * h);
-        ctx.lineTo(w, h);
-        ctx.lineTo(0, h);
-        ctx.fill();
-        ctx.fillStyle = "#141220";
-        ctx.fillRect(0, 0, w, .12 * h);
-        ctx.fillRect(0, .88 * h, w, .12 * h);
-      }
+      if (!tv) return;
+      const templateImage = tvImages.get(tv.template);
+      if (sceneTvImage) sceneTvKey ??= tvKey;
+      const image = sceneTvKey === tvKey && sceneTvImage?.naturalWidth ? sceneTvImage : templateImage;
+      if (image?.naturalWidth) ctx.drawImage(image, 0, 0, w, h);
+      const label = tv.command === "play_mood" && Object.hasOwn(TV_SCENES, tv.label)
+        ? TV_SCENES[tv.label] : tv.label;
+      paintTvLabel(ctx, w, h, label);
     });
   }
 
@@ -1394,22 +1295,21 @@ export function createHouse(stage, {
       return themed;
     },
     display(values) {
-      const { play_mood, power } = values;
-      tvWallpaper = displayWallpaper(values);
-      tvScene = power !== false && Object.hasOwn(TV_LOOKS, play_mood?.scene) ? play_mood.scene : undefined;
-      const look = TV_LOOKS[tvScene];
-      roomLighting.tvLevel.value = tvWallpaper ? .30 : look ? .72 : 0;
-      if (tvWallpaper) {
-        tvWallpaperTint = wallpaperColor(tvWallpaper);
-        roomLighting.tvFloorTint.value.set(tvWallpaperTint);
-        roomLighting.tvWallTint.value.set(tvWallpaperTint);
-      } else if (look) {
-        const [floorTint, wallTint] = look.spill;
+      tv = tvReading(values);
+      tvKey = tv && JSON.stringify(tv);
+      const wallpaper = tv?.command === "ai_wallpaper";
+      roomLighting.tvLevel.value = tv ? (wallpaper ? .30 : .72) : 0;
+      if (tv) {
+        if (!tvImages.has(tv.template)) {
+          const svg = renderTv(tvValues(tv.template));
+          tvImages.set(tv.template, loadTvImage(`data:image/svg+xml,${encodeURIComponent(svg)}`));
+        }
+        const [floorTint, wallTint] = TV_SPILL[tv.template];
         roomLighting.tvFloorTint.value.set(floorTint);
         roomLighting.tvWallTint.value.set(wallTint);
       }
       paintTv();
-      return !tvWallpaper && tvScene === "kids_party";
+      return !wallpaper && tv?.template === "kids_party";
     },
     oven: paintOven,
     speaker(values) {
@@ -1480,7 +1380,7 @@ export function createHouse(stage, {
     document.fonts.load('600 94px "IBM Plex Sans KR"', "170° · 20분"),
   ]).then(() => {
     paintOven(readings.get("oven")?.values ?? {});
-    if (tvWallpaper) paintTv();
+    if (tv) paintTv();
     fridgePanel.redraw();
     deviceDisplays.forEach(redraw => redraw());
     queue();

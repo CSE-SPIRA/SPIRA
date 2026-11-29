@@ -69,7 +69,8 @@ def test_sim_at01_configured_household_without_peers(wire, tmp_path):
         assert 'import("/sim/assets/house/house.js")' in stage and "/demo/" not in stage
         house = client.get("/sim/assets/house/house.js").raise_for_status().text
         assert "/demo/" not in house and "marker-trace" not in house
-        for name in ("house.js", "devices.js", "appliance-state.js", "vocabulary.js", "three.module.min.js", "castle.jpg"):
+        for name in ("house.js", "devices.js", "appliance-state.js", "vocabulary.js", "three.module.min.js", "castle.jpg",
+                     "artwork/tv.js", "artwork/motifs.js", "artwork/palettes.js"):
             assert client.get(f"/sim/assets/house/{name}").raise_for_status().content
         font_css = client.get("/sim/assets/house/fonts.css").raise_for_status().text
         font_paths = re.findall(r'url\("\./(fonts/[^"]+)"\)', font_css)

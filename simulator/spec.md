@@ -181,11 +181,15 @@ lets a person change their values. A change from it MUST travel the
 `other_app` path (no local-operation report), so it reads as Class B to the Hub.
 
 **E5-R10.** Each device's body MUST show only what the real appliance can show
-(its own display or screen, light, motion). Values the appliance cannot show
-appear only in the inset caption and the device tile.
-The TV MUST render an observed `ai_wallpaper` value as centered text on a single
-muted background selected deterministically from the value. The wallpaper
-inset uses the same wording as the device tile for the observed pieces it shows.
+(its own display or screen, light, motion). Text on the body MUST fit on one
+short line, shortened with `…` when needed. The full observed value is
+available in the inset caption and the device tile.
+The Server decides which scene or text to send. The Simulator renders the
+observed `play_mood` or `ai_wallpaper` value from existing TV templates by rule.
+A recognized scene or mood code takes precedence over text keywords, with
+`calm` as the fallback. The TV shows the observed wording as a short label in
+a lower corner and is black when off. The Simulator makes no model calls by
+default.
 The speaker MUST show a lit LED and visible notes in the overview while it is
 playing. Notes scale with observed volume, rise with motion enabled, and stay
 static with reduced motion. Off leaves the LED dark and clears the notes.
@@ -353,7 +357,7 @@ passing claim until an implementation change supplies bounded evidence.
 | SM-AT-10 | Observe the same World changes in the Simulator viewer and demo shell | Both keep the overview fixed and show the same inset entries and observed wording. The shell supplies no camera direction | SM-1, SM-5 | PC-4 | Required |
 | SIM-AT-22 | Select the light by mouse or keyboard and choose a person's yellow colour action | The close-up and its action panel open together. The house shows yellow immediately, then confirms yellow from World. Hub observes the change with `by: user`. Escape closes both views | D-5-R1, D-5-R2, SM-2, SM-4 | PC-4, PC-5 | **Provisional for the Class A panel signal, pending PQ-01** |
 | SIM-AT-23 | Choose a person action with an unavailable World read-back | The house shows pending feedback immediately, then restores the last observed value and reports the failure | D-5-R2 | PC-4 | Required |
-| SIM-AT-24 | Observe the live demo appliances in standby, running, and off states. Switch TV modes and play the speaker at two volumes with and without reduced motion | Appliances use their own displays, lights, or motion. Other values stay in the Korean tile and inset. Standby waits for a person to start it. The TV shows a centered text poster, the existing mood scene, or black. The speaker LED is lit during playback and the overview shows notes sized by volume. Reduced motion holds the notes still. Off darkens the LED and removes the notes | E5-R5, E5-R10 | PC-4 | Required |
+| SIM-AT-24 | Observe the live demo appliances in standby, running, and off states. Switch TV modes and play the speaker at two volumes with and without reduced motion | Appliances use their own displays, lights, or motion. Other values stay in the Korean tile and inset. Standby waits for a person to start it. The TV shows the selected template with a short corner label, or black when off. The speaker LED is lit during playback and the overview shows notes sized by volume. Reduced motion holds the notes still. Off darkens the LED and removes the notes | E5-R5, E5-R10 | PC-4 | Required |
 | SIM-AT-25 | Add a device type without a model to a configured zone | A plain appliance box bears its Korean display name or the Korean fallback `가전 기기`. No raw identifier is shown | E5-R4, E5-R5, E5-R10 | PC-4 | Required |
 
 ## 4. Open items

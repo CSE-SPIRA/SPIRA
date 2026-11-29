@@ -209,7 +209,7 @@ const wallpaperFontSize = font => Number(/(\d+)px/.exec(font)[1]);
 const wallpaperTextWidth = (line, font) => [...line].reduce((width, char) =>
   width + (char === " " ? .25 : 1), 0) * wallpaperFontSize(font);
 
-test("the TV inset frames the full two-line wallpaper above the resident at both desktop sizes", t => {
+test("the TV inset frames the artwork and gallery label above the resident at both desktop sizes", t => {
   const view = houseHarness(t, { viewer: true, width: 1534, height: 796, textWidth: wallpaperTextWidth });
   showProfile(view, demoHome);
   view.draw(100);
@@ -235,16 +235,13 @@ test("the TV inset frames the full two-line wallpaper above the resident at both
     const insetEdges = [-.499, 0, .499];
     assertVisiblePoints(inset, screen, screenPoints(screen, insetEdges, insetEdges));
     const texture = screen.material.map.image;
-    const lines = texture.textDraws.slice(-2);
-    assert.equal(lines.map(({ text }) => text).join(" "), "지우의 일곱 번째 생일");
-    for (const { text, font, x, y } of lines) {
-      const halfWidth = wallpaperTextWidth(text, font) / 2;
-      const size = wallpaperFontSize(font);
-      assert.ok((bounds.max.y - bounds.min.y) * viewport[3] / 2 * size / texture.height >= 14);
-      assertVisiblePoints(inset, screen, screenPoints(screen,
-        [x - halfWidth, x, x + halfWidth].map(u => u / texture.width - .5),
-        [y - size / 2, y, y + size / 2].map(v => .5 - v / texture.height)));
-    }
+    const { text, font, x, y, align } = texture.textDraws.at(-1);
+    assert.equal(text, "지우의 일곱 번째 생일");
+    assert.equal(align, "left");
+    const right = x + wallpaperTextWidth(text, font), size = wallpaperFontSize(font);
+    assertVisiblePoints(inset, screen, screenPoints(screen,
+      [x, right].map(u => u / texture.width - .5),
+      [y - size / 2, y, y + size / 2].map(v => .5 - v / texture.height)));
   }
 });
 

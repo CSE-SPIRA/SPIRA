@@ -20,10 +20,6 @@ export function running({ in_use, job_status }) {
   return in_use === true || job_status === "running";
 }
 
-export function displayWallpaper({ ai_wallpaper, power } = {}) {
-  return power !== false && typeof ai_wallpaper === "string" ? ai_wallpaper : "";
-}
-
 export function speakerState({ play_music, percent, power, play }) {
   const playing = power !== false && Boolean(play_music || play?.playlist);
   const volume = percent ?? play?.volume ?? 40;

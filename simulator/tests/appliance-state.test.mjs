@@ -54,55 +54,65 @@ test("light reads World brightness independently from tint and respects power", 
   assert.equal(lamp.intensity, 0);
 });
 
-test("TV wallpaper uses a deterministic solid color and large centered observed text", t => {
+test("the standalone TV renders mood and wallpaper through the same templates, then turns black", t => {
   const view = houseHarness(t, { width: 1534, height: 796 });
   const observe = (revision, values) => view.markers({ display_01: values }, {
     dataset: { worldEpoch: "world", worldRevision: String(revision) },
     captions: { display_01: values.ai_wallpaper ? `배경화면 · ${values.ai_wallpaper}` : "꺼짐" },
   });
-  observe(1, { play_mood: null, ai_wallpaper: "" });
+
+  observe(1, { play_mood: null });
   view.draw(100);
   const canvas = screen(view, "tv_screen");
-  const wallpaper = "조용한 저녁 🌙";
-  observe(2, { play_mood: null, ai_wallpaper: wallpaper });
+  assert.deepEqual(canvas.at(-1), ["fill", "#000000"]);
+  observe(2, { play_mood: { scene: "kids_party" } });
+  const birthday = view.images.at(-1);
+  assert.match(decodeURIComponent(birthday.src), /id="kids-party-dome"/u);
+  view.load(birthday);
+  assert.deepEqual(canvas.slice(-3).filter(([kind]) => kind !== "fill"), [["image", birthday.src], ["text", "어린이 파티"]]);
+
+  const wallpaper = "지우의 일곱 번째 생일";
+  observe(3, { ai_wallpaper: wallpaper });
   view.draw(200);
-  const poster = canvas.slice(-2);
-  assert.ok(["#475b54", "#455764", "#654e46", "#615463", "#575c44", "#625647"].includes(poster[0][1]));
-  assert.deepEqual(poster[1], ["text", "조용한 저녁"]);
-  assert.deepEqual(model(view, "tv_screen").material.map.image.textDraws.at(-1), {
-    text: "조용한 저녁", x: 512, y: 288, font: '600 120px "IBM Plex Sans KR", sans-serif',
-    align: "center", baseline: "middle",
-  });
+  assert.equal(view.images.at(-1), birthday);
+  assert.deepEqual(canvas.slice(-3).filter(([kind]) => kind !== "fill"), [["image", birthday.src], ["text", wallpaper]]);
+  const texture = model(view, "tv_screen").material.map.image;
+  const label = texture.textDraws.at(-1);
+  assert.equal(label.align, "left");
+  assert.ok(label.x < texture.width * .1 && label.y > texture.height * .8);
   const [inset] = view.stage.children.find(node => node.className === "house-insets").children;
-  assert.equal(inset.children[0].children[0].textContent, `꺼짐 → 배경화면 · ${wallpaper}`);
+  assert.match(inset.children[0].children[0].textContent, /배경화면 · 지우의 일곱 번째 생일/u);
   const bezel = model(view, "display_01").children[0];
   const shader = { uniforms: {}, vertexShader: "", fragmentShader: "" };
   bezel.material.onBeforeCompile(shader);
   assert.ok(shader.uniforms.tvLevel.value > 0);
-  observe(3, { play_mood: null, ai_wallpaper: "느린 오후" });
-  assert.notEqual(canvas.at(-2)[1], poster[0][1]);
-  observe(4, { play_mood: null, ai_wallpaper: wallpaper });
-  assert.deepEqual(canvas.slice(-2), poster);
-  observe(5, { play_mood: { scene: "cinema" }, ai_wallpaper: "" });
-  assert.ok(canvas.some(([kind, fill]) => kind === "fill" && fill?.stops?.length === 2));
-  observe(6, { play_mood: { scene: "cinema" }, ai_wallpaper: wallpaper, power: false });
-  assert.deepEqual(canvas.at(-1), ["fill", "#08090a"]);
+
+  observe(4, { ai_wallpaper: "느린 오후" });
+  assert.match(decodeURIComponent(view.images.at(-1).src), /id="window-view"/u);
+  observe(5, { ai_wallpaper: wallpaper });
+  assert.deepEqual(canvas.slice(-3).filter(([kind]) => kind !== "fill"), [["image", birthday.src], ["text", wallpaper]]);
+  observe(6, { ai_wallpaper: wallpaper, power: false });
+  assert.deepEqual(canvas.at(-1), ["fill", "#000000"]);
   assert.equal(shader.uniforms.tvLevel.value, 0);
 });
 
-test("a long Korean wallpaper wraps and fits without losing the received text", t => {
+test("a long wallpaper label ends in an ellipsis and the inset carries the full prompt", t => {
   const textWidth = (value, font) => value.length * Number(/(\d+)px/.exec(font)?.[1]);
   const view = houseHarness(t, { textWidth });
-  const wallpaper = "주방과 거실에서 함께 보내는 느긋하고 따뜻한 가족의 저녁 시간";
-  view.markers({ display_01: { ai_wallpaper: wallpaper } });
+  const wallpaper = "주방과 거실에서 함께 보내는\n느긋하고 따뜻한 가족의 저녁 시간 🌙";
+  const caption = `배경화면 · ${wallpaper}`.replace("\n", " ");
+  view.markers({ display_01: {} }, { dataset: { worldEpoch: "world", worldRevision: "1" } });
+  view.markers({ display_01: { ai_wallpaper: wallpaper } }, {
+    dataset: { worldEpoch: "world", worldRevision: "2" }, captions: { display_01: caption },
+  });
   view.draw(100);
   const texture = model(view, "tv_screen").material.map.image;
-  const draws = texture.textDraws;
-  assert.ok(draws.length > 1);
-  assert.equal(draws.map(({ text }) => text).join(" "), wallpaper);
-  assert.ok(draws.every(({ text, font, x, y }) => x === texture.width / 2 &&
-    textWidth(text, font) <= texture.width * .82 && y > 0 && y < texture.height));
-  assert.ok(draws.every(({ font }) => !font.includes("120px")));
+  assert.equal(texture.textDraws.length, 1);
+  const [{ text, font }] = texture.textDraws;
+  assert.match(text, /^주방과 거실에서[^\n]*…$/u);
+  assert.ok(textWidth(text, font) <= texture.width * .46);
+  const [inset] = view.stage.children.find(node => node.className === "house-insets").children;
+  assert.equal(inset.children[0].children[0].textContent, caption);
 });
 
 test("speaker lights its indicator and scales static reduced-motion notes with volume", t => {

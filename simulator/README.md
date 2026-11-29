@@ -35,14 +35,14 @@ failure the house restores the last observed value and shows the failure.
 Escape returns to the overview. The zone links frame a selected floor zone
 and jump to its observations.
 
-Open `/sim/library` for the active v0 look sample. It applies the birthday goods, garland, balloons, and castle artwork through the scene input, with separate sample readings and a sample guest arrival. The shelf shows isolated slot samples. The preview starts with the sample living-room light off. **무드등 빛 퍼짐** turns the sample light pink and plays the floor effect. **조명 끄기** turns the sample light off again. The preview is local to the browser.
+Open `/sim/library` for the active v0 look sample. It applies the birthday goods, garland, and balloons through the scene input, with separate sample readings and a sample guest arrival. The sample TV reading displays the children's party template. The shelf shows isolated slot samples. The preview starts with the sample living-room light off. **무드등 빛 퍼짐** turns the sample light pink and plays the floor effect. **조명 끄기** turns the sample light off again. The preview is local to the browser.
 Select the light marker after either action to inspect the change.
 
 ### Scene input and people
 
 `createHouse(...).setScene({ moment?, slots: [{ slot, params, anchor }], artwork?: { tv?, fridge_panel? } })` applies one browser-local scene. The [slot vocabulary](spira_simulator/ui/house/slots.json) supplies IDs, allowed parameters, defaults, and anchors. `validateScene(scene, vocabulary)` and `setScene(scene)` return `{ ok, reasons }`. Unknown fields or invalid values reject the whole scene and preserve the previous one. Image references accept PNG, JPEG, or SVG image data URLs and same-origin paths. Supply text-free images for the fridge panel. The panel lays the observed notice over the artwork, and the TV draws supplied artwork while an observed scene is playing.
 
-`clearScene()` withdraws the props, effects, appearance overrides, and artwork. Scene motion runs once on decorative objects. Person slots change appearance only for people already present. The viewer and an embedded house get guest arrival and departure from World home events, and place a named person by the device for six seconds after an observed action. The standalone viewer leaves the scene input empty.
+`clearScene()` withdraws the props, effects, appearance overrides, and artwork. Scene motion runs once on decorative objects. Person slots change appearance only for people already present. The viewer and an embedded house get guest arrival and departure from World home events, and place a named person by the device for six seconds after an observed action. The standalone viewer draws TV templates from World readings with the same rules as the demo shell.
 
 Open `/operator` for **집에서 일어나는 일** and backup device controls. Use **택배 들이기**, **손님 도착**, and **파티 끝** to act out the household events. Each control shows the latest observed event and its Seoul time. The profile can set the button names in `home_action_labels`.
 

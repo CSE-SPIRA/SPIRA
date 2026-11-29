@@ -1,5 +1,5 @@
 import { fridgeValues } from "./artwork/fridge.js";
-import { tvValues } from "./artwork/tv.js";
+import { tvReading, tvValues } from "./artwork/tv.js";
 import { displayTime } from "./story-time.js";
 
 const DELIVERED = "package.brought_in";
@@ -8,8 +8,8 @@ const WORLD_EVENTS = { package: DELIVERED, presence: "guest_arrived", empty: "ev
 const MOTION_TYPES = { cleaner_sweep: "cleaner", light_spread: "light" };
 // The house paints these surfaces from their own device markers.
 const DISPLAYS = [
-  { surface: "tv", device: "display_01", command: "play_mood" },
-  { surface: "fridge_panel", device: "fridge_01", command: "show_notice" },
+  { surface: "tv", device: "display_01" },
+  { surface: "fridge_panel", device: "fridge_01" },
 ];
 const time = (at) => Date.parse(at);
 const atOrLast = (at) => Number.isFinite(time(at)) ? time(at) : Infinity;
@@ -170,12 +170,13 @@ function readingMatches(reading, observed, properties) {
 
 function displayArtwork(lines, readings, displayReadings, itemTasks, itemTypes) {
   const artwork = {};
-  for (const { surface, device, command } of DISPLAYS) {
+  for (const { surface, device } of DISPLAYS) {
     const reading = readings.get(device);
-    const displayValue = values => surface === "tv" ? values?.[command]?.scene : values?.[command];
+    const displayValue = surface === "tv" ? tvReading : values => values?.show_notice;
     const content = displayValue(reading?.values);
-    if (typeof content !== "string" || !content ||
-      (displayReadings !== undefined && displayValue(displayReadings?.get(device)) !== content)) continue;
+    if (!content || (displayReadings !== undefined &&
+      JSON.stringify(displayValue(displayReadings?.get(device))) !== JSON.stringify(content))) continue;
+    const command = surface === "tv" ? content.command : "show_notice";
     let latest;
     for (const line of lines) {
       for (const observed of line.observed) {
@@ -188,8 +189,7 @@ function displayArtwork(lines, readings, displayReadings, itemTasks, itemTypes) 
     if (!latest) continue;
     const { line } = latest;
     if (surface === "tv") {
-      const values = tvValues(content, line.tag);
-      if (values) artwork.tv = values;
+      artwork.tv = tvValues(content.template, line.tag);
     } else {
       const relation = itemTasks.find(({ task_id, text }) => task_id === line.id && text === content);
       const icon = relation && Object.hasOwn(itemTypes, relation.item) ? itemTypes[relation.item].icon : undefined;

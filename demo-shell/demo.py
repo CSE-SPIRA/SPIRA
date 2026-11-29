@@ -32,6 +32,7 @@ LOOPBACK = {"127.0.0.1", "::1"}
 THREE_MODULE = "three.module.min.js"
 HOUSE_ASSET = re.compile(
     r"(?:fonts/)?[a-zA-Z0-9_.-]+\.(?:css|js|json|svg|jpg|png|woff2|txt)|vendor/three\.module\.min\.js"
+    r"|artwork/(?:tv|palettes|motifs)\.js"
 )
 EPISODE_READ = re.compile(r"v1/episodes/(ep_[A-Za-z0-9_]+)(/rationale)?")
 EPISODE_ID = re.compile(r"ep_[A-Za-z0-9_]+")

@@ -269,6 +269,24 @@ test("the verified TV scene selects the template and only that line can fill its
   } });
 });
 
+test("verified wallpaper uses the TV scene path and only the matching viewer text can apply it", () => {
+  const relations = structuredClone(input.relations);
+  const wallpaper = "주말 영화와 팝콘";
+  const values = { play_mood: null, ai_wallpaper: wallpaper };
+  const observation = relations[mood.task_id].observed.find(({ cmd }) => cmd === "play_mood");
+  Object.assign(observation, { cmd: "ai_wallpaper", values, revisions: { ai_wallpaper: 2 } });
+
+  const displayReadings = new Map([["display_01", values]]);
+  const painted = run({ relations, displayReadings });
+  assert.deepEqual(painted.valuesAt(MOOD_MOMENT).tv, tvValues("cinema"));
+  const image = decodeURIComponent(painted.at(MOOD_MOMENT).artwork.tv);
+  assert.match(image, /id="cinema-screen"/u);
+  assert.ok(!image.includes(wallpaper));
+
+  displayReadings.set("display_01", { ai_wallpaper: "다음 영화와 팝콘" });
+  assert.equal(run({ relations, displayReadings }).valuesAt(MOOD_MOMENT)?.tv, undefined);
+});
+
 test("a fridge motif follows the Server's exact notice and item relation", () => {
   const { rationale, episode } = structuredClone({ rationale: input.rationale, episode: input.episode });
   const task = rationale.item_tasks.find(({ task_id }) => task_id === "t_fridge#6");

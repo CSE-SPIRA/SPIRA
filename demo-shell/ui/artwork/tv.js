@@ -8,6 +8,23 @@ export const TV_DEFAULTS = {
   cinema: { palette: "calm_neutral", center: "film", side: "popcorn", ambient: "stars" },
 };
 const MOTIF_SLOTS = ["center", "side", "ambient"];
+const TV_KEYWORDS = [
+  ["kids_party", /생일|어린이|공주|풍선|\b(?:birthdays?|kids?|children|princess|balloons?)\b/iu],
+  ["cinema", /영화|극장|팝콘|\b(?:cinema|movies?|films?|popcorn)\b/iu],
+  ["party", /파티|축하|연회|\b(?:party|parties|celebrat\w*)\b/iu],
+];
+
+export function tvReading({ play_mood, ai_wallpaper, power } = {}) {
+  if (power === false) return;
+  const mood = typeof play_mood === "string" ? play_mood : play_mood?.scene || play_mood?.mood;
+  const wallpaper = typeof ai_wallpaper === "string" && ai_wallpaper.trim() ? ai_wallpaper : "";
+  const label = wallpaper || (typeof mood === "string" ? mood.trim() : "");
+  if (!label) return;
+  const code = [play_mood?.scene, play_mood?.mood, mood, label.trim()]
+    .find(value => typeof value === "string" && Object.hasOwn(TV_DEFAULTS, value));
+  const template = code ?? TV_KEYWORDS.find(([, pattern]) => pattern.test(label))?.[0] ?? "calm";
+  return { template, label, command: wallpaper ? "ai_wallpaper" : "play_mood" };
+}
 
 export function tvValues(template, tag) {
   if (typeof template !== "string" || !Object.hasOwn(TV_DEFAULTS, template)) return;

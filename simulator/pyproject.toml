@@ -27,7 +27,7 @@ where = ["."]
 include = ["spira_simulator*"]
 
 [tool.setuptools.package-data]
-spira_simulator = ["profiles/*.json", "ui/*", "ui/house/*", "ui/house/fonts/*", "ui/house/vendor/*"]
+spira_simulator = ["profiles/*.json", "ui/*", "ui/house/*", "ui/house/artwork/*.js", "ui/house/fonts/*", "ui/house/vendor/*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
