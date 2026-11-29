@@ -2,6 +2,19 @@ const AIR_SPEED = { auto: .7, low: .45, mid: .9, high: 1.45 };
 const PURIFIER_RING = { auto: "#79d8a8", sleep: "#789fe9", deodorize: "#d4a8ef", turbo: "#7bc7d8" };
 const AIRCON_LED = { cool: "#5fb8ff", dry: "#c6afff", heat: "#ff9b54", auto: "#9be0b4", air_clean: "#65d4bb" };
 const COURSE = { standard: "표준", wool_care: "울케어" };
+const graphemes = new Intl.Segmenter("ko", { granularity: "grapheme" });
+
+export function shortDisplayText(ctx, value, width) {
+  const text = value.replace(/\s+/gu, " ").trim();
+  if (ctx.measureText(text).width <= width) return text;
+  if (ctx.measureText("…").width > width) return "";
+  let prefix = "";
+  for (const { segment } of graphemes.segment(text)) {
+    if (ctx.measureText(prefix + segment + "…").width > width) break;
+    prefix += segment;
+  }
+  return prefix.trimEnd() + "…";
+}
 
 export function running({ in_use, job_status }) {
   return in_use === true || job_status === "running";

@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { shortDisplayText } from "../spira_simulator/ui/house/appliance-state.js";
 import { houseHarness, projectedMeshes } from "./house-fixture.mjs";
 
 const model = (view, name) => view.scene.getObjectByName(name);
@@ -7,6 +8,33 @@ const color = (view, name) => model(view, name).material.color.getHexString();
 const visible = (view, name) => model(view, name).visible;
 const screen = (view, name) => model(view, name).material.map.image.calls;
 const text = (view, name) => screen(view, name).filter(([kind]) => kind === "text").at(-1)?.[1];
+
+test("body text uses one measured line and truncates at a grapheme boundary", () => {
+  const ctx = { measureText: value => ({ width: [...value].length }) };
+  assert.equal(shortDisplayText(ctx, "  울\n 코스 ", 5), "울 코스");
+  assert.equal(shortDisplayText(ctx, "한글 표시", 3), "…");
+  assert.equal(shortDisplayText(ctx, "한글 표시", 4), "한…");
+  assert.equal(shortDisplayText(ctx, "가나다", 0), "");
+});
+
+test("a long course fits the appliance display and stays complete in the inset", t => {
+  const view = houseHarness(t, { textWidth: value => [...value].length * 40 });
+  const course = "시간을 조절하는 섬세한 의류 세탁 코스";
+  const caption = `${course} 코스 · 대기`;
+  view.markers({ washer_01: {} }, {
+    dataset: { worldEpoch: "world", worldRevision: "1" },
+    captions: { washer_01: "대기 설정 없음" },
+  });
+  view.markers({ washer_01: { course } }, {
+    dataset: { worldEpoch: "world", worldRevision: "2" },
+    captions: { washer_01: caption },
+  });
+  view.draw(100);
+  assert.deepEqual(screen(view, "washer_display").filter(([kind]) => kind === "text"),
+    [["text", "시간을 조절하는…"]]);
+  const [inset] = view.stage.children.find(node => node.className === "house-insets").children;
+  assert.equal(inset.children[0].children[0].textContent, `대기 설정 없음 → ${caption}`);
+});
 
 test("light reads World brightness independently from tint and respects power", t => {
   const view = houseHarness(t, { reducedMotion: true });

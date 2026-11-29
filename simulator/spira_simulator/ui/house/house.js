@@ -1,5 +1,5 @@
 import * as THREE from "./vendor/three.module.min.js";
-import { airconState, courseState, displayWallpaper, purifierState, running, speakerState } from "./appliance-state.js";
+import { airconState, courseState, displayWallpaper, purifierState, running, shortDisplayText, speakerState } from "./appliance-state.js";
 import { cameraEase, compareObservations, createInsetQueue, deviceView, HOUSE_CAMERA_MOVE, INSET_CAPTION_HEIGHT, insetLayout, secondaryRoomView } from "./camera.js";
 import { layoutRooms, MAIN_ROOMS, roomCenter } from "./rooms.js";
 import { ROOM_NAMES } from "./vocabulary.js";
@@ -567,7 +567,9 @@ export function createHouse(stage, {
         ctx.stroke();
         ctx.restore();
       }
-      if (text) ctx.fillText(text, (w - (icon ? h : 0)) / 2, h / 2, w - (icon ? h : 0) - 16);
+      const textWidth = w - (icon ? h : 0);
+      const line = shortDisplayText(ctx, text, textWidth - 16);
+      if (line) ctx.fillText(line, textWidth / 2, h / 2);
     });
     deviceDisplays.push(redraw);
     return (value, symbol) => {
@@ -1303,7 +1305,8 @@ export function createHouse(stage, {
       ctx.fillStyle = "#ffe3b5";
       ctx.font = '600 94px "IBM Plex Sans KR", sans-serif';
       ctx.textAlign = "center";
-      ctx.fillText(`${preset.temp_c}° · ${preset.minutes}분`, w / 2 + (icon ? 45 : 0), 101, w - (icon ? 130 : 24));
+      const line = shortDisplayText(ctx, `${preset.temp_c}° · ${preset.minutes}분`, w - (icon ? 130 : 24));
+      if (line) ctx.fillText(line, w / 2 + (icon ? 45 : 0), 101);
     });
   }
 
