@@ -184,8 +184,11 @@ lets a person change their values. A change from it MUST travel the
 (its own display or screen, light, motion). Text on the body MUST fit on one
 short line, shortened with `…` when needed. The full observed value is
 available in the device tile.
-The Server decides which scene or text to send. The Simulator renders the
-observed `play_mood` or `ai_wallpaper` value from existing TV templates by rule.
+The Server decides which scene or text to send. The Simulator renders the four observed `play_mood` scenes from existing TV
+templates. With Vertex configured, it queues two 16:9 illustrations for
+each exact `ai_wallpaper` text when a plan or execution supplies it.
+The slideshow starts when both cached slides are ready. During generation
+and after a failure, wallpaper uses the existing template rules.
 A recognized scene or mood code takes precedence over text keywords, with
 `calm` as the fallback. Calm wallpaper uses the daytime variant unless the text
 contains a night keyword. The calm `play_mood` scene keeps its nighttime art.

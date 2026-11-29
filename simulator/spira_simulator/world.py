@@ -48,6 +48,7 @@ class World:
         self._wall_time = clock
         self.opened_at = clock()
         self.story_clock: ClockState | None = None
+        self.on_media_text: Callable[[str, str], None] | None = None
         self.command_faults: dict[str, str] = {}
         self.read_faults: dict[str, tuple[str, dict]] = {}
         self.store = WorldStorage(path)
@@ -394,7 +395,19 @@ class World:
             )
             receipt = {"status": status, "operation_id": operation_id, "job_id": job_id}
             self.store.save_receipt(operation_id, receipt)
+        if status == "ACCEPTED":
+            self._notify_media(target, desired)
         return receipt, signals
+
+    def _notify_media(self, target: str, desired: dict):
+        if self.on_media_text is None:
+            return
+        device = self.devices[target]
+        command = "ai_wallpaper" if device.device_type == "display" else None
+        if command and isinstance(text := desired.get(command), str):
+            with self.store.lock:
+                if self.store.state(target)["values"].get(command) == text:
+                    self.on_media_text(command, text)
 
     def mark_commands(self) -> dict:
         with self.store.transaction():
@@ -575,6 +588,7 @@ class World:
             _, signals = self._effect(
                 device, state, updates, actor, start=start, operator_action=action
             )
+        self._notify_media(target, values)
         return signals
 
     def home_event(self, action: str) -> list[dict]:

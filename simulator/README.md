@@ -56,6 +56,19 @@ Open `/app` for the phone-sized Korean appliance app. Use the operator login and
 
 Select the inventory at startup with `WORLD_PROFILE`. It defaults to [`h_042`](spira_simulator/profiles/ep_9031.json) with nine virtual devices. The [`h_051`](spira_simulator/profiles/ep_9120.json) profile has four virtual devices and the same home event controls. Give each process a separate `WORLD_DB`, MQTT prefix, and HTTP port when running both homes. Reopen the same database for that household to retain device state, offline state, receipts, witnesses, jobs, and truth. Command and readback fault arms are in memory. A physical entry is labelled physical and unqualified and stays unavailable until a driver is provided.
 
+### TV wallpaper
+
+Install the optional image client with `.venv/bin/pip install -e '.[wallpaper]'`.
+Set `GOOGLE_APPLICATION_CREDENTIALS` to the service-account JSON path. The
+file supplies the Vertex project. `SPIRA_TV_IMAGE_MODEL` defaults to
+`gemini-3.1-flash-lite-image`. An empty model or missing credentials leaves
+the templates active. The viewer and live demo shell show the generated slides once they are ready. With reduced motion it holds the first slide still.
+
+Each World uses a media directory beside its SQLite file. For
+`WORLD_DB=state/house.db`, images live in
+`state/house.db.media/tv-artwork/<sha256>/`. The hash uses the exact
+Server text. The media directory ignores its contents in Git.
+
 ### Demo
 
 Run `scripts/demo-up --no-shell` from the repository root to start the fixture

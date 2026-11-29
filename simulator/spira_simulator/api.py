@@ -18,9 +18,11 @@ from fastapi.templating import Jinja2Templates
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
 
 from .design_vocabulary import ROOM_NAMES
+from .media_state import media_directory, plan_texts, prepare_directory
 from .mqtt import Broker, DeviceProtocol
 from .profile import DEFAULT_PROFILE, Profile, load_profile
-from .sources import JsonSource, Source, judge, stage_overlay
+from .sources import JsonSource, Source, judge, read_plans, stage_overlay
+from .wallpaper import Wallpaper
 from .surfaces import (
     device_controls,
     device_name,
@@ -112,6 +114,14 @@ def create_app(
             await asyncio.sleep(0.2)
             protocol.dispatch(protocol.world.complete_due)
 
+    async def prefetch_plans(state):
+        while True:
+            try:
+                state.prefetch_media(await read_plans(state.world.profile.household_id, state.plans))
+            except (OSError, ValueError, httpx.HTTPError):
+                pass
+            await asyncio.sleep(2)
+
     @asynccontextmanager
     async def lifespan(app: FastAPI):
         enabled = (
@@ -134,7 +144,26 @@ def create_app(
         world = World(path, config)
         broker = None
         tasks = []
+        artwork = Wallpaper.from_env(media_directory(path) / "tv-artwork")
+        app.state.artwork = artwork
+        app.state.prefetch_media = None
         try:
+            if artwork:
+                prepare_directory(media_directory(path))
+                loop = asyncio.get_running_loop()
+                screens = {d.logical_id for d in config.devices
+                           if d.device_type == "display" and "ai_wallpaper" in d.properties}
+
+                def prefetch_media(plans):
+                    for text in plan_texts(plans, screens, "ai_wallpaper"):
+                        artwork.submit(text)
+
+                app.state.prefetch_media = prefetch_media
+                world.on_media_text = lambda command, text: loop.call_soon_threadsafe(artwork.submit, text)
+                for device in world.snapshot()["devices"]:
+                    if device["logical_id"] in screens:
+                        artwork.submit(device["values"].get("ai_wallpaper") or "")
+                tasks.append(asyncio.create_task(artwork.run()))
             if broker_enabled:
                 broker = Broker(
                     world,
@@ -169,6 +198,8 @@ def create_app(
             app.state.executions = hub_state or execution_source or env_source(
                 "WORLD_EXECUTIONS", "WORLD_EXECUTIONS_TOKEN"
             )
+            if app.state.prefetch_media and app.state.plans:
+                tasks.append(asyncio.create_task(prefetch_plans(app.state)))
             tasks.append(asyncio.create_task(jobs(protocol)))
             yield
         finally:
@@ -184,6 +215,8 @@ def create_app(
                         await asyncio.to_thread(broker.close)
                 finally:
                     world.store.close()
+                    if artwork:
+                        await artwork.generator.close()
 
     application = FastAPI(
         title="SPIRA Simulator",
@@ -238,6 +271,7 @@ def create_app(
             now=state.world.clock(),
             from_hub=state.evidence_from_hub,
             rehearsal_reset=state.world.rehearsal_reset(),
+            on_plans=state.prefetch_media,
         )
 
     @application.get("/sim/journal")
@@ -259,7 +293,14 @@ def create_app(
         names = {tile["id"]: tile["name"] for tile in display["tiles"]}
         planned, restores = viewer_plan(overlay_data, names)
         groups = {}
+        artwork = request.app.state.artwork
         for tile in display["tiles"]:
+            if artwork and tile["type"] == "display":
+                values = tile["observed_values"]
+                if values.get("power") is not False and (text := values.get("ai_wallpaper")):
+                    tile["wallpaper_images"] = [
+                        f"/sim/assets/house/wallpaper-{name.replace('/', '-')}" for name in artwork.ready(text)
+                    ]
             tile["planned"] = planned.pop(tile["id"], [])
             groups.setdefault((tile["room"], tile["room_label"]), []).append(tile)
         entrance = groups.pop(("entrance", ROOM_NAMES["entrance"]), [])
@@ -305,6 +346,14 @@ def create_app(
                 "mqtt_gap": display_time(gap) if gap else None,
             },
         )
+
+    @application.get("/sim/assets/house/wallpaper-{name}")
+    def wallpaper_image(request: Request, name: str):
+        artwork = request.app.state.artwork
+        image = artwork.file(name.replace("-", "/", 1)) if artwork else None
+        if image is None:
+            raise HTTPException(404)
+        return FileResponse(image, headers={"Cache-Control": "private, max-age=31536000, immutable"})
 
     @application.get("/sim/library")
     def library():

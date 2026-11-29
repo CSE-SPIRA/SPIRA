@@ -4,6 +4,7 @@ import json
 from collections import defaultdict
 from datetime import datetime
 from pathlib import Path
+from collections.abc import Callable
 from typing import Protocol
 
 import httpx
@@ -122,6 +123,7 @@ async def stage_overlay(
     now: datetime,
     from_hub: bool = False,
     rehearsal_reset: dict | None = None,
+    on_plans: Callable[[list[Plan]], None] | None = None,
 ) -> dict:
     errors = []
     stage_plans = []
@@ -130,6 +132,8 @@ async def stage_overlay(
     if plans:
         try:
             stage_plans = await read_plans(household_id, plans)
+            if on_plans:
+                on_plans(stage_plans)
         except (OSError, ValueError, httpx.HTTPError):
             errors.append("Plan source unavailable")
     if executions:

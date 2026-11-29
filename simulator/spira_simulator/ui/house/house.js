@@ -1001,6 +1001,7 @@ export function createHouse(stage, {
   let jobRunning = false, cleanSince = 0, tv, tvKey, tvImageKey;
   const tvImages = new Map();
   let sceneTvImage, sceneTvKey;
+  let wallpaperKey, wallpaperText, wallpaperSlides = [], wallpaperSince, wallpaperTimer;
   let activeScene, sceneStartedAt;
   let entranceSignal;
   let viewWidth = 0, viewHeight = 0, request = 0, readyAt = 0;
@@ -1019,7 +1020,7 @@ export function createHouse(stage, {
   function loadTvImage(source) {
     const image = new Image();
     image.onload = () => {
-      if (image !== sceneTvImage && image !== tvImages.get(tvImageKey)) return;
+      if (image !== sceneTvImage && image !== tvImages.get(tvImageKey) && !wallpaperSlides.includes(image)) return;
       paintTv();
       queue();
     };
@@ -1061,7 +1062,43 @@ export function createHouse(stage, {
     invalidateObjects();
   }
 
-  function paintTv() {
+  function setWallpaper(node) {
+    const key = node?.dataset.wallpaperImages;
+    if (key === wallpaperKey) return;
+    wallpaperKey = key;
+    wallpaperText = key ? observedValues.get(node.dataset.device)?.ai_wallpaper : undefined;
+    wallpaperSince = undefined;
+    wallpaperSlides = JSON.parse(key ?? "[]").map(loadTvImage);
+    paintTv();
+  }
+
+  function paintWallpaper(ctx, width, height, now) {
+    const [first, second] = wallpaperSlides;
+    if (tv.command !== "ai_wallpaper" || tv.label !== wallpaperText ||
+        !first?.naturalWidth || !second?.naturalWidth) return false;
+    wallpaperSince ??= now;
+    const elapsed = motion.matches ? 0 : Math.max(0, now - wallpaperSince);
+    const period = 8000;
+    const index = Math.floor(elapsed / period);
+    const progress = elapsed % period;
+    const pan = elapsed / period * Math.PI;
+    function draw(image, alpha, direction) {
+      const scale = Math.max(width / image.naturalWidth, height / image.naturalHeight);
+      const w = scale * image.naturalWidth * (motion.matches ? 1 : 1.045);
+      const h = scale * image.naturalHeight * (motion.matches ? 1 : 1.045);
+      ctx.globalAlpha = alpha;
+      ctx.drawImage(image, (width - w) * (.5 + direction * Math.sin(pan) * .45),
+        (height - h) / 2, w, h);
+    }
+    draw(wallpaperSlides[index % 2], 1, 1);
+    const fade = Math.max(0, (progress - (period - 1100)) / 1100);
+    if (fade) draw(wallpaperSlides[(index + 1) % 2], fade, -1);
+    ctx.globalAlpha = 1;
+    return true;
+  }
+
+  function paintTv(now = performance.now()) {
+    clearTimeout(wallpaperTimer);
     tvTexture.paint((ctx, w, h) => {
       ctx.fillStyle = "#000000";
       ctx.fillRect(0, 0, w, h);
@@ -1069,7 +1106,14 @@ export function createHouse(stage, {
       const templateImage = tvImages.get(tvImageKey);
       if (sceneTvImage) sceneTvKey ??= tvKey;
       const image = sceneTvKey === tvKey && sceneTvImage?.naturalWidth ? sceneTvImage : templateImage;
-      if (image?.naturalWidth) ctx.drawImage(image, 0, 0, w, h);
+      if (paintWallpaper(ctx, w, h, now)) {
+        if (!motion.matches) wallpaperTimer = setTimeout(() => {
+          paintTv();
+          queue();
+        }, 80);
+      } else if (image?.naturalWidth) {
+        ctx.drawImage(image, 0, 0, w, h);
+      }
       const label = tv.command === "play_mood" && Object.hasOwn(TV_SCENES, tv.label)
         ? TV_SCENES[tv.label] : tv.label;
       paintTvLabel(ctx, w, h, label);
@@ -1618,6 +1662,7 @@ export function createHouse(stage, {
         choices: JSON.parse(dataset.personActions),
       }]));
     renderReadings();
+    setWallpaper(labels.get(primaryIds.get("display")));
     for (const id of labels.keys()) decorateDeviceLabel(id, presentation.get(id));
     const arrival = entrance?.dataset.guestArrival;
     setEntrance({
@@ -2229,7 +2274,10 @@ export function createHouse(stage, {
     setSampleReading(id, values);
   }
   updateRoomKey();
-  motion.addEventListener?.("change", queue);
+  motion.addEventListener?.("change", () => {
+    paintTv();
+    queue();
+  });
   queue();
   new ResizeObserver(resize).observe(stage);
   return { resize, setPresentation, setMarkers, focus, selectRoom, closeSelection, showChangeMarkers, clearChangeMarkers, onMarker,
