@@ -268,3 +268,52 @@ def test_demo_clock_ramps_and_moments(client, app_headers, ep, story):
 def test_demo_clock_is_404_without_demo_mode(client, app_headers):
     assert client.get("/v1/demo/clock").status_code == 404
     assert client.get("/v1/demo/moments", headers=app_headers).status_code == 404
+
+
+def test_person_stopping_running_cleaner_updates_card_and_memory(client, app_headers, ep, monkeypatch):
+    key = {"X-API-Key": hub_key()}
+    task_id = "t_clean#1"
+    run = {
+        "kind": "run", "plan_id": ep, "plan_version": 1, "task_id": task_id, "device": "cleaner_01",
+        "cmd": "clean", "substrate": "virtual", "operation_id": "op_cleaner_stop",
+        "result_id": "rs_cleaner_running", "status": "running", "reason": None, "at": "2026-10-17T12:30:05+09:00",
+        "observed": {"clean": {"room": "거실"}, "job_status": "running"},
+    }
+    _at(monkeypatch, run["at"])
+    response = client.post("/v1/hub/executions", json=run, headers=key)
+    assert response.status_code == 200, response.json()
+    stop = {
+        "event_id": "ev_cleaner_stop",
+        "household_id": "h_042", "type": "cleaner.stopped", "source": "cleaner_01",
+        "at": "2026-10-17T12:30:08+09:00", "payload": {"by": "unknown"},
+    }
+    _at(monkeypatch, stop["at"])
+    assert client.post("/v1/hub/events", json=[stop], headers=key).json()["accepted"] == [stop["event_id"]]
+    assert next(x["state"] for x in _card(ep)["lines"] if x["task_id"] == task_id) == "running"
+
+    stop.update(event_id="ev_user_cleaner_stop", at="2026-10-17T12:30:09+09:00", payload={"by": "user"})
+    _at(monkeypatch, stop["at"])
+    assert client.post("/v1/hub/events", json=[stop], headers=key).json()["accepted"] == [stop["event_id"]]
+    assert next(x["state"] for x in _card(ep)["lines"] if x["task_id"] == task_id) == "user_changed"
+
+    # The Hub reports an interrupted job as unknown because it never observed normal completion.
+    final = {**run, "result_id": "rs_cleaner_interrupted", "status": "unknown",
+             "at": "2026-10-17T12:30:10+09:00", "observed": {"clean": None, "job_status": "stopped"}}
+    _at(monkeypatch, final["at"])
+    assert client.post("/v1/hub/executions", json=final, headers=key).status_code == 200
+    end = next(e for e in fixture("ep_9031/events.json") if e["type"] == "event_end")
+    _at(monkeypatch, end["at"])
+    assert client.post("/v1/hub/events", json=[end], headers=key).json()["accepted"] == [end["event_id"]]
+    assert next(x["state"] for x in _card(ep)["lines"] if x["task_id"] == task_id) == "user_changed"
+
+    with session_scope() as s:
+        row = s.get(Case, f"home_h_042_{ep}_1")
+        feedback = next(x for x in row.task_feedback if x["task_id"] == task_id)
+        assert feedback["user"] == "changed"
+        assert [(x["device_type"], x["property"], x["to"]) for x in feedback["changes"]] == [
+            ("cleaner", "job_status", "stopped"),
+        ]
+    memory = client.get("/v1/households/h_042/memory", headers=app_headers).json()
+    assert memory["intents"][0]["changed"] == [
+        {"device_type": "cleaner", "change": "청소를 정지함", "case_id": f"home_h_042_{ep}_1"},
+    ]

@@ -268,7 +268,7 @@ Tables and starting values live in `server/config/*.yaml`, not in code (so new i
 | `line_off_d` | 180 | 180 | Switched-off actions left out |
 | `habit_min` | 2 | 2 | `match` runs in the same slot → habit time |
 | `habit_slot_h` | 1 | 1 | Same slot = same weekday, start within ± this |
-| `before_start_default_min` | 90 | 3 | Cleaning lead time in examples (R62: no longer replaces S4's `before_start` minutes in `DEMO_MODE`; the story clock moves time instead) |
+| `before_start_default_min` | 90 | 90 | Cleaning lead time in examples (R62: S4's `before_start` minutes are kept in `DEMO_MODE`; the story clock moves time instead) |
 | `guest_window_before_min` | 30 | 1 | Guest-arrival window opens this long before the schedule |
 | `end_fallback_min` | 180 | 10 | `or_time` = schedule end + this |
 | `after_event_end_min` | 60 | 5 | A task triggered by `event_end` ends this long after it starts (§10.4) |
@@ -924,7 +924,7 @@ Recompute a line whenever an ack, execution result, user event or reaction for i
 
 1. `off` if unchecked; `stopped` if the card is stopped; `failed` (`rejected_note`) if the ack rejected the task or no ack came in time (checked before the task status, since such a task is `dropped` with `rejected`); `cancelled` / `dropped` from the task status; `held` if held.
 2. Else from the task's **expected actions** (each (device, cmd) in the published task). For each action take its latest result of the latest operation (by `at`, then `received_at`); a final result (`completed`, `failed`, `blocked`, `unknown`, `unverifiable`) is never replaced by a later `running`. An action with no result is pending. Then: every action `completed` → `done`; some `completed` and every other action final → `partial`; some `completed` and others pending/running → `running`; none completed and every action final: any `failed` → `failed`, any `blocked` → `blocked` (note from `blocked_note`), else `unknown`; any `running` → `running`; nothing yet → `scheduled`. Ack rejection of the task, or no ack within `ack_timeout_min` → `failed` + `rejected_note` (§12.2).
-3. `user_changed` overrides `done`/`partial` when, after the task's first `completed` result and before the window closes, an event `{type}.changed` with `by: user` arrives for one of the line's devices.
+3. `user_changed` overrides `done`/`partial` when, after the task's first `completed` result and before the window closes, an event `{type}.changed` with `by: user` arrives for one of the line's devices. A `cleaner.stopped` with `by: user` also sets `user_changed` when the latest result for that cleaner action at the time of the stop was `running`.
 4. Priority when several apply: off, stopped > user_changed > done, partial > running > failed, unknown, blocked > scheduled.
 5. `end_state` from the task's restore result: all `restored`/`not_needed` → `restored`; any `skipped_user_changed` → `kept_user_change`; any `failed`/`unknown` → `restore_failed`; any `withheld_end_not_observed` (and none failed/unknown) → `withheld`, note from `card_templates.yaml` `withheld_note` ("행사 끝을 확인하지 못해 잠금을 그대로 두었어요"); task with `restore: false` that ended → `none`; otherwise null. Priority: `restore_failed` > `withheld` > `kept_user_change` > `restored`.
 
@@ -1105,7 +1105,7 @@ Lines switched off are skipped.
 | Value | Condition | Extra |
 | --- | --- | --- |
 | `off` | final `checked = false` | `when` = `before_run` if the task never started else `during_run`; `at` = date of `checked_changed_at` |
-| `changed` | after the task ran, inside the window, a `{type}.changed` with `by: user` on one of its devices, or a restore item `skipped_user_changed` | `changes[] = {device_type, property, to, after_start_minutes}` (minutes from schedule start to the change) |
+| `changed` | after the task ran, within its observation period, a `{type}.changed` with `by: user` on one of its devices, a person stopping a verified cleaner run (§11.5), or a restore item `skipped_user_changed` | `changes[] = {device_type, property, to, after_start_minutes}` (minutes from schedule start to the change). A cleaner stop is recorded as `job_status` set to `stopped`. |
 | `kept` | otherwise | — |
 
 `actions` = action keys of the task. Unchecking then re-checking before the run ends as `kept`.
@@ -1131,6 +1131,8 @@ Shape: `contracts/schemas/case_row.json`, example `contracts/fixtures/ep_9031/ca
 `GET /v1/households/{hid}/memory` groups rows by same intent (intent id + tag set), newest row first: `episodes` (case id, date of `executed_at`, verdict), `off_lines` (line, `until` = off date + `line_off_d`, case id), `changed` (device type, display text, case id; text = "손님 도착 뒤 " / "택배가 온 뒤 " by the task's event trigger + "색온도 {K}K로 바꿈" for a kelvin value, else the property, e.g. "손님 도착 뒤 색온도 2700K로 바꿈"), `habit_time` (the §10.3 habit result, else null). `DELETE …/memory/{case_id}` deletes that row (and with it its stop, off lines and changes).
 
 Per-item tasks are never written to memory. Writing fails (e.g. embedding error) → window `closed` with `memory = pending`; `close_windows` retries every pending row, and the episode stays open until it succeeds (§11.8).
+
+Memory displays a recorded cleaner stop as `청소를 정지함`.
 
 ### 13.6 Example
 
@@ -1254,7 +1256,7 @@ pytest, LLM `mock` (§6.1), `EMBED_MODE=mock` (§3.1), DB = Postgres with pgvect
 | T39 | Household types | blocked combination 422; rare accepted; equals SPIRA_KB `rule_level` on all sampled combinations when SPIRA_KB is importable |
 | T40 | Every response body | validates with `spira_contracts.validate` |
 | T41 | Auth | missing token 401, other household's key 403 |
-| T42 | `DEMO_MODE=1` | quiet exactly 30 s, cleaning exactly 3 min before (even if S4 wrote 90), fallback exactly +10 min, notice after door exactly 2 min |
+| T42 | `DEMO_MODE=1` | quiet 0 s by default, cleaning as S4 wrote it (90 min before stays 90), fallback exactly +10 min, notice after door exactly 2 min |
 | T43 | Crash after an event insert but before commit; then resend | effects applied once |
 | T44 | Restart during S1 (images read, items not stored) and during S2–S5 | episode resumes from its last stage; no image lost before items are stored |
 | T45 | Stop the last not-started task | a cancellation-only version is pulled until acked |
@@ -1349,7 +1351,7 @@ Not yet in the Notion server spec (synchronised in one pass later). B.2 lists th
 | R9 | Triggers more than `late_grace_min` in the past are dropped `late` (open question 4) | §11.1 |
 | R10 | Intent change on re-run: the old card stays controllable while its tasks run (open question 5) | §14 |
 | R11 | `started` means a `running` / `completed` result; `blocked` never | §5.2 |
-| R12 | Durations are integers with unit suffixes; demo values exact; demo replaces `before_start` minutes | §4.1, §10.4 |
+| R12 | Durations are integers with unit suffixes; demo values exact; `before_start` minutes are kept in demo (story clock, R52) | §4.1, §10.4 |
 | R13 | Calendar: HMAC fingerprint for change detection, revision guard for async tagging | §8.5 |
 | R14 | Habit time from the occasion start (`windows.scheduled_start`), not the first run | §10.3 |
 | R15 | Windows created with the card; home events linked by time bounds; memory retried until written | §13 |
