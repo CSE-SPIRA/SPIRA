@@ -619,7 +619,7 @@ function typeLog(copy) {
   if (typing.key !== key) {
     if (typing.done.has(key)) return;
     clearTimeout(typing.timer);
-    Object.assign(typing, { key, shown: 0 });
+    Object.assign(typing, { key, shown: 0, timer: null });   // a cleared timer must not block the next stage
   }
   if (typing.shown >= units.length) return;
   const pace = Number(getComputedStyle(document.getElementById("frame")).getPropertyValue("--pace")) || 1;
