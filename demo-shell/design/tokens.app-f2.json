@@ -1,0 +1,65 @@
+{
+  "colors": {
+    "paper": "#FAF6F0",
+    "surface": "#EFE9DF",
+    "raised": "#FFFFFF",
+    "surface-disabled": "#E6DED1",
+    "ink": "#141210",
+    "ink-soft": "#46413B",
+    "muted": "#5C564F",
+    "line": "#E3DBCE",
+    "line-strong": "#CFCAC1",
+    "switch-off": "#D5CFC5",
+    "control-idle": "#9E978D",
+    "now": "#F04E2A",
+    "now-ink": "#B82D11",
+    "now-soft": "#FFEAE3",
+    "now-halo": "#FFCEC0",
+    "error": "#9E250D",
+    "error-soft": "#FFF5F2",
+    "person": "#141210",
+    "night": "#1F1C19",
+    "night-control": "#32302D"
+  },
+  "radii": {
+    "tile": 13,
+    "panel": 22,
+    "round": 999
+  },
+  "spacing": [
+    4,
+    8,
+    12,
+    16,
+    20,
+    24,
+    32,
+    48
+  ],
+  "font": "Noto Sans KR",
+  "font-fallbacks": [
+    "Apple SD Gothic Neo",
+    "Malgun Gothic",
+    "sans-serif"
+  ],
+  "motion": {
+    "ease": [
+      0,
+      0,
+      0.58,
+      1
+    ],
+    "settle-ms": 420
+  },
+  "type-roles": {
+    "aside": 10,
+    "support": 13,
+    "body": 15,
+    "title": 24,
+    "hero": 32
+  },
+  "numbers": {
+    "progress": 20,
+    "clock": 64
+  }
+}
