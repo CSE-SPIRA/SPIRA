@@ -37,7 +37,7 @@ class Command(BaseModel):
     cmd: constr(pattern=r'^[a-z][a-z0-9_]*$')
     value_schema: Literal['text'] | dict[str, Param] | None = None
     """
-    Absent = the command takes no value. 'text' = free text (show_notice only). Otherwise one entry per parameter; the server fills every parameter.
+    Absent = the command takes no value. 'text' = free text (for example show_notice, ai_wallpaper, play_music). Otherwise one entry per parameter; the server fills every parameter.
     """
 
 

@@ -26,7 +26,7 @@ Rules every part follows when it sends or reads the shapes in `schemas/`. (COM-0
 ## Values are run as they are (HUB-01)
 
 - The server sends device ids, numbers, enum values and absolute times. The hub does not interpret or re-plan (no "pink", no "a bit warmer").
-- Text values exist only for commands whose `value_schema` is `"text"` (`show_notice`).
+- Text values exist only for commands whose `value_schema` is `"text"` (for example `show_notice`, `ai_wallpaper`, `play_music`); the device list says which.
 - Every parameter in a command's `value_schema` is filled, inside its range or enum.
 - Enum strings come from `enums.json` (or the generated code). Display text is written by the app or server separately.
 

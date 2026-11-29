@@ -974,8 +974,9 @@ class DeviceElement {
 class CommandElement {
     final String cmd;
     
-    ///Absent = the command takes no value. 'text' = free text (show_notice only). Otherwise one
-    ///entry per parameter; the server fills every parameter.
+    ///Absent = the command takes no value. 'text' = free text (for example show_notice,
+    ///ai_wallpaper, play_music). Otherwise one entry per parameter; the server fills every
+    ///parameter.
     final dynamic valueSchema;
 
     CommandElement({
