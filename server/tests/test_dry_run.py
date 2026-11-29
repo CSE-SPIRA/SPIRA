@@ -8,7 +8,7 @@ import importlib.util
 import json
 import sys
 
-from spira_server.config import load_yaml
+from spira_server.config import get_config, load_yaml
 from spira_server.llm import client as llm_client
 from spira_server.llm.client import RawReply
 from spira_server.paths import SERVER_DIR
@@ -200,7 +200,8 @@ def test_kb_on_writes_search_table_and_sweep(tmp_path, env):
     assert {r[col["case_id"]] for r in body if r[col["rep"]] == "y"} == {
         e["case_id"] for e in json.loads((out / "s2_context.json").read_text(encoding="utf-8"))
         ["for_intent"]["kb_neighbors"]["examples"]}
-    assert all(r[col["cal_bonus"]] == "0.05" for r in body if r[col["calendar_tags"]] == "생일")   # c1 생일
+    w_cal = f"{get_config().numbers.w_cal:g}"
+    assert all(r[col["cal_bonus"]] == w_cal for r in body if r[col["calendar_tags"]] == "생일")   # c1 생일
     assert all(r[col["ox"]] == "" for r in body)
     sweep = (out / "kb_sweep.txt").read_text(encoding="utf-8")
     assert "floor 0.70 cap  50: above  12, used  12 | kid_birthday_party 9 · home_baking 2 · none 1 " \
@@ -225,7 +226,7 @@ def test_used_band_counts_cases_lifted_by_the_bonus(env):
     from spira_server.kb.search import KbCase
 
     env(KB_MODE="off")
-    n = Numbers({**get_config().numbers.as_dict(), "max_use": 2})
+    n = Numbers({**get_config().numbers.as_dict(), "max_use": 2, "w_cal": 0.05})
     case = lambda cid, sim, tags: KbCase(cid, ["딸기"], "kid_birthday_party", None, {},  # noqa: E731
                                           {"calendar_tags": tags}, {"types": []}, sim)
     cases = [case("a", 0.80, []), case("b", 0.79, []), case("c", 0.77, ["생일"])]
