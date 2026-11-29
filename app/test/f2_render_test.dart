@@ -48,6 +48,7 @@ const _cardStates = [
   'card-08-failed',
   'card-12-off',
   'card-21-running-pending',
+  'card-22-between-lines',
   'card-23-wait-guest-arrived',
   'card-32-stop-pending',
 ];
@@ -181,6 +182,7 @@ void main() {
       final summary = data['summary'] as Map<String, dynamic>;
       final running =
           id == 'card-05-running' || id == 'card-21-running-pending';
+      final betweenLines = id == 'card-22-between-lines';
       final failed = id == 'card-08-failed';
       final orderImage = File('assets/example-order.png').readAsBytesSync();
       final platform = TestPlatform()
@@ -205,6 +207,20 @@ void main() {
         line['state'] = 'off';
         line['checked'] = false;
         summary['total'] = 3;
+      }
+      if (betweenLines) {
+        final next = lines(data)[1];
+        line
+          ..['state'] = 'done'
+          ..['when'] = {'time': '2026-11-29T20:30:00+09:00'};
+        next['when'] = {'time': '2026-11-29T20:50:00+09:00'};
+        data
+          ..['lines'] = [line, next]
+          ..['starts_at'] = '2026-11-29T21:00:00+09:00'
+          ..['text'] = '일요일 생일(디즈니 공주 테마)에 맞춰 집을 준비해 둘게요';
+        summary
+          ..['done'] = 1
+          ..['total'] = 2;
       }
       if (id == 'card-23-wait-guest-arrived') {
         summary['waiting_for'] = 'guest_arrived';
@@ -293,6 +309,18 @@ void main() {
               widget is FractionallySizedBox && widget.widthFactor == .25,
         );
         expect(fill, findsOneWidget);
+      }
+      if (betweenLines) {
+        final lead = find.text('일 20:50 다음');
+        final progress = find.text('1/2');
+        expect(lead, findsOneWidget);
+        expect(progress, findsOneWidget);
+        expect(
+          tester.getBottomLeft(lead).dy,
+          lessThan(tester.getTopLeft(progress).dy),
+        );
+        expect(find.byType(HousePlan), findsNothing);
+        expect(find.byType(PreparationLine), findsNWidgets(2));
       }
       if (failed) {
         final result = find.text('집이 0가지를\n해 뒀어요');

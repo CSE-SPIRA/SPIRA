@@ -122,9 +122,9 @@ Data: `GET /v1/households/{id}/cards`. Text is the Server's template text, verba
 
 | Region | What shows |
 | --- | --- |
-| Hero | The first running line, awaited event, or earliest scheduled preparation time. Held and stopped cards lead with `card.text`. An outcome uses the completed count. Long leads use the 24 px title role. |
+| Hero | The first running line, awaited event, or earliest scheduled preparation time. Between lines, show that time with `다음`, using `starts_at` if no scheduled line has a time. If both are missing, the in-progress layout starts with the progress bar. Held and stopped cards lead with `card.text`. An outcome uses the completed count. Long leads use the 24 px title role. |
 | Progress and intent | Count from `summary.done/total` and a proportional bar in the in-progress layout. The intent sentence uses `card.text`. |
-| House plan | The fixed demo inventory. Running tasks light the rooms and mark target devices by matching rationale tasks to the card and line IDs. Four or more rooms use two rows. |
+| House plan | The fixed demo inventory appears before preparation starts and while a line is running. Running tasks light the rooms and mark target devices by matching rationale tasks to the card and line IDs. Four or more rooms use two rows. |
 | Card status | `요청함` while a stop is pending; `이 준비가 중지됐어요.` when stopped; control errors (below). |
 | Each line | Left: weekday and time or trigger, timing relation for times, line text, restore outcome and Server note. Right: state symbol and text, `요청함` while pending, and the switch where allowed. |
 | Stop | `멈추기` above the lines when the card offers `stop`, or `멈추기 다시 요청` after an unconfirmed stop. |

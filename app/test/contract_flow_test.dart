@@ -17,6 +17,7 @@ import 'package:spira_app/design_tokens.g.dart';
 import 'package:spira_app/f2_tokens.g.dart';
 import 'package:spira_app/features/f2_style.dart';
 import 'package:spira_app/features/house_plan.dart';
+import 'package:spira_app/features/live_preparation.dart';
 import 'package:spira_app/features/preparation_line.dart';
 import 'package:spira_app/features/brand.dart';
 import 'package:spira_app/household_types.dart';
@@ -3364,4 +3365,57 @@ void main() {
       expect(tester.takeException(), isNull);
     },
   );
+
+  testWidgets('a card between lines uses the next available time', (
+    tester,
+  ) async {
+    final card = phase(fixture('card.v1.json'), 1);
+    final rows = lines(card);
+    card['lines'] = rows.take(3).toList();
+    (card['summary'] as Map)
+      ..['done'] = 1
+      ..['total'] = 3;
+    rows[0]['state'] = 'done';
+    rows[2]['when'] = {'time': '2026-10-17T12:45:00+09:00'};
+    final peer = Peer()
+      ..episodes['ep_9031'] = (fixture('episode.json')..['status'] = 'notified')
+      ..cards = [card];
+    final app = controller(peer);
+    await openApp(tester, app);
+
+    final preparation = find.byType(LivePreparation);
+    final leadBlock = find.descendant(
+      of: preparation,
+      matching: find.byWidgetPredicate(
+        (widget) =>
+            widget is DecoratedBox &&
+            widget.decoration ==
+                const BoxDecoration(
+                  color: F2Tokens.raised,
+                  borderRadius: f2Panel,
+                ),
+      ),
+    );
+    expect(find.text('토 12:45 다음'), findsOneWidget);
+    expect(leadBlock, findsOneWidget);
+
+    final untimedLines = [
+      rows[0],
+      {...rows[1], 'when': null},
+      {...rows[2], 'when': null},
+    ];
+    final fallback = phase(card, 2)..['lines'] = untimedLines;
+    peer.cards = [fallback];
+    await app.sync();
+    await tester.pumpAndSettle();
+    expect(find.text('토 14:00 다음'), findsOneWidget);
+
+    peer.cards = [phase(fallback, 3)..['starts_at'] = null];
+    await app.sync();
+    await tester.pumpAndSettle();
+    expect(leadBlock, findsNothing);
+    expect(find.byType(HousePlan), findsNothing);
+    expect(find.text('1/3'), findsOneWidget);
+    expect(find.byType(PreparationLine), findsNWidgets(3));
+  });
 }

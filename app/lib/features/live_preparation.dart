@@ -84,7 +84,8 @@ class LivePreparation extends StatelessWidget {
         card.lines.any((line) => line.state == wire.LineState.FAILED)
             ? '집이 ${summary.done}가지를\n해 뒀어요'
             : '집이 ${summary.done}가지를 해 뒀어요',
-      (_, true, _, _, _) => running.firstOrNull?.text,
+      (_, true, _, _, _) when running.isNotEmpty => running.first.text,
+      (_, true, _, _, final next?) => '${seoulDateTime(next)} 다음',
       (_, _, _, final event?, _) => waitingLabel(event),
       (_, _, _, _, final start?) => '${seoulDateTime(start)} 시작',
       _ => null,
@@ -134,44 +135,45 @@ class LivePreparation extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: F2Tokens.space12,
         children: [
-          DecoratedBox(
-            decoration: const BoxDecoration(
-              color: F2Tokens.raised,
-              borderRadius: f2Panel,
-            ),
-            child: Padding(
-              padding: EdgeInsets.fromLTRB(
-                18,
-                waiting != null || finished ? 22 : 24,
-                18,
-                waiting != null || finished ? 20 : 22,
+          if (preStart || lead != null)
+            DecoratedBox(
+              decoration: const BoxDecoration(
+                color: F2Tokens.raised,
+                borderRadius: f2Panel,
               ),
-              child: preStart
-                  ? Row(
-                      crossAxisAlignment: CrossAxisAlignment.baseline,
-                      textBaseline: TextBaseline.alphabetic,
-                      spacing: F2Tokens.space12,
-                      children: [
-                        Expanded(
-                          child: _Lead(
-                            lead,
-                            height: waiting == null ? 1.12 : 1.18,
+              child: Padding(
+                padding: EdgeInsets.fromLTRB(
+                  18,
+                  waiting != null || finished ? 22 : 24,
+                  18,
+                  waiting != null || finished ? 20 : 22,
+                ),
+                child: preStart
+                    ? Row(
+                        crossAxisAlignment: CrossAxisAlignment.baseline,
+                        textBaseline: TextBaseline.alphabetic,
+                        spacing: F2Tokens.space12,
+                        children: [
+                          Expanded(
+                            child: _Lead(
+                              lead,
+                              height: waiting == null ? 1.12 : 1.18,
+                            ),
                           ),
-                        ),
-                        _Progress(summary, bar: false),
-                      ],
-                    )
-                  : Column(
-                      spacing: F2Tokens.space16,
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        if (lead != null)
-                          _Lead(lead, height: inProgress ? 1.16 : 1.18),
-                        if (inProgress && running.isNotEmpty) plan,
-                      ],
-                    ),
+                          _Progress(summary, bar: false),
+                        ],
+                      )
+                    : Column(
+                        spacing: F2Tokens.space16,
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          if (lead != null)
+                            _Lead(lead, height: inProgress ? 1.16 : 1.18),
+                          if (inProgress && running.isNotEmpty) plan,
+                        ],
+                      ),
+              ),
             ),
-          ),
           if (inProgress) _Progress(summary, bar: true),
           if (!finished && !held) intent,
           ?stop,
