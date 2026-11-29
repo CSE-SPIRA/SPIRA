@@ -1,4 +1,5 @@
 import json
+import re
 from datetime import UTC, datetime, timedelta
 from html.parser import HTMLParser
 from pathlib import Path
@@ -879,6 +880,30 @@ def test_fridge_shows_each_observed_notice_and_its_full_text(tmp_path):
             assert button.get("title") == notice
             detail = fridge.find(f'p[@id="{button.get("popovertarget")}"]')
             assert detail.get("popover") == "auto" and detail.text == notice
+
+
+@pytest.mark.parametrize("person_override", [False, True])
+def test_oven_plan_wraps_below_its_tile_without_widening_the_kitchen_row(tmp_path, person_override):
+    plan = SourceStub(fixture_json("ep_9031/plan.v1.json"))
+    with TestClient(operator_app(tmp_path, plan_source=plan)) as client:
+        if person_override:
+            client.app.state.world.local_change(
+                OVEN, "resident", {"preset": {"temp_c": 190, "minutes": 25}}, actor_name="엄마",
+            )
+        view = ElementTree.fromstring(client.get("/sim/viewer?fragment=true").raise_for_status().text)
+        kitchen = view.findall(".//section[@data-scene-zone='kitchen']/div[@class='room-devices']/div")
+        oven_index = next(index for index, marker in enumerate(kitchen) if marker.get("data-device") == "oven_01")
+        oven, fridge = kitchen[oven_index:oven_index + 2]
+        assert fridge.get("data-device") == "fridge_01"
+        assert oven.findtext("article/p[@class='device-value']") == ("190° · 25분 · 대기" if person_override else "꺼짐")
+        assert "170° 20분 굽기 대기" in "".join(oven.find("p[@class='planned']").itertext())
+
+        css = client.get("/sim/assets/house/viewer.css").raise_for_status().text
+        assert re.search(
+            r"\.test-home \.viewer-marker\[data-device\] > :is\(\.planned, \.observed-outcome\)\s*"
+            r"\{\s*contain: inline-size;\s*width: auto;\s*\}",
+            css,
+        )
 
 
 def test_sim_at10_read_only_faint_waiting_and_item_only_episode(tmp_path):

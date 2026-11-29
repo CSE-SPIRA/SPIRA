@@ -271,6 +271,10 @@ body:not(.test-home) .theme .home-device {
   color: var(--ink);
   font-size: .78rem;
 }
+.test-home .viewer-marker[data-device] > :is(.planned, .observed-outcome) {
+  contain: inline-size;
+  width: auto;
+}
 .viewer-reports {
   color: var(--muted);
   font-size: .9rem;
