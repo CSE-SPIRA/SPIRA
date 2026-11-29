@@ -79,7 +79,7 @@ def test_live_home_inventory_renders_room_labels_and_appliance_states(demo_devic
             assert heading == card.get("data-room-label") == label
             assert card.get("data-scene-zone") == zone
         assert cards["speaker_01"][1].get("data-device-name") == "스피커"
-        assert cards["washer_01"][1].findtext(".//p[@class='device-value']") == "이불 코스 대기"
+        assert cards["washer_01"][1].findtext(".//p[@class='device-value']") == "이불 코스 · 대기"
         assert cards["aircon_01"][1].findtext(".//p[@class='device-value']") == "공기청정 · 24℃ · 바람 자동 · 절전 꺼짐"
 
 
@@ -190,9 +190,13 @@ def test_live_hub_actions_project_their_observed_values_and_tile_wording(demo_de
         run("aircon_01", "temperature", {"celsius": 25})
         run("aircon_01", "wind_strength", {"level": "mid"})
         run("aircon_01", "power_save")
+        run("styler_01", "set_course_standby", {"course": "셔츠", "finish_in_hours": 0})
         run("styler_01", "set_course_standby", {"course": "셔츠", "finish_in_hours": 3})
+        run("washer_01", "set_course_standby", {"course": "울", "finish_in_hours": 0})
         run("washer_01", "set_course_standby", {"course": "울", "finish_in_hours": 2})
+        run("dishwasher_01", "set_course_standby", {"course": "절약", "start_in_hours": 0})
         run("dishwasher_01", "set_course_standby", {"course": "절약", "start_in_hours": 4})
+        run("rice_cooker_01", "set_cook_standby", {"menu": "현미", "finish_in_hours": 0})
         run("rice_cooker_01", "set_cook_standby", {"menu": "현미", "finish_in_hours": 1})
         run("oven_01", "set_cook_standby", {"temp_c": 180, "minutes": 20, "cook_mode": "grill"})
         run("fridge_01", "show_notice", "차갑게 두세요.")
@@ -205,10 +209,10 @@ def test_live_hub_actions_project_their_observed_values_and_tile_wording(demo_de
             "speaker_01": "가족 모임 음악 · 볼륨 65",
             "purifier_01": "탈취 · 바람 강",
             "aircon_01": "냉방 · 25℃ · 바람 중 · 절전",
-            "styler_01": "셔츠 코스 · 3시간 후 완료 · 대기",
-            "washer_01": "울 코스 · 2시간 후 완료 · 대기",
-            "dishwasher_01": "절약 코스 · 4시간 후 시작 · 대기",
-            "rice_cooker_01": "현미 코스 · 1시간 후 완료 · 대기",
+            "styler_01": "셔츠 코스 · 3시간 후 완료",
+            "washer_01": "울 코스 · 2시간 후 완료",
+            "dishwasher_01": "절약 코스 · 4시간 후 시작",
+            "rice_cooker_01": "현미 코스 · 1시간 후 완료",
             "oven_01": "180° · 20분 · 그릴 · 대기",
         }
         for device, label in expected.items():
@@ -218,6 +222,10 @@ def test_live_hub_actions_project_their_observed_values_and_tile_wording(demo_de
         assert active["light_01"].get("data-display-brightness") == "70"
         assert active["aircon_01"].get("data-before-content") == "냉방 · 25℃ · 바람 중 · 절전 꺼짐"
         assert active["aircon_01"].get("data-after-content") == expected["aircon_01"]
+        for device, course in [("styler_01", "셔츠"), ("washer_01", "울"),
+                               ("dishwasher_01", "절약"), ("rice_cooker_01", "현미")]:
+            assert active[device].get("data-before-content") == f"{course} 코스 · 대기"
+            assert active[device].get("data-after-content") == expected[device]
         assert active["fridge_01"].get("data-observed-content") == "차갑게 두세요. · 급속 냉동"
         assert json.loads(active["speaker_01"].get("data-values")) == {
             "play_music": "가족 모임 음악", "power": True, "percent": 65,

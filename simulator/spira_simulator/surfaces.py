@@ -276,12 +276,12 @@ def household_content(tile: dict, *, household_light: bool = False) -> str | Non
             if not course:
                 return status or "대기 설정 없음"
             name = STYLER_COURSES.get(course, course)
-            timing = []
+            timing = None
             if hours := values.get("start_in_hours"):
-                timing.append(f"{number_text(hours)}시간 후 시작")
+                timing = f"{number_text(hours)}시간 후 시작"
             elif hours := values.get("finish_in_hours", preset.get("finish_in_hours")):
-                timing.append(f"{number_text(hours)}시간 후 완료")
-            return " · ".join([f"{name} 코스", *timing, status or "대기"]) if timing or status else f"{name} 코스 대기"
+                timing = f"{number_text(hours)}시간 후 완료"
+            return " · ".join(filter(None, [f"{name} 코스", timing if status else None, status or timing or "대기"]))
     if "power" in values:
         return STATE_WORDS["on"] if values["power"] else STATE_WORDS["off"]
     return None
