@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import { TV_SCENES } from "../../simulator/spira_simulator/ui/house/house.js";
-import { FRIDGE_ICONS, fridgeValues, renderFridge } from "../ui/artwork/fridge.js";
+import { FRIDGE_ICONS, createFridgePanel, fridgeValues, renderFridge } from "../ui/artwork/fridge.js";
 import { previewGallery } from "../ui/artwork/gallery.js";
 import { MOTIFS } from "../ui/artwork/motifs.js";
 import { PALETTES } from "../ui/artwork/palettes.js";
@@ -91,4 +91,52 @@ test("the presenter gallery shows the full palette grid, motif examples and frid
   assert.match(variations, /center <strong>crown<\/strong>/);
   assert.equal([...fridge.matchAll(/<canvas [^>]+data-notice="[^"]+"/g)].length, FRIDGE_ICONS.length);
   for (const icon of FRIDGE_ICONS) assert.ok(fridge.includes(`center <strong>${icon}</strong>`));
+});
+
+test("the artwork gallery keeps the plain fridge notice until corresponding artwork loads", () => {
+  const frames = [];
+  const images = [];
+  let invalidations = 0;
+  const panel = createFridgePanel((paint) => {
+    const frame = { words: [], images: [] };
+    frames.push(frame);
+    paint({
+      fillRect() {},
+      fillText(text) { frame.words.push(text); },
+      measureText(text) { return { width: text.length * 15 }; },
+      createLinearGradient: () => ({ addColorStop() {} }),
+      save() {}, restore() {},
+      drawImage(image) { frame.images.push([image.src, this.globalAlpha]); },
+    }, 360, 420);
+  }, () => invalidations++, () => {
+    const image = {};
+    images.push(image);
+    return image;
+  });
+  const current = () => frames.at(-1);
+  const notice = "씻지 말고 키친타월을 깔아 냉장 보관하고, 토요일 꾸미기 직전에 씻어 주세요";
+  const later = "생크림은 차갑게 두세요.";
+  const firstArt = "data:image/svg+xml;base64,Zmlyc3Q=";
+  const secondArt = "data:image/svg+xml;base64,c2Vjb25k";
+
+  panel.show(notice);
+  assert.equal(current().words.slice(1).join(""), notice);
+  assert.deepEqual(current().images, []);
+  assert.equal(images.length, 0);
+
+  panel.show(notice, firstArt);
+  assert.equal(current().words.slice(1).join(""), notice);
+  assert.deepEqual(current().images, []);
+  panel.show(later, secondArt);
+  images[0].onload();
+  assert.deepEqual(current().words, ["냉장고 안내", later]);
+  assert.deepEqual(current().images, []);
+
+  images[1].onload();
+  assert.deepEqual(current().words, ["냉장고 안내", later]);
+  assert.deepEqual(current().images, [[secondArt, .55]]);
+  assert.equal(invalidations, 1);
+  panel.show(later);
+  assert.deepEqual(current().words, ["냉장고 안내", later]);
+  assert.deepEqual(current().images, []);
 });

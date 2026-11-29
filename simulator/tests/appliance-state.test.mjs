@@ -250,6 +250,32 @@ test("oven and fridge pair their observed displays with a mode or freeze icon", 
   assert.deepEqual(freezer.at(-1), ["stroke"]);
 });
 
+test("a fridge notice lights the door and fits one short line while the inset keeps the notice", t => {
+  const view = houseHarness(t, { textWidth: value => [...value].length * 40 });
+  const notice = "딸기는 씻지 말고\n냉장고에 넣어 주세요.";
+  const observe = (revision, value) => view.markers({ fridge_01: { show_notice: value } }, {
+    dataset: { worldEpoch: "world", worldRevision: String(revision) },
+    captions: { fridge_01: value ?? "평소 화면" },
+  });
+  observe(1, null);
+  view.draw(100);
+  assert.equal(color(view, "fridge_notice_led"), "514a47");
+  observe(2, notice);
+  view.draw(200);
+  const display = model(view, "fridge_notice");
+  assert.ok(display.geometry.parameters.width <= .30 && display.geometry.parameters.height < .07);
+  assert.deepEqual(screen(view, "fridge_notice").filter(([kind]) => kind === "text"),
+    [["text", "딸기는 씻지 말…"]]);
+  assert.equal(color(view, "fridge_notice_led"), "edc178");
+  const [inset] = view.stage.children.find(node => node.className === "house-insets").children;
+  assert.equal(inset.children[0].children[0].textContent, "평소 화면 → 딸기는 씻지 말고 냉장고에 넣어 주세요.");
+
+  const drawn = screen(view, "fridge_notice").length;
+  observe(3, null);
+  assert.deepEqual(screen(view, "fridge_notice").slice(drawn), [["fill", "#202421"]]);
+  assert.equal(color(view, "fridge_notice_led"), "514a47");
+});
+
 test("cleaner follows the observed room; cooktop and plug use only their indicator state", t => {
   const view = houseHarness(t);
   const values = { cleaner_01: { clean: { room: "주방" }, job_status: "running" },

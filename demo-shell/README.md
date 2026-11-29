@@ -169,9 +169,10 @@ tagger is off. It applies the artwork when the Simulator reading matches the
 Hub's verified device read-back. The TV's observed scene code chooses its template. The matching
 Server line's validated tags can supply a palette or a motif for the center,
 mirrored sides, and sky. Each missing or invalid field uses the template default.
-On the fridge, the Server's exact notice and item-task relation choose the item
-icon from `ui/item-types.json`. Unknown icons use the generic motif. The
-Simulator paints the observed notice over the text-free illustration.
+For fridge artwork in the shell, the Server's exact notice and item-task
+relation choose the item icon from `ui/item-types.json`. Unknown icons use the
+generic motif. The artwork gallery overlays a sample notice on the illustration.
+The house uses a notice light and a small door display.
 
 On the presenter machine, open `/demo/artwork` at the shell's loopback address
 to compare the four default TV compositions, browse every TV palette and

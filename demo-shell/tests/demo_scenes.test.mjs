@@ -178,7 +178,7 @@ test("a fridge observation opens a readable inset over the fixed overview", t =>
   const screen = view.scene.getObjectByName("fridge_notice");
   const { min, max } = projectedMeshes(screen, inset.camera);
   assert.ok(min.x > -1 && max.x < 1 && min.y > -1 && max.y < 1);
-  assert.ok((max.y - min.y) * inset.viewport[3] * .75 / 2 >= 60, JSON.stringify({ min, max, viewport: inset.viewport }));
+  assert.ok((max.x - min.x) * inset.viewport[2] * .75 / 2 >= 24);
   const center = screen.getWorldPosition(new Vector3()).project(inset.camera);
   const ray = new Raycaster();
   ray.setFromCamera(new Vector2(center.x, center.y), inset.camera);

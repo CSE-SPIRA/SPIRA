@@ -104,31 +104,25 @@ test("a scene adds renderer objects, retains them on rejection, and clears them 
   assert.deepEqual(deviceState(), before);
 });
 
-test("scene images are drawn on active displays and removed on clear", t => {
+test("late scene images cannot repaint the TV after clear and fridge artwork stays off the door", t => {
   const view = houseHarness(t);
   view.markers(readings);
-  const tv = view.canvas(1024), fridge = view.canvas(360);
-  assert.equal(view.images.length, 1);
-  assert.ok(!tv.some(([event]) => event === "image"));
-  tv.length = fridge.length = 0;
-  const artwork = { tv: "/scene-tv.jpg", fridge_panel: "data:image/png;base64,AA==" };
+  const tv = view.canvas(1024);
+  const template = view.images.at(-1);
+  view.load(template);
+  view.draw(100);
+  const showNotice = view.scene.getObjectByName("fridge_notice").material.map.image.calls;
+  const artwork = { tv: "/pending.jpg", fridge_panel: "data:image/png;base64,AA==" };
   assert.equal(view.house.setScene({ slots: [], artwork }).ok, true);
-  const [, tvImage, fridgeImage] = view.images;
-  view.load(tvImage);
-  fridge.length = 0;
-  view.load(fridgeImage);
-  assert.deepEqual(tv.slice(-3)[0], ["image", artwork.tv]);
-  assert.deepEqual(fridge.filter(([kind]) => kind !== "fill"), [
-    ["image", artwork.fridge_panel], ["text", "냉장고 안내"], ["text", readings.fridge_01.show_notice],
-  ]);
-
-  assert.equal(view.house.setScene({ slots: [], artwork: { tv: "/pending.jpg" } }).ok, true);
   const pending = view.images.at(-1);
+  assert.equal(pending.src, artwork.tv);
+  assert.ok(!view.images.some(({ src }) => src === artwork.fridge_panel));
+
   view.house.clearScene();
   tv.length = 0;
   view.load(pending);
   assert.equal(tv.length, 0);
-  assert.deepEqual(fridge.at(-1), ["text", readings.fridge_01.show_notice]);
+  assert.ok(!showNotice.some(([kind]) => kind === "image"));
 });
 
 test("clearing scene artwork restores the loaded TV template", t => {

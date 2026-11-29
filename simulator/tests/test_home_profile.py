@@ -199,7 +199,8 @@ def test_live_hub_actions_project_their_observed_values_and_tile_wording(demo_de
         run("rice_cooker_01", "set_cook_standby", {"menu": "현미", "finish_in_hours": 0})
         run("rice_cooker_01", "set_cook_standby", {"menu": "현미", "finish_in_hours": 1})
         run("oven_01", "set_cook_standby", {"temp_c": 180, "minutes": 20, "cook_mode": "grill"})
-        run("fridge_01", "show_notice", "차갑게 두세요.")
+        notice = "딸기는 씻지 말고 냉장고에 넣어 주세요. 먹기 직전에 씻어 주세요."
+        run("fridge_01", "show_notice", notice)
         run("fridge_01", "super_freeze")
         active = cards()
         expected = {
@@ -226,7 +227,10 @@ def test_live_hub_actions_project_their_observed_values_and_tile_wording(demo_de
                                ("dishwasher_01", "절약"), ("rice_cooker_01", "현미")]:
             assert active[device].get("data-before-content") == f"{course} 코스 · 대기"
             assert active[device].get("data-after-content") == expected[device]
-        assert active["fridge_01"].get("data-observed-content") == "차갑게 두세요. · 급속 냉동"
+        fridge = active["fridge_01"]
+        assert fridge.get("data-observed-content") == f"{notice} · 급속 냉동"
+        assert fridge.findtext(".//button[@class='notice-trigger']/span") == notice
+        assert fridge.findtext(".//p[@class='notice-detail']") == notice
         assert json.loads(active["speaker_01"].get("data-values")) == {
             "play_music": "가족 모임 음악", "power": True, "percent": 65,
         }

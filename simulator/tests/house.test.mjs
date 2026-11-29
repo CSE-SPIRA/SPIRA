@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { setImmediate as settle } from "node:timers/promises";
-import { createFridgePanel, createLivingLight, entrancePresentation, hsvColor, layoutViewerLabels, personActionClient, projectHouseLabels } from "../spira_simulator/ui/house/house.js";
+import { createLivingLight, entrancePresentation, hsvColor, layoutViewerLabels, personActionClient, projectHouseLabels } from "../spira_simulator/ui/house/house.js";
 import { MeshStandardMaterial, PointLight, SRGBColorSpace, Vector3 } from "../spira_simulator/ui/house/vendor/three.module.min.js";
 import { houseHarness, projectedMeshes } from "./house-fixture.mjs";
 
@@ -284,7 +284,7 @@ test("selecting a fridge inset frames the notice and the shell's kitchen scene p
   const insetLayer = view.stage.children.find(({ className }) => className === "house-insets");
   insetLayer.children[0].onclick();
   view.draw(1100);
-  for (const [name, minPixels] of [["fridge_notice", 80], ["cream", 28]]) {
+  for (const [name, minPixels] of [["fridge_notice", 9], ["cream", 28]]) {
     const model = view.scene.getObjectByName(name);
     const { min, max } = projectedMeshes(model, view.camera);
     assert.ok(min.x > -1 && max.x < 1 && min.y > -1 && max.y < 1, name);
@@ -292,7 +292,7 @@ test("selecting a fridge inset frames the notice and the shell's kitchen scene p
   }
 });
 
-test("the TV and fridge panel bypass the active room wash and keep their canvas colors", (t) => {
+test("the TV and fridge door display bypass the active room wash and keep their canvas colors", (t) => {
   const view = houseHarness(t);
   view.markers({
     display_01: { play_mood: { scene: "kids_party" } },
@@ -322,54 +322,6 @@ test("the TV and fridge panel bypass the active room wash and keep their canvas 
     assert.deepEqual(compile(material).uniforms, {});
     assert.equal(compile(material).fragmentShader, "#include <opaque_fragment>");
   }
-});
-
-test("the fridge keeps the plain notice until corresponding artwork loads", () => {
-  const frames = [];
-  const images = [];
-  let invalidations = 0;
-  const panel = createFridgePanel((paint) => {
-    const frame = { words: [], images: [] };
-    frames.push(frame);
-    paint({
-      fillRect() {},
-      fillText(text) { frame.words.push(text); },
-      measureText(text) { return { width: text.length * 15 }; },
-      createLinearGradient: () => ({ addColorStop() {} }),
-      save() {}, restore() {},
-      drawImage(image) { frame.images.push([image.src, this.globalAlpha]); },
-    }, 360, 420);
-  }, () => invalidations++, () => {
-    const image = {};
-    images.push(image);
-    return image;
-  });
-  const current = () => frames.at(-1);
-  const notice = "씻지 말고 키친타월을 깔아 냉장 보관하고, 토요일 꾸미기 직전에 씻어 주세요";
-  const later = "생크림은 차갑게 두세요.";
-  const firstArt = "data:image/svg+xml;base64,Zmlyc3Q=";
-  const secondArt = "data:image/svg+xml;base64,c2Vjb25k";
-
-  panel.show(notice);
-  assert.equal(current().words.slice(1).join(""), notice);
-  assert.deepEqual(current().images, []);
-  assert.equal(images.length, 0);
-
-  panel.show(notice, firstArt);
-  assert.equal(current().words.slice(1).join(""), notice);
-  assert.deepEqual(current().images, []);
-  panel.show(later, secondArt);
-  images[0].onload();
-  assert.deepEqual(current().words, ["냉장고 안내", later]);
-  assert.deepEqual(current().images, []);
-
-  images[1].onload();
-  assert.deepEqual(current().words, ["냉장고 안내", later]);
-  assert.deepEqual(current().images, [[secondArt, .55]]);
-  assert.equal(invalidations, 1);
-  panel.show(later);
-  assert.deepEqual(current().words, ["냉장고 안내", later]);
-  assert.deepEqual(current().images, []);
 });
 
 test("the viewer fits the house at desktop and phone widths and keeps labels clear of the table", (t) => {

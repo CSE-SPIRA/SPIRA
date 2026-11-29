@@ -307,77 +307,6 @@ export function replaceHouseMarkers(current, next) {
   }
 }
 
-function paintFridgePanel(ctx, w, h, notice, illustration) {
-  ctx.fillStyle = notice ? "#edf0dc" : "#2b2c2b";
-  ctx.fillRect(0, 0, w, h);
-  if (!notice) return;
-  if (illustration) {
-    ctx.save();
-    ctx.globalAlpha = .55;
-    ctx.drawImage(illustration, 0, 0, w, h);
-    ctx.restore();
-  }
-  const lines = [];
-  let fontSize = 50, lineHeight;
-  do {
-    ctx.font = `500 ${fontSize}px "IBM Plex Sans KR", sans-serif`;
-    lineHeight = fontSize + 7;
-    lines.length = 0;
-    let line = "";
-    for (const char of notice) {
-      if (ctx.measureText(line + char).width > w - 44) {
-        lines.push(line);
-        line = "";
-      }
-      line += char;
-    }
-    lines.push(line);
-    fontSize -= 2;
-  } while (fontSize >= 24 && 122 + (lines.length - 1) * lineHeight > h - 20);
-
-  if (illustration) {
-    const bottom = 122 + (lines.length - 1) * lineHeight + 8;
-    const band = ctx.createLinearGradient(0, bottom, 0, bottom + 40);
-    band.addColorStop(0, "rgba(255,254,250,.45)");
-    band.addColorStop(1, "rgba(255,254,250,0)");
-    ctx.fillStyle = band;
-    ctx.fillRect(0, 0, w, bottom + 40);
-  }
-  ctx.fillStyle = "#233e32";
-  ctx.save();
-  ctx.font = '600 48px "IBM Plex Sans KR", sans-serif';
-  ctx.fillText("냉장고 안내", 22, 58);
-  ctx.restore();
-  ctx.fillRect(22, 79, w - 44, 3);
-  lines.forEach((line, index) => ctx.fillText(line, 22, 122 + index * lineHeight));
-}
-
-export function createFridgePanel(paint, invalidate, makeImage = () => new Image()) {
-  let notice, source, pending, illustration;
-  const redraw = () => paint((ctx, w, h) => paintFridgePanel(ctx, w, h, notice, illustration));
-
-  function show(text, art) {
-    if (text !== notice || art !== source) {
-      notice = text;
-      source = art;
-      pending = illustration = null;
-      if (notice && source) {
-        const image = pending = makeImage();
-        image.onload = () => {
-          if (pending !== image) return;
-          illustration = image;
-          redraw();
-          invalidate();
-        };
-        image.src = source;
-      }
-    }
-    redraw();
-  }
-
-  return { show, redraw };
-}
-
 const CAPTION_SEPARATOR = " · ";
 const CAPTION_ARROW = " → ";
 
@@ -967,11 +896,9 @@ export function createHouse(stage, {
   box(.91,.55,.075,ivory,7.73,.382,-2.665,.046,fridge).name = "freezer_door";
   box(.034,.44,.069,steel,7.40,1.39,-2.603,.014,fridge);
   box(.38,.034,.070,steel,7.70,.56,-2.603,.013,fridge);
-  const fridgeTexture=canvasTexture(360,420);
-  box(.68,.79,.034,dark,7.79,1.64,-2.616,.025,fridge);
-  // The notice stays legible while the appliance rests.
-  const noticeScreen = emissiveScreen(.64, .75, fridgeTexture.texture, [7.79, 1.64, -2.595], fridge);
-  noticeScreen.name = "fridge_notice";
+  const noticeScreen = applianceDisplay("fridge_notice", .30, .063, [7.83, 1.70, -2.624], fridge);
+  const noticeLed = new THREE.MeshBasicMaterial({ color: "#514a47", toneMapped: false });
+  sphere(.034, .034, .018, noticeLed, 8.015, 1.70, -2.622, fridge).name = "fridge_notice_led";
   wordmark("LG", .10, .042, "#7d7a74", 7.79, 2.08, -2.596, fridge);
 
   const freezerScreen = applianceDisplay("freezer_display", .18,.115, [8.01,.36,-2.622], fridge);
@@ -1075,7 +1002,7 @@ export function createHouse(stage, {
   let jobRunning = false, cleanSince = 0, tv, tvKey;
   const tvImages = new Map();
   let sceneTvImage, sceneTvKey;
-  let activeScene, sceneArtwork, sceneStartedAt;
+  let activeScene, sceneStartedAt;
   let entranceSignal;
   let viewWidth = 0, viewHeight = 0, request = 0, readyAt = 0;
 
@@ -1101,14 +1028,10 @@ export function createHouse(stage, {
     return image;
   }
 
-  function showArtwork(artwork) {
-    if (sceneArtwork?.tv !== artwork?.tv) {
-      sceneTvImage = artwork?.tv ? loadTvImage(artwork.tv) : undefined;
-    }
+  function showTvArtwork(source) {
+    if (sceneTvImage?.src !== source) sceneTvImage = source ? loadTvImage(source) : undefined;
     sceneTvKey = tvKey;
-    sceneArtwork = artwork;
     paintTv();
-    fridgePanel.show(readings.get("fridge")?.values.show_notice, sceneArtwork?.fridge_panel);
   }
 
   function sceneOffset(anchor) {
@@ -1125,7 +1048,7 @@ export function createHouse(stage, {
     sceneStartedAt = performance.now();
     scene.add(next.layer);
     people.setLooks(next.looks);
-    showArtwork(input.artwork && { ...input.artwork });
+    showTvArtwork(input.artwork?.tv);
     invalidateObjects();
     return result;
   }
@@ -1135,7 +1058,7 @@ export function createHouse(stage, {
     activeScene.dispose();
     activeScene = undefined;
     people.setLooks([]);
-    showArtwork(undefined);
+    showTvArtwork();
     invalidateObjects();
   }
 
@@ -1285,8 +1208,6 @@ export function createHouse(stage, {
     return state.running;
   }
 
-  const fridgePanel = createFridgePanel(fridgeTexture.paint, queue);
-
   const painters = {
     light(values, instant) {
       const now = performance.now();
@@ -1345,7 +1266,9 @@ export function createHouse(stage, {
       steam.set(running ? .75 : 0);
     },
     fridge({ show_notice, super_freeze }) {
-      fridgePanel.show(show_notice, sceneArtwork?.fridge_panel);
+      const notice = typeof show_notice === "string" ? show_notice.trim() : "";
+      noticeScreen(notice);
+      noticeLed.color.set(notice ? "#edc178" : "#514a47");
       freezerScreen("", super_freeze === true ? snowflake : undefined);
     },
     cooktop({ child_lock }) {
@@ -1376,12 +1299,10 @@ export function createHouse(stage, {
   };
   update(new Map());
   Promise.all([
-    document.fonts.load('500 25px "IBM Plex Sans KR"', "냉장고 안내"),
     document.fonts.load('600 94px "IBM Plex Sans KR"', "170° · 20분"),
   ]).then(() => {
     paintOven(readings.get("oven")?.values ?? {});
     if (tv) paintTv();
-    fridgePanel.redraw();
     deviceDisplays.forEach(redraw => redraw());
     queue();
   }).catch(() => {});
