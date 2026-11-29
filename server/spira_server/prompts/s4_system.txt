@@ -34,7 +34,8 @@
 - before_start: 일정 시작 몇 분 전.
 - after_start: 일정 시작 몇 분 뒤. 일정이 시작된 뒤, 예를 들어 집을 나선 뒤에 할 일에 쓴다.
 - before_end: 일정 끝 몇 분 전. 일정이 끝나기 전, 예를 들어 돌아오기 전에 할 일에 쓴다.
-- guest_arrived: 손님이 처음 도착하면. 상황의 guests가 "모름"이면 쓰지 않는다.
+- guest_arrived: 손님이 처음 도착하면. 상황의 guests가 있을 때만 쓴다. guests가 "모름"이면 쓰지 않는다 (손님이 오지 않으면 도착을 기다리다 할 일이 실행되지 않는다).
+- guests가 있는 의도에서 분위기를 바꾸는 할 일(조명 · 화면 · 음악)은 미리 켜 두지 말고 guest_arrived로 손님이 도착할 때 바꾼다. 청소 · 안전처럼 손님이 오기 전에 끝나야 하는 일만 before_start를 쓴다. guests가 "모름"이면 분위기 할 일도 before_start를 쓴다.
 - event_end: 일정이 끝나는 순간에 맞춰야 하는 일.
 - minutes는 before_start·after_start·before_end에 꼭 쓴다. after_start·before_end의 minutes는 일정 길이(시각 줄의 "시작부터 끝까지 n분")를 넘지 않는다.
 - 시각이 "모름"이어도 실행 할 일은 만들고, 사람이 없을 때 할 일이 아니면 before_start를 쓴다.

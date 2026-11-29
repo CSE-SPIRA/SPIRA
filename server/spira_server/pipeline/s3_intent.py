@@ -23,6 +23,7 @@ from . import stage_times
 from ..config import get_config
 from ..db.engine import session_scope
 from ..db.models import Episode
+from ..kb.household import intent_fit
 from ..kb.lists import get_lists
 from ..llm import prompts
 from ..llm.client import LLM, call_with_retry, get_llm
@@ -79,7 +80,7 @@ def build_intent_message(context: dict, items: list[dict]) -> str:
         c = b["calendar"]
         if home.get("calendar"):
             parts.append("\n".join([c["header"], c["how"], *(prompts.fill(
-                c["line"], ID=e["id"], DAYS=e["days_after"], WEEKDAY=e["day"], START=e["start"], END=e["end"],
+                c["line"], ID=e["id"], DAYS=e["days_after"], WEEKDAY=e["day"], START=e["start"], END=end_text(e),
                 TAGS=", ".join(e["tags"])) for e in home["calendar"])]))
         else:
             parts.append("\n".join([c["header"], c["empty"]]))
@@ -179,8 +180,29 @@ def calendar_error(n: int, intent_id: str, event_id: str, event_tags: list[str])
             "물건이 가리키는 행사의 일정이 없으면 calendar_event_id는 null로 둔다")
 
 
-def format_check(decision: BaseModel, event_tags: dict[str, list[str]] | None = None) -> list[str]:
-    """Spec §9.5. `event_tags` (calendar id -> tags) turns on the calendar check (R44)."""
+def household_error(n: int, intent_id: str, household: list[str]) -> str:
+    lists = get_lists()
+    req = lists.household.get("intent_requirements", {}).get(intent_id) or {}
+    hh = lists.household
+
+    def names(xs: list[str]) -> str:
+        return ", ".join(y for x in xs for y in (hh[x] if isinstance(hh.get(x), list) else [x]))
+
+    need = "; ".join(p for p in [f"다음 중 하나가 있어야 함: {names(req['any_of'])}" if req.get("any_of") else "",
+                                 f"다음이 없어야 함: {names(req['none_of'])}" if req.get("none_of") else ""] if p)
+    return (f"묶음 {n}의 의도({lists.intent_name(intent_id)})는 이 집 가구 유형({', '.join(household)})에서 "
+            f"맞지 않는다 ({need}). 이 집에 맞는 다른 이름표를 고르거나, 맞는 것이 없으면 이 묶음을 뺀다")
+
+
+def household_mismatch(intent_id: str, household: list[str] | None) -> bool:
+    """This home's household types fail the intent's requirement (R68). Checked only when the home is known."""
+    return bool(household) and intent_fit(household, intent_id) is False
+
+
+def format_check(decision: BaseModel, event_tags: dict[str, list[str]] | None = None,
+                 household: list[str] | None = None) -> list[str]:
+    """Spec §9.5. `event_tags` (calendar id -> tags) turns on the calendar check (R44), `household` (this home's
+    types) the household requirement check (R68)."""
     errors: list[str] = []
     seen: dict[str, int] = {}
     intents: dict[str, int] = {}
@@ -195,6 +217,8 @@ def format_check(decision: BaseModel, event_tags: dict[str, list[str]] | None = 
                 errors.append(f"묶음 {intents[bundle.intent_id]}과 묶음 {n}의 intent_id가 같다 ({bundle.intent_id}). "
                               "같은 의도는 한 묶음으로 합친다")
             intents.setdefault(bundle.intent_id, n)
+        if household_mismatch(bundle.intent_id, household):
+            errors.append(household_error(n, bundle.intent_id, household or []))
         if event_tags is not None and bundle.calendar_event_id:
             tags = event_tags.get(bundle.calendar_event_id)
             if calendar_mismatch(bundle.intent_id, tags):
@@ -218,16 +242,19 @@ def judge_from_context(context: dict, items: list[dict], llm: LLM | None = None,
                        episode_id: str | None = None) -> dict:
     """Spec §9.1 steps 1-7 on stored values only (no DB): the same context can be fed to several models."""
     types = list(dict.fromkeys(i["type"] for i in items))
-    calendar = (context["for_intent"].get("this_home") or {}).get("calendar") or []
+    home = context["for_intent"].get("this_home") or {}
+    calendar = home.get("calendar") or []
+    household = list(home.get("household_types") or [])
     cal_ids = [e["id"] for e in calendar]
     schema = build_schema(types, cal_ids, get_lists().intent_ids)
     tags_by_id = {e["id"]: list(e.get("tags") or []) for e in calendar}
     attempts = {"n": 0}
 
     def check(decision: BaseModel) -> list[str]:
-        # The calendar check asks once; a link still wrong after the retry is removed below, not failed (R44).
+        # The calendar and household checks ask once; what is still wrong after the retry is removed below (R44, R68).
         attempts["n"] += 1
-        return format_check(decision, tags_by_id if attempts["n"] == 1 else None)
+        first = attempts["n"] == 1
+        return format_check(decision, tags_by_id if first else None, household if first else None)
 
     result = call_with_retry(
         llm or get_llm(), stage="s3", system=prompts.system("s3"), user=build_intent_message(context, items),
@@ -242,6 +269,9 @@ def judge_from_context(context: dict, items: list[dict], llm: LLM | None = None,
     notes: list[str] = []
     bundles: list[dict] = []
     for n, b in enumerate(decision.bundles, start=1):
+        if household_mismatch(b.intent_id, household):
+            notes.append(f"bundle {n}: {b.intent_id} does not fit the household -> dropped")
+            continue
         situation = b.situation.model_dump()
         basis = b.basis.model_dump()
         for key in SITUATION_KEYS:
@@ -272,15 +302,25 @@ def judge_from_context(context: dict, items: list[dict], llm: LLM | None = None,
             "error": {"notes": notes} if notes else None}
 
 
-def use_window(shared_day: date, event: dict) -> dict:
-    """Absolute start/end of a calendar block entry (shared date + days_after, HH:MM in Asia/Seoul)."""
-    day = shared_day + timedelta(days=event["days_after"])
+def end_text(event: dict) -> str:
+    """End of a calendar line: HH:MM, or "{요일} HH:MM ({n}일 뒤)" when it ends on a later day (R67)."""
+    end_days = event.get("end_days_after", event["days_after"])
+    if end_days == event["days_after"]:
+        return event["end"]
+    return f"{event.get('end_day', '')} {event['end']} ({end_days}일 뒤)".strip()
 
-    def at(hhmm: str) -> datetime:
+
+def use_window(shared_day: date, event: dict) -> dict:
+    """Absolute start/end of a calendar block entry (shared date + days_after / end_days_after, HH:MM in Asia/Seoul).
+    Entries without end_days_after end on the start day, or the next day when the end time is earlier (R67)."""
+
+    def at(days: int, hhmm: str) -> datetime:
+        day = shared_day + timedelta(days=days)
         h, m = (int(x) for x in hhmm.split(":"))
         return datetime(day.year, day.month, day.day, h, m, tzinfo=clock.KST)
 
-    start, end = at(event["start"]), at(event["end"])
+    start = at(event["days_after"], event["start"])
+    end = at(event.get("end_days_after", event["days_after"]), event["end"])
     if end <= start:
         end += timedelta(days=1)
     return {"start": clock.iso(start), "end": clock.iso(end)}

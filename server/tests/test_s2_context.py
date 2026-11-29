@@ -41,7 +41,9 @@ def test_ep9031_this_home_matches_rationale_evidence():
     home = s2_context.build_context(ep)["for_intent"]["this_home"]
     evidence = fixture("ep_9031/rationale.json")["evidence"]
     assert home["household_types"] == ["3~4인", "부부·커플", "영유아 자녀", "맞벌이"]
-    assert home["calendar"] == evidence["calendar"]           # c3 everyday-only, c4/c5 no tags: dropped
+    shown = [{k: v for k, v in e.items() if k not in ("end_days_after", "end_day")} for e in home["calendar"]]
+    assert shown == evidence["calendar"]                      # c3 everyday-only, c4/c5 no tags: dropped
+    assert all(e["end_days_after"] == e["days_after"] for e in home["calendar"])   # R67: same-day events
     got, want = home["unusual_items"], evidence["unusual_items"]
     assert got["status"] == want["status"] == "list"
     pairs = lambda rows: sorted((r["item"], r["why"]) for r in rows)  # noqa: E731
