@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 import 'dart:ui' as ui;
 
@@ -46,6 +47,7 @@ const _writeShots = bool.fromEnvironment('SPIRA_WRITE_F2_SHOTS');
 const _cardStates = [
   'card-01-ready',
   'card-05-running',
+  'card-05-running-demo-home',
   'card-07-partial',
   'card-08-failed',
   'card-12-off',
@@ -184,6 +186,7 @@ void main() {
       final summary = data['summary'] as Map<String, dynamic>;
       final running =
           id == 'card-05-running' || id == 'card-21-running-pending';
+      final runningDemoHome = id == 'card-05-running-demo-home';
       final betweenLines = id == 'card-22-between-lines';
       final failed = id == 'card-08-failed';
       final orderImage = File('assets/example-order.png').readAsBytesSync();
@@ -201,6 +204,11 @@ void main() {
         ..reaction = (_) async => Peer.response(data);
 
       if (running || failed) line['state'] = 'running';
+      if (runningDemoHome) {
+        final mood = lines(data)
+            .singleWhere((line) => line['task_id'] == 't_mood#3');
+        mood['state'] = 'running';
+      }
       if (id == 'card-07-partial') {
         line['state'] = 'partial';
         summary['done'] = 1;
@@ -374,7 +382,71 @@ void main() {
         expect(find.text('손님 도착을 기다리는 중'), findsOneWidget);
       }
 
+      final plan = find.byType(HousePlan);
+      final dots = find.descendant(
+        of: plan,
+        matching: find.byWidgetPredicate((widget) {
+          if (widget is! DecoratedBox) return false;
+          final decoration = widget.decoration;
+          return decoration is BoxDecoration &&
+              decoration.shape == BoxShape.circle &&
+              decoration.color == F2Tokens.lineStrong;
+        }),
+      );
+      if (runningDemoHome) {
+        final names = find.descendant(
+          of: plan,
+          matching: find.byWidgetPredicate((widget) => widget is Text),
+        );
+        expect(
+          tester.widgetList<Text>(names).map((text) => text.data),
+          unorderedEquals(['현관', '거실', '주방', '다용도실', 'TV', '조명']),
+        );
+        final art = find.descendant(of: plan, matching: find.byType(PlanArt));
+        expect(
+          tester.widgetList<PlanArt>(art).map((art) => art.name),
+          unorderedEquals([
+            'room-entrance',
+            'room-living_room-lit',
+            'room-kitchen',
+            'room-utility',
+            'device-display-lit',
+            'device-light-lit',
+          ]),
+        );
+        expect(dots, findsNWidgets(12));
+        for (var index = 0; index < 12; index++) {
+          expect(tester.getSize(dots.at(index)), const Size.square(6));
+        }
+        expect(find.bySemanticsLabel('다른 기기 4대'), findsOneWidget);
+        expect(find.bySemanticsLabel('다른 기기 6대'), findsOneWidget);
+        expect(find.bySemanticsLabel('다른 기기 1대'), findsNWidgets(2));
+        Finder room(String name, {bool lit = false}) => find.byKey(
+          ValueKey<(String, String?, bool)>(('plan-room', name, lit)),
+        );
+        final entrance = tester.getRect(room('현관'));
+        final living = tester.getRect(room('거실', lit: true));
+        final kitchen = tester.getRect(room('주방'));
+        final utility = tester.getRect(room('다용도실'));
+        expect(entrance.top, living.top);
+        expect(kitchen.top, utility.top);
+        expect(kitchen.top - entrance.bottom, 6);
+      }
+
       await _capture(tester, captureKey, id);
+
+      if (runningDemoHome) {
+        final fullHeight = tester.getSize(plan).height;
+        await tester.pumpWidget(const SizedBox.shrink());
+        await _openRenderApp(
+          tester,
+          controller(peer),
+          captureKey,
+          assets: _SevenDeviceHomePlan(),
+        );
+        expect(dots, findsNWidgets(5));
+        expect(tester.getSize(plan).height, closeTo(fullHeight, 4));
+      }
     });
   }
 
@@ -1172,6 +1244,33 @@ class _DelayedHomePlan extends TestAppAssets {
   @override
   Future<ByteData> load(String key) =>
       key == demoHomePlanAsset ? reply.future : super.load(key);
+}
+
+class _SevenDeviceHomePlan extends TestAppAssets {
+  @override
+  Future<ByteData> load(String key) async {
+    final bytes = await super.load(key);
+    if (key != demoHomePlanAsset) return bytes;
+    const ids = {
+      'styler_01',
+      'light_01',
+      'display_01',
+      'cooktop_01',
+      'fridge_01',
+      'oven_01',
+      'washer_01',
+    };
+    final plan = jsonDecode(
+      utf8.decode(
+        bytes.buffer.asUint8List(bytes.offsetInBytes, bytes.lengthInBytes),
+      ),
+    ) as Map<String, dynamic>;
+    final devices = (plan['devices'] as List).cast<Map<String, dynamic>>();
+    plan['devices'] = devices
+        .where((device) => ids.contains(device['id']))
+        .toList();
+    return ByteData.sublistView(utf8.encode(jsonEncode(plan)));
+  }
 }
 
 class _BrokenHomePlan extends TestAppAssets {

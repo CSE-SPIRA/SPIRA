@@ -57,11 +57,13 @@ class HousePlan extends StatefulWidget {
     required this.targets,
     required this.outlined,
     this.inventory,
+    this.showOtherDevicesAsDots = false,
   });
 
   final Set<String> targets;
   final bool outlined;
   final Map<String?, List<DemoPlanDevice>>? inventory;
+  final bool showOtherDevicesAsDots;
 
   @override
   State<HousePlan> createState() => _HousePlanState();
@@ -101,14 +103,14 @@ class _HousePlanState extends State<HousePlan> {
       if (split < rooms.length) rooms.skip(split).toList(),
     ];
     final standardThree = rooms.length == 3 && rooms.every(firstRooms.contains);
+    final wideRooms = widget.showOtherDevicesAsDots
+        ? {roomNames['living_room'], roomNames['kitchen']}
+        : inventory.keys.where((room) => inventory[room]!.length > 2).toSet();
     final weights = [
       for (final row in rows)
         [
           for (final room in row)
-            if (rows.length > 1)
-              inventory[room]!.length <= 2 ? 1.0 : 3.0
-            else
-              1.0,
+            rows.length > 1 && wideRooms.contains(room) ? 3.0 : 1.0,
         ],
     ];
     final columns = weights.map(_sum).reduce((a, b) => a > b ? a : b);
@@ -172,6 +174,7 @@ class _HousePlanState extends State<HousePlan> {
                 devices: inventory[room]!,
                 targets: widget.targets,
                 outlined: widget.outlined,
+                showOtherDevicesAsDots: widget.showOtherDevicesAsDots,
               ),
             ),
         ],
@@ -188,18 +191,25 @@ class _Room extends StatelessWidget {
     required this.devices,
     required this.targets,
     required this.outlined,
+    required this.showOtherDevicesAsDots,
   });
 
   final String? room;
   final List<DemoPlanDevice> devices;
   final Set<String> targets;
   final bool outlined;
+  final bool showOtherDevicesAsDots;
 
   @override
   Widget build(BuildContext context) {
     final lit =
         room != null &&
         devices.any((entry) => targets.contains(entry.device.id));
+    final pins = showOtherDevicesAsDots
+        ? devices.where((entry) => targets.contains(entry.device.id)).toList()
+        : devices;
+    final otherDeviceCount = devices.length - pins.length;
+    const dotSize = 6.0;
     final art = switch (room) {
       '현관' => 'entrance',
       '거실' => lit ? 'living_room-lit' : 'living_room',
@@ -250,12 +260,46 @@ class _Room extends StatelessWidget {
           const Spacer(),
           Padding(
             padding: const EdgeInsets.only(top: 7),
-            child: Wrap(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               spacing: F2Tokens.space4,
-              runSpacing: F2Tokens.space4,
               children: [
-                for (final entry in devices)
-                  _DevicePin(entry, target: targets.contains(entry.device.id)),
+                if (pins.isNotEmpty)
+                  Wrap(
+                    spacing: F2Tokens.space4,
+                    runSpacing: F2Tokens.space4,
+                    children: [
+                      for (final entry in pins)
+                        _DevicePin(
+                          entry,
+                          target: targets.contains(entry.device.id),
+                        ),
+                    ],
+                  ),
+                if (otherDeviceCount > 0)
+                  Semantics(
+                    container: true,
+                    label: '다른 기기 $otherDeviceCount대',
+                    child: Wrap(
+                      spacing: F2Tokens.space4,
+                      runSpacing: F2Tokens.space4,
+                      children: List.filled(
+                        otherDeviceCount,
+                        const SizedBox.square(
+                          dimension: dotSize,
+                          child: DecoratedBox(
+                            decoration: BoxDecoration(
+                              color: F2Tokens.lineStrong,
+                              shape: BoxShape.circle,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  )
+                else if (showOtherDevicesAsDots)
+                  // Keep room for the first dot row as the inventory changes.
+                  const SizedBox(height: dotSize),
               ],
             ),
           ),

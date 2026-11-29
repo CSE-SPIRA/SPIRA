@@ -109,7 +109,7 @@ From `app/`, regenerate the fixed Main and Our Home plan after a demo inventory 
 with `dart run scripts/build_demo_home_plan.dart`. The inventory test checks
 the asset against `server/dev/home.demo.yaml`.
 
-The F2 render tests cover 83 states at 400 × 900 logical pixels with a device
+The F2 render tests cover 84 states at 400 × 900 logical pixels with a device
 pixel ratio of 2 using local fixtures and Noto Sans KR.
 To write an 800 × 1800 PNG for each state:
 

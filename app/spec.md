@@ -53,6 +53,12 @@ end condition. Poll every 30 seconds, with a three-second foreground cadence
 during active preparation or intake. Show the last known state and a connection
 notice while reads fail.
 
+The running preparation card's house plan MUST keep every room's name and art,
+with two rows for four or more rooms. Show the icon and name for devices
+targeted by running lines and highlight their rooms. Represent each other
+device with a 6 logical pixel `line-strong` dot in a wrapping row. Give each
+dot group an accessible count such as `다른 기기 4대`.
+
 The App MUST poll the shared episode and its rationale during intake. A rationale
 404 before S2 is expected. The bar indicates that analysis is running.
 The collapsed order summary and preparation card replace the progress block

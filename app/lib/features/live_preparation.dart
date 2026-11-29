@@ -108,7 +108,11 @@ class LivePreparation extends StatelessWidget {
                 : () => _confirmStop(context),
           )
         : null;
-    final plan = HousePlan(targets: targets, outlined: preStart);
+    final plan = HousePlan(
+      targets: targets,
+      outlined: preStart,
+      showOtherDevicesAsDots: running.isNotEmpty,
+    );
     final notice = stopPending
         ? '요청함'
         : card.stopped
