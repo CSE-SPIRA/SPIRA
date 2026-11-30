@@ -94,13 +94,24 @@ def test_t14_item_in_two_bundles_then_no_intent(mock_llm, session):
 
 
 def test_t14_field_missing_from_text_retried(mock_llm):
-    bad = {"bundles": [_bundle(intent_text="손님 여럿이 오는 아이 생일 파티를 열고 컵케이크를 굽고 꾸미려는 준비")],
-           "none_reason": None}
-    errors = ['묶음 1의 theme "디즈니 공주": intent_text에 없다. 채운 상황 칸을 intent_text에 모두 담는다']
+    bad = {"bundles": [_bundle(intent_text="손님 여럿이 오는 아이 생일 파티 준비")], "none_reason": None}
+    errors = ['묶음 1의 activity "컵케이크 굽고 꾸미기": intent_text에 없다. '
+              "채운 상황 칸(event · guests · activity)을 intent_text에 모두 담는다"]
     _record(mock_llm, D["context"], D["items"], bad, retry_errors=errors, retry_output=D["decision"])
     intent = judge_from_context(D["context"], D["items"])
-    assert intent["bundles"][0]["situation"]["theme"] == "디즈니 공주"
+    assert intent["bundles"][0]["situation"]["activity"] == "컵케이크 굽고 꾸미기"
     assert mock_llm.calls("s3") == 2
+
+
+def test_theme_stays_out_of_the_sentence(mock_llm):
+    """R72: the theme is kept in its field only; a sentence without it passes on the first try."""
+    good = {"bundles": [_bundle(intent_text="손님 여럿이 오는 아이 생일 파티를 열고 컵케이크를 굽고 꾸미려는 준비")],
+            "none_reason": None}
+    _record(mock_llm, D["context"], D["items"], good)
+    intent = judge_from_context(D["context"], D["items"])
+    assert intent["bundles"][0]["situation"]["theme"] == "디즈니 공주"
+    assert "디즈니" not in intent["bundles"][0]["intent_text"]
+    assert mock_llm.calls("s3") == 1
 
 
 def test_t15_field_without_basis_is_nulled(mock_llm):

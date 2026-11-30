@@ -251,7 +251,13 @@ def test_card_text_variants():
     b = copy.deepcopy(h.INTENT_9120["bundles"][0])
     assert card_text(b, None)[1] == "가족 모임 준비를 알아챘어요. 일정을 캘린더에 넣어 두시면 그 시간에 맞춰 준비할게요"
     b["calendar_tags"] = ["가족 모임"]
-    assert card_text(b, clock.parse("2026-11-07T18:00:00+09:00"))[1] == "토요일 가족 모임에 맞춰 집을 준비해 둘게요"
+    assert card_text(b, clock.parse("2026-11-07T18:00:00+09:00"))[1] == "11/7(토) 가족 모임에 맞춰 집을 준비해 둘게요"
+    b["situation"] = {**(b.get("situation") or {}), "theme": "KIA 타이거즈, 빨강"}
+    assert card_text(b, clock.parse("2026-11-07T18:00:00+09:00"))[1] == \
+        "11/7(토) 가족 모임에 맞춰 집을 준비해 둘게요 (테마: KIA 타이거즈, 빨강)"
+    assert card_text(b, clock.parse("2026-12-05T10:00:00+09:00"), ends_at=clock.parse("2026-12-07T18:00:00+09:00"))[1] \
+        == "12/5(토)~12/7(월) 가족 모임에 맞춰 집을 준비해 둘게요 (테마: KIA 타이거즈, 빨강)"
+    b["situation"]["theme"] = None
     b.update(intent_id="unclassified", calendar_tags=[])
     assert card_text(b, None)[1].startswith("이번 준비를 알아챘어요")
     with session_scope() as s:

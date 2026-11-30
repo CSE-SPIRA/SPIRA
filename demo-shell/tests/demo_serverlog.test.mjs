@@ -137,3 +137,14 @@ test("the idle console shows what the Server knows before an order", () => {
   assert.match(html, /주문 대기/);
   assert.match(idleLog(null, { household: "h_demo" }), /서버 연결 확인/);
 });
+
+test("S3 shows the theme after the intent sentence, once", async () => {
+  const { serverLog } = await import("../ui/serverlog.js");
+  const trace = (text) => ({ episode_id: "ep_1", stages: [
+    { name: "s3", state: "done", done_s: 1, result: { bundles: [{ intent_id: "watch_party", intent_text: text,
+      situation: { event: "경기 관람", theme: "KIA 타이거즈, 빨강" }, basis: {} }] } }] });
+  const fresh = serverLog(trace("경기 관람에 친구들을 맞는다."), "s3", 2);
+  assert.match(fresh, /경기 관람에 친구들을 맞는다\. \(테마: KIA 타이거즈, 빨강\)/);
+  const old = serverLog(trace("KIA 타이거즈, 빨강 테마로 경기 관람을 한다."), "s3", 2);
+  assert.doesNotMatch(old, /\(테마:/);
+});

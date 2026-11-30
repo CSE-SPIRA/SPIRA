@@ -3,7 +3,7 @@
   "episode_id": "ep_9031",
   "intent_id": "kid_birthday_party",
   "template": "common.v1",
-  "text": "토요일 생일(디즈니 공주 테마)에 맞춰 집을 준비해 둘게요",
+  "text": "10/17(토) 생일에 맞춰 집을 준비해 둘게요 (테마: 디즈니 공주)",
   "starts_at": "2026-10-17T14:00:00+09:00",
   "lines": [
     {

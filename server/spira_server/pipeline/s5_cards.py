@@ -34,8 +34,18 @@ def event_word(bundle: dict, lists: KbLists) -> str:
     return lists.intent_name(bundle["intent_id"]).split("·")[0].strip()
 
 
+def card_day(starts_at: datetime, ends_at: datetime | None = None) -> str:
+    """The schedule day for a card (R72): "12/2(수)", or "12/5(토)~12/7(월)" when it ends on a later day."""
+    def day(dt: datetime) -> str:
+        local = dt.astimezone(clock.KST)
+        return f"{local.month}/{local.day}({clock.weekday_ko(dt)})"
+    if ends_at is not None and ends_at.astimezone(clock.KST).date() > starts_at.astimezone(clock.KST).date():
+        return f"{day(starts_at)}~{day(ends_at)}"
+    return day(starts_at)
+
+
 def card_text(bundle: dict, starts_at: datetime | None, cfg: Config | None = None,
-              lists: KbLists | None = None) -> tuple[str, str]:
+              lists: KbLists | None = None, ends_at: datetime | None = None) -> tuple[str, str]:
     """(template id, text)."""
     cfg, lists = cfg or get_config(), lists or get_lists()
     t = cfg.card_templates["common.v1"]
@@ -44,7 +54,7 @@ def card_text(bundle: dict, starts_at: datetime | None, cfg: Config | None = Non
         return "common.v1", t["held"].replace("{event}", event)
     theme = (bundle.get("situation") or {}).get("theme")
     template = t["with_time_theme"] if theme else t["with_time"]
-    text = template.replace("{요일}", clock.weekday_ko(starts_at)).replace("{event}", event)
+    text = template.replace("{날짜}", card_day(starts_at, ends_at)).replace("{event}", event)
     return "common.v1", text.replace("{theme}", theme or "")
 
 

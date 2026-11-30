@@ -354,7 +354,8 @@ def _cards(s: Session, ep: Episode, bundles: list[dict], kept: list[Draft], s4: 
         lines = by_bundle[idx][: cfg.numbers.max_lines]
         when = s4.whens.get(idx)
         bundle = bundles[idx]
-        template, text = card_text(bundle, when.start if when else None, cfg, lists)
+        template, text = card_text(bundle, when.start if when else None, cfg, lists,
+                                   ends_at=when.end if when else None)
         card = Card(id=next_id(s, "nc", "card_id_seq"), episode_id=ep.id, bundle_index=idx,
                     ordinal=ep.next_card_ordinal, intent_id=bundle["intent_id"], template=template, text=text,
                     starts_at=when.start if when else None, stopped=False, archived=False, notify=True,

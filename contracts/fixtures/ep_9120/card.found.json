@@ -3,7 +3,7 @@
   "episode_id": "ep_9120",
   "intent_id": "family_gathering",
   "template": "common.v1",
-  "text": "토요일 가족 모임에 맞춰 집을 준비해 둘게요",
+  "text": "11/7(토) 가족 모임에 맞춰 집을 준비해 둘게요",
   "starts_at": "2026-11-07T18:00:00+09:00",
   "lines": [
     {

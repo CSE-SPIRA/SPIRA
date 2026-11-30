@@ -160,6 +160,12 @@ function contextBody(trace, r) {
   return out;
 }
 
+// The theme is kept out of the intent sentence (R72) and shown after it. Older runs wrote it into the sentence.
+function withTheme(text, theme) {
+  const first = (theme ?? "").split(/[,·/]/)[0].trim();
+  return theme && !(text ?? "").includes(first) ? `${text ?? ""} (테마: ${theme})` : text ?? "";
+}
+
 function intentBody(trace, r) {
   const names = intentNames(trace);
   if (!(r.bundles ?? []).length) return row("결과", `의도 없음 · ${esc(r.none_reason ?? "-")}`);
@@ -169,7 +175,7 @@ function intentBody(trace, r) {
     const hm = (iso) => (iso ?? "").slice(5, 16).replace("T", " ");
     const when = use_window?.start ? ` · ${esc(hm(use_window.start))}${use_window.end ? `–${esc(hm(use_window.end).slice(6))}` : ""}` : "";
     return row("의도", `<b>${esc(names[intent_id] ?? intent_id)}</b> <span class="log-muted log-mono">${esc(intent_id)}</span>`)
-      + row("문장", `<span class="log-big">${esc(intent_text)}</span>`)
+      + row("문장", `<span class="log-big">${esc(withTheme(intent_text, situation?.theme))}</span>`)
       + row("근거", esc((basis?.intent ?? []).join(", ") || "-"))
       + row("상황", slots || "-")
       + row("일정", `${esc(calendar_event_id ?? "연결 없음")}${when}`);
