@@ -78,6 +78,12 @@ def test_t39_t40_create_household_and_profile(client, app_headers):
     r = client.put("/v1/households/h_999/profile", json={"household_types": []}, headers=app_headers)
     assert (r.status_code, r.json()["code"]) == (404, "not_found")
 
+    r = client.get(f"/v1/households/{hid}/profile", headers=app_headers)
+    assert r.status_code == 200 and r.json() == {"household_id": hid, "household_types": rare}
+    validate(r.json(), "profile.json")
+    r = client.get("/v1/households/h_999/profile", headers=app_headers)
+    assert (r.status_code, r.json()["code"]) == (404, "not_found")
+
 
 # ------------------------------------------------------------------------------------------------ hub auth T41
 
@@ -171,6 +177,15 @@ def test_calendar_put_tags_in_background(client, app_headers, mock_llm):
     validate(r.json(), "calendar_response.json")
     with session_scope() as s:                                                     # the background task ran
         assert {e.id: e.tags for e in s.execute(select(CalendarEvent)).scalars()} == tags
+
+    r = client.get("/v1/households/h_042/calendar", headers=app_headers)              # ids and times, no titles
+    assert r.status_code == 200
+    validate(r.json(), "calendar_state.json")
+    by_start = sorted(cal["events"], key=lambda e: (clock.parse(e["start"]), e["id"]))
+    assert r.json() == {"events": [{"id": e["id"], "start": clock.iso(clock.parse(e["start"])),
+                                    "end": clock.iso(clock.parse(e["end"]))} for e in by_start]}
+    assert "title" not in r.text
+    assert client.get("/v1/households/h_999/calendar", headers=app_headers).json()["code"] == "not_found"
 
     r = client.put("/v1/households/h_999/calendar", json=cal, headers=app_headers)
     assert (r.status_code, r.json()["code"]) == (404, "not_found")
