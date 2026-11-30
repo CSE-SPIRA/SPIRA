@@ -76,10 +76,16 @@ def trace_body(s: Session, ep: Episode, at: float | None, now: datetime | None =
             moving = at is not None or ep.stage != "done"
             state = "running" if started and moving and not running_given else "pending"
             running_given = True                                     # only the first unfinished stage can run
+        result = _result(s, ep, name) if state in ("done", "failed") else None
+        if name == "s5" and result is not None and at is not None and ep.replay_kept:
+            # Later versions can remove completed tasks. Preview the first published plan.
+            result["preview_plan"] = s.execute(
+                select(Plan.body).where(Plan.episode_id == ep.id).order_by(Plan.version).limit(1)
+            ).scalar_one_or_none()
         stages.append({"name": name, "state": state,
                        "done_s": done_s if state in ("done", "failed") else None,
                        "llm": llm.get(name) if state == "done" and name in LLM_STAGES else None,
-                       "result": _result(s, ep, name) if state in ("done", "failed") else None})
+                       "result": result})
     return {
         "episode_id": ep.id, "status": ep.status, "mode": "live" if at is None else "replay", "at": at,
         "started_at": times.get("received"), "elapsed_s": round(elapsed, 3) if elapsed is not None else None,
