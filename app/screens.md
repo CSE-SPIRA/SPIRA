@@ -10,7 +10,7 @@
 | Setup (first run) | No household stored, or `SPIRA_FIRST_RUN=1` | Welcome, Google calendar, household types and creation, Hub connection code, device check. |
 | 메인 | Tab 1 (default) | One preparation's lifecycle from sharing, analysis, and card controls through memory. |
 | 캘린더 | Tab 2 | Month of events and memories; a day's agenda; a memory sheet. |
-| 우리 집 | Tab 3 | Devices by room with what each is doing now; household types; Google connection. |
+| 우리 집 | Tab 3 | Devices by room, lit while a preparation uses them; household types. |
 | Order photos | Thumbnail in the order summary | Full-screen view of the submitted screenshots. |
 | Stop confirmation | 멈추기 on a card | Confirms stopping one card's preparation. |
 | Memory sheet | Main after close, or a memory on Calendar | What happened and the Server's verdict. |
@@ -60,7 +60,7 @@ One step per screen, one primary button per step. After Welcome, the body shows 
 
 After step 4 the App opens Main.
 
-Canceling Google sign-in or authorization keeps step 1 visible with no error. Another sign-in or authorization failure shows `Google에 연결하지 못했어요. 건너뛰고 나중에 우리 집에서 연결할 수 있어요.` A calendar read failure shows `캘린더를 동기화하지 못했어요.` Server sync uses the messages under Calendar. A setup save failure shows `설정을 저장하지 못했어요. 다시 시도해 주세요.`
+Canceling Google sign-in or authorization keeps step 1 visible with no error. Another sign-in or authorization failure shows `Google에 연결하지 못했어요. 건너뛰고 나중에 캘린더에서 연결할 수 있어요.` A calendar read failure shows `캘린더를 동기화하지 못했어요.` Server sync uses the messages under Calendar. A setup save failure shows `설정을 저장하지 못했어요. 다시 시도해 주세요.`
 
 Step 2 shows the first applicable blocked reason directly above `우리 집 만들기`, in the order below. Rare combinations are allowed without a message. [Household type contract](../contracts/kb/household_types.json)
 
@@ -179,7 +179,7 @@ Source: [calendar.dart](lib/features/calendar.dart), [sample_calendar.dart](lib/
 | Region | What shows | Data |
 | --- | --- | --- |
 | Month row | `{YYYY}년 {M}월`; `이전 달`, `다음 달`, `오늘` | Local. |
-| Sample label | `예시 일정` while samples are shown | Sample calendar. |
+| Source line | `예시 일정` while samples are shown. On Android with a Google client: `예시 일정 · Google 연결 안 됨` or `Google 캘린더 연결됨`, with `Google 연결` / `Google 연결 해제` at the end. | Sample calendar; Google sign-in on the phone. |
 | Grid | Weekdays `일 … 토`; today marked. Each day shows up to one event dot with its title and time in the label. The accessible label counts additional events. Memory dates keep their dots. | Events from Google or the samples; memories from closed episodes (date = the card's `starts_at` the App saw, else `shared_at`). |
 | Day agenda | `M월 D일`; every event's full title with `종일` or times; `준비 기억` for each memory; `이날의 일정과 기억이 없어요.` when empty. | Same. |
 | Memory open | Memory sheet below the agenda with rationale line states and feedback. `기억을 불러오는 중이에요`; failure `기억을 불러오지 못했어요.` with `다시 시도` | `GET /v1/episodes/{id}`, `…/rationale`. |
@@ -194,11 +194,10 @@ Source: [our_home.dart](lib/features/our_home.dart), [house_plan.dart](lib/featu
 
 | Region | What shows | Controls and data |
 | --- | --- | --- |
-| Devices `기기` | Whole-house plan and room groups with device artwork and names, labeled `예시 집`. Failure shows `집 기기를 불러오지 못했어요.` | Fixed demo home plan asset. |
-| Delegation | `… 안 맡김` beside each applicable device. | Fixed asset's `never` entries. |
-| Open card line | Server timing, text and state, plus matched target devices and `이 준비 끄기`. | Match the card ID, task ID, and device ID, type and room in the rationale. The button sends that line's `line_off` and shows `요청함` while pending. |
-| Household types `가구 유형` | The chosen types, with F2 selection styling. | `가구 유형 저장` → `PUT …/profile`. |
-| Google `Google 캘린더` | `연결됨` / `연결 안 됨` | `Google 연결` / `Google 연결 해제` (Android). |
+| Devices `기기` | Whole-house plan with device artwork and names by room, labeled `예시 집`. Failure shows `집 기기를 불러오지 못했어요.` | Fixed demo home plan asset. |
+| Excluded device | A tapped device fades and its icon gets a diagonal stroke. No text. Tap again to clear. | Display only for this session. Nothing is sent; no Server route exists yet. |
+| Running devices | Devices targeted by running lines of open cards and their rooms are lit, as on the Main card. | Match the card ID, task ID, and device ID, type and room in the rationale. No line rows or controls. |
+| Household types `가구 유형` | The chosen types as ink chips, read-only. | `수정` opens the full chip form with `저장` → `PUT …/profile` and `취소`. |
 
 ## Server routes the screens use
 
@@ -209,7 +208,7 @@ Source: [our_home.dart](lib/features/our_home.dart), [house_plan.dart](lib/featu
 | `GET …/cards` | 메인, 우리 집 | Yes | — |
 | `GET /v1/episodes/{id}`, `…/rationale` | 메인, 캘린더, 우리 집 | Yes (readable from the start, stage by stage) | — |
 | `GET …/episodes` | 메인, 캘린더 | No | Main runs from cards and the shared order; retried every 60 s; Calendar keeps memories the App saw close. |
-| `POST /v1/cards/{id}/reactions` | 메인, 우리 집 | No | `아직 이 서버에서는 끌 수 없어요`; control restored. |
+| `POST /v1/cards/{id}/reactions` | 메인 | No | `아직 이 서버에서는 끌 수 없어요`; control restored. |
 | `GET …/memory` | — | No | Not used by these screens. |
 
 ## Acceptance

@@ -574,7 +574,7 @@ class AppController extends ChangeNotifier {
             GoogleSignInException(code: GoogleSignInExceptionCode.canceled) =>
               null,
             GoogleSignInException() || GoogleAuthorizationException() =>
-              'Google에 연결하지 못했어요. 건너뛰고 나중에 우리 집에서 연결할 수 있어요.',
+              'Google에 연결하지 못했어요. 건너뛰고 나중에 캘린더에서 연결할 수 있어요.',
             _ => _calendarSyncError,
           };
           return;

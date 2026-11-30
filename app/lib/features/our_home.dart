@@ -7,10 +7,7 @@ import '../f2_tokens.g.dart';
 import '../korean_text.dart';
 import 'f2_style.dart';
 import 'house_plan.dart';
-import 'preparation_line.dart';
 import 'setup.dart';
-import 'sample_devices.dart';
-import 'status_badge.dart';
 
 class OurHome extends StatefulWidget {
   const OurHome(this.app, {super.key});
@@ -24,6 +21,13 @@ class OurHome extends StatefulWidget {
 class _OurHomeState extends State<OurHome> {
   late final _demoPlan = readDemoHomePlan(DefaultAssetBundle.of(context));
 
+  // Display only: nothing is sent until the Server offers a delegation route.
+  final _excluded = <String>{};
+
+  void _toggle(String deviceId) => setState(() {
+    if (!_excluded.remove(deviceId)) _excluded.add(deviceId);
+  });
+
   @override
   Widget build(BuildContext context) => FutureBuilder(
     future: _demoPlan,
@@ -33,11 +37,6 @@ class _OurHomeState extends State<OurHome> {
   Widget _buildHome(AsyncSnapshot<DemoHomePlan> snapshot) {
     final app = widget.app;
     final plan = snapshot.data;
-    final heading = f2Text(
-      F2Tokens.typeTitle,
-      weight: FontWeight.w800,
-      tracking: -.025,
-    );
     return SingleChildScrollView(
       padding: const EdgeInsets.fromLTRB(20, 10, 20, 20),
       child: Column(
@@ -66,54 +65,18 @@ class _OurHomeState extends State<OurHome> {
               ),
             )
           else if (plan != null)
-            _HomeInventory(app, plan.rooms)
+            _HomeInventory(
+              app,
+              plan.rooms,
+              excluded: _excluded,
+              onDeviceTap: _toggle,
+            )
           else
             const SizedBox.shrink(),
-          for (final error in app.controlErrors.values.toSet())
-            StatusMessage(error),
           const SizedBox(height: 14),
           const Divider(height: 1, color: F2Tokens.line),
           const SizedBox(height: 16),
-          HouseholdTypesForm(
-            app,
-            title: '가구 유형',
-            button: '가구 유형 저장',
-            onSave: app.updateHousehold,
-            defaultTypes: plan?.householdTypes ?? const {},
-          ),
-          const SizedBox(height: 14),
-          const Divider(height: 1, color: F2Tokens.line),
-          const SizedBox(height: 16),
-          KoreanText('Google 캘린더', style: heading),
-          const SizedBox(height: 10),
-          KoreanText(
-            app.calendarConnected ? '연결됨' : '연결 안 됨',
-            style: f2Text(F2Tokens.typeSupport, color: F2Tokens.muted),
-          ),
-          if (app.readCalendar != null) ...[
-            const SizedBox(height: 8),
-            TextButton(
-              style: f2ButtonStyle(
-                shape: const RoundedRectangleBorder(borderRadius: f2Tile),
-                background: F2Tokens.ink,
-                foreground: F2Tokens.paper,
-                fontSize: F2Tokens.typeBody,
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 18,
-                  vertical: 13,
-                ),
-              ),
-              onPressed: app.busy
-                  ? null
-                  : app.calendarConnected
-                  ? app.disconnectGoogle
-                  : app.connectGoogle,
-              child: KoreanText(
-                app.calendarConnected ? 'Google 연결 해제' : 'Google 연결',
-              ),
-            ),
-          ],
-          if (app.calendarError case final error?) StatusMessage(error),
+          _HouseholdTypes(app, defaultTypes: plan?.householdTypes ?? const {}),
         ],
       ),
     );
@@ -121,110 +84,164 @@ class _OurHomeState extends State<OurHome> {
 }
 
 class _HomeInventory extends StatelessWidget {
-  const _HomeInventory(this.app, this.inventory);
+  const _HomeInventory(
+    this.app,
+    this.inventory, {
+    required this.excluded,
+    required this.onDeviceTap,
+  });
 
   final AppController app;
   final Map<String?, List<DemoPlanDevice>> inventory;
+  final Set<String> excluded;
+  final ValueChanged<String> onDeviceTap;
 
-  @override
-  Widget build(BuildContext context) {
-    final devices = {
+  /// Devices targeted by running lines of open cards, matched through the
+  /// rationale as on the Main card.
+  Set<String> _runningTargets() {
+    final known = {
       for (final room in inventory.values)
-        for (final entry in room) entry.device.id: entry,
+        for (final entry in room) entry.device.id: entry.device,
     };
-    final active = <Widget>[];
-    for (final card in app.activeCards) {
-      if (card.stopped || app.isMemory(card)) continue;
-      final tasks = {
-        for (final task
-            in app.rationaleFor(card.episodeId)?.tasks ?? const <wire.Task>[])
-          if (task.cardId == card.cardId) task.taskId: task,
-      };
-      for (final line in card.lines) {
-        final targetNames = {
-          for (final target
-              in tasks[line.taskId]?.devices ?? const <wire.Device>[])
-            if (devices[target.id] case final entry?
-                when target.type == entry.device.type &&
-                    (target.room == null || target.room == entry.device.room))
-              demoDeviceName(entry),
-        };
-        if (targetNames.isNotEmpty) {
-          active.add(_HomeLine(app, card, line, targetNames.join('·')));
-        }
-      }
-    }
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        KoreanText(
-          '기기',
-          style: f2Text(
-            F2Tokens.typeHero,
-            weight: FontWeight.w800,
-            tracking: -.04,
-          ),
-        ),
-        Padding(
-          padding: const EdgeInsets.only(top: 4, bottom: 8),
-          child: KoreanText(
-            '예시 집',
-            style: f2Text(F2Tokens.typeSupport, color: F2Tokens.muted),
-          ),
-        ),
-        HousePlan(targets: const {}, outlined: false, inventory: inventory),
-        for (final MapEntry(:key, :value) in inventory.entries)
-          DemoDeviceRoom(key ?? '방 미지정', value),
-        if (active.isNotEmpty) ...[
-          const SizedBox(height: 14),
-          const Divider(height: 1, color: F2Tokens.line),
-          const SizedBox(height: 10),
-          Column(spacing: 4, children: active),
-        ],
-      ],
-    );
+    return {
+      for (final card in app.activeCards)
+        if (!card.stopped && !app.isMemory(card))
+          for (final task
+              in app.rationaleFor(card.episodeId)?.tasks ?? const <wire.Task>[])
+            if (task.cardId == card.cardId &&
+                card.lines.any(
+                  (line) =>
+                      line.taskId == task.taskId &&
+                      line.state == wire.LineState.RUNNING,
+                ))
+              for (final target in task.devices)
+                if (known[target.id] case final device?
+                    when target.type == device.type &&
+                        (target.room == null || target.room == device.room))
+                  target.id,
+    };
   }
-}
-
-class _HomeLine extends StatelessWidget {
-  const _HomeLine(this.app, this.card, this.line, this.targets);
-
-  final AppController app;
-  final wire.Card card;
-  final wire.LineElement line;
-  final String targets;
 
   @override
-  Widget build(BuildContext context) {
-    final pending = app.linePending(card, line);
-    final canTurnOff =
-        line.state != wire.LineState.OFF && app.canSwitch(card, line);
-    return PreparationLine(
-      key: ValueKey(('home-line', card.cardId, line.taskId)),
-      card: card,
-      line: line,
-      tiled: false,
-      echoed: false,
-      pending: pending,
-      canSwitch: false,
-      targetDevices: targets,
-      action: TextButton(
-        style: f2ButtonStyle(
-          background: F2Tokens.paper,
-          disabledBackground: F2Tokens.paper,
-          side: BorderSide(
-            color: pending || !canTurnOff ? F2Tokens.line : F2Tokens.lineStrong,
-          ),
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-        ),
-        onPressed: pending || !canTurnOff
-            ? null
-            : () => app.switchLine(card, line),
-        child: Semantics(
-          liveRegion: pending,
-          child: KoreanText(pending ? '요청함' : '이 준비 끄기'),
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      KoreanText(
+        '기기',
+        style: f2Text(
+          F2Tokens.typeHero,
+          weight: FontWeight.w800,
+          tracking: -.04,
         ),
       ),
+      Padding(
+        padding: const EdgeInsets.only(top: 4, bottom: 8),
+        child: KoreanText(
+          '예시 집',
+          style: f2Text(F2Tokens.typeSupport, color: F2Tokens.muted),
+        ),
+      ),
+      HousePlan(
+        targets: _runningTargets(),
+        outlined: false,
+        inventory: inventory,
+        excluded: excluded,
+        onDeviceTap: onDeviceTap,
+      ),
+    ],
+  );
+}
+
+/// The chosen household types, read-only until `수정` opens the full form.
+class _HouseholdTypes extends StatefulWidget {
+  const _HouseholdTypes(this.app, {required this.defaultTypes});
+
+  final AppController app;
+  final Set<String> defaultTypes;
+
+  @override
+  State<_HouseholdTypes> createState() => _HouseholdTypesState();
+}
+
+class _HouseholdTypesState extends State<_HouseholdTypes> {
+  bool _editing = false;
+
+  Future<void> _save(Set<String> types) async {
+    final app = widget.app;
+    await app.updateHousehold(types);
+    if (mounted && app.setupError == null) setState(() => _editing = false);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final app = widget.app;
+    final heading = f2Text(
+      F2Tokens.typeTitle,
+      weight: FontWeight.w800,
+      tracking: -.025,
+    );
+    if (_editing) {
+      return HouseholdTypesForm(
+        app,
+        key: const ValueKey('household-types-edit'),
+        title: '가구 유형',
+        button: '저장',
+        onSave: _save,
+        onCancel: () => setState(() => _editing = false),
+        defaultTypes: widget.defaultTypes,
+      );
+    }
+    final types = app.householdTypes.isEmpty
+        ? widget.defaultTypes
+        : app.householdTypes;
+    return Column(
+      key: const ValueKey('household-types-summary'),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            Expanded(child: KoreanText('가구 유형', style: heading)),
+            TextButton(
+              style: f2ButtonStyle(
+                side: const BorderSide(color: F2Tokens.lineStrong),
+              ),
+              onPressed: app.busy
+                  ? null
+                  : () => setState(() => _editing = true),
+              child: const KoreanText('수정'),
+            ),
+          ],
+        ),
+        const SizedBox(height: 10),
+        Wrap(
+          spacing: 7,
+          runSpacing: 7,
+          children: [
+            for (final type in types)
+              DecoratedBox(
+                decoration: const ShapeDecoration(
+                  color: F2Tokens.ink,
+                  shape: StadiumBorder(),
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 13,
+                    vertical: 7,
+                  ),
+                  child: KoreanText(
+                    type,
+                    style: f2Text(
+                      F2Tokens.typeSupport,
+                      color: F2Tokens.paper,
+                      weight: FontWeight.w700,
+                      height: 1.3,
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ],
     );
   }
 }

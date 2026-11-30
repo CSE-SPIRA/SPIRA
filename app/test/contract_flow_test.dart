@@ -708,7 +708,7 @@ void main() {
     await tapText(tester, '시작하기');
     expect(find.text('Google 계정으로 시작'), findsOneWidget);
     expect(find.text('앞으로 14일의 일정을 참고해 준비할게요.'), findsOneWidget);
-    const oauthMessage = 'Google에 연결하지 못했어요. 건너뛰고 나중에 우리 집에서 연결할 수 있어요.';
+    const oauthMessage = 'Google에 연결하지 못했어요. 건너뛰고 나중에 캘린더에서 연결할 수 있어요.';
     const syncMessage = '캘린더를 동기화하지 못했어요.';
     const saveMessage = '설정을 저장하지 못했어요. 다시 시도해 주세요.';
     final messages = [oauthMessage, syncMessage, saveMessage];
@@ -912,13 +912,14 @@ void main() {
       controller(peer, setup: true, store: store, calendar: read),
     );
     await resumeApp(tester);
-    await tapTab(tester, '우리 집');
+    await tapTab(tester, '캘린더');
 
     expect(reads, 0);
     expect(peer.calendars, hasLength(2));
     expect(peer.calendars.first.toJson(), peer.calendars.last.toJson());
     expect(peer.calendars.last.events.first.title, '생일 파티');
-    expect(find.text('연결 안 됨'), findsOneWidget);
+    expect(find.text('예시 일정'), findsOneWidget);
+    expect(find.text('Google 연결 안 됨'), findsOneWidget);
   });
 
   test('APP-AT-02 Dart boundary sends one and three in order and retries the same source after lost response', () async {
@@ -2602,6 +2603,16 @@ void main() {
       final app = controller(peer, store: store);
       await openApp(tester, app);
       await tapTab(tester, '우리 집');
+      final summary = find.byKey(const ValueKey('household-types-summary'));
+      for (final type in selectedTypes) {
+        expect(
+          find.descendant(of: summary, matching: find.text(type)),
+          findsOneWidget,
+          reason: type,
+        );
+      }
+      expect(find.byType(FilterChip), findsNothing);
+      await tapText(tester, '수정');
 
       for (final type in selectedTypes) {
         final chip = tester.widget<FilterChip>(
@@ -2646,6 +2657,9 @@ void main() {
       )..householdTypes.add('1인');
       await openApp(tester, app);
       await tapTab(tester, '우리 집');
+      expect(find.widgetWithText(FilterChip, '2인'), findsNothing);
+      expect(find.text('1인'), findsOneWidget);
+      await tapText(tester, '수정');
       await tapText(tester, '2인');
       final selected = tester.widget<FilterChip>(
         find.widgetWithText(FilterChip, '2인'),
@@ -2654,17 +2668,20 @@ void main() {
       expect(selected.selectedColor, F2Tokens.ink);
       expect(selected.side!.color, F2Tokens.ink);
       expect(selected.labelStyle!.color, F2Tokens.paper);
-      await tapText(tester, '가구 유형 저장');
+      await tapText(tester, '저장');
       expect(peer.profiles.single, {
         'household_types': ['2인'],
       });
+      expect(find.widgetWithText(FilterChip, '2인'), findsNothing);
+      expect(find.text('2인'), findsOneWidget);
       expect(find.text('예시 집'), findsOneWidget);
+      expect(find.text('Google 연결'), findsNothing);
       final samples = peer.calendars.single;
       expect(samples.events.first.title, '생일 파티');
+      await tapTab(tester, '캘린더');
       await tapText(tester, 'Google 연결');
       expect(peer.calendars, hasLength(2));
       expect(peer.calendars.last.events.single.title, event.title);
-      await tapTab(tester, '캘린더');
       final bar = find.byKey(const ValueKey('event-upcoming'));
       expect(find.text('예시 일정'), findsNothing);
       expect(
@@ -2677,12 +2694,10 @@ void main() {
       expect(find.text(peer.cards.single['text'] as String), findsNothing);
       expect(find.byKey(const ValueKey('memory-dot-ep_9031')), findsNothing);
 
-      await tapTab(tester, '우리 집');
       await tapText(tester, 'Google 연결 해제');
       expect(disconnected, isTrue);
       expect(peer.calendars, hasLength(3));
       expect(peer.calendars.last.toJson(), samples.toJson());
-      await tapTab(tester, '캘린더');
       expect(find.text('예시 일정'), findsOneWidget);
       expect(bar, findsNothing);
     },
@@ -3057,7 +3072,7 @@ void main() {
   });
 
   testWidgets(
-    'AP-AT-9 groups sample devices and turns off their matched card line',
+    'AP-AT-9 shows the plan, lights running targets, and marks a tapped device',
     (tester) async {
       tester.platformDispatcher.textScaleFactorTestValue = 1.7;
       addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
@@ -3074,94 +3089,57 @@ void main() {
       final app = controller(peer);
       await openApp(tester, app, size: const Size(390, 844));
       await tapTab(tester, '우리 집');
-      expect(find.text('기기가 없어요.'), findsNothing);
+      final plan = find.byType(HousePlan);
+      expect(plan, findsOneWidget);
       for (final room in ['현관', '거실', '주방', '다용도실']) {
-        final group = find.byKey(ValueKey('device-room-$room'));
         expect(
-          find.descendant(of: group, matching: find.text(room)),
+          find.descendant(of: plan, matching: find.text(room)),
           findsOneWidget,
         );
       }
-      for (final (room, device) in [
-        ('현관', 'styler_01'),
-        ('다용도실', 'washer_01'),
-      ]) {
-        expect(
-          find.descendant(
-            of: find.byKey(ValueKey('device-room-$room')),
-            matching: find.byKey(ValueKey('sample-device-$device')),
-          ),
-          findsOneWidget,
-        );
-      }
-      final cleaner = find.byKey(const ValueKey('sample-device-cleaner_01'));
-      final living = find.byKey(const ValueKey('device-room-거실'));
-      expect(find.descendant(of: living, matching: cleaner), findsOneWidget);
+      final cleaner = find.byKey(
+        const ValueKey(('plan-device', 'cleaner_01', true)),
+      );
       expect(
         find.descendant(of: cleaner, matching: find.text('로봇청소기')),
         findsOneWidget,
       );
       expect(
-        find.descendant(of: cleaner, matching: find.byType(PlanArt)),
+        find.descendant(of: plan, matching: find.text('전기포트')),
         findsOneWidget,
       );
-      final kitchen = find.byKey(const ValueKey('device-room-주방'));
-      expect(
-        find.descendant(of: kitchen, matching: find.text('전기포트')),
-        findsOneWidget,
-      );
+      expect(find.byKey(const ValueKey('device-room-거실')), findsNothing);
       expect(find.text('Hidden inventory evidence'), findsNothing);
       expect(find.byType(Switch), findsNothing);
       expect(find.text('맡기기'), findsNothing);
       expect(find.text(delegationHint), findsNothing);
-      expect(find.text('가열 안 맡김'), findsOneWidget);
+      expect(find.textContaining('안 맡김'), findsNothing);
 
-      final line = lines(running).first;
-      final homeLine = find.byKey(
-        ValueKey((
-          'home-line',
-          running['card_id'] as String,
-          line['task_id'] as String,
-        )),
+      final excluded = find.byKey(
+        const ValueKey(('plan-device-excluded', 'cleaner_01')),
       );
-      final status = find.descendant(
-        of: homeLine,
-        matching: find.byType(F2LineStatus),
-      );
-      expect(find.text(line['text'] as String), findsOneWidget);
-      expect(find.text('대상 기기 로봇청소기'), findsOneWidget);
-      expect(tester.widget<F2LineStatus>(status).state, wire.LineState.RUNNING);
-
-      final off = find.descendant(
-        of: homeLine,
-        matching: find.widgetWithText(TextButton, '이 준비 끄기'),
-      );
-      await tester.ensureVisible(off);
-      await tester.pumpAndSettle();
-      expect(tester.getSize(off).height, greaterThanOrEqualTo(f2TapSize));
-      await tester.tap(off);
+      final requestsBefore = peer.requests.length;
+      await tester.tap(cleaner);
       await tester.pump();
-      final pending = find.descendant(
-        of: homeLine,
-        matching: find.widgetWithText(TextButton, '요청함'),
-      );
-      expect(pending, findsOneWidget);
-      expect(tester.widget<TextButton>(pending).onPressed, isNull);
-      expect(peer.reactions.single.$1, 'nc_331');
-      expect(peer.reactions.single.$2, {
-        'reaction': 'line_off',
-        'task_id': line['task_id'],
-      });
-      expect(tester.widget<F2LineStatus>(status).state, wire.LineState.RUNNING);
+      expect(excluded, findsOneWidget);
+      expect(peer.requests.length, requestsBefore);
+      await tester.tap(cleaner);
+      await tester.pump();
+      expect(excluded, findsNothing);
 
-      final updated = phase(running, 1);
-      lines(updated).first['state'] = 'off';
-      peer.cards = [updated];
-      reply.complete(Peer.response(updated));
-      await tester.pumpAndSettle();
-      expect(pending, findsNothing);
-      expect(tester.widget<F2LineStatus>(status).state, wire.LineState.OFF);
-      expect(tester.widget<TextButton>(off).onPressed, isNull);
+      expect(
+        find.byKey(const ValueKey(('plan-device', 'cleaner_01', true))),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(
+          const ValueKey<(String, String?, bool)>(('plan-room', '거실', true)),
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('이 준비 끄기'), findsNothing);
+      expect(find.byType(F2LineStatus), findsNothing);
+      expect(peer.reactions, isEmpty);
       expect(
         peer.requests.every(
           (request) =>
@@ -3176,30 +3154,30 @@ void main() {
     },
   );
 
-  testWidgets(
-    'Our Home shows fixed delegation exceptions even with the Setup switch flag',
-    (tester) async {
-      final app = controller(Peer(), setup: true, hasDelegationRoute: true);
-      await openApp(tester, app);
-      await tapText(tester, '시작하기');
-      await tapText(tester, '건너뛰기');
-      await tapText(tester, '2인');
-      await tapText(tester, '우리 집 만들기');
-      await tapText(tester, '다음');
-      expect(find.text('집 기기 확인'), findsOneWidget);
-      expect(find.byType(Switch), findsNWidgets(14));
-      expect(find.text('맡기기'), findsOneWidget);
-      expect(find.text(delegationHint), findsNothing);
+  testWidgets('Our Home shows only the plan even with the Setup switch flag', (
+    tester,
+  ) async {
+    final app = controller(Peer(), setup: true, hasDelegationRoute: true);
+    await openApp(tester, app);
+    await tapText(tester, '시작하기');
+    await tapText(tester, '건너뛰기');
+    await tapText(tester, '2인');
+    await tapText(tester, '우리 집 만들기');
+    await tapText(tester, '다음');
+    expect(find.text('집 기기 확인'), findsOneWidget);
+    expect(find.byType(Switch), findsNWidgets(14));
+    expect(find.text('맡기기'), findsOneWidget);
+    expect(find.text(delegationHint), findsNothing);
 
-      await tapText(tester, '저장');
-      await tapTab(tester, '우리 집');
-      expect(find.byType(Switch), findsNothing);
-      expect(find.text('맡기기'), findsNothing);
-      expect(find.text('가열 안 맡김'), findsOneWidget);
-      expect(find.text(delegationHint), findsNothing);
-      expect(find.text('집 연결 후'), findsNothing);
-    },
-  );
+    await tapText(tester, '저장');
+    await tapTab(tester, '우리 집');
+    expect(find.byType(Switch), findsNothing);
+    expect(find.text('맡기기'), findsNothing);
+    expect(find.byType(HousePlan), findsOneWidget);
+    expect(find.textContaining('안 맡김'), findsNothing);
+    expect(find.text(delegationHint), findsNothing);
+    expect(find.text('집 연결 후'), findsNothing);
+  });
 
   testWidgets(
     'AP-AT-1 first-run fixture ignores a configured and saved household',

@@ -70,7 +70,7 @@ const _orderStates = [
 
 const _homeStates = [
   'home-03-with-line',
-  'home-06-delegation',
+  'home-06-excluded',
   'home-07-inventory-error',
 ];
 
@@ -568,7 +568,9 @@ void main() {
       if (id == 'home-03-with-line') {
         peer.episodes['ep_9031'] = fixture('episode.json')
           ..['status'] = 'notified';
-        peer.cards = [fixture('card.v1.json')];
+        final card = fixture('card.v1.json');
+        ((card['lines'] as List).first as Map)['state'] = 'running';
+        peer.cards = [card];
       }
       final error = id == 'home-07-inventory-error';
       final app = controller(peer);
@@ -594,23 +596,36 @@ void main() {
           find.byKey(const ValueKey(('plan-device', 'rice_cooker_01', false))),
           findsOneWidget,
         );
-        expect(find.text('가열 안 맡김'), findsOneWidget);
-        expect(find.text('시작 안 맡김'), findsNWidgets(5));
+        expect(find.textContaining('안 맡김'), findsNothing);
+        if (id == 'home-06-excluded') {
+          for (final device in ['display_01', 'speaker_01']) {
+            await tester.tap(
+              find.byKey(ValueKey(('plan-device', device, false))),
+            );
+          }
+          await tester.pump();
+          expect(
+            find.byKey(const ValueKey(('plan-device-excluded', 'display_01'))),
+            findsOneWidget,
+          );
+        }
       }
       if (id == 'home-03-with-line') {
-        final controls = find.widgetWithText(TextButton, '이 준비 끄기');
-        expect(controls, findsNWidgets(4));
-        expect(find.text('대상 기기 인덕션·전기포트'), findsOneWidget);
+        expect(find.text('이 준비 끄기'), findsNothing);
         expect(
-          tester.getSize(controls.first).height,
-          greaterThanOrEqualTo(f2TapSize),
+          find.byKey(
+            const ValueKey<(String, String?, bool)>(('plan-room', '거실', true)),
+          ),
+          findsOneWidget,
         );
-        expect(find.text('대상 기기 TV·조명'), findsOneWidget);
-        await Scrollable.ensureVisible(
-          tester.element(controls.first),
-          alignment: .42,
+      }
+      if (!error) {
+        expect(
+          find.byKey(const ValueKey('household-types-summary')),
+          findsOneWidget,
         );
-        await tester.pumpAndSettle();
+        expect(find.byType(FilterChip), findsNothing);
+        expect(find.text('Google 캘린더'), findsNothing);
       }
       await _capture(tester, captureKey, id);
     });

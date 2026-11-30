@@ -58,12 +58,20 @@ class HousePlan extends StatefulWidget {
     required this.outlined,
     this.inventory,
     this.showOtherDevicesAsDots = false,
+    this.excluded = const {},
+    this.onDeviceTap,
   });
 
   final Set<String> targets;
   final bool outlined;
   final Map<String?, List<DemoPlanDevice>>? inventory;
   final bool showOtherDevicesAsDots;
+
+  /// Device IDs drawn as left out of SPIRA. Display only for now.
+  final Set<String> excluded;
+
+  /// Makes each device pin tappable when supplied.
+  final ValueChanged<String>? onDeviceTap;
 
   @override
   State<HousePlan> createState() => _HousePlanState();
@@ -175,6 +183,8 @@ class _HousePlanState extends State<HousePlan> {
                 targets: widget.targets,
                 outlined: widget.outlined,
                 showOtherDevicesAsDots: widget.showOtherDevicesAsDots,
+                excluded: widget.excluded,
+                onDeviceTap: widget.onDeviceTap,
               ),
             ),
         ],
@@ -192,6 +202,8 @@ class _Room extends StatelessWidget {
     required this.targets,
     required this.outlined,
     required this.showOtherDevicesAsDots,
+    required this.excluded,
+    required this.onDeviceTap,
   });
 
   final String? room;
@@ -199,6 +211,8 @@ class _Room extends StatelessWidget {
   final Set<String> targets;
   final bool outlined;
   final bool showOtherDevicesAsDots;
+  final Set<String> excluded;
+  final ValueChanged<String>? onDeviceTap;
 
   @override
   Widget build(BuildContext context) {
@@ -273,6 +287,10 @@ class _Room extends StatelessWidget {
                         _DevicePin(
                           entry,
                           target: targets.contains(entry.device.id),
+                          excluded: excluded.contains(entry.device.id),
+                          onTap: onDeviceTap == null
+                              ? null
+                              : () => onDeviceTap!(entry.device.id),
                         ),
                     ],
                   ),
@@ -310,10 +328,17 @@ class _Room extends StatelessWidget {
 }
 
 class _DevicePin extends StatelessWidget {
-  const _DevicePin(this.entry, {required this.target});
+  const _DevicePin(
+    this.entry, {
+    required this.target,
+    this.excluded = false,
+    this.onTap,
+  });
 
   final DemoPlanDevice entry;
   final bool target;
+  final bool excluded;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -322,33 +347,79 @@ class _DevicePin extends StatelessWidget {
     final art = target && (type == 'light' || type == 'display')
         ? '$type-lit'
         : type;
-    return Container(
+    final pin = Container(
       key: ValueKey(('plan-device', entry.device.id, target)),
       decoration: BoxDecoration(
         color: target ? F2Tokens.raised : null,
         borderRadius: f2Tile,
       ),
       padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 3),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        spacing: 2,
-        children: [
-          PlanArt('device-$art', width: 20, height: 20),
-          KoreanText(
-            label,
-            semanticsLabel: target ? '$label, 준비 대상 기기' : null,
-            textAlign: TextAlign.center,
-            style: f2Text(
-              F2Tokens.typeAside,
-              color: target ? F2Tokens.ink : F2Tokens.inkSoft,
-              weight: FontWeight.w600,
-              height: 1.15,
+      child: Opacity(
+        opacity: excluded ? .38 : 1,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          spacing: 2,
+          children: [
+            CustomPaint(
+              key: excluded
+                  ? ValueKey(('plan-device-excluded', entry.device.id))
+                  : null,
+              foregroundPainter: excluded ? const _ExcludedMark() : null,
+              child: PlanArt('device-$art', width: 20, height: 20),
             ),
+            KoreanText(
+              label,
+              semanticsLabel: target ? '$label, 준비 대상 기기' : null,
+              textAlign: TextAlign.center,
+              style: f2Text(
+                F2Tokens.typeAside,
+                color: target ? F2Tokens.ink : F2Tokens.inkSoft,
+                weight: FontWeight.w600,
+                height: 1.15,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (onTap == null) return pin;
+    return Semantics(
+      button: true,
+      toggled: !excluded,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(
+            minWidth: f2TapSize,
+            minHeight: f2TapSize,
           ),
-        ],
+          child: Center(widthFactor: 1, heightFactor: 1, child: pin),
+        ),
       ),
     );
   }
+}
+
+/// A diagonal stroke over a device left out of SPIRA.
+class _ExcludedMark extends CustomPainter {
+  const _ExcludedMark();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = F2Tokens.ink
+      ..strokeWidth = 2
+      ..strokeCap = StrokeCap.round;
+    canvas.drawLine(
+      Offset(size.width * .08, size.height * .08),
+      Offset(size.width * .92, size.height * .92),
+      paint,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_ExcludedMark oldDelegate) => false;
 }
 
 class PlanArt extends StatelessWidget {

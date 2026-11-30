@@ -126,7 +126,9 @@ class _PreparationCalendarState extends State<PreparationCalendar> {
             ],
           ),
           const SizedBox(height: 6),
-          if (app.showsSampleCalendar)
+          if (app.readCalendar != null)
+            _GoogleRow(app)
+          else if (app.showsSampleCalendar)
             KoreanText(
               '예시 일정',
               style: f2Text(F2Tokens.typeSupport, color: F2Tokens.muted),
@@ -546,4 +548,50 @@ class _MemoryReadStatus extends StatelessWidget {
       ],
     ),
   );
+}
+
+/// Which events Calendar shows, and the Google connection where the phone can
+/// read Google Calendar.
+class _GoogleRow extends StatelessWidget {
+  const _GoogleRow(this.app);
+
+  final AppController app;
+
+  @override
+  Widget build(BuildContext context) {
+    final muted = f2Text(F2Tokens.typeSupport, color: F2Tokens.muted);
+    final connected = app.calendarConnected;
+    return Row(
+      key: const ValueKey('calendar-google'),
+      children: [
+        Expanded(
+          child: Wrap(
+            spacing: 6,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              if (app.showsSampleCalendar) ...[
+                KoreanText('예시 일정', style: muted),
+                ExcludeSemantics(child: Text('·', style: muted)),
+              ],
+              KoreanText(
+                connected ? 'Google 캘린더 연결됨' : 'Google 연결 안 됨',
+                style: muted,
+              ),
+            ],
+          ),
+        ),
+        TextButton(
+          style: f2ButtonStyle(
+            side: const BorderSide(color: F2Tokens.lineStrong),
+          ),
+          onPressed: app.busy
+              ? null
+              : connected
+              ? app.disconnectGoogle
+              : app.connectGoogle,
+          child: KoreanText(connected ? 'Google 연결 해제' : 'Google 연결'),
+        ),
+      ],
+    );
+  }
 }

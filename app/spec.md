@@ -85,6 +85,11 @@ masked count, and the card start when available. Main's memory sheet includes
 line timing, restoration outcomes and notes when received in a card. Calendar
 re-reads the line states and feedback from the rationale.
 
+Below the month row, Calendar MUST show `예시 일정` in muted type while samples
+are shown. Where the phone can read Google Calendar, that line instead reads
+`예시 일정 · Google 연결 안 됨` or `Google 캘린더 연결됨` and ends with
+`Google 연결` or `Google 연결 해제`.
+
 The App MUST read the next 14 days of Google events on the phone. A connected
 Google calendar MUST replace the samples, including when it has no events.
 While Google is disconnected, Calendar MUST show `예시 일정` and the App MUST
@@ -105,17 +110,19 @@ sheet from episode detail and rationale without cached card bodies.
 
 ### A3. Our Home and onboarding
 
-Our Home MUST show editable household types via `PUT …/profile`, Google
-connect/disconnect, and the whole fixed demo house plan on one page. Group its
-devices by room and label the inventory `예시 집`. Display the device's fixed
-`never` entries as `… 안 맡김`. The App needs a Server device list including
-rooms and a Server write route for editable per-device delegation.
+Our Home MUST show the whole fixed demo house plan and the chosen household
+types on one page. The types appear read-only with `수정`, which opens the full
+form with `저장` (`PUT …/profile`) and `취소`. Group its
+devices by room in the plan only and label the inventory `예시 집`. Tapping a
+device MUST toggle an excluded mark on its icon with no text. The mark is
+display only and sends nothing until the Server offers a device list including
+rooms and a write route for per-device delegation.
 
-Our Home MUST match open card lines to devices through
+Our Home MUST match running lines of open cards to devices through
 `GET /v1/episodes/{id}/rationale`, using the task's card and task identifiers
-and its `devices` identifiers, types, and rooms. The row MUST display the card
-line's timing, text, state, and matched target devices. `이 준비 끄기` uses the
-card's `line_off` reaction when available.
+and its `devices` identifiers, types, and rooms, and light those devices and
+their rooms on the plan as the Main card does. Our Home has no line rows or
+line controls.
 Onboarding MUST show the fixed example device list read-only. `SPIRA_HOUSEHOLD_ID` MUST
 open an existing household directly, including one created by the Server's demo
 home script. `SPIRA_FIRST_RUN=1` MUST start at Welcome with no household,
@@ -125,7 +132,7 @@ a household MUST require only the Server connection.
 | ID | Requirement |
 | --- | --- |
 | ON-1 | First-run Setup MUST open with the larger SPIRA mark, `온라인 주문을 보고, 그날에 맞춰 집을 미리 준비해요.` and `시작하기`. The next four steps MUST show progress from `1 / 4` (Google) through `가구 유형`, the connection code and `집 기기 확인` (`4 / 4`). |
-| ON-1a | With a Google client, step 1 MUST show `Google 계정으로 시작`, `앞으로 14일의 일정을 참고해 준비할게요.`, `Google로 계속` and `건너뛰기`. Without a client, step 1 MUST offer only `건너뛰기`. Canceling MUST leave the Google step visible with no error. Other sign-in or authorization failures MUST show `Google에 연결하지 못했어요. 건너뛰고 나중에 우리 집에서 연결할 수 있어요.` Calendar read and sync failures MUST use calendar messages. Setup save failures MUST use the setup save message. Connected events MUST sync to `PUT …/calendar` after the household exists. |
+| ON-1a | With a Google client, step 1 MUST show `Google 계정으로 시작`, `앞으로 14일의 일정을 참고해 준비할게요.`, `Google로 계속` and `건너뛰기`. Without a client, step 1 MUST offer only `건너뛰기`. Canceling MUST leave the Google step visible with no error. Other sign-in or authorization failures MUST show `Google에 연결하지 못했어요. 건너뛰고 나중에 캘린더에서 연결할 수 있어요.` Calendar read and sync failures MUST use calendar messages. Setup save failures MUST use the setup save message. Connected events MUST sync to `PUT …/calendar` after the household exists. |
 | ON-2 | The user MUST be able to select multiple household types. Chips MUST keep their size. Setup and Our Home use F2 selection styling. During Setup, a blocked combination from the household type contract MUST disable `우리 집 만들기` and show a reason above it. Rare combinations MUST remain selectable with no message. A 422 `household_types_invalid` response MUST show the Server's Korean reason inline when available, with a generic Korean fallback. (APP-12) |
 | ON-3 | Household creation MUST display the returned `hub_api_key` as a copyable connection code, with instructions for entering it on the Hub. |
 | ON-4, ON-5 | The device step MUST show the grouped fixed demo home inventory with its delegation exceptions and a delegation hint while the delegation route is unavailable. |
@@ -134,8 +141,7 @@ a household MUST require only the Server connection.
 ### A4. The three ways to turn something off
 
 Future non-delegation is a per-device setting and requires the Server routes
-described above. App intervention sends card-scoped line off/on or stop from Main, or line off
-from the matched device in Our Home. A press MUST show its pending state
+described above. App intervention sends card-scoped line off/on or stop from Main. A press MUST show its pending state
 immediately and let the Server confirm the effect. A change made at home is reported through the Server and shown
 with the resulting state and note. Switching off all lines does not count as
 Stop. The App MUST provide no Stop All control.
@@ -171,9 +177,9 @@ the Hub or Simulator fails acceptance.
 | AP-AT-6 | A person changes a light at home. The next poll shows the human-change state and Server note. |
 | AP-AT-7 | Close the observation window, then the episode. The card becomes M9, stays on Main after close, and leaves a dot on its start day. Acknowledge it or accept another order. The sheet leaves Main and the dot remains. |
 | AP-AT-8 | Select the day with a memory dot and tap its memory. The M9 sheet opens without explanatory prose. |
-| AP-AT-9 | Open Our Home. The whole fixed demo plan and `… 안 맡김` entries appear. Turn off a matched line with `이 준비 끄기`. It shows pending immediately and sends that card and task's `line_off` to the Server. |
+| AP-AT-9 | Open Our Home. The whole fixed demo plan appears with no device list below it. With a running line, its target devices and rooms are lit. Tap a device and see its excluded mark with no request sent; tap again to clear it. The household types show read-only until `수정`. |
 | AP-AT-10 | Open Calendar. Navigate months and return to today. Find the birthday label and memory dot on their dates, and select a date to see its agenda. |
-| AP-AT-11 | Start a fixture or preview without Google. Calendar shows `예시 일정` and the Server receives the same events. Connect Google and verify that its read replaces the samples. |
+| AP-AT-11 | Start a fixture or preview without Google. Calendar shows `예시 일정` and the Server receives the same events. Connect Google from Calendar and verify that its read replaces the samples. |
 | AP-AT-12 | With no card, see the full order. When the card arrives, see one summary row above its title. Expand and collapse the order and verify guidance appears only in the full list. |
 | AP-AT-13 | Inspect Main and setup at phone width. The shared typeface and tokens are applied, line timing and state are legible, and the fixture qualifier is secondary in a developer build. |
 | AP-AT-14 | Return 404, 405, or 501 for the episode list. The shared order advances to its card, existing cards remain usable, and observed closures leave Calendar dots. The list is retried after a backoff. |
