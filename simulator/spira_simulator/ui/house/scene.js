@@ -103,12 +103,16 @@ export const guestPlaces = [
   [-2.56, .075, -1.10], [-.67, .126, -.57], [-3.14, .126, .19],
 ];
 
-export function guestTracks(figures) {
-  return figures.map((target, index) => ({
-    target,
-    facing: target.rotation.y,
-    path: motionPath([...entryPoints[index % entryPoints.length], target.position.toArray()]),
-  }));
+export function guestTracks(figures, departing = false) {
+  return figures.map((target, index) => {
+    const entry = entryPoints[index % entryPoints.length];
+    const position = target.position.toArray();
+    return {
+      target,
+      facing: departing ? Math.PI : target.rotation.y,
+      path: motionPath(departing ? [position, ...entry.toReversed(), [-5.72, .075, -3.90]] : [...entry, position]),
+    };
+  });
 }
 
 function scenePosition(slot, params, anchor) {

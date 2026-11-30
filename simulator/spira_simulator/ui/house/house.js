@@ -6,10 +6,11 @@ import { ROOM_NAMES } from "./vocabulary.js";
 import { createCeilingCove } from "./ceiling-cove.js";
 import { DEVICE_MODELS, LEGACY_ANCHORS, deviceFromMarker, placeDevices } from "./devices.js";
 import { createCleanerBody, roundedGeometry } from "./geometry.js";
-import { createHousePeople } from "./people.js";
+import { createHousePeople, GUEST_WALK_MS } from "./people.js";
 import { createPersonPanel, keepSpaceForButton, optimisticReading } from "./person-actions.js";
-import { createSceneLayer, validateScene } from "./scene.js";
-import { fridgeIconArt, fridgeIconGlyph, fridgeNoticeIcon, fridgeNoticeLabel } from "./fridge-notice.js";
+import { createSceneLayer, guestPlaces, validateScene } from "./scene.js?v=room-layout";
+import { motionPresets } from "./slots.js";
+import { fridgeIconArt, fridgeIconGlyph, fridgeNoticeFood, fridgeNoticeLabel } from "./fridge-notice.js";
 import { renderTv, tvReading, tvValues } from "./artwork/tv.js";
 
 export { validateScene };
@@ -26,11 +27,11 @@ const INSET_VIEWS = {
   dishwasher: { anchor: "dishwasher_display", width: .77, eyeOffset: CONTROL_PANEL_EYE },
   // Face the screen squarely in x and look down over the resident and below the pendant.
   display: { anchor: "tv_screen", width: 2.35, eyeOffset: [0, 3.3, 3] },
-  fridge: { anchor: "fridge_body", height: 2.52, eyeOffset: [2, .9, 8] },
+  fridge: { anchor: "fridge_body", height: 2.42, eyeOffset: [2, .9, 8] },
   oven: { anchor: "oven_screen", width: 1.42, eyeOffset: CONTROL_PANEL_EYE, aimOffset: [0, -.20, 0] },
   purifier: { anchor: "purifier_ring", width: 3.10, eyeOffset: [4, 6, 5], aimOffset: [0, -.29, .02] },
-  rice_cooker: { anchor: "rice_cooker_display", width: .69 },
-  smart_plug: { anchor: "plug_indicator", width: 2.10, eyeOffset: [-3, 4, 12], aimOffset: [.09, .01, .16] },
+  rice_cooker: { anchor: "rice_cooker_display", width: .53, eyeOffset: CONTROL_PANEL_EYE },
+  smart_plug: { anchor: "plug_indicator", width: 1.40, eyeOffset: [-3, 4, 12], aimOffset: [.22, .06, .16] },
   // Shift toward the notes so their full path fits beside the speaker.
   speaker: { anchor: "speaker_led", width: 1.44, eyeOffset: [1, 1.15, 5], aimOffset: [-.18, .107, .13] },
   styler: { anchor: "styler_display", width: .90 },
@@ -39,10 +40,33 @@ const INSET_VIEWS = {
 export const HOUSE_ROOM_VIEWS = {
   entrance: { eye: [-0.72, 6.48, 10.68], aim: [-5.72, 1.08, -1.32], zoom: 2.1 },
   living_room: { eye: [1.1, 7.70, 11.8], aim: [-1.55, 1.32, -1.2], zoom: 1.85 },
-  kitchen: { eye: [5.2, 7.52, 11.25], aim: [5.8, 1.12, -1.15], zoom: 1.55 },
+  kitchen: { eye: [4.7, 7.52, 11.25], aim: [4.75, 1.12, -1.15], zoom: 1.55 },
   ...Object.fromEntries([...layoutRooms(["utility", "dressing_room", "bedroom", "laundry", "main_bedroom"]
     .map(zone => ({ zone })))].map(([zone, room]) => [zone, secondaryRoomView(room)])),
 };
+const GUEST_CENTER = guestPlaces[0].map((_, axis) =>
+  guestPlaces.reduce((sum, position) => sum + position[axis], 0) / guestPlaces.length);
+const GUEST_ANCHOR = [GUEST_CENTER[0], 1, GUEST_CENTER[2]];
+const GUEST_VIEW = {
+  aim: [GUEST_CENTER[0], .53, GUEST_CENTER[2]],
+  eye: [GUEST_CENTER[0] + 2.5, 5.2, GUEST_CENTER[2] + 8],
+  zoom: 3.05,
+};
+const DELIVERY_MS = 1550;
+const PARCEL_X = -5.67, PARCEL_Y = .08, PARCEL_Z = -2.94;
+const DOOR_LEFT = -6.31, DOOR_RIGHT = -5.15, DOOR_TOP = 2.295;
+
+function deliveryPose(progress) {
+  const open = cameraEase(progress / .28);
+  const move = cameraEase((progress - .28) / .54);
+  const close = cameraEase((progress - .69) / .31);
+  return {
+    angle: Math.PI * .48 * open * (close - 1),
+    y: PARCEL_Y + (move === 1 ? 0 : .27 * Math.sin(Math.PI * move)),
+    z: PARCEL_Z - 1.34 * (1 - move),
+  };
+}
+
 const INSET_LIMIT = 3;
 const orderNumber = number => number <= 20 ? String.fromCodePoint(0x245f + number) : String(number);
 const INSET_GLOW_MS = 750;
@@ -120,6 +144,40 @@ const TV_SPILL = {
   calm: ["#66a29c", "#b3cdab"],
   cinema: ["#7776ba", "#a0a7ef"],
 };
+
+function paintDisplayText(ctx, text, { x, y, width, height, maxSize, align = "left" }) {
+  const paragraphs = text.split(/\r?\n/u).map(line => line.match(/\S+\s*|\s+/gu) ?? []);
+  let size = maxSize;
+  let lines;
+  do {
+    ctx.font = `600 ${size}px "IBM Plex Sans KR", sans-serif`;
+    lines = paragraphs.flatMap(words => {
+      const wrapped = [];
+      let line = "";
+      for (const word of words) {
+        if (line && ctx.measureText(line + word.trimEnd()).width > width) {
+          wrapped.push(line.trimEnd());
+          line = "";
+        }
+        // A single token (e.g. a Korean compound or URL) may exceed the line width.
+        for (const char of word) {
+          if (line && char.trim() && ctx.measureText(line + char).width > width) {
+            wrapped.push(line);
+            line = "";
+          }
+          line += char;
+        }
+      }
+      return [...wrapped, line.trimEnd()];
+    });
+    if (lines.length * size * 1.35 <= height || size <= 1) break;
+    size = Math.max(1, Math.floor(size * .88));
+  } while (true);
+  const lineHeight = size * 1.35;
+  ctx.textAlign = align;
+  ctx.textBaseline = "middle";
+  lines.forEach((line, index) => ctx.fillText(line, x, y + height / 2 + (index - (lines.length - 1) / 2) * lineHeight));
+}
 
 function paintTvLabel(ctx, width, height, label) {
   ctx.font = '600 44px "IBM Plex Sans KR", sans-serif';
@@ -352,6 +410,7 @@ function createNowPlaying(className) {
         name.textContent = track.name;
         node.title = `재생 중: ${track.name}`;
       }
+      glyph.hidden = !track.resolved;
       cover.hidden = !track.cover;
       if (track.cover && cover.src !== track.cover) cover.src = track.cover;
     },
@@ -360,7 +419,7 @@ function createNowPlaying(className) {
 
 // The shared cutaway uses one scene for the overview, insets, and manual selection.
 export function createHouse(stage, {
-  decorateLabel, viewer = false, sampleReadings,
+  decorateLabel, viewer = false, sampleReadings, timelineInsets = false,
   createRenderer = options => new THREE.WebGLRenderer(options),
 } = {}) {
   const motion = matchMedia("(prefers-reduced-motion: reduce)");
@@ -448,19 +507,20 @@ export function createHouse(stage, {
     return screen;
   }
   const deviceDisplays = [];
-  function applianceDisplay(name, width, height, location, parent, { stacked = false } = {}) {
+  function applianceDisplay(name, width, height, location, parent, { portrait = false } = {}) {
     const texture = canvasTexture(384, Math.round(384 * height / width));
     const screen = emissiveScreen(width, height, texture.texture, location, parent);
     screen.name = name;
-    let text = "", icon, image, glyph;
+    let text = "", icon, image, glyph, title;
     const redraw = () => texture.paint((ctx, w, h) => {
       ctx.fillStyle = "#202421";
       ctx.fillRect(0, 0, w, h);
       ctx.fillStyle = "#e4f2df";
       const hasIcon = icon || image || glyph;
-      const iconX = stacked ? w / 2 : w - h * .54;
-      const iconY = h * (stacked ? .30 : .50);
-      ctx.font = `600 ${Math.round(h * (stacked ? .39 : .64))}px "IBM Plex Sans KR", sans-serif`;
+      const iconSize = portrait ? w * (title ? .16 : .30) : h * .84;
+      const iconX = portrait ? (title ? w - 28 - iconSize / 2 : w / 2) : w - h * .54;
+      const iconY = portrait ? (title ? 72 : h * .17) : h * .50;
+      ctx.font = `600 ${Math.round(portrait ? iconSize * .84 : h * .64)}px "IBM Plex Sans KR", sans-serif`;
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
       if (icon) {
@@ -476,20 +536,38 @@ export function createHouse(stage, {
         ctx.restore();
       }
       if (image?.naturalWidth) {
-        const size = h * (stacked ? .54 : .84);
-        ctx.drawImage(image, iconX - size / 2, iconY - size / 2, size, size);
+        ctx.drawImage(image, iconX - iconSize / 2, iconY - iconSize / 2, iconSize, iconSize);
       } else if (glyph) {
         ctx.fillText(glyph, iconX, iconY);
       }
-      const textWidth = w - (hasIcon && !stacked ? h : 0);
+      if (portrait) {
+        if (!text) return;
+        const inset = 28;
+        const textWidth = w - 2 * inset;
+        let top = hasIcon ? h * .32 : 24;
+        if (title) {
+          ctx.fillStyle = "#f2d39d";
+          paintDisplayText(ctx, title, {
+            x: inset, y: 16, width: textWidth - (hasIcon ? iconSize + 12 : 0), height: 112, maxSize: 68,
+          });
+          ctx.fillStyle = "#778673";
+          ctx.fillRect(inset, 134, textWidth, 3);
+          ctx.fillStyle = "#e4f2df";
+          top = 157;
+        }
+        paintDisplayText(ctx, text, { x: inset, y: top, width: textWidth, height: h - top - 26, maxSize: title ? 52 : 58 });
+        return;
+      }
+      const textWidth = hasIcon ? w - h : w;
       const line = shortDisplayText(ctx, text, textWidth - 16);
-      if (line) ctx.fillText(line, textWidth / 2, h * (stacked && hasIcon ? .77 : .50));
+      if (line) ctx.fillText(line, textWidth / 2, h * .50);
     });
     deviceDisplays.push(redraw);
-    return (value, symbol, art, character) => {
+    return (value, symbol, art, character, heading) => {
       text = value;
       icon = symbol;
       glyph = character;
+      title = heading;
       if (art !== image?.src) {
         image = art ? new Image() : undefined;
         if (image) {
@@ -572,7 +650,16 @@ export function createHouse(stage, {
     const utility = zone === "utility";
     box(width, .12, depth, utility ? utilityGrout : bedroom ? oak : stone, x, -.026, z, .018, parent);
     const high = 2.7;
-    box(width, high, .22, wall, x, high / 2 + .02, room.z[0] + .125, .05, parent);
+    const wallZ = room.z[0] + .125;
+    if (zone === "entrance") {
+      for (const [left, right] of [[room.x[0], DOOR_LEFT], [DOOR_RIGHT, room.x[1]]]) {
+        box(right - left, high, .22, wall, (left + right) / 2, high / 2 + .02, wallZ, .02, parent);
+      }
+      const height = high + .02 - DOOR_TOP;
+      box(DOOR_RIGHT - DOOR_LEFT, height, .22, wall, (DOOR_LEFT + DOOR_RIGHT) / 2, DOOR_TOP + height / 2, wallZ, .02, parent);
+    } else {
+      box(width, high, .22, wall, x, high / 2 + .02, wallZ, .05, parent);
+    }
     if (!room.secondary) {
       box(width, .15, .076, ivory, x, .15, -3.705, .012, parent);
       return parent;
@@ -626,21 +713,26 @@ export function createHouse(stage, {
   }
 
   box(.22,2.7,3.29,wall,-6.61,1.37,-2.30,.035);
-  box(1.43,2.36,.10,oak,-5.73,1.23,-3.685,.048).name = "entrance_door";
-  box(1.16,2.13,.06,wood,-5.73,1.23,-3.61,.045);
-  box(.028,1.78,.023,oak,-6.11,1.23,-3.57,.006);
+  for (const x of [DOOR_LEFT - .06, DOOR_RIGHT + .06]) box(.12,2.24,.10,oak,x,1.19,-3.685,.03);
+  box(1.40,.13,.10,oak,-5.73,2.36,-3.685,.03);
+  box(1.40,.09,.10,oak,-5.73,.13,-3.685,.025);
+  const entranceDoor = group(DOOR_LEFT,0,-3.61);
+  entranceDoor.name = "entrance_door";
+  box(1.16,2.13,.06,wood,.58,1.23,0,.045,entranceDoor);
+  box(.028,1.78,.023,oak,.20,1.23,.04,.006,entranceDoor);
   const entrySignal=material("#694a3c",{emissive:"#f0bc82",emissiveIntensity:0});
-  box(.10,.24,.06,entrySignal,-5.29,1.17,-3.53,.02);
+  box(.10,.24,.06,entrySignal,1.02,1.17,.08,.02,entranceDoor);
   box(1.22,.035,.79,textile("#7e6654","#b5a089"),-5.73,.07,-2.19,.06);
   box(1.36,.46,.49,oak,-5.77,.38,1.93,.06);
   box(1.25,.12,.53,cream,-5.77,.66,1.93,.045);
   for(const x of [-6.26,-5.27]) box(.10,.22,.36,wood,x,.16,1.93,.02);
-  const parcel=group(-5.68,.08,-1.65);
+  const parcel = group(PARCEL_X,PARCEL_Y,PARCEL_Z);
+  parcel.name = "delivery_parcel";
   box(.54,.42,.46,material("#bf8e5f"),0,.22,0,.035,parcel);
   box(.089,.427,.474,cream,0,.23,0,.006,parcel);
   box(.20,.012,.12,ivory,.12,.449,.055,.003,parcel);
 
-  const styler = group(-6.21,.075,-1.10,scene);
+  const styler = group(-6.21,.075,-1.36,scene);
   styler.rotation.y = Math.PI / 2;
   box(.65,1.96,.57,material("#baa391"),0,.98,0,.062,styler);
   box(.58,1.85,.063,ivory,0,1.02,.307,.046,styler);
@@ -719,9 +811,10 @@ export function createHouse(stage, {
       const leaf=sphere(.092,.036,.23,foliage[i%3],dx,top,dz,plantGroup);leaf.rotation.set(.35-i*.08,angle,.10);
     }
   }
-  plant(.94,.075,3.42,1.35);plant(-4.45,.075,2.90,.79);
+  plant(.94,.075,3.42,1.35);
 
-  const purifier=group(-3.95,.075,-2.16,scene);
+  const [purifierX, , purifierZ] = DEVICE_MODELS.purifier.anchor;
+  const purifier = group(purifierX,.075,purifierZ,scene);
   disk(.228,.055,dark,0,.028,0,purifier);
   disk(.236,.66,ivory,0,.365,0,purifier,.218);
   for(let i=0;i<5;i++) disk(.238-i*.001,.012,steel,0,.137+i*.046,0,purifier);
@@ -769,11 +862,16 @@ export function createHouse(stage, {
   const airconScreen = applianceDisplay("aircon_display", .275, .115, [.098, .018, .113], aircon);
   wordmark("LG", .09, .04, "#8a8378", .36, .07, .1125, aircon);
 
-  // Home Hub on the TV console.
+  // ThinQ ON housing on the TV console.
   const thinq = group(.08, .59, -3.02);
-  box(.26, .13, .12, ivory, 0, .065, 0, .03, thinq);
-  const thinqLed = new THREE.MeshBasicMaterial({ color: "#2fd1b5", toneMapped: false });
-  disk(.012, .004, thinqLed, -.095, .09, .062, thinq).rotation.x = Math.PI / 2;
+  const thinqStatusRing = new THREE.MeshBasicMaterial({ color: "#8b9ce1", toneMapped: false });
+  disk(.143, .008, material("#d9d8d5"), 0, .004, 0, thinq);
+  disk(.150, .010, thinqStatusRing, 0, .013, 0, thinq);
+  disk(.154, .105, textile("#eeedeb", "#a9a8a5"), 0, .0705, 0, thinq, .150);
+  disk(.151, .012, material("#f1f0ee"), 0, .129, 0, thinq, .154);
+  const thinqButtonMark = material("#686866");
+  for (const x of [-.095, .095]) box(.022, .001, .002, thinqButtonMark, x, .136, 0, .0005, thinq);
+  box(.002, .001, .022, thinqButtonMark, .095, .136, 0, .0005, thinq);
 
   const tvTexture=canvasTexture(1024,576);
   const display=group(0,0,0,scene);
@@ -817,24 +915,38 @@ export function createHouse(stage, {
 
   furnishings = mainRooms.get("kitchen");
   const cabinet=material("#aba68b");
-  for (const [left, right] of [[1.55, 1.71], [2.77, 5.54], [6.42, 7.10]]) {
+  const counterLeft = 1.55;
+  const sinkX = 4.70;
+  const sinkWidth = .89;
+  const sinkLeft = sinkX - sinkWidth / 2;
+  const backsplashWidth = sinkX + sinkWidth / 2 - counterLeft;
+  const riceBayX = 3.51, riceBayWidth = .49, riceShelfTop = .21;
+  for (const [left, right] of [[counterLeft, 1.71], [2.77, riceBayX - riceBayWidth / 2],
+                              [riceBayX + riceBayWidth / 2, sinkLeft]]) {
     box(right - left,.87,.98,cabinet,(left + right) / 2,.52,-3.10,.028);
   }
-  // Leave an opening for the sink basin in the worktop and for both appliance doors below.
-  for (const [width, depth, x, z] of [
-    [3.96, 1.09, 3.53, -3.08], [.70, 1.09, 6.75, -3.08],
-    [.89, .24, 5.955, -3.505], [.89, .23, 5.955, -2.65],
-  ]) box(width,.105,depth,ivory,x,1.015,z,.015);
-  box(5.55,.34,.036,stone,4.325,1.235,-3.712,.010);
-  for(let i=0;i<17;i++) box(.012,.29,.016,tile,1.66+i*.321,1.245,-3.685,.003);
-  for(const x of [3.09,3.67,4.25,4.83,5.31,6.75]){
-    box(.45,.72,.048,cabinet,x,.54,-2.585,.033);
-    box(.437,.676,.019,sage,x,.54,-2.556,.023);
-    box(.36,.562,.019,cabinet,x,.54,-2.543,.018);
-    box(.17,.022,.049,brass,x,.795,-2.505,.008);
+  box(riceBayWidth,.12,.98,cabinet,riceBayX,riceShelfTop - .06,-3.10,.012).name = "rice_cooker_shelf";
+  box(riceBayWidth,.74,.06,cabinet,riceBayX,.58,-3.54,.01);
+  // Leave the sink and dishwasher opening on the right end of the worktop.
+  const counterHeight = 1.015, counterThickness = .105;
+  box(sinkLeft - counterLeft,counterThickness,1.09,ivory,(counterLeft + sinkLeft) / 2,counterHeight,-3.08,.015)
+    .name = "kitchen_worktop";
+  box(sinkWidth,.105,.24,ivory,sinkX,1.015,-3.505,.015);
+  box(sinkWidth,.105,.23,ivory,sinkX,1.015,-2.65,.015);
+  box(backsplashWidth,.34,.036,stone,counterLeft + backsplashWidth / 2,1.235,-3.712,.010);
+  for(let i=0;i<Math.floor(backsplashWidth/.321);i++) box(.012,.29,.016,tile,1.66+i*.321,1.245,-3.685,.003);
+  const riceDoor = group(riceBayX - .225,.54,-2.585);
+  riceDoor.name = "rice_cooker_cabinet_door";
+  for (const x of [3.02, riceBayX, 4.00]) {
+    const door = x === riceBayX ? riceDoor : group(x,.54,-2.585);
+    const center = x === riceBayX ? .225 : 0;
+    box(.45,.72,.048,cabinet,center,0,0,.033,door);
+    box(.437,.676,.019,sage,center,0,.029,.023,door);
+    box(.36,.562,.019,cabinet,center,0,.042,.018,door);
+    box(.17,.022,.049,brass,center,.255,.08,.008,door);
   }
 
-  const sink = group(5.955,1.068,-3.07);
+  const sink = group(sinkX,1.068,-3.07);
   sink.name = "kitchen_sink";
   box(.86,.034,.59,steel,0,-.111,0,.03,sink);
   for (const x of [-.423, .423]) box(.035,.111,.61,steel,x,-.057,0,.01,sink);
@@ -843,7 +955,7 @@ export function createHouse(stage, {
   tube([[.14,0,-.40],[.14,.32,-.40],[.14,.36,-.25],[.14,.28,-.16]],.027,brass,sink);
   box(.16,.032,.038,brass,.21,.10,-.40,.012,sink);
 
-  const dishwasher = group(5.98,.075,-3.09,scene);
+  const dishwasher = group(sinkX+.025,.075,-3.09,scene);
   dishwasher.visible = false;
   box(.85,.87,.93,steel,0,.435,0,.046,dishwasher);
   box(.81,.78,.065,ivory,0,.45,.455,.040,dishwasher);
@@ -860,16 +972,24 @@ export function createHouse(stage, {
   dishwasherSpot.name = "dishwasher_floor_light";
   dishwasherSpot.castShadow = dishwasherSpot.receiveShadow = false;
 
-  const riceCooker = group(3.56,1.068,-3.04,scene);
-  riceCooker.scale.setScalar(1.42);
+  const riceCooker = group(riceBayX,riceShelfTop,-2.86,scene);
+  riceCooker.scale.setScalar(.68);
   riceCooker.visible = false;
-  box(.65,.36,.60,ivory,0,.19,0,.13,riceCooker);
-  box(.65,.10,.60,dark,0,.35,0,.048,riceCooker);
-  box(.21,.022,.12,steel,.05,.409,-.08,.016,riceCooker);
-  box(.36,.10,.016,dark,0,.224,.298,.019,riceCooker);
-  const riceScreen = applianceDisplay("rice_cooker_display", .288,.074,[-.012,.224,.309], riceCooker);
+  const riceShell = material("#bbb9b5", { metalness: .35, roughness: .38 });
+  const riceLid = material("#414244");
+  const riceBase = material("#333436");
+  const riceProfile = points => new THREE.LatheGeometry(points.map(([r, y]) => new THREE.Vector2(r, y)), 48);
+  mesh(riceProfile([[0,0],[.19,0],[.23,.017],[.27,.061],[.286,.113]]), riceBase, 0,0,0,riceCooker);
+  mesh(riceProfile([[.286,.113],[.302,.168],[.305,.248],[.301,.327],[.278,.408],[.256,.438]]),
+    riceShell, 0,0,0,riceCooker);
+  disk(.255,.021,riceLid,0,.443,0,riceCooker,.256);
+  disk(.080,.046,riceBase,0,.476,-.043,riceCooker,.068);
+  disk(.074,.011,steel,0,.502,-.043,riceCooker);
+  disk(.027,.004,steel,0,.456,.123,riceCooker);
+  box(.218,.088,.035,riceLid,0,.236,.292,.031,riceCooker);
+  const riceScreen = applianceDisplay("rice_cooker_display", .174,.061,[-.008,.236,.312], riceCooker);
   const riceLed = new THREE.MeshBasicMaterial({ color: "#514a47", toneMapped: false });
-  sphere(.013,.013,.009,riceLed,.153,.224,.312,riceCooker).name = "rice_cooker_led";
+  sphere(.009,.009,.006,riceLed,.094,.236,.312,riceCooker).name = "rice_cooker_led";
 
   const cooktop=group(0,0,0,scene);
   box(1.18,.063,.65,glass,2.24,1.088,-3.03,.034,cooktop);
@@ -921,35 +1041,44 @@ export function createHouse(stage, {
   ovenScreen.name = "oven_screen";
 
   const kettle=group(0,0,0,scene);
-  box(.21,.27,.12,ivory,4.57,1.27,-3.53,.027,kettle);
+  const plugX = 3.13;
+  box(.21,.27,.12,ivory,plugX,1.27,-3.53,.027,kettle);
   const plugLed=material("#778875",{emissive:"#78d6ae",emissiveIntensity:0});
-  const plugIndicator = disk(.025,.012,plugLed,4.57,1.29,-3.452,kettle);
+  const plugIndicator = disk(.025,.012,plugLed,plugX,1.29,-3.452,kettle);
   plugIndicator.name = "plug_indicator";
   plugIndicator.rotation.x = Math.PI / 2;
-  tube([[4.57,1.17,-3.45],[4.66,1.08,-3.40],[4.81,1.11,-3.28]],.022,dark,kettle);
-  disk(.203,.059,dark,4.86,1.10,-3.16,kettle);
-  disk(.154,.39,material("#d1a37c"),4.86,1.32,-3.16,kettle,.176);
-  disk(.154,.035,brass,4.86,1.522,-3.16,kettle);disk(.046,.05,wood,4.86,1.558,-3.16,kettle);
-  tube([[4.98,1.44,-3.16],[5.10,1.43,-3.16],[5.10,1.22,-3.16],[4.98,1.22,-3.16]],.033,dark,kettle);
-  tube([[4.73,1.31,-3.13],[4.65,1.39,-3.12],[4.63,1.47,-3.11]],.041,brass,kettle);
+  const kettleBody = group(3.56,counterHeight + counterThickness / 2,-3.04,kettle);
+  const kettleCord = tube([
+    [plugX, 1.17, -3.468], [plugX + .04, 1.09, -3.45], [3.29, 1.084, -3.34],
+    [kettleBody.position.x - .12, kettleBody.position.y + .03, kettleBody.position.z - .14],
+  ], .014, dark, kettle);
+  kettleCord.name = "kettle_cord";
+  kettleBody.name = "kettle_body";
+  disk(.203,.059,dark,0,.03,0,kettleBody);
+  disk(.154,.39,material("#d1a37c"),0,.25,0,kettleBody,.176);
+  disk(.154,.035,brass,0,.452,0,kettleBody);
+  disk(.046,.05,wood,0,.488,0,kettleBody);
+  tube([[.12,.37,0],[.24,.36,0],[.24,.15,0],[.12,.15,0]],.033,dark,kettleBody);
+  tube([[-.13,.24,.03],[-.21,.32,.04],[-.23,.40,.05]],.041,brass,kettleBody);
 
-  const fridge=group(0,0,0,scene);
+  const fridge=group(-1.85,0,0,scene);
   box(.95,2.20,1.04,steel,7.73,1.17,-3.23,.08,fridge).name = "fridge_body";
   box(.91,1.57,.075,ivory,7.73,1.48,-2.665,.046,fridge).name = "fridge_door";
   box(.91,.55,.075,ivory,7.73,.382,-2.665,.046,fridge).name = "freezer_door";
   box(.043,.48,.079,steel,7.40,1.39,-2.603,.014,fridge).name = "fridge_handle";
   box(.43,.043,.080,steel,7.70,.56,-2.603,.013,fridge).name = "freezer_handle";
-  const noticeScreen = applianceDisplay("fridge_notice", .80, .43, [7.74, 1.87, -2.624], fridge, { stacked: true });
+  box(.66,1.35,.025,dark,7.84,1.48,-2.624,.02,fridge);
+  let fridgeNoticeItems = new Map();
+  const noticeScreen = applianceDisplay("fridge_notice", .64, 1.32, [7.84, 1.48, -2.609], fridge, { portrait: true });
   const noticeLed = new THREE.MeshBasicMaterial({ color: "#514a47", toneMapped: false });
-  sphere(.034, .034, .018, noticeLed, 8.07, 1.57, -2.616, fridge).name = "fridge_notice_led";
-  wordmark("LG", .10, .042, "#7d7a74", 7.79, 2.15, -2.596, fridge);
+  sphere(.034, .034, .018, noticeLed, 8.07, .78, -2.616, fridge).name = "fridge_notice_led";
+  wordmark("LG", .10, .042, "#7d7a74", 8.06, 2.20, -2.596, fridge);
 
   const freezerScreen = applianceDisplay("freezer_display", .18,.115, [8.01,.36,-2.622], fridge);
 
   const tableTop=disk(.82,.094,oak,4.15,.86,1.50);
   tableTop.name = "dining_table";tableTop.scale.x=1.23;
   disk(.18,.74,wood,4.15,.44,1.50,furnishings,.25);disk(.36,.08,wood,4.15,.13,1.50);
-  disk(.22,.065,ivory,4.15,.938,1.53,furnishings,.14);
   for(const [x,z] of [[4.03,2.69],[2.87,1.27],[5.43,1.55]]){
     const chair=group(x,.08,z);
     chair.name = "dining_chair";
@@ -981,6 +1110,9 @@ export function createHouse(stage, {
   stage.append(orderStrip);
   let episodeHistory, episodeId, episodeOrder = 0, orderWidth;
   let orderRows = [], episodeMarks = [];
+  let insetOrders = timelineInsets ? [] : null;
+  let reserveInsetSpace = false;
+  let earlierInsetOrders;
   const insetButtons = new Map();
   const speakerTag = createNowPlaying("house-speaker-tag");
   stage.append(speakerTag.node);
@@ -1003,7 +1135,7 @@ export function createHouse(stage, {
       mesh.renderOrder = 10;
     }
     const number = document.createElement("span");
-    number.className = "house-order-number";
+    number.className = timelineInsets ? "house-order-number has-leader" : "house-order-number";
     insetNumbers.append(number);
     return { root, halo, glow, number };
   }
@@ -1054,12 +1186,14 @@ export function createHouse(stage, {
   let personPanel, personNames = [], observedValues = new Map();
   let personControls = new Map(), sampleSelections = new Set();
   const actions = new Map();
-  let jobRunning = false, cleanSince = 0, tv, tvKey, tvImageKey;
+  let cleanerRunning = false, cleaningMoment = true, jobRunning = false, cleanSince = 0;
+  let tv, tvKey, tvImageKey;
   const tvImages = new Map();
   let sceneTvImage, sceneTvKey;
   let wallpaperKey, wallpaperText, wallpaperSlides = [], wallpaperSince, wallpaperTimer;
-  let activeScene, sceneStartedAt;
+  let activeScene, sceneStartedAt, sceneKey;
   let entranceSignal;
+  let entranceSignals = new Map(), deliveryMoment, deliveryStartedAt, departureId, departureStartedAt;
   let viewWidth = 0, viewHeight = 0, request = 0, readyAt = 0;
 
   parcel.visible = false;
@@ -1097,15 +1231,21 @@ export function createHouse(stage, {
   function setScene(input) {
     const result = validateScene(input);
     if (!result.ok) return result;
-    const next = createSceneLayer(input.slots, invalidateObjects);
-    activeScene?.dispose();
-    activeScene = next;
-    next.place(sceneOffset);
-    sceneStartedAt = performance.now();
-    scene.add(next.layer);
-    people.setLooks(next.looks);
+    const animated = input.slots.some(({ slot }) => slot === "confetti" || Object.hasOwn(motionPresets, slot));
+    const key = JSON.stringify([input.slots, animated ? input.moment : null]);
+    if (!activeScene || key !== sceneKey) {
+      const next = createSceneLayer(input.slots, invalidateObjects);
+      next.place(sceneOffset);
+      activeScene?.dispose();
+      activeScene = next;
+      sceneKey = key;
+      sceneStartedAt = performance.now();
+      scene.add(next.layer);
+      people.setLooks(next.looks);
+      invalidateObjects();
+    }
     showTvArtwork(input.artwork?.tv);
-    invalidateObjects();
+    queue();
     return result;
   }
 
@@ -1169,7 +1309,12 @@ export function createHouse(stage, {
         }, 80);
         return;
       }
-      if (image?.naturalWidth) ctx.drawImage(image, 0, 0, w, h);
+      if (!image?.naturalWidth) {
+        ctx.fillStyle = "#efe4ca";
+        paintDisplayText(ctx, tv.label, { x: w / 2, y: h * .12, width: w * .84, height: h * .76, maxSize: 96, align: "center" });
+        return;
+      }
+      ctx.drawImage(image, 0, 0, w, h);
       const label = tv.command === "play_mood" && Object.hasOwn(TV_SCENES, tv.label)
         ? TV_SCENES[tv.label] : tv.label;
       paintTvLabel(ctx, w, h, label);
@@ -1301,14 +1446,15 @@ export function createHouse(stage, {
     from: [x,-.27,.15], to: [x,-.59,.36],
   })), "#9bbfc9", .14, true);
   const steam = airflowCue(riceCooker, "rice_cooker_steam", [-.045, .025, .08].map(x => ({
-    from: [x,.43,-.06], to: [x+.035,.73,-.04],
+    from: [x,.53,-.06], to: [x+.035,.83,-.04],
   })), "#fff6e9", .14);
   const activeMotion = [notes, purifierAir, airconAir, steam];
   let washerRunning = false, washerSince = 0;
 
   function standbyScreen(type, values, screen, led) {
     const state = courseState(type, values);
-    screen(state.text, state.reserved ? reservationMark : undefined);
+    const text = state.text || (type === "rice_cooker" ? "--:--" : "");
+    screen(text, state.reserved ? reservationMark : undefined);
     led.color.set(state.running ? "#75deab" : state.text ? "#edc178" : "#514a47");
     return state.running;
   }
@@ -1326,7 +1472,7 @@ export function createHouse(stage, {
       tvImageKey = tv?.daylight ? `${tv.template}:day` : tv?.template;
       const wallpaper = tv?.command === "ai_wallpaper";
       roomLighting.tvLevel.value = tv ? (wallpaper ? .30 : .72) : 0;
-      if (tv) {
+      if (tv?.template) {
         if (!tvImages.has(tvImageKey)) {
           const svg = renderTv(tvValues(tv.template, undefined, tv.daylight));
           tvImages.set(tvImageKey, loadTvImage(`data:image/svg+xml,${encodeURIComponent(svg)}`));
@@ -1334,6 +1480,9 @@ export function createHouse(stage, {
         const [floorTint, wallTint] = TV_SPILL[tv.template];
         roomLighting.tvFloorTint.value.set(floorTint);
         roomLighting.tvWallTint.value.set(wallTint);
+      } else if (tv) {
+        roomLighting.tvFloorTint.value.set("#efe4ca");
+        roomLighting.tvWallTint.value.set("#efe4ca");
       }
       paintTv();
       return !wallpaper && tv?.template === "kids_party";
@@ -1373,8 +1522,9 @@ export function createHouse(stage, {
     },
     fridge({ show_notice, super_freeze }) {
       const notice = typeof show_notice === "string" ? show_notice.trim() : "";
-      const item = fridgeNoticeIcon(notice);
-      noticeScreen(notice && fridgeNoticeLabel(notice), undefined, fridgeIconArt(item), fridgeIconGlyph(item));
+      const name = fridgeNoticeItems.get(notice);
+      const food = fridgeNoticeFood(name ?? notice);
+      noticeScreen(notice, undefined, fridgeIconArt(food?.icon), fridgeIconGlyph(food?.icon), name ?? food?.name);
       noticeLed.color.set(notice ? "#edc178" : "#514a47");
       freezerScreen("", super_freeze === true ? snowflake : undefined);
     },
@@ -1389,19 +1539,13 @@ export function createHouse(stage, {
       plugLed.emissiveIntensity = power ? 1.4 : 0;
     },
     cleaner(values) {
-      const active = running(values);
+      cleanerRunning = running(values);
       const roomName = values.clean?.room;
       if (roomName !== cleanerReportedRoom) {
         cleanerReportedRoom = roomName;
         updateCleanerRoute();
       }
-      if (active && !jobRunning) cleanSince = performance.now();
-      jobRunning = active;
-      vacuumLed.emissiveIntensity = active ? 1.7 : .3;
-      if (!active) {
-        cleaner.position.copy(dock);
-        cleaningTrail.forEach((dot) => { dot.visible = false; });
-      }
+      updateCleanerMotion();
     },
   };
   update(new Map());
@@ -1454,6 +1598,17 @@ export function createHouse(stage, {
     const theme = painters[type](values, instant) === true;
     readings.set(type, { key, values, theme });
     return true;
+  }
+
+  function setFridgeNoticeItems(items) {
+    const reading = readings.get("fridge")?.values;
+    const notice = typeof reading?.show_notice === "string" ? reading.show_notice.trim() : undefined;
+    const changed = items.get(notice) !== fridgeNoticeItems.get(notice);
+    fridgeNoticeItems = items;
+    if (changed) {
+      painters.fridge(reading);
+      queue();
+    }
   }
 
   function deviceReading(id) {
@@ -1573,7 +1728,7 @@ export function createHouse(stage, {
     if (zone !== "living_room" || zone !== place.zone) {
       const [centerX, , z] = zone === place.zone ? place.anchor : roomCenter(room, .078);
       // Run down the open side of the kitchen past the dining chairs.
-      const x = zone === "kitchen" ? room.x[1] - 1.8 : centerX;
+      const x = zone === "kitchen" ? room.x[1] - .58 : centerX;
       const clamp = THREE.MathUtils.clamp;
       const towardFront = zone === "kitchen" || z < (room.z[0] + room.z[1]) / 2;
       const targetZ = towardFront ? room.z[1] - .5 : room.z[0] + .5;
@@ -1671,8 +1826,14 @@ export function createHouse(stage, {
     const entrance = root.querySelector("#entrance-observations");
     const facts = [...entrance?.querySelectorAll?.("[data-signal]") ?? []];
     const signals = facts.map(({ dataset }) => dataset.signal);
-    setInventory(devices.map(({ dataset }) => deviceFromMarker(dataset)),
-      entrance ? ROOM_NAMES.entrance : undefined);
+    entranceSignals = new Map(facts.filter(({ dataset }) => Number.isFinite(Number(dataset.changeOrder)))
+      .map(({ dataset }) => [Number(dataset.changeOrder), dataset.signal]));
+    const inventory = devices.map(({ dataset }) => deviceFromMarker(dataset));
+    // Older demo profiles report the entrance styler in the living room.
+    const stylerPlacement = timelineInsets && inventory.find(device =>
+      device.id === DEVICE_MODELS.styler.id && device.type === "styler" && device.zone === "living_room");
+    if (stylerPlacement) Object.assign(stylerPlacement, { zone: "entrance", roomLabel: ROOM_NAMES.entrance });
+    setInventory(inventory, entrance ? ROOM_NAMES.entrance : undefined);
     if (epoch !== markerEpoch) {
       actions.clear();
       insetQueue.clear();
@@ -1704,6 +1865,8 @@ export function createHouse(stage, {
           } };
       }),
     });
+    const packageArrived = !timelineInsets && previousObservation?.epoch === epoch && !parcel.visible &&
+      signals.includes("package");
     previousObservation = observation.state;
     insetQueue.retain(new Set(labels.keys()));
     const history = root.dataset?.episodeChanges;
@@ -1727,6 +1890,7 @@ export function createHouse(stage, {
       ...entrancePresentation(signals),
       guests: arrival ? { arrival, count: entrance.dataset.guestCount } : null,
     });
+    if (packageArrived) setDeliveryMoment(facts.find(({ dataset }) => dataset.signal === "package")?.dataset.changeOrder);
     people.setActions(new Map(devices.filter(({ dataset }) => dataset.personAt)
       .map(({ dataset }) => [dataset.device,
         { at: dataset.personAt, kind: dataset.personFigure, place: placements.get(dataset.device) }])));
@@ -1735,7 +1899,9 @@ export function createHouse(stage, {
   }
 
   function insetEntry(change, number) {
-    const { name, observed, room, roomLabel, person } = describeDevice(change.id);
+    const signal = change.id === "entrance" ? entranceSignals.get(change.order) : undefined;
+    const { name, observed, room, roomLabel, person } = signal === "presence"
+      ? { name: "손님", room: "living_room", roomLabel: ROOM_NAMES.living_room, observed: "손님 있음" } : describeDevice(change.id);
     const type = placements.get(change.id)?.type;
     const parts = insetTransition(change, type, observed);
     const stripParts = type === "fridge" && (change.beforeNotice || change.afterNotice)
@@ -1748,7 +1914,7 @@ export function createHouse(stage, {
       ? cleanerZone(reading.clean?.room) : undefined;
     const location = rooms.get(cleaningRoom)?.name || roomLabel || rooms.get(room)?.name;
     const detail = [name, location !== name && location, person].filter(Boolean).join(" · ");
-    return { id: change.id, name, parts, stripParts, detail, number, at: change.at };
+    return { id: change.id, name, parts, stripParts, detail, number, order: change.order, signal, at: change.at };
   }
 
   function syncEpisode(history) {
@@ -1779,6 +1945,7 @@ export function createHouse(stage, {
   }
 
   function layoutOrderStrip() {
+    if (timelineInsets) return;
     if (orderWidth === viewWidth) return;
     orderWidth = viewWidth;
     orderStrip.hidden = !orderRows.length;
@@ -1964,7 +2131,7 @@ export function createHouse(stage, {
     button?.focus({ preventScroll: true });
   }
 
-  function selectChange(id, button) {
+  function selectChange(id, button, signal) {
     if (id === selectedChange) {
       closeSelection();
       button?.focus({ preventScroll: true });
@@ -1980,11 +2147,17 @@ export function createHouse(stage, {
     changeDetail.hidden = false;
     if (actAsPerson && personNames.length && personControls.has(id)) personPanel.focus();
     else if (button?.className === "house-inset") changeDetail.focus({ preventScroll: true });
-    moveCamera(view ?? closeView(id, room));
+    moveCamera(view ?? closeView(id, room, signal));
     markerListener?.(id);
   }
 
-  function closeView(id, zone) {
+  function closeView(id, zone, signal) {
+    if (signal === "presence") {
+      const center = people.guestCenter();
+      if (!center) return GUEST_VIEW;
+      const move = ([x, y, z]) => [x + center.x - GUEST_CENTER[0], y, z + center.z - GUEST_CENTER[2]];
+      return { aim: move(GUEST_VIEW.aim), eye: move(GUEST_VIEW.eye), zoom: GUEST_VIEW.zoom };
+    }
     const device = placements.get(id);
     const room = rooms.get(zone);
     if (!room) return;
@@ -2002,9 +2175,30 @@ export function createHouse(stage, {
     return deviceView(device, room);
   }
 
+  function setInsetOrders(orders, earlier, { reserveSpace = true } = {}) {
+    if (!timelineInsets) return;
+    if (reserveInsetSpace !== reserveSpace) {
+      reserveInsetSpace = reserveSpace;
+      fitDirty = true;
+      queue();
+    }
+    if (JSON.stringify([orders, earlier]) === JSON.stringify([insetOrders, earlierInsetOrders])) return;
+    insetOrders = orders;
+    earlierInsetOrders = earlier;
+    syncInsets();
+    queue();
+  }
+
   function syncInsets() {
-    const entries = [...insetQueue.values()];
-    if (entries.length !== insetButtons.size) fitDirty = true;
+    const available = new Map((episodeHistory === undefined ? [...insetQueue.values()] : orderRows)
+      .map(entry => [entry.order, entry]));
+    const cardsFor = orders => [...new Map([...orders].sort((a, b) => a - b)
+      .map(order => available.get(order)).filter(entry => entry && labels.has(entry.id))
+      .map(entry => [entry.id, entry])).values()].slice(-INSET_LIMIT);
+    const previousCount = earlierInsetOrders?.reduce((total, orders) => total + cardsFor(orders).length, 0);
+    const entries = insetOrders === null ? [...insetQueue.values()] : cardsFor(insetOrders)
+      .map((entry, index) => previousCount === undefined ? entry : { ...entry, number: previousCount + index + 1 });
+    if (!reserveInsetSpace && entries.length !== insetButtons.size) fitDirty = true;
     const ids = new Set(entries.map(({ id }) => id));
     for (const [id, { button }] of insetButtons) {
       if (ids.has(id)) continue;
@@ -2030,7 +2224,7 @@ export function createHouse(stage, {
         caption.append(valueLine, personLine);
         button.append(caption, number);
         button.addEventListener("keydown", keepSpaceForButton);
-        button.addEventListener("click", () => selectChange(id, button));
+        button.addEventListener("click", () => selectChange(id, button, insetButtons.get(id)?.entry.signal));
         insetButtons.set(id, { button, number, valueLine, personLine });
       }
       const inset = insetButtons.get(id);
@@ -2084,26 +2278,33 @@ export function createHouse(stage, {
   }
 
   function drawInsetMarks(now) {
-    const shown = manualView ? [] : episodeHistory !== undefined ? episodeMarks :
+    const shown = manualView ? [] : !timelineInsets && episodeHistory !== undefined ? episodeMarks :
       [...insetButtons.values()].map(({ entry, slot, since }) => slots[slot]
-        ? { id: entry.id, number: slot + 1, since } : undefined);
+        ? { id: entry.id, signal: entry.signal, number: entry.number ?? slot + 1, since } : undefined);
     while (insetMarks.length < shown.length) insetMarks.push(createFloorMark());
     let glowing = false;
     for (const [index, mark] of insetMarks.entries()) {
       const change = shown[index];
       const place = placements.get(change?.id);
       const entrance = episodeHistory !== undefined && change?.id === "entrance" && rooms.get("entrance");
-      const anchor = place?.type === "cleaner" && primaryIds.get("cleaner") === place.id
-        ? cleanerAnchor() : place?.anchor ?? (entrance && roomCenter(entrance, 0));
-      mark.root.visible = Boolean(anchor);
+      const pointsToParcel = timelineInsets && entrance && parcel.visible && change.signal === "package";
+      const pointsToGuests = change?.signal === "presence";
+      const guestCenter = pointsToGuests ? people.guestCenter() : undefined;
+      const anchor = pointsToGuests ? (guestCenter ? [guestCenter.x, GUEST_ANCHOR[1], guestCenter.z] : GUEST_ANCHOR) :
+        pointsToParcel ? parcel.getWorldPosition(floorPoint).toArray() :
+        place?.type === "cleaner" && primaryIds.get("cleaner") === place.id
+          ? cleanerAnchor() : place?.anchor ?? (entrance && roomCenter(entrance, 0));
+      mark.root.visible = Boolean(anchor) && !timelineInsets;
       mark.number.hidden = !anchor;
       if (!anchor) continue;
       mark.number.textContent = orderNumber(change.number);
-      const [x, , z] = anchor;
-      mark.root.position.set(x, .097, z);
+      const [x, y, z] = anchor;
+      const height = pointsToParcel ? y + .455 : pointsToGuests ? y : timelineInsets ? Math.max(.45, y - .16) : .097;
+      mark.root.position.set(x, height, z);
       floorPoint.copy(mark.root.position).project(camera);
       mark.number.style.left = `${(floorPoint.x + 1) * viewWidth / 2}px`;
-      mark.number.style.top = `${(1 - floorPoint.y) * viewHeight / 2}px`;
+      mark.number.style.top = `${(1 - floorPoint.y) * viewHeight / 2 - (timelineInsets ? 30 : 0)}px`;
+      if (timelineInsets) continue;
       const progress = Math.max(0, now - change.since) / INSET_GLOW_MS;
       const pulse = !motion.matches && progress < 1 ? Math.sin(progress * Math.PI) : 0;
       mark.glow.opacity = .48 * pulse;
@@ -2119,10 +2320,8 @@ export function createHouse(stage, {
     const metadata = labels.get(id)?.dataset.speakerTrack;
     const result = metadata && values.play_music === observedValues.get(id)?.play_music
       ? JSON.parse(metadata) : undefined;
-    const cover = result?.cover_url;
-    const music = values.play_music || describeDevice(id).observed?.split(CAPTION_SEPARATOR)[0] || values.play?.playlist;
-    const name = ((cover && result.name) || music || "").replace(/\s+/gu, " ").trim();
-    if (name) return { name, cover };
+    const name = result?.name || values.play_music || values.play?.playlist;
+    if (name?.trim()) return { name, cover: result?.cover_url, resolved: Boolean(result?.name) };
   }
 
   function drawSpeakerTag(track) {
@@ -2152,7 +2351,7 @@ export function createHouse(stage, {
     for (const [id, inset] of insetButtons) {
       const { button, slot, valueLine } = inset;
       const area = slots[slot];
-      const view = closeView(id, describeDevice(id).room);
+      const view = closeView(id, describeDevice(id).room, inset.entry.signal);
       button.hidden = !area || !view;
       if (button.hidden) continue;
       const { left, top, width, height } = area;
@@ -2187,7 +2386,7 @@ export function createHouse(stage, {
         orientHouseCamera(insetCamera, eye, aim, zoom, aspect);
       } else {
         orientHouseCamera(insetCamera, new THREE.Vector3(...view.eye), new THREE.Vector3(...view.aim),
-          view.zoom * (id === "entrance" ? 1.28 : 1.45), aspect);
+          view.zoom * (inset.entry.signal === "presence" ? 1 : id === "entrance" ? 1.28 : 1.45), aspect);
       }
       renderer.setViewport(...viewport);
       renderer.setScissor(...viewport);
@@ -2342,20 +2541,69 @@ export function createHouse(stage, {
     }
   }
 
+  function updateCleanerMotion() {
+    const active = cleanerRunning && cleaningMoment;
+    if (active && !jobRunning) cleanSince = performance.now();
+    jobRunning = active;
+    vacuumLed.emissiveIntensity = active ? 1.7 : .3;
+    if (!active) {
+      cleaner.position.copy(dock);
+      cleaningTrail.forEach(dot => { dot.visible = false; });
+    }
+  }
+
+  function setCleaningMoment(enabled) {
+    if (enabled === cleaningMoment) return;
+    cleaningMoment = enabled;
+    updateCleanerMotion();
+    invalidateObjects();
+  }
+
+  function setGuestDeparture(departure) {
+    if (departure?.id === departureId) return;
+    departureId = departure?.id;
+    departureStartedAt = undefined;
+    const now = performance.now();
+    if (departure && !motion.matches) {
+      departureStartedAt = now;
+      people.setGuests(departure.arrival, departure.count, now, true);
+    } else {
+      people.setGuests(undefined, 0, now);
+      entranceDoor.rotation.y = 0;
+    }
+    invalidateObjects();
+  }
+
   function setEntrance(observation) {
     const { packagePresent, signal, guests } = observation;
-    if (Object.hasOwn(observation, "guests")) {
+    if (!departureId && Object.hasOwn(observation, "guests")) {
       const count = Number(guests?.count ?? 3);
       people.setGuests(guests?.arrival, Number.isSafeInteger(count) && count >= 0 ? count : 3, performance.now());
     }
     if (packagePresent === undefined || (packagePresent === parcel.visible && signal === entranceSignal)) return;
     entranceSignal = signal;
     parcel.visible = packagePresent;
+    if (!packagePresent) setDeliveryMoment(null);
     // The door lock lights green only on its own signal (door_lock.opened), not on a parcel.
     entrySignal.emissive.set("#5fe08f");
     entrySignal.emissiveIntensity = signal === "door" ? 1.4 : 0;
     renderer.shadowMap.needsUpdate = true;
     queue();
+  }
+
+  function setDeliveryMoment(moment) {
+    if (moment === deliveryMoment || (moment != null && !parcel.visible)) return;
+    deliveryMoment = moment;
+    deliveryStartedAt = moment == null || motion.matches ? undefined : performance.now();
+    if (deliveryStartedAt === undefined) drawDelivery(1);
+    queue();
+  }
+
+  function drawDelivery(progress) {
+    const { angle, y, z } = deliveryPose(progress);
+    entranceDoor.rotation.y = angle;
+    parcel.position.set(PARCEL_X, y, z);
+    renderer.shadowMap.needsUpdate = true;
   }
 
   function queue() {
@@ -2395,8 +2643,8 @@ export function createHouse(stage, {
     const layout = insetLayout(viewWidth, viewHeight, outline.map(point => {
       const { x, y } = point.clone().project(fitCamera);
       return { x: (x + 1) * viewWidth / 2, y: (1 - y) * viewHeight / 2 };
-    }), hud, insetButtons.size);
-    slots = layout.slots.slice(0, insetButtons.size).sort((a, b) => a.top - b.top || a.left - b.left);
+    }), hud, reserveInsetSpace ? INSET_LIMIT : insetButtons.size, timelineInsets);
+    slots = layout.slots.sort((a, b) => a.top - b.top || a.left - b.left);
     if (layout.scale !== 1 || layout.shift) {
       const width = (fitCamera.right - fitCamera.left) / layout.scale;
       const height = (fitCamera.top - fitCamera.bottom) / layout.scale;
@@ -2428,6 +2676,15 @@ export function createHouse(stage, {
     sampleCamera(now);
     orient();
     livingLight.render(now, motion.matches);
+    const riceId = primaryIds.get("rice_cooker");
+    const showRice = riceId !== undefined && placements.get(riceId)?.zone === "kitchen" &&
+      (selectedChange === riceId || presentation.get(riceId)?.focused ||
+        labels.get(riceId)?.hasAttribute("data-planned") || (!manualView && insetButtons.has(riceId)));
+    const doorAngle = showRice ? -Math.PI * .59 : 0;
+    if (riceDoor.rotation.y !== doorAngle) {
+      riceDoor.rotation.y = doorAngle;
+      renderer.shadowMap.needsUpdate = true;
+    }
     const applianceMoving = activeMotion.map(cue => cue.draw(now)).some(Boolean);
     if (washerRunning) drum.rotation.z = motion.matches ? 0 : (now - washerSince) * .004;
     if (jobRunning) {
@@ -2440,6 +2697,19 @@ export function createHouse(stage, {
       cleaningTrail.forEach((dot, index) => { dot.visible = index / 22 <= distance; });
       renderer.shadowMap.needsUpdate = true;
     }
+    const deliveryMoving = deliveryStartedAt !== undefined;
+    if (deliveryMoving) {
+      const progress = motion.matches ? 1 : (now - deliveryStartedAt) / DELIVERY_MS;
+      drawDelivery(progress);
+      if (progress >= 1) deliveryStartedAt = undefined;
+    }
+    if (departureStartedAt !== undefined) {
+      const progress = motion.matches ? 1 : (now - departureStartedAt) / GUEST_WALK_MS;
+      const open = cameraEase((progress - .25) / .18);
+      const close = cameraEase((progress - .92) / .08);
+      entranceDoor.rotation.y = Math.PI * .48 * open * (close - 1);
+      if (progress >= 1) departureStartedAt = undefined;
+    }
     const peopleMoving = people.draw(now, motion.matches);
     const sceneMoving = activeScene?.draw(Math.max(0, now - sceneStartedAt) / 1000, motion.matches);
     if (peopleMoving) renderer.shadowMap.needsUpdate = true;
@@ -2449,10 +2719,10 @@ export function createHouse(stage, {
     floorRings.visible = false;
     const track = nowPlaying(primaryIds.get("speaker"));
     drawInsets(track);
-    drawSpeakerTag(track);
-    if (labels.size) placeLabels();
+    drawSpeakerTag(!timelineInsets || (!track?.resolved && !insetButtons.has(primaryIds.get("speaker"))) ? track : undefined);
+    if (!timelineInsets && labels.size) placeLabels();
     if (changeButtons.size || selectedChange) placeChangeMarkers();
-    const moving = transition || sceneMoving || peopleMoving || ringGlowing ||
+    const moving = transition || sceneMoving || deliveryMoving || peopleMoving || ringGlowing ||
       (!motion.matches && (now < readyAt || jobRunning || washerRunning || applianceMoving));
     if (!request && moving) request = requestAnimationFrame(frame);
   }
@@ -2467,6 +2737,6 @@ export function createHouse(stage, {
   });
   queue();
   new ResizeObserver(resize).observe(stage);
-  return { resize, setPresentation, setMarkers, focus, selectRoom, closeSelection, showChangeMarkers, clearChangeMarkers, onMarker,
-    setScene, clearScene, setSampleReading, setPersonActionClient, anchor: project };
+  return { resize, setPresentation, setMarkers, setInsetOrders, setDeliveryMoment, setCleaningMoment, setGuestDeparture, focus, selectRoom, closeSelection, showChangeMarkers, clearChangeMarkers, onMarker,
+    setScene, clearScene, setSampleReading, setFridgeNoticeItems, setPersonActionClient, anchor: project };
 }

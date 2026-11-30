@@ -3,17 +3,17 @@ import { roomCenter } from "./rooms.js";
 export const HOUSE_CAMERA_MOVE = 400;
 
 const closeViews = {
-  dishwasher: { aim: [5.98, .55, -2.57], offset: [1.3, 3.2, 12], zoom: 3.65 },
-  rice_cooker: { aim: [3.56, 1.36, -2.89], offset: [1.1, 3.2, 12], zoom: 4.1 },
+  dishwasher: { aim: [4.725, .55, -2.57], offset: [1.3, 3.2, 12], zoom: 3.65 },
+  rice_cooker: { aim: [3.51, .43, -2.64], offset: [.3, 1.6, 12], zoom: 4.1 },
   cleaner: { aim: [.82, .32, -2.59], offset: [-7, 9, 13], zoom: 2.2 },
   cooktop: { aim: [2.29, 1.13, -2.80], offset: [-.5, 6.5, 10], zoom: 3.05 },
   display: { aim: [-.95, 1.65, -2.55], offset: [1.6, 2.1, 12], zoom: 2.85 },
   oven: { aim: [2.24, .92, -2.42], offset: [-3, 3.2, 11], zoom: 3.65 },
-  fridge: { aim: [7.71, 1.27, -2.65], offset: [2, 2.8, 12], zoom: 3.35 },
+  fridge: { aim: [5.86, 1.27, -2.65], offset: [2, 2.8, 12], zoom: 3.35 },
   light: { aim: [-1.42, 1.96, -.4], offset: [8.6, 9.84, 17.4], zoom: 2.65 },
-  smart_plug: { aim: [4.58, 1.23, -3.1], offset: [2, 4, 12], zoom: 3.5 },
-  purifier: { aim: [-3.65, .74, -1.98], offset: [2.5, 4.6, 12], zoom: 3.45 },
-  styler: { aim: [-6.10, 1.14, -1.10], offset: [2.5, 3.5, 12], zoom: 3.0 },
+  smart_plug: { aim: [3.35, 1.30, -3.15], offset: [2, 4, 12], zoom: 3.5 },
+  purifier: { aim: [-4.15, .74, 3.08], offset: [2.5, 4.6, 12], zoom: 3.45 },
+  styler: { aim: [-6.10, 1.14, -1.36], offset: [2.5, 3.5, 12], zoom: 3.0 },
   speaker: { aim: [-1.38, 1.10, -2.93], offset: [1.5, 3.8, 12], zoom: 3.6 },
   air_conditioner: { aim: [.90, 2.29, -3.42], offset: [1.2, 2.5, 12], zoom: 3.6 },
   washer: { aim: [-5.98, .81, -.58], offset: [2.5, 4.6, 12], zoom: 3.25 },
@@ -166,7 +166,7 @@ function columnOverlap(hull, innerEdge, leftSide) {
   }, 0)) / 2;
 }
 
-export function insetLayout(width, height, points, obstacles, count) {
+export function insetLayout(width, height, points, obstacles, count, cardsOnRight = false) {
   const centered = { slots: [], scale: 1, shift: 0 };
   if (!count || width * .30 < 24) return centered;
   const gap = INSET_GAP;
@@ -183,7 +183,7 @@ export function insetLayout(width, height, points, obstacles, count) {
     const h = Math.round(w / 2) + INSET_CAPTION_HEIGHT + 6;
     const columns = [gap, width - w - gap].map((left, index) => ({
       left, leftSide: index === 0, bands: clearBands(left, w, height, obstacles),
-    }));
+    })).filter(column => !cardsOnRight || !column.leftSide);
     const corners = columns.flatMap(({ left, bands }) => {
       const slots = bands.flatMap(({ top, bottom }) => {
         if (bottom - top < h) return [];
@@ -194,21 +194,23 @@ export function insetLayout(width, height, points, obstacles, count) {
       return last.top - first.top >= h + gap ? [first, last] : [first];
     });
 
-    if (corners.length >= count) return { ...centered, slots: corners.slice(0, 3) };
+    if (!cardsOnRight && corners.length >= count) return { ...centered, slots: corners.slice(0, 3) };
     if (corners.length > best.slots.length) best = { ...centered, slots: corners };
 
-    const stackHeight = 3 * h + 2 * gap;
+    const stackCount = cardsOnRight ? count : 3;
+    const stackHeight = stackCount * h + (stackCount - 1) * gap;
     const preferred = columns.flatMap(column => column.bands
       .filter(({ top, bottom }) => bottom - top >= stackHeight)
       .map(band => ({
         ...column, ...band,
         overlap: columnOverlap(hull, column.leftSide ? column.left + w : column.left, column.leftSide),
       })))
-      .sort((a, b) => a.overlap - b.overlap || (b.bottom - b.top) - (a.bottom - a.top))[0];
+      .sort((a, b) => cardsOnRight && count === 1 ? a.top - b.top
+        : a.overlap - b.overlap || (b.bottom - b.top) - (a.bottom - a.top))[0];
     if (preferred) {
       const { left, leftSide, top, bottom } = preferred;
-      const stackTop = Math.round((top + bottom - stackHeight) / 2);
-      const slots = Array.from({ length: 3 }, (_, i) => ({
+      const stackTop = cardsOnRight ? top : Math.round((top + bottom - stackHeight) / 2);
+      const slots = Array.from({ length: stackCount }, (_, i) => ({
         left, top: stackTop + i * (h + gap), width: w, height: h,
       }));
       if (!hull.length) return { ...centered, slots };

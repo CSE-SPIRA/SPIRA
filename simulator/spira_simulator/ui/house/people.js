@@ -6,16 +6,17 @@ const actionPlaces = {
   light_01: [-1.70, .075, -1.55, .4],
   display_01: [-.68, .075, -2.56, Math.PI],
   cleaner_01: [.44, .075, -1.80, 2.6],
-  purifier_01: [-4.14, .075, -1.62, 2.7],
+  purifier_01: [-4.67, .075, 2.28, .34],
   speaker_01: [-2.55, .075, -2.44, Math.PI],
   aircon_01: [.65, .075, -2.85, Math.PI],
-  styler_01: [-5.41, .075, 1.39, -1.4],
+  styler_01: [-5.42, .075, -1.12, -1.87],
   cooktop_01: [2.27, .075, -2.11, Math.PI],
   oven_01: [3.73, .075, -1.93, Math.PI],
-  fridge_01: [6.02, .075, -1.96, Math.PI],
-  plug_kettle: [5.25, .075, -2.10, Math.PI],
+  fridge_01: [5.29, .075, -1.96, Math.PI],
+  plug_kettle: [3.98, .075, -2.10, Math.PI],
 };
 export const PERSON_ACTION_MS = 6000;
+export const GUEST_WALK_MS = motionPresets.guests_enter.duration * 1000;
 
 export function createHousePeople(invalidate) {
   const layer = new THREE.Group();
@@ -24,7 +25,7 @@ export function createHousePeople(invalidate) {
   guests.name = "house_guests";
   layer.add(guests);
   const actions = new Map();
-  let looks = [], currentArrival, tracks = [], arrivalAt = 0;
+  let looks = [], currentArrival, tracks = [], walkStartedAt = 0, departing = false;
 
   function dress(stand, slot, options, sceneLook) {
     if (stand.children.length) disposeSlot(stand.children[0]);
@@ -48,15 +49,16 @@ export function createHousePeople(invalidate) {
   function setLooks(next) {
     if (JSON.stringify(looks) === JSON.stringify(next)) return;
     looks = next;
-    dressGuests(tracks.length > 0);
+    dressGuests(tracks.length > 0 && !departing);
     for (const { stand, kind, place } of actions.values()) dressAction(stand, kind, place.zone);
     invalidate();
   }
 
-  function setGuests(arrival, count, now) {
+  function setGuests(arrival, count, now, leaving = false) {
     if (!arrival) count = 0;
-    if (arrival === currentArrival && count === guests.children.length) return;
+    if (arrival === currentArrival && count === guests.children.length && leaving === departing) return;
     currentArrival = arrival;
+    departing = leaving;
     for (const stand of [...guests.children]) {
       disposeSlot(stand.children[0]);
       stand.removeFromParent();
@@ -71,9 +73,9 @@ export function createHousePeople(invalidate) {
         stand.rotation.y = [.37, .10, .65][index % guestPlaces.length];
         guests.add(stand);
       }
-      tracks = guestTracks(guests.children);
-      arrivalAt = now;
-      dressGuests(true);
+      tracks = guestTracks(guests.children, departing);
+      walkStartedAt = now;
+      dressGuests(!departing);
     }
     invalidate();
   }
@@ -115,9 +117,13 @@ export function createHousePeople(invalidate) {
   function draw(now, reducedMotion) {
     const preset = motionPresets.guests_enter;
     if (tracks.length) {
-      const elapsed = reducedMotion ? preset.duration : (now - arrivalAt) / 1000;
+      const elapsed = reducedMotion ? preset.duration : Math.max(0, now - walkStartedAt) / 1000;
       applyMotionFrame(preset.sample(elapsed, { tracks }));
       if (elapsed >= preset.duration) {
+        if (departing) {
+          setGuests(undefined, 0, now);
+          return true;
+        }
         tracks = [];
         if (looks.some(({ slot, anchor }) => slot === "guest_child" && anchor === "entrance")) dressGuests(false);
       }
@@ -126,5 +132,11 @@ export function createHousePeople(invalidate) {
     return false;
   }
 
-  return { layer, setGuests, setActions, setLooks, draw };
+  function guestCenter() {
+    if (!guests.children.length) return;
+    return guests.children.reduce((center, stand) => center.add(stand.position), new THREE.Vector3())
+      .divideScalar(guests.children.length);
+  }
+
+  return { layer, setGuests, setActions, setLooks, draw, guestCenter };
 }

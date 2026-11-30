@@ -85,7 +85,7 @@ def test_full_query_playlist_match_precedes_track_search(tmp_path):
 
 
 @pytest.mark.parametrize("first_playlist_playable", [True, False])
-def test_zero_score_falls_back_only_to_first_playable_playlist_from_short_query(tmp_path, first_playlist_playable):
+def test_zero_score_does_not_select_unrelated_music(tmp_path, first_playlist_playable):
     requests = []
 
     def mock(request):
@@ -104,8 +104,7 @@ def test_zero_score_falls_back_only_to_first_playable_playlist_from_short_query(
 
     result = mocked_search(tmp_path, TEXT, mock)
     assert requests == [("playlist", SHORT_QUERY), ("playlist", TEXT), ("track", SHORT_QUERY), ("track", TEXT)]
-    expected = SearchResult(SHORT_QUERY, "spotify:playlist:first", "클래식 모음") if first_playlist_playable else None
-    assert result == expected
+    assert result is None
 
 
 def test_unchanged_short_query_is_searched_once_per_type(tmp_path):

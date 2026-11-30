@@ -4,6 +4,7 @@ import { setImmediate as settle } from "node:timers/promises";
 import { createLivingLight, entrancePresentation, hsvColor, layoutViewerLabels, personActionClient, projectHouseLabels } from "../spira_simulator/ui/house/house.js";
 import { MeshStandardMaterial, PointLight, SRGBColorSpace, Vector3 } from "../spira_simulator/ui/house/vendor/three.module.min.js";
 import { houseHarness, projectedMeshes } from "./house-fixture.mjs";
+import { MAIN_ROOMS } from "../spira_simulator/ui/house/rooms.js";
 
 test("existing appliance selection toggles its close-up by click or Escape", (t) => {
   const width = 920, height = 560;
@@ -160,7 +161,7 @@ test("device types select detailed models or labelled appliance boxes", (t) => {
   assert.ok(isGeneric("light_kitchen") && isGeneric("sensor_01"));
   assert.equal(label("sensor_01"), "온도 센서");
   assert.ok(model("house_person_light_kitchen").position.x > 1.5);
-  assert.deepEqual(model("styler_guest").position.toArray(), [-6.21, .075, -1.10]);
+  assert.deepEqual(model("styler_guest").position.toArray(), [-6.21, .075, -1.36]);
   assert.ok(model("washer_new").visible && !isGeneric("washer_new"));
   assert.ok(model("aircon_extra").visible && model("aircon_extra").position.x > 1.5);
   const buttons = view.stage.children.find(({ className }) => className === "house-change-markers");
@@ -278,6 +279,101 @@ test("scene artwork only overrides its current TV reading", (t) => {
   assert.deepEqual(tv.slice(-3)[0], ["image", party.src]);
 });
 
+test("the delivery moment opens the door, brings in the parcel and settles both objects", (t) => {
+  const view = houseHarness(t, { timelineInsets: true });
+  view.markers({}, { signals: ["package"] });
+  view.house.setDeliveryMoment("first delivery");
+  view.draw(450);
+  const { scene } = view;
+  const door = scene.getObjectByName("entrance_door");
+  const parcel = scene.getObjectByName("delivery_parcel");
+  assert.ok(door.rotation.y < -1);
+  assert.ok(parcel.position.z < -4);
+  view.draw(850);
+  assert.ok(parcel.position.y > .2);
+  assert.ok(parcel.position.z > -4);
+  view.house.setDeliveryMoment("first delivery");
+  view.draw(1650);
+  assert.equal(door.rotation.y, 0);
+  assert.deepEqual(parcel.position.toArray(), [-5.67, .08, -2.94]);
+  view.house.setDeliveryMoment(null);
+  view.house.setDeliveryMoment("first delivery");
+  view.draw(2100);
+  assert.ok(door.rotation.y < -1);
+});
+
+test("the cleaner only moves during its selected step, including on return", t => {
+  const view = houseHarness(t, { timelineInsets: true });
+  view.house.setCleaningMoment(false);
+  view.markers({ cleaner_01: { job_status: "running", in_use: true } });
+  view.draw(100);
+  const cleaner = view.scene.getObjectByName("cleaner_body");
+  const dock = cleaner.position.toArray();
+
+  view.house.setCleaningMoment(true);
+  view.draw(950);
+  assert.notDeepEqual(cleaner.position.toArray(), dock);
+  view.house.setCleaningMoment(false);
+  view.draw(1700);
+  assert.deepEqual(cleaner.position.toArray(), dock);
+  view.house.setCleaningMoment(true);
+  view.draw(2550);
+  assert.notDeepEqual(cleaner.position.toArray(), dock);
+});
+
+test("schedule end walks guests out once, then shuts the door", t => {
+  const view = houseHarness(t, { timelineInsets: true });
+  view.markers({}, { guests: { guestArrival: "arrival", guestCount: "2" } });
+  view.draw(5000);
+  const guests = view.scene.getObjectByName("house_guests");
+  const door = view.scene.getObjectByName("entrance_door");
+  assert.equal(guests.children.length, 2);
+  const from = guests.children[0].position.clone();
+  const departure = { id: "end", arrival: "arrival", count: 2 };
+  view.house.setGuestDeparture(departure);
+  view.draw(7200);
+  assert.equal(guests.children.length, 2);
+  assert.ok(guests.children[0].position.x < from.x);
+  assert.ok(door.rotation.y < -1);
+  view.markers({}, { signals: ["empty"] });
+  view.house.setGuestDeparture(departure);
+  view.draw(9600);
+  assert.equal(guests.children.length, 0);
+  assert.equal(door.rotation.y, 0);
+  view.house.setGuestDeparture(departure);
+  view.draw(10000);
+  assert.equal(guests.children.length, 0);
+  view.house.setGuestDeparture(null);
+  view.house.setGuestDeparture(departure);
+  assert.equal(guests.children.length, 2);
+});
+
+test("the guest card and number follow the guests in the living room", (t) => {
+  const view = houseHarness(t, { width: 1038, height: 550, timelineInsets: true });
+  view.markers({ light_01: { power: true } }, {
+    signals: [{ signal: "presence", changeOrder: "12" }, { signal: "package", changeOrder: "11" }],
+    guests: { guestArrival: "arrival", guestCount: "3" },
+    inventory: { light_01: { sceneZone: "living_room", roomLabel: "living_room" } },
+    dataset: { worldEpoch: "test", worldRevision: "12", episodeChanges: JSON.stringify({ episode: "ep",
+      entries: [{ id: "entrance", order: 11, after: "택배" }, { id: "entrance", order: 12, after: "손님 있음" }],
+    }) },
+  });
+  view.house.setInsetOrders([12], [[11]]);
+  view.draw(2500);
+  const button = view.stage.children.find(({ className }) => className === "house-insets").children[0];
+  assert.match(button.getAttribute("aria-label"), /손님 · 거실 · 손님 있음/);
+  const inset = view.renders.find(({ scissor }) => scissor);
+  const guests = view.scene.getObjectByName("house_guests");
+  const { min, max } = projectedMeshes(guests, inset.camera);
+  assert.ok(min.x > -1 && max.x < 1 && min.y > -1 && max.y < 1);
+  const mark = view.stage.children.find(({ className }) => className === "house-inset-numbers").children[0];
+  const center = guests.children.reduce((mean, guest) => mean.add(guest.position), new Vector3())
+    .multiplyScalar(1 / guests.children.length);
+  center.y = 1;
+  center.project(view.camera);
+  assert.ok(Math.abs(parseFloat(mark.style.left) - (1 + center.x) * 1038 / 2) < 1);
+});
+
 test("selecting a fridge inset frames the notice and the shell's kitchen scene props", (t) => {
   const view = houseHarness(t, { width: 1038, height: 550 });
   const world = revision => ({ worldEpoch: "world", worldRevision: String(revision) });
@@ -299,6 +395,61 @@ test("selecting a fridge inset frames the notice and the shell's kitchen scene p
     assert.ok(min.x > -1 && max.x < 1 && min.y > -1 && max.y < 1, name);
     assert.ok((max.y - min.y) * 550 * .75 / 2 >= minPixels, name);
   }
+});
+
+test("the fridge shows a full notice on its portrait panel and clears it when removed", t => {
+  const view = houseHarness(t);
+  const id = "fridge_01";
+  const text = "딸기는 씻지 말고 키친타월을 깔아 냉장 보관하고, 토요일 꾸미기 직전에 씻어 주세요.";
+  view.markers({ [id]: { show_notice: text } });
+  view.draw(100);
+  const screen = view.scene.getObjectByName("fridge_notice");
+  assert.ok(screen.geometry.parameters.height > 2 * screen.geometry.parameters.width);
+  const canvas = screen.material.map.image;
+  assert.match(canvas.textDraws.map(({ text }) => text).join(" "), /딸기는 씻지 말고.*토요일 꾸미기 직전에 씻어 주세요\./u);
+  assert.doesNotMatch(canvas.textDraws.map(({ text }) => text).join(" "), /…/u);
+  const count = canvas.textDraws.length;
+  view.markers({ [id]: { show_notice: null } });
+  assert.equal(canvas.textDraws.length, count);
+  assert.equal(canvas.calls.at(-1)[0], "fill");
+});
+
+test("the fridge places an observed ingredient heading above the matching notice", t => {
+  const view = houseHarness(t);
+  const text = "소금물에 담고 검은 봉지를 덮어 냉장고에서 해감해 주세요.";
+  view.markers({ fridge_01: { show_notice: text } });
+  view.draw(100);
+  const canvas = view.scene.getObjectByName("fridge_notice").material.map.image;
+  const initialDraws = canvas.textDraws.length;
+
+  view.house.setFridgeNoticeItems(new Map([[text, "바지락"]]));
+  const draws = canvas.textDraws.slice(initialDraws);
+  const heading = draws.findIndex(line => line.text === "바지락");
+  assert.ok(heading >= 0);
+  assert.ok(draws[heading].y < draws[heading + 1].y);
+  assert.ok(canvas.calls.some(([kind, color]) => kind === "fill" && color === "#778673"));
+  assert.equal(draws.slice(heading + 1).map(line => line.text).join(" "), text);
+
+  const updated = canvas.textDraws.length;
+  view.markers({ fridge_01: { show_notice: "차갑게 두세요." } });
+  assert.equal(canvas.textDraws.slice(updated).map(line => line.text).join(" "), "차갑게 두세요.");
+});
+
+test("unmatched TV art and music show the received text", t => {
+  const view = houseHarness(t, { timelineInsets: true });
+  const label = "민트색 추상 수채화";
+  const music = "복도에서 흘러오는  리듬\n신나는 연주";
+  view.markers({ display_01: { ai_wallpaper: label }, speaker_01: { play_music: music } });
+  view.draw(100);
+  const screen = view.scene.getObjectByName("tv_screen");
+  const canvas = screen.material.map.image;
+  assert.equal(canvas.textDraws.at(-1).text, label);
+  assert.equal(canvas.textDraws.at(-1).align, "center");
+  assert.ok(!canvas.calls.some(([kind]) => kind === "image"));
+  const tag = view.stage.children.find(({ className }) => className?.includes("house-speaker-tag"));
+  assert.equal(tag.hidden, false);
+  assert.equal(tag.children.at(-1).textContent, music);
+  assert.equal(tag.children[0].hidden, true);
 });
 
 test("the TV and fridge door display bypass the active room wash and keep their canvas colors", (t) => {
@@ -345,7 +496,8 @@ test("the viewer fits the house at desktop and phone widths and keeps labels cle
     view.house.resize();
     view.draw(100);
     const { camera } = view;
-    const outline = [[-6.8, -.43, 3.975], [8.58, -.43, -3.975], [-6.72, 2.73, -3.96], [8.58, -.43, 3.975]]
+    const right = MAIN_ROOMS.kitchen.x[1];
+    const outline = [[-6.8, -.43, 3.975], [right, -.43, -3.975], [-6.72, 2.73, -3.96], [right, -.43, 3.975]]
       .map(point => new Vector3(...point).project(camera));
     assert.ok(outline.every(({ x, y }) => Math.abs(x) < 1 && Math.abs(y) < 1));
     assert.ok(outline[1].x - outline[0].x > 1.7);

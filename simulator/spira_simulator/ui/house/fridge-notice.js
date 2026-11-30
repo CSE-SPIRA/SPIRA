@@ -23,7 +23,7 @@ export function fridgeNoticeLabel(notice) {
   }
 }
 
-export function fridgeNoticeIcon(notice) {
+export function fridgeNoticeFood(notice) {
   const text = notice.normalize("NFKC");
   let first;
   for (const item of FOODS) {
@@ -33,7 +33,7 @@ export function fridgeNoticeIcon(notice) {
       first = { index, name: item.name, icon: item.icon };
     }
   }
-  return first?.icon;
+  return first;
 }
 
 export function fridgeIconArt(icon) {
