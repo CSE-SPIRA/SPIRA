@@ -31,6 +31,16 @@ export function createReasoning(context, ui) {
         timing: config.story_timing, guestWindows: hub?.guest_windows?.[episodeId],
       },
     });
+    if (state.house?.setFridgeNoticeItems) {
+      const fridgeNoticeItems = new Map();
+      for (const { text, item } of state.chain.item_tasks) {
+        const notice = text?.trim();
+        if (!notice || !item) continue;
+        if (!fridgeNoticeItems.has(notice)) fridgeNoticeItems.set(notice, item);
+        else if (fridgeNoticeItems.get(notice) !== item) fridgeNoticeItems.set(notice, undefined);
+      }
+      state.house.setFridgeNoticeItems(fridgeNoticeItems);
+    }
     state.judgment = buildJudgment(state.chain.items, rationale, {
       extract: state.chain.ready.extract && (state.chain.items.length > 0 || !missingJudgment()),
       extractMissing: Boolean(state.readProblems.episode),
@@ -68,9 +78,10 @@ export function createReasoning(context, ui) {
       if (id === "plan" && missingJudgment()) break;
       prior = ready[id] = prior && ready[id];
     }
-    const log = logMode() && state.page === "reason" && !state.recordVisible;
+    const log = logMode() && (state.page === "reason" || state.serverReplay) && !state.recordVisible;
     const open = log ? state.logOpen : null;
     const times = traceTimes();
+    let focus = open ? TRACE_STAGES[open] : null;
     // Log mode: the stepper moves with the stage on screen (as the strip and the log do). A later stage whose result
     // already arrived is not ticked until it is shown; it says so instead.
     // In log mode the trace alone says how far the Server is (a replay reads the stored rationale at once).
@@ -96,12 +107,22 @@ export function createReasoning(context, ui) {
       // (the log's next line still shows what the Server runs).
       const analysing = times[ids[at]]?.done ? at + 1 : at;
       ids.slice(analysing + 1).forEach((id) => { delete times[id]; ready[id] = false; });
+      // The next stage can be spinning while the terminal still shows the previous result.
+      // Highlight it in both views unless the presenter is reviewing an earlier result.
+      if (state.page === "reason" && state.episodeId && !focus && viewed >= 0) {
+        const next = ids[analysing];
+        focus = viewed === at && times[next] ? next : stage;
+      }
       if (at < 4) ready.hub = false;            // the Hub's receipt counts once the plan itself is on screen
+    }
+    if (state.recordVisited) {
+      for (const id of Object.keys(STAGE_NAMES)) ready[id] = true;
+      focus = open ? TRACE_STAGES[open] : null;
     }
     // One pace for every change on screen (line fill, strip, typing): 1 live, 1/2 or 1/4 in a 2× or 4× replay.
     $("frame").style?.setProperty?.("--pace", String(1 / (state.serverReplay?.speed ?? 1)));
-    state.flow(stage, ready, line, times, open ? TRACE_STAGES[open] : null);
-    renderArch(scene);
+    state.flow(stage, ready, line, times, focus);
+    renderArch(TRACE_OF[focus] ?? null);
     renderReplayPhone();
 
     if (!state.recordFinished && state.record && ((state.recordVisible && ui.phone.recordReady()) ||
@@ -147,19 +168,17 @@ export function createReasoning(context, ui) {
     }
   }
 
-  // Architecture strip (judgment stages in log mode only): follows the stage open in the log, as the log does.
-  function renderArch(scene) {
+  // Architecture strip (judgment stages only): uses the same highlighted stage as the stepper.
+  function renderArch(focus) {
     const node = $("arch");
     if (!node) return;
-    // Server mode shows the strip from the first waiting screen; it lights a stage once the log shows one.
+    // Server mode shows the strip from the first waiting screen.
     const serverView = Boolean(state.config?.server) && !state.config.fixture && !RECORDING && !REPLAY;
-    const wanted = state.logOpen ?? TRACE_OF[scene.id] ?? (scene.id === "share" && state.episodeId ? "s1" : null);
-    const focus = wanted && logMode() ? wanted : null;
     const show = serverView && state.page === "reason" && !state.recordVisible;
     node.hidden = !show;
     $("progress")?.toggleAttribute("data-arch", show);
     if (!show) return;
-    const markup = archStrip(state.trace, focus, { replay: Boolean(state.serverReplay) });
+    const markup = archStrip(state.trace, focus, { width: node.clientWidth || undefined, replay: Boolean(state.serverReplay) });
     if (node.dataset.content !== markup) patchArch(node, markup);
   }
 
@@ -182,6 +201,7 @@ export function createReasoning(context, ui) {
   }
 
   function waitingStage(scene) {
+    if (state.serverReplay) return null;
     if (state.page === "house") return state.recordRequested && !state.recordVisible ? "record" : null;
     if (!state.episodeId || state.draft) return null;
     if (scene.id === "plan") return stageNotice("plan", state.readProblems) ? null : !state.chain.cardReady ? "plan"
@@ -568,8 +588,7 @@ export function createReasoning(context, ui) {
   };
 }
 
-// The strip keeps its parts in place: on a new stage only the classes, the accent field (it slides), the links (they
-// draw) and the labels change. The first draw, and test stubs without DOM queries, write the markup.
+// The strip keeps its parts in place between stages and updates the node classes, links and labels.
 function patchArch(node, markup) {
   const old = typeof node.querySelector === "function" ? node.querySelector(".arch-strip") : null;
   if (!old || typeof document === "undefined") return setMarkup(node, markup);
@@ -580,10 +599,6 @@ function patchArch(node, markup) {
   for (const name of ["data-arch", "aria-label"]) old.setAttribute(name, strip.getAttribute(name));
   const nodes = strip.querySelectorAll(".arch-node");
   old.querySelectorAll(".arch-node").forEach((part, i) => { if (nodes[i]) part.className = nodes[i].className; });
-  const field = old.querySelector(".arch-field"), nextField = strip.querySelector(".arch-field");
-  if (field && nextField) Object.assign(field.style, { left: nextField.style.left, width: nextField.style.width });
-  else if (nextField) old.prepend(nextField);
-  else field?.remove();
   const lines = strip.querySelector(".arch-lines").innerHTML;
   if (node.dataset.lines !== lines) {
     old.querySelector(".arch-lines").innerHTML = lines;

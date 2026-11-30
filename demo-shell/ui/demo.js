@@ -8,12 +8,13 @@ import { worldFacts } from "./scene-rules.js";
 import { createReasoning } from "./reasoning.js";
 import { createPhone } from "./phone.js";
 import { createEpisodeReader } from "./episode.js";
-import { createHouseReplay } from "./house-replay.js";
+import { createHouseHistory } from "./house-replay.js";
 import { createHouseTimeline } from "./house-timeline.js";
 import { createPresenter } from "./presenter.js";
 import { createRecordingPlayback } from "./recording.js";
 import { createReplays, replayFromQuery } from "./replays.js";
 import { createAppPhone } from "./app-phone.js";
+import { planPreviewMarkers } from "./plan-preview.js";
 
 document.querySelector('meta[name="theme-color"]').content =
   getComputedStyle(document.documentElement).getPropertyValue("--paper").trim();
@@ -35,7 +36,7 @@ const state = {
   runPath: null, draftPath: null, tags: [],
   episodeId: null, episode: null, rationale: null, rationaleMissing: false, judgment: [], cards: [], capture: null, reader: null,
   cardOpen: false, notifications: new Set(), dismissed: new Set(), started: new Set(),
-  reactionPending: null, controlError: "", sharedEpisode: null, recordOpen: false, recordRequested: false, recordVisible: false,
+  reactionPending: null, controlError: "", sharedEpisode: null, recordOpen: false, recordRequested: false, recordVisible: false, recordVisited: false,
   quietEnd: null, quietRamped: new Set(), clockMissing: false, clockMoments: false,
   readProblems: {}, cardsRead: false,
   auto: null, shownAt: null, homeId: "plan", followGuest: false, homeBusy: false, hub: null, snapshot: null, houseMarkup: "", chain: buildChain(),
@@ -55,7 +56,7 @@ async function observe(kind, path, options, { text = false, transform = (value) 
   try {
     const response = await fetchResponse(path, options);
     const data = transform(await (text ? response.text() : response.json()));
-    if (state.reader === reader && !state.houseReplay) {
+    if (state.reader === reader) {
       const story = kind === "clock" ? Date.parse(data.now ?? data.story_at) : undefined;
       record?.(kind, data, ...ui.recording.stamp(story), read);
     }
@@ -117,7 +118,7 @@ function decorateHouseLabel(marker, { focused, moment }) {
 async function refreshSnapshot() {
   const { reader } = state;
   const snapshot = await observe("snapshot", "/demo/api/sim/snapshot", { signal: AbortSignal.timeout(2500) });
-  if (state.reader !== reader || state.houseReplay) return;
+  if (state.reader !== reader) return;
   state.snapshot = snapshot;
   ui.reasoning.refreshChain();
   if (state.page === "house") {
@@ -166,10 +167,13 @@ function checkHouseAtOpen(fragment, markers, facts) {
 }
 
 function applyHouseMarkers(markup) {
-  if (state.houseReplay || !markup || markup === state.houseMarkup) return;
+  if (!markup || markup === state.houseMarkup) return;
   const fragment = new DOMParser().parseFromString(markup, "text/html");
   const markers = fragment.getElementById("viewer-markers");
   if (!markers || markers.tagName !== "DIV") return;
+  const displayMarker = { epoch: markers.dataset.worldEpoch, revision: Number(markers.dataset.worldRevision) };
+  if (displayMarker.epoch && displayMarker.epoch === state.displayMarker?.epoch &&
+      displayMarker.revision < state.displayMarker.revision) return;
   for (const node of [markers, ...markers.querySelectorAll("*")]) {
     if (!MARKER_TAGS.has(node.tagName) || ["planned", "planned-clock", "planned-detail", "observed-outcome"].some((name) => node.classList.contains(name))) {
       node.remove();
@@ -189,7 +193,7 @@ function applyHouseMarkers(markup) {
     return reading;
   });
   const signature = markers.outerHTML;
-  const current = $("viewer-markers");
+  const current = getLiveMarkers();
   const unchanged = signature === state.markerSignature;
   const displayClocks = unchanged ? current.querySelectorAll("time.wall-clock") : clocks.map(({ node }) => node);
   clocks.forEach(({ text, datetime }, index) => {
@@ -200,8 +204,13 @@ function applyHouseMarkers(markup) {
   });
   if (unchanged) return;
   state.markerSignature = signature;
+  state.displayMarker = displayMarker;
   state.displayReadings = new Map([...markers.querySelectorAll("[data-device][data-values]")].map(
     ({ dataset }) => [dataset.device, JSON.parse(dataset.values)]));
+  if (liveMarkers) {
+    liveMarkers = markers;
+    return;
+  }
   if (state.houseModule) state.houseModule.replaceHouseMarkers(current, markers);
   else current.replaceWith(markers);
   presentWorldMarkers(markers);
@@ -209,6 +218,10 @@ function applyHouseMarkers(markup) {
 }
 
 let liveMarkers;
+
+function getLiveMarkers() {
+  return liveMarkers ?? $("viewer-markers");
+}
 
 function showReplayMarkers(markers) {
   const current = $("viewer-markers");
@@ -242,16 +255,16 @@ function presentWorldMarkers(markers) {
 }
 
 function revealHouseState() {
-  const ready = Boolean(state.snapshot && state.houseMarkup && $("world").hasChildNodes());
+  const ready = Boolean((state.serverReplay || state.snapshot) && state.houseMarkup && $("world").hasChildNodes());
   $("house-waiting").hidden = ready;
   $("view").toggleAttribute("data-observed", ready);
 }
 
 async function loadHouse() {
-  if (state.houseLoading || $("world").hasChildNodes() || !state.snapshot || !state.houseMarkup ||
-      state.page !== "house") return;
+  if (state.houseLoading || $("world").hasChildNodes() || state.page !== "house" ||
+      (!state.serverReplay && (!state.snapshot || !state.houseMarkup))) return;
   state.houseLoading = true;
-  const base = RECORDING ? "/demo/replay-house/" : "/sim/assets/house/";
+  const base = state.serverReplay ? "/demo/plan-house/" : RECORDING ? "/demo/replay-house/" : "/sim/assets/house/";
   try {
     const [module, devices, scenes, vocabulary] = await Promise.all([
       import(base + "house.js"), import(base + "devices.js"), import(base + "scene.js"), import(base + "scene-vocabulary.js"),
@@ -260,7 +273,12 @@ async function loadHouse() {
     state.sceneVocabulary = vocabulary.default;
     state.houseModule = module;
     state.houseDevices = devices.HOUSE_DEVICES;
+    if (state.serverReplay && !state.houseMarkup) {
+      const home = await api(base + "demo-home.json", { signal: AbortSignal.timeout(4000) });
+      applyHouseMarkers(planPreviewMarkers(home.devices, devices.deviceFromMarker).outerHTML);
+    }
   } catch {
+    if (state.serverReplay) notice("집 미리보기를 불러오지 못했어요. 판단 화면에서 다시 열어 주세요.");
     return;
   } finally {
     state.houseLoading = false;
@@ -274,7 +292,9 @@ async function loadHouse() {
   try {
     // An empty sample map keeps the renderer's TV party atmosphere out of the shell.
     // All device readings still come from the Simulator's observed markers.
-    state.house = state.houseModule.createHouse($("world"), { decorateLabel: decorateHouseLabel, sampleReadings: {} });
+    state.house = state.houseModule.createHouse($("world"), {
+      decorateLabel: decorateHouseLabel, sampleReadings: {}, timelineInsets: !REPLAY && !state.serverReplay,
+    });
     presentWorldMarkers($("viewer-markers"));
   } catch (error) {
     const message = document.createElement("p");
@@ -334,7 +354,7 @@ async function boot() {
   ui.reasoning.setStep(step);
   if (id && !inHouse && (REPLAY || !query.has("step"))) ui.reasoning.autoAdvance();
   if (!state.config.server) notice("서버 연결 없음");
-  ui.house.pollHouse();
+  if (!state.serverReplay) ui.house.pollHouse();
   ui.presenter.tickClock();
 }
 
@@ -345,13 +365,13 @@ const context = {
 // Each viewer run owns its state and timers. Controllers call through this table after setup.
 const ui = {
   surface: { revealHouseState, refreshSnapshot, refreshHouseMarkers, loadHouse, applyHouseMarkers, checkHouseBeforeShare,
-    showReplayMarkers, restoreLiveMarkers },
+    getLiveMarkers, showReplayMarkers, restoreLiveMarkers },
 };
 ui.reasoning = createReasoning(context, ui);
 ui.phone = createPhone(context, ui);
 ui.episode = createEpisodeReader(context, ui);
 ui.house = createHouseTimeline(context, ui);
-ui.houseReplay = createHouseReplay(context, ui);
+ui.houseHistory = createHouseHistory(context, ui);
 ui.presenter = createPresenter(context, ui);
 ui.recording = createRecordingPlayback(context, ui);
 ui.replays = createReplays(context, ui);

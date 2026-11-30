@@ -5,13 +5,10 @@ const STAGES = [
 
 export const STAGE_NAMES = Object.fromEntries(STAGES);
 
-// Horizontal stepper (11-28): a finished stage is an amber disc with a check; the stage being analysed is an amber
-// disc with its number and a spinning ring; the line up to either is amber; the stage open in the log gets a ring;
-// the rest is grey.
 // Each step keeps [status, time, disc] as children (time stays the second child) and its stage name as text.
 export function stepState({ index, current, done, time, focus, id }) {
   // Being analysed: the Server runs it, or finished it but the screen has not shown it yet (결과 도착).
-  const running = !done && /^(진행 중|결과 도착)/.test(time?.text ?? "");
+  const running = !done && (!focus || focus === id) && /^(진행 중|결과 도착)/.test(time?.text ?? "");
   const failed = time?.text === "실패";
   return {
     done, running, failed,
@@ -37,7 +34,7 @@ export function createFlow(root, beatLine) {
   });
   root.replaceChildren(...steps.map(({ node }) => node));
 
-  // `focus` = a finished stage the presenter reopened in the log (it takes the amber; the shown stage keeps a ring).
+  // `focus` = the highlighted or running stage (the stage shown in the log keeps a neutral ring).
   return (stage, ready, beat, times = {}, focus = null) => {
     const current = steps.find(({ id }) => id === stage)?.index ?? -1;
     for (const { id, index, node, status, time: timeNode, disc } of steps) {

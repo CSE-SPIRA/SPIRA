@@ -197,8 +197,6 @@ def test_artwork_preview_is_a_read_only_page_on_the_presenter_loopback(client):
 
 
 def test_house_assets_come_from_simulator_http_and_live_waits_when_it_is_down(client, monkeypatch):
-    assert "simulator/spira_simulator" not in Path(demo.__file__).read_text()
-    assert not hasattr(demo, "HOUSE_UI")
     seen = []
     available = False
 
@@ -215,6 +213,7 @@ def test_house_assets_come_from_simulator_http_and_live_waits_when_it_is_down(cl
     available = True
     asset = client.get(path)
     assert asset.headers["content-type"].startswith("text/css")
+    assert asset.headers["cache-control"] == "no-cache"
     assert asset.text == "Simulator response"
     assert client.get("/demo/api/sim/viewer?fragment=false").text == "Simulator response"
     assert client.get("/demo/api/sim/snapshot").text == "Simulator response"
@@ -717,3 +716,15 @@ def test_app_web_build_is_served_and_its_server_calls_carry_the_shell_token(clie
     assert len(seen) == 4
     assert any(rule.match("v1/households/h_042/episodes") for rule in demo.SERVER_READS)   # the panel's follow
     assert any(rule.match("v1/demo/households/h_042/status") for rule in demo.SERVER_READS)  # the idle console
+
+
+def test_plan_preview_serves_checkout_assets_without_simulator(client, monkeypatch):
+    monkeypatch.delenv("DEMO_SIMULATOR_URL", raising=False)
+    home = client.get("/demo/plan-house/demo-home.json")
+    assert home.status_code == 200
+    assert {device["id"]: device["room"] for device in home.json()["devices"]}["washer_01"] == "다용도실"
+    assert client.get("/demo/plan-house/house.js").status_code == 200
+    artwork = client.get("/demo/plan-house/artwork/tv.js")
+    assert artwork.status_code == 200 and "javascript" in artwork.headers["Content-Type"]
+    assert client.get("/demo/plan-house/item-types.json").headers["Content-Type"].startswith("application/json")
+    assert client.get("/demo/plan-house/recordings/private.json").status_code == 404

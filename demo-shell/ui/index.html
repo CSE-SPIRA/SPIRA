@@ -14,7 +14,7 @@
   <header class="mast">
     <div class="brand"><img class="wordmark" src="/demo/assets/arch/spira-wordmark.png" alt="SPIRA"><span class="brand-sub">demo</span></div>
     <nav class="mast-center segment" aria-label="시연 보기">
-      <button type="button" data-page="reason" aria-pressed="true">판단</button>
+      <button type="button" data-page="reason" aria-pressed="true">계획</button>
       <button type="button" data-page="house" aria-pressed="false">집</button>
     </nav>
     <div class="mast-right">
@@ -59,7 +59,7 @@
         <div id="arch" hidden></div>
         <p id="stage-beat" aria-live="polite"></p>
       </header>
-      <section id="reason" aria-label="주문에서 판단까지">
+      <section id="reason" aria-label="주문에서 계획까지">
         <div id="reason-layout">
           <article id="stage-copy" aria-live="polite"></article>
         </div>
@@ -69,11 +69,16 @@
           <h1 id="home-title"></h1>
           <p class="lead" id="home-running" role="status"></p>
         </header>
+        <header id="record-heading" hidden><h1>이번 준비와 다음 준비</h1></header>
         <figure id="view" class="house-view" aria-label="집의 입체 모형">
           <p id="house-waiting" role="status">집 상태를 기다려요.</p>
+          <p id="house-history-loading" role="status">이 단계의 집 상태를 불러오는 중이에요.</p>
+          <p id="house-history-failed" role="status">이 단계의 집 상태를 확인할 수 없어요.</p>
+          <p id="preview-empty" role="status" hidden>저장된 실행 계획이 없어요.</p>
           <div id="world" class="house-world"></div><div id="viewer-markers"></div>
           <span class="owner-tag">시뮬레이터 · 집</span>
         </figure>
+        <aside id="record-results" aria-label="이번 준비 결과" hidden></aside>
         <nav aria-label="집 시간표" id="house-timeline">
           <span class="owner-tag">시뮬레이터 · 집</span><ol id="timeline"></ol>
         </nav>
@@ -99,14 +104,6 @@
         <div class="presenter-drawer-panel">
           <span id="next-share" hidden>먼저 주문을 공유해 주세요</span>
           <button class="button simple helper" type="button" id="next" aria-describedby="next-share" disabled>다음 단계</button>
-          <div id="house-replay-controls" hidden>
-            <button class="button simple helper" type="button" id="house-replay" disabled>집 다시 보기</button>
-            <select id="house-replay-speed" aria-label="집 다시 보기 속도">
-              <option value="1">1×</option>
-              <option value="2">2×</option>
-            </select>
-            <button class="button simple helper" type="button" id="house-replay-live" hidden>실시간 집 보기</button>
-          </div>
           <div id="presenter-controls" aria-label="집 조작" hidden>
             <button class="button simple helper" type="button" data-presenter="delivery" data-event="package.brought_in">택배 들이기</button>
             <button class="button simple helper" type="button" data-presenter="guests_arrive" data-event="guest_arrived">손님 맞이</button>

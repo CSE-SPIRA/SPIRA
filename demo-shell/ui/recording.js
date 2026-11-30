@@ -8,11 +8,12 @@ export function createRecordingPlayback(context, ui) {
   }
 
   function log(kind, data, at = stamp()) {
-    if (!state.houseReplay) state.record?.(kind, data, ...at);
+    state.record?.(kind, data, ...at);
   }
 
-  function recordedMoment({ id, kind, at, story, title, lead, focusDevices }) {
-    return { id, kind, at, story, title, lead, focusDevices };
+  function recordedMoment({ id, kind, at, story, title, lead, focusDevices, lines }) {
+    const cleaning = lines?.some(line => line.observed.some(({ cmd }) => cmd === "clean"));
+    return { id, kind, at, story, title, lead, focusDevices, cleaning };
   }
 
   function applyReplayFrame(frame) {
@@ -37,7 +38,10 @@ export function createRecordingPlayback(context, ui) {
     if (!state.house || !state.replayPending?.length) return;
     for (const { frame, scene, moment } of state.replayPending.splice(0)) {
       applyReplayFrame(frame);
-      if (scene) sendScene(state.house, state.validateScene, scene);
+      if (scene) {
+        const slots = scene.slots.filter(({ slot }) => slot !== "cream");
+        sendScene(state.house, state.validateScene, { ...scene, slots });
+      }
       else state.house.clearScene();
       if (moment) ui.house.updateHousePresentation(moment);
     }
@@ -66,6 +70,14 @@ export function createRecordingPlayback(context, ui) {
     if (state.page === "house") ui.house.renderTimeline();
   }
 
+  function reviewRecordedEnding() {
+    clearTimeout(state.replaySceneTimer);
+    state.replayPending = [];
+    state.replayVisit = null;
+    state.replayStep = state.replay.house.length - 1;
+    applyReplayFrame(state.replay.house[state.replayStep].frame);
+  }
+
   async function playRecordedHouse() {
     const playback = {};
     state.auto = playback;
@@ -85,6 +97,6 @@ export function createRecordingPlayback(context, ui) {
   }
 
   return {
-    log, stamp, recordedMoment, playReplayVisit, playRecordedHouse, applyReplayFrame, flushReplayScenes,
+    log, stamp, recordedMoment, playReplayVisit, playRecordedHouse, applyReplayFrame, flushReplayScenes, reviewRecordedEnding,
   };
 }
