@@ -28,6 +28,13 @@ paths:
         '401': {$ref: '#/components/responses/Error'}
         '422': {$ref: '#/components/responses/Error'}
   /v1/households/{household_id}/profile:
+    get:
+      summary: Read the stored household types (with household_id). (APP-12)
+      parameters: [{$ref: '#/components/parameters/HouseholdId'}]
+      responses:
+        '200': {description: Stored types, content: {application/json: {schema: {$ref: '../schemas/profile.json'}}}}
+        '401': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
     put:
       summary: Set household types (several). Blocked combinations -> 422 household_types_invalid. (APP-12)
       parameters: [{$ref: '#/components/parameters/HouseholdId'}]
@@ -40,6 +47,13 @@ paths:
         '404': {$ref: '#/components/responses/Error'}
         '422': {$ref: '#/components/responses/Error'}
   /v1/households/{household_id}/calendar:
+    get:
+      summary: Read the stored events' ids and times by start, without titles, so the app can tell whether to send its list again. (APP-03)
+      parameters: [{$ref: '#/components/parameters/HouseholdId'}]
+      responses:
+        '200': {description: Stored events, content: {application/json: {schema: {$ref: '../schemas/calendar_state.json'}}}}
+        '401': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
     put:
       summary: Send calendar events (now .. +14 days, full list replaces the stored one). The server tags them and drops titles. (APP-03)
       parameters: [{$ref: '#/components/parameters/HouseholdId'}]

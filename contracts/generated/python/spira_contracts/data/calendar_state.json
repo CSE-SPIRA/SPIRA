@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "calendar_state.json",
+  "title": "CalendarState",
+  "description": "Response 200 of GET /v1/households/{hid}/calendar: the events the server holds, by start. No titles (the server never stores them). The app compares ids and times with its own list and sends PUT again when they differ. (APP-03)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["events"],
+  "properties": {
+    "events": {
+      "type": "array",
+      "items": {
+        "type": "object", "additionalProperties": false, "required": ["id", "start", "end"],
+        "properties": {
+          "id": {"type": "string", "minLength": 1, "description": "The id the app sent (or the demo home's)."},
+          "start": {"$ref": "common.json#/$defs/DateTime"},
+          "end": {"$ref": "common.json#/$defs/DateTime"}
+        }
+      }
+    }
+  }
+}
