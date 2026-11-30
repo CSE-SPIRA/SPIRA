@@ -16,6 +16,7 @@ from spira_server.db.models import Episode, LlmCall
 from spira_server.main import create_app
 from spira_server.paths import SERVER_DIR
 
+from .factories import fixture
 from .s4_helpers import episode, household
 
 T0 = clock.parse("2026-11-26T17:00:00+09:00")
@@ -241,3 +242,26 @@ def test_household_status_for_the_idle_console(env, app_headers, tmp_path):
     env(DEMO_MODE="0")
     assert TestClient(create_app(start_background=False)).get(
         "/v1/demo/households/h_042/status", headers=app_headers).status_code == 404
+
+
+def test_kept_trace_previews_first_plan_after_parking():
+    from spira_server.db.models import Plan
+    from spira_server.dev.seed import park_replays
+
+    hid = household()
+    ep = episode()
+    _set(ep, stage="done", status="judged", judged=True, replay_kept=True, stage_times=_times(**FULL))
+
+    original = fixture("ep_9031/plan.v1.json")
+    # Use the contract shape and the episode created by this test.
+    original.update(plan_id=ep, household_id=hid, plan_version=1)
+    latest = {**original, "plan_version": 2, "tasks": []}
+    with session_scope() as s:
+        for plan in (original, latest):
+            s.add(Plan(episode_id=ep, version=plan["plan_version"], body=plan, devices_revision=1))
+    assert park_replays(hid) == [ep]
+    assert _trace(ep, at=50)["stages"][4]["result"] is None
+    result = _trace(ep, at=51)["stages"][4]["result"]
+    assert result["plan_version"] == 2
+    assert result["preview_plan"] == original
+    assert "preview_plan" not in _trace(ep)["stages"][4]["result"]
