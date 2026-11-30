@@ -8,7 +8,7 @@ from pydantic import BaseModel, ConfigDict, Field, constr
 
 class Profile(BaseModel):
     """
-    Household types. App -> server: PUT /v1/households/{hid}/profile (request and response). Blocked combinations (kb/household_types.json) -> 422 household_types_invalid. (APP-12)
+    Household types. App -> server: PUT /v1/households/{hid}/profile (request and response) and GET (response). Blocked combinations (kb/household_types.json) -> 422 household_types_invalid. (APP-12)
     """
 
     model_config = ConfigDict(

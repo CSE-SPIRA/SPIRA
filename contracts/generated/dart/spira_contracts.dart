@@ -3,6 +3,7 @@
 //     final ack = ackFromJson(jsonString);
 //     final calendar = calendarFromJson(jsonString);
 //     final calendarResponse = calendarResponseFromJson(jsonString);
+//     final calendarState = calendarStateFromJson(jsonString);
 //     final card = cardFromJson(jsonString);
 //     final cardsResponse = cardsResponseFromJson(jsonString);
 //     final caseRow = caseRowFromJson(jsonString);
@@ -42,6 +43,10 @@ String calendarToJson(Calendar data) => json.encode(data.toJson());
 CalendarResponse calendarResponseFromJson(String str) => CalendarResponse.fromJson(json.decode(str));
 
 String calendarResponseToJson(CalendarResponse data) => json.encode(data.toJson());
+
+CalendarState calendarStateFromJson(String str) => CalendarState.fromJson(json.decode(str));
+
+String calendarStateToJson(CalendarState data) => json.encode(data.toJson());
 
 Card cardFromJson(String str) => Card.fromJson(json.decode(str));
 
@@ -222,14 +227,14 @@ final ackStatusValues = EnumValues({
 ///App -> server: PUT /v1/households/{hid}/calendar. The full list for now .. +14 days
 ///replaces what the server had. The server keeps only tags and drops titles. (APP-03)
 class Calendar {
-    final List<EventElement> events;
+    final List<CalendarEvent> events;
 
     Calendar({
         required this.events,
     });
 
     factory Calendar.fromJson(Map<String, dynamic> json) => Calendar(
-        events: List<EventElement>.from(json["events"].map((x) => EventElement.fromJson(x))),
+        events: List<CalendarEvent>.from(json["events"].map((x) => CalendarEvent.fromJson(x))),
     );
 
     Map<String, dynamic> toJson() => {
@@ -237,7 +242,7 @@ class Calendar {
     };
 }
 
-class EventElement {
+class CalendarEvent {
     final String end;
     
     ///Calendar event id from the app (stable).
@@ -245,14 +250,14 @@ class EventElement {
     final String start;
     final String title;
 
-    EventElement({
+    CalendarEvent({
         required this.end,
         required this.id,
         required this.start,
         required this.title,
     });
 
-    factory EventElement.fromJson(Map<String, dynamic> json) => EventElement(
+    factory CalendarEvent.fromJson(Map<String, dynamic> json) => CalendarEvent(
         end: json["end"],
         id: json["id"],
         start: json["start"],
@@ -283,6 +288,52 @@ class CalendarResponse {
 
     Map<String, dynamic> toJson() => {
         "accepted": accepted,
+    };
+}
+
+
+///Response 200 of GET /v1/households/{hid}/calendar: the events the server holds, by start.
+///No titles (the server never stores them). The app compares ids and times with its own
+///list and sends PUT again when they differ. (APP-03)
+class CalendarState {
+    final List<CalendarStateEvent> events;
+
+    CalendarState({
+        required this.events,
+    });
+
+    factory CalendarState.fromJson(Map<String, dynamic> json) => CalendarState(
+        events: List<CalendarStateEvent>.from(json["events"].map((x) => CalendarStateEvent.fromJson(x))),
+    );
+
+    Map<String, dynamic> toJson() => {
+        "events": List<dynamic>.from(events.map((x) => x.toJson())),
+    };
+}
+
+class CalendarStateEvent {
+    final String end;
+    
+    ///The id the app sent (or the demo home's).
+    final String id;
+    final String start;
+
+    CalendarStateEvent({
+        required this.end,
+        required this.id,
+        required this.start,
+    });
+
+    factory CalendarStateEvent.fromJson(Map<String, dynamic> json) => CalendarStateEvent(
+        end: json["end"],
+        id: json["id"],
+        start: json["start"],
+    );
+
+    Map<String, dynamic> toJson() => {
+        "end": end,
+        "id": id,
+        "start": start,
     };
 }
 
@@ -2313,8 +2364,9 @@ class Window {
 }
 
 
-///Household types. App -> server: PUT /v1/households/{hid}/profile (request and response).
-///Blocked combinations (kb/household_types.json) -> 422 household_types_invalid. (APP-12)
+///Household types. App -> server: PUT /v1/households/{hid}/profile (request and response)
+///and GET (response). Blocked combinations (kb/household_types.json) -> 422
+///household_types_invalid. (APP-12)
 class Profile {
     
     ///Response only.

@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "profile.json",
   "title": "Profile",
-  "description": "Household types. App -> server: PUT /v1/households/{hid}/profile (request and response). Blocked combinations (kb/household_types.json) -> 422 household_types_invalid. (APP-12)",
+  "description": "Household types. App -> server: PUT /v1/households/{hid}/profile (request and response) and GET (response). Blocked combinations (kb/household_types.json) -> 422 household_types_invalid. (APP-12)",
   "type": "object",
   "additionalProperties": false,
   "required": ["household_types"],
