@@ -6,6 +6,7 @@ Nothing here decides what the house does.
 """
 
 import asyncio
+import ipaddress
 import os
 import re
 import runpy
@@ -67,12 +68,23 @@ SERVER_READS = (
 APP_ROUTES = (
     ("GET", re.compile(r"^health$")),
     ("PUT", re.compile(r"^v1/households/h_[A-Za-z0-9_]+/(profile|calendar)$")),
-    ("GET", re.compile(r"^v1/households/h_[A-Za-z0-9_]+/(episodes|cards|memory)$")),
+    ("GET", re.compile(r"^v1/households/h_[A-Za-z0-9_]+/(episodes|cards|memory|profile|calendar)$")),
     ("GET", re.compile(r"^v1/episodes/ep_[A-Za-z0-9_]+(/rationale)?$")),
     ("POST", re.compile(r"^v1/cards/nc_[0-9]+/reactions$")),
     ("POST", re.compile(r"^v1/orders$")),
 )
 APP_FORWARD_HEADERS = ("content-type", "accept")
+
+
+def lan_phone(request: Request) -> bool:
+    """DEMO_APP_LAN=1 (demo_live.sh --lan): a real phone on the local network may use /demo/app-api/ only."""
+    if os.getenv("DEMO_APP_LAN") != "1" or request.client is None:
+        return False
+    try:
+        address = ipaddress.ip_address(request.client.host)
+    except ValueError:
+        return False
+    return address.is_private and not address.is_loopback
 
 
 def app_web() -> Path:
@@ -401,7 +413,7 @@ def create_app():
 
     @application.api_route("/demo/app-api/{path:path}", methods=["GET", "POST", "PUT"])
     async def app_api(path: str, request: Request):
-        if request.client is None or request.client.host not in LOOPBACK:
+        if (request.client is None or request.client.host not in LOOPBACK) and not lan_phone(request):
             raise HTTPException(403, "Use the demo page on loopback")
         cfg = demo_config()
         if not cfg["server"] or cfg["fixture"]:
@@ -730,6 +742,15 @@ def create_app():
             return JSONResponse(upstream.json(), status_code=upstream.status_code)
         except (httpx.HTTPError, ValueError) as error:
             raise HTTPException(502, "Simulator operator is unavailable") from error
+
+    @application.middleware("http")
+    async def loopback_only(request: Request, call_next):
+        # The shell listens on the network only with --lan, and then only for the phone's App routes.
+        if (request.client is not None and request.client.host not in LOOPBACK
+                and not (lan_phone(request) and request.url.path.startswith("/demo/app-api/"))
+                and os.getenv("DEMO_APP_LAN") == "1"):
+            return JSONResponse({"detail": "Use the demo page on loopback"}, status_code=403)
+        return await call_next(request)
 
     @application.middleware("http")
     async def prevent_api_caching(request: Request, call_next):
