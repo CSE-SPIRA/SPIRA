@@ -151,6 +151,9 @@ class Peer {
   Future<http.Response> Function(http.Request)? upload;
   Future<http.Response> Function()? readRationale;
   List<Map<String, dynamic>>? openCards;
+  // GET …/profile and GET …/calendar; null answers 404 like a Server without the route.
+  List<String>? storedTypes;
+  List<Map<String, String>>? storedCalendar;
 
   AppApi client() =>
       AppApi(Uri.parse('https://test.invalid'), client: MockClient(handle));
@@ -188,6 +191,18 @@ class Peer {
         'household_id': 'h_042',
         ...jsonDecode(request.body) as Map<String, dynamic>,
       });
+    }
+    if (method == 'GET' && path == '$householdPath/profile') {
+      if (storedTypes case final types?) {
+        return response({'household_id': 'h_042', 'household_types': types});
+      }
+      return response({'code': 'not_found', 'message': 'no route'}, 404);
+    }
+    if (method == 'GET' && path == '$householdPath/calendar') {
+      if (storedCalendar case final events?) {
+        return response({'events': events});
+      }
+      return response({'code': 'not_found', 'message': 'no route'}, 404);
     }
     if (method == 'PUT' && path == '$householdPath/calendar') {
       final calendar = wire.calendarFromJson(request.body);
@@ -306,6 +321,8 @@ AppController controller(
   pickImages: gallery,
   disconnectCalendar: disconnect,
   readCalendar: calendar,
+  readHomePlan: () =>
+      SynchronousFuture(File(demoHomePlanAsset).readAsStringSync()),
 );
 
 class TestAppAssets extends CachingAssetBundle {
@@ -828,7 +845,7 @@ void main() {
     final first = calendar.events.first;
     calendar = wire.Calendar(
       events: [
-        wire.EventElement(
+        wire.CalendarEvent(
           id: first.id,
           title: '생일 모임',
           start: first.start,
@@ -2640,7 +2657,7 @@ void main() {
         ..episodes['ep_9031'] = (fixture('episode.json')
           ..['status'] = 'notified')
         ..cards = [fixture('card.v1.json')];
-      final event = wire.EventElement(
+      final event = wire.CalendarEvent(
         id: 'upcoming',
         title: 'Google 일정 제목',
         start: eventTime.toIso8601String(),
@@ -2748,7 +2765,7 @@ void main() {
       final today = seoulDay(DateTime.now().toIso8601String());
       final events = [
         for (final (index, title) in ['예방접종', '가족 저녁', '병원 예약'].indexed)
-          wire.EventElement(
+          wire.CalendarEvent(
             id: 'event$index',
             title: title,
             start: today.add(Duration(hours: index)).toIso8601String(),
@@ -2799,7 +2816,7 @@ void main() {
     },
   );
 
-  testWidgets('AP-AT-18 sends one sample anchored to the Server clock', (
+  testWidgets('AP-AT-18 seeds its calendar from the demo home on Server time', (
     tester,
   ) async {
     final peer = Peer()..serverTime = '2026-11-30T23:53:05+09:00';
@@ -2807,97 +2824,126 @@ void main() {
     final app = controller(peer, store: store, fixture: false);
     await openApp(tester, app);
     await tapTab(tester, '캘린더');
-    expect(find.text('예시 일정'), findsOneWidget);
-    expect(find.text('2026년 12월'), findsOneWidget);
-    expect(find.text('생일 파티'), findsOneWidget);
-    expect(find.text('00:13~01:13'), findsOneWidget);
-    final sample = peer.calendars.single;
-    final birthday = sample.events.first;
-    final start = DateTime.parse(birthday.start);
-    expect(start, DateTime.parse('2026-12-01T00:13:05+09:00'));
-    expect(
-      DateTime.parse(birthday.end).difference(start),
-      const Duration(hours: 1),
-    );
-    expect(sample.events.map((event) => event.title), [
-      '생일 파티',
-      '예방접종',
-      '가족 저녁',
+    expect(find.text('예시 일정'), findsNothing);
+    final sent = peer.calendars.single;
+    expect(sent.events.map((event) => event.id), [
+      'c1',
+      'c2',
+      'c3',
+      'c4',
+      'c5',
     ]);
-    expect(sample.events.skip(1).map((event) => seoulDay(event.start).day), [
-      4,
-      7,
-    ]);
-    expect(app.displayCalendar.toJson(), sample.toJson());
+    final birthday = sent.events.first;
+    expect(birthday.title, '지아 생일파티 🎂');
+    expect(birthday.start, '2026-12-02T14:00:00+09:00');
+    expect(birthday.end, '2026-12-02T17:00:00+09:00');
+    expect(app.displayCalendar.toJson(), sent.toJson());
     await app.sync();
     await resumeApp(tester);
     expect(peer.calendars, hasLength(1));
 
     await tester.pumpWidget(const SizedBox.shrink());
-    peer.serverTime = '2026-12-01T00:03:05+09:00'; // Exactly ten minutes.
+    peer.serverTime = '2026-12-01T09:00:00+09:00';
     final reopened = controller(peer, store: store, fixture: false);
     await openApp(tester, reopened);
-    expect(reopened.displayCalendar.toJson(), sample.toJson());
+    expect(reopened.displayCalendar.toJson(), sent.toJson());
     expect(peer.calendars, hasLength(1));
   });
 
   testWidgets(
-    'AP-AT-18 renews near or after the birthday only without a card',
+    'AP-AT-18 sends its calendar again when the Server holds other ids or times',
     (tester) async {
-      final peer = Peer()..serverTime = '2026-11-26T14:00:00+09:00';
+      final peer = Peer()..serverTime = '2026-11-30T09:00:00+09:00';
       final app = controller(peer, fixture: false);
       await openApp(tester, app);
+      final sent = peer.calendars.single.events;
+      peer.storedCalendar = [
+        for (final event in sent)
+          {'id': event.id, 'start': event.start, 'end': event.end},
+      ];
+
+      peer.serverTime = '2026-11-30T09:00:31+09:00';
+      await app.sync();
       expect(peer.calendars, hasLength(1));
 
-      peer.serverTime = '2026-11-26T14:11:00+09:00';
-      peer.episodes['ep_9031'] = fixture('episode.json')
-        ..['status'] = 'notified';
-      peer.cards = [fixture('card.v1.json')];
+      peer.storedCalendar = [];
+      peer.serverTime = '2026-11-30T09:00:45+09:00';
       await app.sync();
-      expect(app.activeCards, hasLength(1));
       expect(peer.calendars, hasLength(1));
-
-      peer.birthday
-        ..['status'] = 'closed'
-        ..['card_ids'] = [];
-      peer.cards = [];
+      peer.serverTime = '2026-11-30T09:01:02+09:00';
       await app.sync();
-      expect(app.activeCards, isEmpty);
       expect(peer.calendars, hasLength(2));
-      expect(
-        DateTime.parse(peer.calendars.last.events.first.start),
-        DateTime.parse('2026-11-26T14:31:00+09:00'),
-      );
-      for (final time in ['14:31:00', '15:30:59']) {
-        peer.serverTime = '2026-11-26T$time+09:00';
-        await app.sync();
-        expect(peer.calendars, hasLength(2));
-      }
+      expect(peer.calendars.last.toJson(), peer.calendars.first.toJson());
 
-      peer.serverTime = '2026-11-26T15:31:00+09:00';
-      peer.episodes['ep_9031'] = fixture('episode.json')
-        ..['status'] = 'notified';
-      peer.cards = [fixture('card.v1.json')];
+      peer.storedCalendar = [
+        for (final event in sent)
+          {'id': event.id, 'start': event.start, 'end': event.end},
+      ];
+      peer.serverTime = '2026-12-10T09:00:00+09:00';
       await app.sync();
-      expect(app.activeCards, hasLength(1));
-      expect(peer.calendars, hasLength(2));
-
-      peer.birthday
-        ..['status'] = 'closed'
-        ..['card_ids'] = [];
-      peer.cards = [];
-      await app.sync();
-      expect(peer.calendars, hasLength(3));
       expect(
-        DateTime.parse(peer.calendars.last.events.first.start),
-        DateTime.parse('2026-11-26T15:51:00+09:00'),
+        peer.calendars.last.events.map((event) => event.id),
+        isNot(contains('c1')),
       );
-      expect(app.displayCalendar.toJson(), peer.calendars.last.toJson());
     },
   );
 
+  testWidgets('AP-AT-18 adds, edits and deletes events on Calendar', (
+    tester,
+  ) async {
+    final peer = Peer()..serverTime = '2026-11-30T09:00:00+09:00';
+    final store = TestStore();
+    final app = controller(peer, store: store, fixture: false);
+    await openApp(tester, app, size: const Size(390, 844));
+    await tapTab(tester, '캘린더');
+    await tapText(tester, '일정 추가');
+    await tester.enterText(find.byKey(const ValueKey('event-title')), '집들이');
+    await tapText(tester, '저장');
+    expect(app.displayCalendar.events.last.title, '집들이');
+    expect(peer.calendars.last.events.last.title, '집들이');
+    expect(peer.calendars.last.events.last.start, '2026-11-30T10:00:00+09:00');
+    final added = app.displayCalendar.events.last.id;
+
+    await tapText(tester, '집들이');
+    await tester.enterText(find.byKey(const ValueKey('event-title')), '');
+    await tapText(tester, '저장');
+    expect(find.text('일정 이름을 적어 주세요.'), findsOneWidget);
+    await tester.enterText(find.byKey(const ValueKey('event-title')), '친구 집들이');
+    await tapText(tester, '저장');
+    expect(app.displayCalendar.events.last.id, added);
+    expect(peer.calendars.last.events.last.title, '친구 집들이');
+
+    await tapText(tester, '친구 집들이');
+    await tapText(tester, '삭제');
+    expect(
+      app.displayCalendar.events.map((event) => event.id),
+      isNot(contains(added)),
+    );
+    expect(
+      peer.calendars.last.events.map((event) => event.id),
+      isNot(contains(added)),
+    );
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    final reopened = controller(peer, store: store, fixture: false);
+    await openApp(tester, reopened);
+    expect(reopened.displayCalendar.toJson(), app.displayCalendar.toJson());
+  });
+
+  testWidgets('a Server household type change reaches Our Home', (
+    tester,
+  ) async {
+    final peer = Peer()..storedTypes = ['2인', '부부·커플'];
+    final app = controller(peer, fixture: false);
+    await openApp(tester, app);
+    expect(app.householdTypes, {'2인', '부부·커플'});
+    await tapTab(tester, '우리 집');
+    expect(find.text('2인'), findsOneWidget);
+    expect(peer.profiles, isEmpty);
+  });
+
   testWidgets(
-    'AP-AT-18 an empty connected Google calendar suppresses samples',
+    'AP-AT-18 an empty connected Google calendar suppresses the App calendar',
     (tester) async {
       final peer = Peer();
       final store = TestStore();
@@ -2933,15 +2979,16 @@ void main() {
       await reopened.disconnectGoogle();
       await tester.pumpAndSettle();
       expect(peer.calendars, hasLength(2));
-      expect(find.text('예시 일정'), findsOneWidget);
+      expect(find.text('예시 일정'), findsNothing);
+      expect(peer.calendars.last.events.first.title, '지아 생일파티 🎂');
       expect(
         DateTime.parse(peer.calendars.last.events.first.start),
-        DateTime.parse('2026-12-03T14:20:00+09:00'),
+        DateTime.parse('2026-12-05T14:00:00+09:00'),
       );
     },
   );
 
-  testWidgets('AP-AT-18 syncs the sample before a share that opens the App', (
+  testWidgets('AP-AT-18 syncs the calendar before a share that opens the App', (
     tester,
   ) async {
     final peer = Peer()
@@ -2972,10 +3019,12 @@ void main() {
       expect(app.step, SetupStep.ready);
       expect(find.byKey(const ValueKey('home-tabs')), findsOneWidget);
       expect(find.text('Google로 계속'), findsNothing);
-      expect(peer.requests.map((r) => r.url.path), [
-        '/v1/households/h_042/cards',
-        '/v1/households/h_042/episodes',
-        '/v1/households/h_042/calendar',
+      expect(peer.requests.map((r) => '${r.method} ${r.url.path}'), [
+        'GET /v1/households/h_042/cards',
+        'GET /v1/households/h_042/episodes',
+        'GET /v1/households/h_042/profile',
+        'GET /v1/households/h_042/calendar',
+        'PUT /v1/households/h_042/calendar',
       ]);
       expect(
         peer.requests.every((r) => r.url.origin == 'https://test.invalid'),
@@ -2994,7 +3043,7 @@ void main() {
       expect(setup.step, SetupStep.welcome);
       expect(find.text('시작하기'), findsOneWidget);
       expect(find.byKey(const ValueKey('home-tabs')), findsNothing);
-      expect(peer.requests, hasLength(3));
+      expect(peer.requests, hasLength(5));
     },
   );
 

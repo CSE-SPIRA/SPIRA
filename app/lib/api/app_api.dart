@@ -124,6 +124,20 @@ class AppApi {
     body: body.toJson()..remove('household_id'),
   );
 
+  Future<wire.Profile> readProfile(String household) => _json(
+    'GET',
+    '${_household(household)}/profile',
+    {200},
+    wire.profileFromJson,
+  );
+
+  Future<wire.CalendarState> calendarState(String household) => _json(
+    'GET',
+    '${_household(household)}/calendar',
+    {200},
+    wire.calendarStateFromJson,
+  );
+
   Future<wire.CalendarResponse> calendar(
     String household,
     wire.Calendar body,

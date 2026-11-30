@@ -17,7 +17,7 @@ class GoogleAuthorizationException implements Exception {
 
 // Keep the source's date-only distinction for the agenda. The generated
 // serializer still sends the contract's two offset timestamps to the Server.
-class GoogleCalendarEvent extends wire.EventElement {
+class GoogleCalendarEvent extends wire.CalendarEvent {
   GoogleCalendarEvent({
     required super.id,
     required super.title,
@@ -69,7 +69,7 @@ class GoogleCalendarReader {
     }
     final now = DateTime.now().toUtc();
     final end = now.add(const Duration(days: 14));
-    final events = <wire.EventElement>[];
+    final events = <wire.CalendarEvent>[];
     String? page;
     final client = http.Client();
     try {

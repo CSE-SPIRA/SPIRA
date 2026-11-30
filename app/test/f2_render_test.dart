@@ -94,7 +94,7 @@ const _calendarStates = [
   'calendar-11-sample-failed',
   'calendar-12-memory-loading',
   'calendar-13-memory-failed',
-  'calendar-14-real-anchor',
+  'calendar-14-own-calendar',
   'calendar-15-memory-ack-dot',
 ];
 
@@ -753,7 +753,7 @@ Future<void> _renderCalendar(WidgetTester tester, String id) async {
     'calendar-13-memory-failed',
     'calendar-15-memory-ack-dot',
   };
-  final realAnchor = id == 'calendar-14-real-anchor';
+  final realAnchor = id == 'calendar-14-own-calendar';
   final readsGoogle =
       currentMonth ||
       const {
@@ -784,7 +784,7 @@ Future<void> _renderCalendar(WidgetTester tester, String id) async {
         allDay: allDay,
       ),
     if (id == 'calendar-06-overflow')
-      wire.EventElement(
+      wire.CalendarEvent(
         id: 'family',
         title: '가족 모임',
         start: '${day}T18:00:00+09:00',
@@ -885,7 +885,12 @@ Future<void> _renderCalendar(WidgetTester tester, String id) async {
     expect(find.byKey(const ValueKey('event-family')), findsNothing);
   }
   if (allDay) expect(find.text('종일'), findsOneWidget);
-  if (realAnchor) expect(peer.calendars.single.events, hasLength(3));
+  if (realAnchor) {
+    expect(peer.calendars.single.events, hasLength(5));
+    expect(peer.calendars.single.events.first.title, '지아 생일파티 🎂');
+    expect(find.text('일정 추가'), findsOneWidget);
+    expect(find.text('예시 일정'), findsNothing);
+  }
   if (readsGoogle) expect(find.text('예시 일정'), findsNothing);
   if (peer.failCalendar) {
     expect(

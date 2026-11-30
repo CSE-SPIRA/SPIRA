@@ -184,9 +184,11 @@ Source: [calendar.dart](lib/features/calendar.dart), [sample_calendar.dart](lib/
 | Day agenda | `M월 D일`; every event's full title with `종일` or times; `준비 기억` for each memory; `이날의 일정과 기억이 없어요.` when empty. | Same. |
 | Memory open | Memory sheet below the agenda with rationale line states and feedback. `기억을 불러오는 중이에요`; failure `기억을 불러오지 못했어요.` with `다시 시도` | `GET /v1/episodes/{id}`, `…/rationale`. |
 
-**Which events**: Google events when connected (they replace the samples, even when empty). Without Google: in a fixture or preview build, the replay's sample (생일 파티 on the replay's Saturday 14:00–18:00, plus ordinary events); against the real Server, the same sample anchored to Server time (the birthday starts 20 minutes after the `server_time` of a cards read and lasts one hour; ordinary events on later days). The anchor is stored and survives restarts; a new one is made only when the birthday has ended or is under 10 minutes away and no card is open.
+**Which events**: Google events when connected (they replace everything else, even when empty). In a fixture or preview build without Google, the replay's sample (생일 파티 on the replay's Saturday 14:00–18:00, plus ordinary events) under `예시 일정`. Against the real Server without Google, the App's own calendar: the demo home's events (지아 생일파티 🎂 in two days 14:00–17:00, 주간 팀 회의, 치과 예약, 요가, 부모님 저녁 식사), resolved on Server time once and stored on the phone. Today on the grid follows Server time.
 
-**Sync**: `PUT /v1/households/{id}/calendar` after the household exists and when the events change. Failures: `캘린더를 동기화하지 못했어요.`, `예시 일정을 보내지 못했어요.`
+**Editing** (real Server, no Google): `일정 추가` beside the day's date opens a sheet with `일정 이름`, `날짜`, `시작`, `끝` and `저장`; tapping an event opens the same sheet titled `일정 수정` with `삭제`. Messages: `일정 이름을 적어 주세요.`, `끝나는 시각을 시작보다 늦게 골라 주세요.`
+
+**Sync**: `PUT /v1/households/{id}/calendar` with the events that have not ended and start within 14 days of Server time, after each change. Against the real Server the App also reads `GET …/calendar` (ids and times, no titles) at most every 30 s of Server time and sends the list again when they differ, for example after **새로 시작**. Failures: `캘린더를 동기화하지 못했어요.`, `예시 일정을 보내지 못했어요.`, `일정을 보내지 못했어요.`
 
 ## 우리 집
 
@@ -204,12 +206,14 @@ Source: [our_home.dart](lib/features/our_home.dart), [house_plan.dart](lib/featu
 | Route | Screen | Served by the real Server on this branch | Without it |
 | --- | --- | --- | --- |
 | `POST /v1/households`, `PUT …/profile`, `PUT …/calendar` | Setup, 우리 집, 캘린더 | Yes | — |
+| `GET …/profile` | 우리 집 | Yes | The saved types stay. |
+| `GET …/calendar` | 캘린더 | Yes | The list is sent only when it changes. |
 | `POST /v1/orders` | 메인 | Yes | — |
 | `GET …/cards` | 메인, 우리 집 | Yes | — |
 | `GET /v1/episodes/{id}`, `…/rationale` | 메인, 캘린더, 우리 집 | Yes (readable from the start, stage by stage) | — |
-| `GET …/episodes` | 메인, 캘린더 | No | Main runs from cards and the shared order; retried every 60 s; Calendar keeps memories the App saw close. |
-| `POST /v1/cards/{id}/reactions` | 메인 | No | `아직 이 서버에서는 끌 수 없어요`; control restored. |
-| `GET …/memory` | — | No | Not used by these screens. |
+| `GET …/episodes` | 메인, 캘린더 | Yes | Main runs from cards and the shared order; retried every 60 s; Calendar keeps memories the App saw close. |
+| `POST /v1/cards/{id}/reactions` | 메인 | Yes | `아직 이 서버에서는 끌 수 없어요`; control restored. |
+| `GET …/memory` | — | Yes | Not used by these screens. |
 
 ## Acceptance
 

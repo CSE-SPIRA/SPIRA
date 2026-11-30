@@ -85,21 +85,33 @@ masked count, and the card start when available. Main's memory sheet includes
 line timing, restoration outcomes and notes when received in a card. Calendar
 re-reads the line states and feedback from the rationale.
 
-Below the month row, Calendar MUST show `예시 일정` in muted type while samples
-are shown. Where the phone can read Google Calendar, that line instead reads
+Below the month row, Calendar MUST show `예시 일정` in muted type while the
+fixture or preview samples are shown. Where the phone can read Google Calendar, that line instead reads
 `예시 일정 · Google 연결 안 됨` or `Google 캘린더 연결됨` and ends with
 `Google 연결` or `Google 연결 해제`.
 
 The App MUST read the next 14 days of Google events on the phone. A connected
-Google calendar MUST replace the samples, including when it has no events.
-While Google is disconnected, Calendar MUST show `예시 일정` and the App MUST
-send those same events with `PUT …/calendar`. Fixture and preview use the
-bundled replay dates. With `SPIRA_PEER=server`, the App MUST anchor a one-hour
-birthday 20 minutes after the cards response's `server_time` and put ordinary
-events on later days. It MUST persist the sample anchor for the household.
-It MUST send the sample once on opening the household and only replace it when
-the birthday has ended or starts in less than 10 minutes and there is no open
-card. It MUST send no sample while Google is connected.
+Google calendar MUST replace any other events, including when it has no events.
+Fixture and preview show `예시 일정` with the bundled replay dates and send them
+with `PUT …/calendar`.
+
+With `SPIRA_PEER=server` and Google disconnected, the App MUST own the
+household's calendar and keep its titles on the phone. It MUST start from the
+demo home's events (`server/dev/home.demo.yaml`, bundled in
+`assets/demo-home-plan.json`), resolving `+Nd HH:MM` in Seoul from the first
+cards response's `server_time` as the Server's seed does, and persist the list.
+Calendar MUST offer `일정 추가` on the selected day and open an event to edit or
+delete it, with a title, a date, a start and an end only. After each change the
+App MUST send the events that have not ended and start within 14 days of
+Server time with `PUT …/calendar`. Later events stay on the phone until they
+come within 14 days. At most once per 30 seconds of Server time, the App MUST
+read `GET …/calendar` and send the same list again when the stored ids or
+times differ, for example after a demo reset. A Server without that route
+gets the list only when it changes. Calendar's today follows Server time.
+
+With `SPIRA_PEER=server`, the App MUST read `GET …/profile` at most once per 30
+seconds of Server time and show the stored household types. It MUST send types
+only when the user saves them.
 
 Calendar MUST use the household episode listing when available and known
 closed episodes otherwise. It MUST date a
@@ -162,6 +174,18 @@ The App MUST omit WHY, order stories and evidence, order name or quantity
 editing, household pause, settings memory and memory deletion, execution plans
 on Calendar, automatic key handoff, and presenter controls.
 
+### A7. Focus and deferred surfaces (12-01)
+
+Until further notice, work targets the `h_demo` App: the presenter page's phone
+and the real demo phone, both on the demo home (`SPIRA_HOUSEHOLD_ID=h_demo`,
+`SPIRA_PEER=server`). Main, Calendar and Our Home are refined; their state MUST
+follow the Server so the phone and the presenter page agree. Android share
+and gallery selection stay. The following keep their current behavior and
+tests but are not refined now: onboarding (A3 ON-1 to ON-6, AP-AT-1, AP-AT-19
+first run, AP-AT-20, AP-AT-21), local notifications, Google Calendar
+connection, the token dialog and connection notices, offline share queueing,
+and the fixture browser preview.
+
 ## 3. Acceptance catalogue
 
 All exits are observed through rendered UI and Server requests. A request to
@@ -186,7 +210,7 @@ the Hub or Simulator fails acceptance.
 | AP-AT-15 | Return 404 to line off, line on, or stop. The card shows one calm message and its control is restored without resending the request. |
 | AP-AT-16 | Hold each processing stage until its data is stored. The bar remains indeterminate through receipt, items, context, and Server intent, then the collapsed order and card replace it. Only the supplied intent appears below the photo. With reduced motion only the static track appears. |
 | AP-AT-17 | Supply multiple items of one type and one guidance task. The expanded order shows one guidance entry for that task, with item type, kind, Server text, and state wording. |
-| AP-AT-18 | Open a real Server household without Google. The birthday appears 20 minutes after the Server time and lasts one hour. Reopen and verify its anchor stays put. When the birthday has ended or is under 10 minutes away, the next sample is sent only if there is no open card. With Google connected no sample is sent. |
+| AP-AT-18 | Open a real Server household without Google. Calendar shows the demo home's events on Server time and the Server receives those within 14 days. Reopen and nothing is sent again. Add, edit and delete an event; each change reaches the Server and survives a restart. Make the Server hold other ids or times and the list is sent again within 30 seconds of Server time. With Google connected the App's own events are not sent. A Server household type change appears in Our Home without a write. |
 | AP-AT-19 | Open the household configured by `SPIRA_HOUSEHOLD_ID` using only the Server URL and App credentials. Main opens directly. With `SPIRA_FIRST_RUN=1`, Setup opens at Welcome. |
 | AP-AT-20 | At phone width with 170% text, select `3~4인` and verify the other chips stay in place. Select `맞벌이` without `부부·커플` and verify the reason appears above the disabled `우리 집 만들기`. Add `부부·커플` and verify the reason clears and creation becomes available. |
 | AP-AT-21 | On the Google step, cancel sign-in and verify the step stays open without an error. Trigger an authorization failure, a calendar read failure, and a local save failure and verify their distinct messages. |
