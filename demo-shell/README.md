@@ -44,7 +44,7 @@ Open the printed **Demo** URL. In fixture mode, choose 생일 주문 or 평소 �
 다음 (Space/→) to share the sample or upload a screenshot from the phone.
 Keep pressing 다음 when its label changes to open the preparation card, visit the
 house and play its moments, then open 기록. The cue shows what it is waiting for.
-Use ← to go back and open 진행자 조작 to recover with the manual controls.
+Use ← to go back. For rehearsal, add `owners=1` to the demo URL to access manual controls.
 The share uses the contract's `POST /v1/orders`. In fixture mode, sharing a
 sample queues its matching recording before uploading. To rehearse with your
 own screenshot, choose a recording on the printed `/_fixture/control` page.
@@ -132,8 +132,12 @@ forwarded to `POST /v1/demo/episodes/{id}/keep`); a kept run survives
 home. **재현** at the top right lists kept runs (`…/replays`) with a speed
 (1×, 2×, 4×) and opens `/demo?replay_episode=ep_…&speed=2`: the log reads the
 trace with `?at=` growing by the speed each second, so stages arrive at the
-original pace, the head says `재현 · 날짜 · 2×`, and the run ends at the plan (no
-house, no 새로 시작). This is not `?recording=`, which plays a fixture recording.
+original pace and the head says `재현 · 날짜 · 2×`. After S5, **집에서 계획 보기**
+opens the fixed demo home and highlights the devices for each scheduled task
+in the first published plan. The preview reads the kept trace and checkout
+assets without running the Hub, Simulator service, or LLM. If no plan was
+published, the house opens with an empty timeline. This is not `?recording=`,
+which plays a fixture recording.
 Each row in **재현** has **지우기**; a second press (정말 지울까요?) removes the run
 from the list (`{"keep": false}`) and deletes its photos.
 
@@ -150,7 +154,7 @@ day). **재현용 보관** writes them to `photos/` on the demo machine
 another phone, or kept before this, show the phone without photos.
 
 The launcher starts with an empty fixture and fresh Hub and World databases.
-To start a fresh take, choose **새로 시작** in **진행자 조작** or in the notice
+To start a fresh take, choose **새로 시작** in the header or in the notice
 about earlier house state. Confirm once and wait for stage 1 to open. The
 launcher restarts the local fixture, Hub, World, and MQTT broker on the same
 ports. The shell ends the active recording and keeps it with earlier takes.
@@ -233,16 +237,13 @@ and the clock advances over one second.
 이전 and 다음 move between observed moments. The Simulator fits the house and
 opens close-up insets for fresh World changes.
 
-The 진행자 조작 drawer includes the household actions, the optional clock
-advance, and 집 다시 보기 at 1× or 2×. The Simulator reconstructs the home at the
-Server trace's S5 completion time from recorded device values and replays
-subsequent journal entries in sequence, using their wall-time spacing.
-For a fixture without a trace, the first Hub plan receipt marks the
-pre-execution boundary. 실시간 집 보기 returns to live observations. Playback
-only changes the screen and does not send home actions or record reactions.
+이전 and 다음 show the selected moment using observed device history. 일정 종료
+shows the same home state as 계획 받음. The initial state is reconstructed at S5
+completion, or at the first Hub plan receipt for a fixture without a trace.
+Navigating recorded moments only changes the view.
 The top-right 새로 시작 still performs a full reset. The Simulator supplies
 the people.
-After delivery, the stage places berries and cream on the kitchen counter,
+After delivery, the stage places berries on the kitchen counter,
 ordered hats and the cupcake topper on the dining table, and balloon sets
 in the living room. A set adds seven balloons to the bunch and three to the
 floor, up to each slot's count limit. The shell scene rules omit garland and confetti. A line

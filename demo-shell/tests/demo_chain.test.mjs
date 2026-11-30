@@ -67,7 +67,7 @@ function stubJournal() {
 
 let shellRun = 0;
 
-async function openShell(t, query, reply, withHouse = false) {
+async function openShell(t, query, reply, withHouse = false, { applyScene } = {}) {
   const elements = new Map();
   const element = () => {
     const attributes = new Map();
@@ -86,7 +86,8 @@ async function openShell(t, query, reply, withHouse = false) {
       getAttribute(name) { return attributes.get(name); },
       removeAttribute(name) { attributes.delete(name); },
       toggleAttribute(name, force) { if (force) attributes.set(name, ""); else attributes.delete(name); },
-      contains() { return false; }, replaceWith(node) { elements.set("viewer-markers", node); },
+      contains() { return false; }, querySelector() { return null; },
+      replaceWith(node) { elements.set("viewer-markers", node); },
       hasChildNodes() { return true; }, querySelectorAll() { return []; }, focus() {},
     };
   };
@@ -120,7 +121,11 @@ async function openShell(t, query, reply, withHouse = false) {
       return {
         resize() {}, closeSelection() { selectionCloses.push(true); },
         setMarkers(markers) { worldMarkers.push(markers); }, setPresentation() {}, clearScene() {},
-        setScene(scene) { drawn.push(scene); return { ok: true }; },
+        setScene(scene) {
+          applyScene?.(scene);
+          drawn.push(scene);
+          return { ok: true };
+        },
       };
     } : undefined,
     document: {
@@ -160,6 +165,10 @@ async function openShell(t, query, reply, withHouse = false) {
         const guestArrival = /data-guest-arrival="([^"]+)"/.exec(markerMarkup)?.[1];
         const root = Object.assign(element(), {
           tagName: "DIV", attributes: [], markup,
+          dataset: {
+            worldEpoch: /data-world-epoch="([^"]+)"/.exec(markerMarkup)?.[1],
+            worldRevision: /data-world-revision="([^"]+)"/.exec(markerMarkup)?.[1],
+          },
           querySelector(selector) {
             if (selector === "#fridge-marker" && markerMarkup.includes(marker.id)) return marker;
             if (selector === "[data-guest-arrival]" && guestArrival) return { dataset: { guestArrival } };
@@ -393,7 +402,7 @@ test("a failed reset shows the local scope and leaves the current page available
     return new Response(null, { status: 404 });
   });
   assert.doesNotMatch(shellHtml, /id="reset-drawer"/);
-  assert.match(shellHtml, /id="house-replay"[^>]*>집 다시 보기<\/button>/);
+  assert.doesNotMatch(shellHtml, /id="house-replay"|집 다시 보기/);
   await shell.byId("reset-top").onclick();
   assert.match(shell.byId("reset-status").textContent, /서버의 주문과 판단 기록, 녹화는 남아요\. 한 번 더 누르면 시작해요\./);
   assert.deepEqual(requests, []);
@@ -510,6 +519,10 @@ test("the phone and presenter toggle switch the same right area in place", async
   assert.deepEqual(view(), [false, true, "plan"]);
   house.onclick();
   assert.deepEqual(view(), [true, false, "hub"]);
+  const steps = shell.byId("stage-steps");
+  steps.onclick({ target: { closest: () => steps.children[4] } });
+  assert.deepEqual(view(), [false, true, "plan"]);
+  assert.match(shellHtml, /data-page="reason" aria-pressed="true">계획<\/button>/);
 });
 
 test("the desktop frame fits the two projector viewports without changing the stage layout", async (t) => {
@@ -611,8 +624,8 @@ test("a real Server run shows missing stages and uses its own card and Hub recei
   shell.byId("next").onclick();
   shell.byId("next").onclick();
   await settle();
-  assert.equal(shell.byId("reason-layout").dataset.stage, "record");
-  assert.match(shell.byId("stage-copy").innerHTML, /서버가 아직 이 단계를 내보내지 않아요/);
+  assert.equal(shell.byId("record-results").hidden, false);
+  assert.match(shell.byId("record-results").innerHTML, /서버가 아직 이 단계를 내보내지 않아요/);
 });
 
 test("live judgment dwells on each ready stage and waits for a notification tap", async (t) => {
@@ -755,6 +768,7 @@ test("the presenter log moves on to the plan once the Server finished S5, withou
   assert.deepEqual(steps.map((node) => node.classList.contains("done")), [true, true, true, true, true]);
   assert.deepEqual(steps.map((node) => node.classList.contains("running")), [false, false, false, false, false]);
   assert.equal(steps.find((node) => node.classList.contains("lit"))?.dataset.stage, "context");
+  assert.match(shell.byId("arch").innerHTML, /data-arch="s2"/);
   await shell.runFor(20000);
   assert.equal(shell.byId("reason-layout").dataset.stage, "context");      // no auto-advance after a manual pick
 });
@@ -811,28 +825,27 @@ test("a finished live run can be kept for the replay from the log head", async (
   assert.match(copy.innerHTML, /재현용 보관됨/);
 });
 
-test("a kept run replays by trace time at the chosen speed and ends without the house", async (t) => {
-  const { episode, rationale, card } = birthday();
+test("a kept run replays by trace time at the chosen speed and opens a read-only house preview", async (t) => {
+  const { episode, card, hubPlan } = birthday();
   const id = episode.episode_id;
   const ends = { s1: 14.8, s2: 16.1, s3: 29.5, s4: 50.2, s5: 51 };
   const asked = [];
+  const calls = [];
   const traceAt = (at) => ({ episode_id: id, status: "notified", mode: "replay", at, started_at: episode.shared_at,
     elapsed_s: at, finished: at >= 51, stages: Object.entries(ends).map(([name, end], index, all) => {
       const before = index ? all[index - 1][1] : 0;
       const state = end <= at ? "done" : before <= at ? "running" : "pending";
       return { name, state, done_s: state === "done" ? end : null, llm: null,
-        result: state !== "done" ? null : name === "s5" ? { cards: [card], plan_version: 1, dropped: [] } : {} };
+        result: state !== "done" ? null : name === "s5" ? { cards: [card], plan_version: 1, dropped: [], preview_plan: hubPlan } : {} };
     }) });
-  const shell = await openShell(t, `?replay_episode=${id}&speed=4`, (path) => {
+  const shell = await openShell(t, `?replay_episode=${id}&speed=4`, (path, options) => {
+    calls.push([path, options?.method ?? "GET"]);
     if (path === "/demo/api/config") return Response.json({ server: true, household_id: "h_042", reset: true });
     if (path.includes("/trace")) {
       const at = Number(new URL(path, "http://x").searchParams.get("at"));
       asked.push(at);
       return Response.json(traceAt(at));
     }
-    if (path.endsWith("/rationale")) return Response.json(rationale);
-    if (path.includes("/cards")) return Response.json({ cards: [card] });
-    if (path.endsWith(id)) return Response.json(episode);
     return new Response(null, { status: 404 });
   });
   const stage = () => shell.byId("reason-layout").dataset.stage;
@@ -849,7 +862,37 @@ test("a kept run replays by trace time at the chosen speed and ends without the 
   assert.equal(stage(), "plan");
   assert.ok(asked.every((at, index) => index === 0 || at >= asked[index - 1]));
   assert.doesNotMatch(shell.byId("stage-copy").innerHTML, /data-keep/);
-  assert.equal(shell.byId("next-cue").textContent, "시연 완료");
+  const next = shell.byId("next-cue");
+  assert.equal(next.textContent, "집에서 계획 보기");
+  await next.onclick();
+  assert.equal(shell.byId("home").hidden, false);
+  assert.equal(shell.byId("presenter-drawer").hidden, true);
+  assert.equal(shell.byId("home-running").textContent, "");
+  assert.equal(shell.byId("preview-empty").hidden, true);
+  const timeline = shell.byId("timeline").innerHTML;
+  assert.ok(timeline.indexOf("택배를 들여오면") < timeline.indexOf("12:30"));
+  assert.match(timeline, /<time class="timeline-time" datetime="[^"]+">토 12:30<\/time>/);
+  const steps = shell.byId("stage-steps");
+  const select = (index) => steps.onclick({ target: { closest: () => steps.children[index] } });
+  assert.equal(steps.children[5].getAttribute("aria-current"), "step");
+  select(1);
+  assert.equal(shell.byId("home").hidden, true);
+  assert.equal(stage(), "context");
+  await shell.runFor(10000);
+  assert.equal(stage(), "context");
+  select(4);
+  assert.equal(stage(), "plan");
+  select(5);
+  assert.equal(shell.byId("home").hidden, false);
+  assert.equal(shell.byId("previous").disabled, false);
+  shell.byId("previous").onclick();
+  assert.equal(shell.byId("home").hidden, true);
+  assert.equal(stage(), "plan");
+  await next.onclick();
+  await next.onclick();
+  assert.notEqual(shell.byId("home-title").textContent, "집에서 계획 보기");
+  assert.ok(calls.every(([path, method]) =>
+    method === "GET" && (/^\/demo\/api\/(config|photos\/|server\/v1\/demo\/episodes\/)/).test(path)));
 });
 
 test("the step bar shows the Server's stage times from the demo trace", async (t) => {
@@ -878,9 +921,16 @@ test("the step bar shows the Server's stage times from the demo trace", async (t
   assert.equal(time(3), "");
   assert.ok(shell.byId("stage-steps").children[0].classList.contains("done"));
   assert.ok(!shell.byId("stage-steps").children[1].classList.contains("done"));
-  // The architecture strip follows the stage open in the log (here the order was just shared: S1).
+  // The terminal still shows S1, while the stepper and architecture both highlight the S2 spinner.
+  const steps = shell.byId("stage-steps").children;
+  assert.ok(steps[1].classList.contains("lit"));
+  assert.ok(steps[1].classList.contains("running"));
   assert.equal(shell.byId("arch").hidden, false);
-  assert.match(shell.byId("arch").innerHTML, /data-arch="s1"/);
+  assert.match(shell.byId("arch").innerHTML, /data-arch="s2"/);
+  shell.byId("stage-steps").onclick({ target: { closest: () => ({ dataset: { stage: "context" } }) } });
+  assert.ok(steps[2].classList.contains("lit"));
+  assert.ok(steps[2].classList.contains("running"));
+  assert.match(shell.byId("arch").innerHTML, /data-arch="s3"/);
 });
 
 test("the live scene holds on evidence until the fixture publishes intent and tasks", async (t) => {
@@ -1428,8 +1478,14 @@ test("cue keys send once, wait for observations and reach the scheduled time bef
   await cueAt("손님 맞이", guests.at);
   assert.equal(commands.at(-1), "guests_arrive");
   assert.equal(cue.disabled, true);
+  assert.match(shell.byId("timeline").innerHTML.match(/aria-current="step"[^>]*>[\s\S]*?<\/button>/)[0], /손님 도착/);
   relations["t_mood#3"].observed = observations["t_mood#3"];
   await shell.runTimer(800);
+  assert.equal(cue.textContent, "다음: 손님 맞이 준비");
+  const beforeMood = commands.length;
+  await cue.onclick();
+  assert.equal(commands.length, beforeMood);
+  assert.match(shell.byId("timeline").innerHTML.match(/aria-current="step"[^>]*>[\s\S]*?<\/button>/)[0], /공주 분위기/);
   await timedLine("14:00", "t_oven#4");
   // The party scene is still on the TV, so the end waits for the restore.
   const tv = observations["t_mood#3"].find(({ cmd }) => cmd === "play_mood");
@@ -1456,6 +1512,84 @@ test("cue keys send once, wait for observations and reach the scheduled time bef
   assert.match(cue.textContent, /대기 · 관찰 결과와 이 집의 기억/);
   assert.equal(cue.disabled, true);
   await settle();
+});
+
+test("Next and the active timeline cell update even when a scene layer throws", async (t) => {
+  const { episode, rationale, card, hub, facts, devices, relations } = sceneFixture();
+  const journal = stubJournal();
+  const error = t.mock.method(console, "error", () => {});
+  const shell = await openShell(t, "?episode=ep_9031&page=house", (path) => {
+    if (path === "/demo/api/config") return Response.json({ server: true, hub: true, household_id: "h_042" });
+    if (path === "/demo/api/hub") return Response.json(hub);
+    if (path === "/demo/api/sim/snapshot") return Response.json({ devices });
+    if (path === "/demo/api/sim/viewer") return new Response('<div id="viewer-markers"></div>');
+    if (path.startsWith("/demo/api/sim/journal?")) return journal(path, facts, Object.values(relations).flatMap(line => line.observed));
+    if (path.endsWith("/rationale")) return Response.json(rationale);
+    if (path.includes("/cards")) return Response.json({ cards: [card] });
+    if (path.endsWith("/ep_9031")) return Response.json(episode);
+    return new Response(null, { status: 404 });
+  }, true, { applyScene() { throw new TypeError("next.place is not a function"); } });
+  const next = shell.byId("next-cue");
+  const selected = () => shell.byId("timeline").innerHTML.match(/aria-current="step"[^>]*>[\s\S]*?<\/button>/)?.[0];
+  for (const title of [/택배 들여옴/, /아이 안전 모드/, /손님 도착/, /공주 분위기/]) {
+    await next.onclick();
+    assert.match(selected(), title);
+  }
+  assert.equal(error.mock.callCount(), 4);
+  assert.equal(next.textContent, "다음: 14:00");
+});
+
+test("Next takes separate same-time steps only after the house view reaches their journal revision", async (t) => {
+  const { episode, rationale, card, hub, facts, devices, relations } = sceneFixture();
+  const [delivery] = facts;
+  card.lines = card.lines.filter(line => line.task_id !== "t_mood#3");
+  delete relations["t_mood#3"];
+  const safety = relations["t_safe#2"];
+  const oven = relations["t_oven#4"];
+  const at = safety.trigger.time;
+  card.lines.find(line => line.task_id === "t_oven#4").when.time = oven.trigger.time = at;
+  oven.observed[0].at = new Date(Date.parse(at) + 10000).toISOString();
+  let viewRevision = 1;
+  const writes = [];
+  const journal = stubJournal();
+  const shell = await openShell(t, "?episode=ep_9031&page=house", (path, options) => {
+    if (options?.method === "POST") writes.push(path);
+    if (path === "/demo/api/config") return Response.json({ server: true, hub: true, household_id: "h_042" });
+    if (path === "/demo/api/hub") return Response.json(hub);
+    if (path.endsWith("/demo/clock")) {
+      return Response.json({ version: 1, real_at: new Date().toISOString(), story_at: at, rate: 1 });
+    }
+    if (path.endsWith("/demo/moments")) return Response.json([]);
+    if (path === "/demo/api/sim/snapshot") return Response.json({ devices });
+    if (path === "/demo/api/sim/viewer") return new Response(
+      `<div id="viewer-markers" data-world-epoch="test" data-world-revision="${viewRevision}"></div>`);
+    if (path.startsWith("/demo/api/sim/journal?")) return journal(path, [delivery], [...safety.observed, ...oven.observed]);
+    if (path.endsWith("/rationale")) return Response.json(rationale);
+    if (path.includes("/cards")) return Response.json({ cards: [card] });
+    if (path.endsWith("/ep_9031")) return Response.json(episode);
+    return new Response(null, { status: 404 });
+  }, true);
+  const next = shell.byId("next-cue");
+  const selected = () => shell.byId("timeline").innerHTML.match(/aria-current="step"[^>]*>[\s\S]*?<\/button>/)?.[0];
+  await next.onclick();
+  assert.match(selected(), /택배 들여옴/);
+  assert.match(next.textContent, /대기 · 집 화면 반영/);
+  assert.equal(next.disabled, true);
+  await next.onclick();
+  assert.match(selected(), /택배 들여옴/);
+
+  viewRevision = 3;
+  await shell.runTimer(800);
+  assert.equal(next.textContent, "다음: 13:30");
+  await next.onclick();
+  assert.match(selected(), /아이 안전 모드/);
+
+  viewRevision = 4;
+  await shell.runTimer(800);
+  assert.equal(next.textContent, "다음: 13:30");
+  await next.onclick();
+  assert.match(selected(), /오븐 컵케이크 설정 대기/);
+  assert.deepEqual(writes.filter(path => path.startsWith("/demo/api/home") || path === "/demo/api/clock"), []);
 });
 
 test("the next cue shares once, opens the card and enters the observed house", async (t) => {
@@ -1535,10 +1669,14 @@ test("read-only rehearsal crosses the observed house moments without posting act
   }
   shell.byId("next").onclick();
   await settle();
-  assert.equal(shell.byId("home").hidden, true);
-  assert.equal(shell.byId("reason-layout").dataset.stage, "record");
-  assert.match(shell.byId("stage-copy").innerHTML, /일정 시작 후 70분/);
-  assert.match(shell.byId("stage-copy").innerHTML, /2027-04-14까지/);
+  assert.equal(shell.byId("home").hidden, false);
+  assert.equal(shell.byId("home").getAttribute("data-record"), "");
+  assert.equal(shell.byId("record-results").hidden, false);
+  assert.match(shell.byId("record-results").innerHTML, /일정 시작 후 70분/);
+  assert.match(shell.byId("record-results").innerHTML, /2027-04-14까지/);
+  shell.byId("previous").onclick();
+  assert.equal(shell.byId("record-results").hidden, true);
+  assert.equal(shell.byId("home").getAttribute("data-record"), undefined);
   assert.deepEqual(writes, []);
 });
 
@@ -1626,7 +1764,8 @@ test("the presenter alone contacts the operator and each scene sent is recorded"
 
   assert.ok(!shell.byId("presenter-controls").hidden);
   assert.deepEqual(shell.drawn, []);
-  assert.match(shell.byId("timeline").innerHTML, /택배 들여옴<\/span><small>대기/);
+  const waiting = shell.byId("timeline").innerHTML.match(/<li class="delivery-plan">[\s\S]*?<\/li>/)?.[0];
+  assert.match(waiting, /disabled[\s\S]*택배 들여옴[\s\S]*냉장고 안내[\s\S]*<small>대기/);
   const navigate = () => shell.byId("next").onclick();
   navigate();
   assert.deepEqual(writes, []);
@@ -1638,9 +1777,16 @@ test("the presenter alone contacts the operator and each scene sent is recorded"
   await settle();
   assert.match(shell.byId("home-title").textContent, /택배 들여옴/);
   assert.match(shell.byId("home-title").textContent, /18:05/);
+  const timeline = shell.byId("timeline").innerHTML;
+  const selected = timeline.match(/<button[^>]+aria-current="step"[^>]*>[\s\S]*?<\/button>/)?.[0];
+  assert.match(selected, /택배 들여옴/);
+  assert.match(selected, /냉장고 안내/);
+  for (const item of rationale.item_tasks) assert.ok(selected.includes(item.text));
+  assert.ok(timeline.includes(card.lines.find(line => line.task_id === "t_safe#2").text));
+  assert.doesNotMatch(timeline, /기기 \d+개/);
   const scene = shell.drawn.at(-1);
   assert.ok(scene.moment.endsWith(String(Date.parse(delivered.at))));
-  assert.deepEqual(scene.slots.map(({ slot }) => slot), ["strawberry", "cream", "balloon", "balloon", "cake_topper", "party_hat"]);
+  assert.deepEqual(scene.slots.map(({ slot }) => slot), ["strawberry", "balloon", "balloon", "cake_topper", "party_hat"]);
   assert.match(scene.artwork.fridge_panel, /^data:image\/svg\+xml,/);
   for (const [name, event] of [["guests_arrive", "guest_arrived"], ["mom_light"], ["event_end", "event_end"]]) {
     presenter(name, event);
@@ -1744,8 +1890,17 @@ test("a saved run replays the judgment, scene snapshots and ending with upstream
   assert.equal(shell.byId("home").hidden, false);
   await shell.runTimer(6500);
   assert.equal(stage(), "record");
-  assert.match(shell.byId("stage-copy").innerHTML, /2027-04-14까지/);
+  assert.match(shell.byId("record-results").innerHTML, /2027-04-14까지/);
   assert.deepEqual(shell.drawn, savedScenes.map(({ scene, artwork }) => withSceneArtwork(scene, artwork)));
+  const stepper = shell.byId("stage-steps");
+  const select = index => stepper.onclick({ target: { closest: () => stepper.children[index] } });
+  select(5);
+  shell.byId("previous").onclick();
+  select(1);
+  assert.equal(stepper.children[1].getAttribute("aria-current"), "step");
+  select(6);
+  assert.equal(stepper.children[6].getAttribute("aria-current"), "step");
+  assert.match(shell.byId("record-results").innerHTML, /2027-04-14까지/);
   assert.deepEqual(requests, [`/demo/api/recordings/${recording}`]);
 });
 
@@ -1885,7 +2040,8 @@ for (const status of [200, 503]) {
     await settle();
     assert.match(copy.innerHTML, status === 200 ? /저장된 기억이 없어요/ : /기억을 불러오지 못했어요/);
     assert.doesNotMatch(copy.innerHTML, /기억을 불러오는 중이에요/);
-    assert.equal(shell.byId("reason").hidden, status !== 200);
+    assert.equal(shell.byId("reason").hidden, true);
+    assert.equal(shell.byId("record-results").hidden, status !== 200);
   });
 }
 
@@ -1970,9 +2126,50 @@ test("the right area waits for verdicts and a fresh memory read before opening t
   for (let i = 0; i < 4; i++) await shell.runTimer(800);
   assert.match(copy.innerHTML, /판단은 맞았고/);
   assert.match(copy.innerHTML, /다음에는 빼 둘 줄/);
-  assert.equal(shell.byId("home").hidden, true);
+  assert.equal(shell.byId("home").hidden, false);
   assert.equal(shell.byId("stage-steps").children[6].getAttribute("aria-current"), "step");
-  assert.match(shell.byId("stage-copy").innerHTML, /판단은 맞았고[\s\S]*2027-04-14까지/);
+  const results = shell.byId("record-results").innerHTML;
+  assert.equal((results.match(/class="record-task"/g) ?? []).length, card.lines.length);
+  assert.match(results, /2027-04-14까지/);
+  assert.match(results, /2700K로 바꾸셨어요[\s\S]*같은 의도의 다음 계획에서 이 설정 변경을 참고해요/);
+
+  const stepper = shell.byId("stage-steps");
+  const select = index => stepper.onclick({ target: { closest: () => stepper.children[index] } });
+  for (const index of [0, 5, 2, 6, 4, 1, 3, 6, 5, 6]) {
+    select(index);
+    assert.equal(stepper.children[index].getAttribute("aria-current"), "step");
+    assert.equal(shell.byId("reason").hidden, index >= 5);
+    assert.equal(shell.byId("record-results").hidden || shell.byId("home").hidden, index !== 6);
+    assert.ok(stepper.children.every(node => node.classList.contains("done")));
+  }
+});
+
+test("the record lists every unchanged preparation and shows one next-plan note", async (t) => {
+  const { episode, rationale } = birthday();
+  const card = fixture("ep_9031", "card.final");
+  const memory = fixture("ep_9031", "memory");
+  for (const line of card.lines) line.state = "done";
+  rationale.observations[0].task_feedback = card.lines.map(({ task_id }) => ({ task_id, user: "kept" }));
+  memory.intents[0].off_lines = [];
+  memory.intents[0].changed = [];
+  const journal = stubJournal();
+  const shell = await openShell(t, `?episode=${episode.episode_id}&step=7&replay=1`, (path) => {
+    if (path.startsWith("/demo/api/sim/journal?")) return journal(path, sceneFixture().facts, []);
+    if (path === "/demo/api/config") return Response.json({ server: true, hub: true, household_id: "h_042" });
+    if (path === "/demo/api/hub") return Response.json({ ledger: [receipt(episode)] });
+    if (path === "/demo/api/sim/viewer") return new Response(sceneFixture().viewer());
+    if (path.endsWith("/memory")) return Response.json(memory);
+    if (path.endsWith("/rationale")) return Response.json(rationale);
+    if (path.endsWith("/cards")) return Response.json({ cards: [card] });
+    if (path.endsWith(episode.episode_id)) return Response.json(episode);
+    return new Response(null, { status: 404 });
+  });
+  const results = shell.byId("record-results");
+  assert.equal(results.hidden, false);
+  assert.match(results.innerHTML, /4개 실행 · 사용자 변경 없음/);
+  assert.equal((results.innerHTML.match(/그대로 실행/g) ?? []).length, card.lines.length);
+  assert.equal((results.innerHTML.match(/별도로 바꿀 설정은 없어요/g) ?? []).length, 1);
+  assert.doesNotMatch(results.innerHTML, /class="record-feedback"/);
 });
 
 test("birthday evidence can be followed from a topper to the light and back", () => {
@@ -2418,74 +2615,69 @@ test("item icons and storage come from the prepared type table", async () => {
   assert.equal(itemTypes.generic.storage, "미확인");
 });
 
-for (const speed of [1, 2]) {
-  test(`house replay replays the S5 baseline and journal at ${speed}× with only read requests`, async t => {
-    const { episode, rationale, card, hub, viewer, devices } = sceneFixture();
-    const journal = stubJournal();
-    const reads = [], writes = [];
-    const started = episode.shared_at;
-    const s5 = new Date(Date.parse(started) + 42000).toISOString();
-    const reading = { id: "light_01", type: "light", name: "거실 조명", scene_zone: "living_room",
-      room_label: "거실", observation: "current", values: { power: false }, content: "꺼짐" };
-    const baseline = { devices: [reading], entrance: [], guests: null, has_entrance: true };
-    const steps = [
-      { sequence: 11, offset_ms: 0, at: "2026-10-17T13:59:00+09:00",
-        device: { ...reading, changed: true, values: { power: true }, content: "따뜻한 빛", before_content: "꺼짐" } },
-      { sequence: 12, offset_ms: 1200, at: "2026-10-17T13:59:01+09:00",
-        device: { ...reading, changed: true, before_content: "따뜻한 빛" } },
-    ];
-    const shell = await openShell(t, `?episode=${episode.episode_id}&page=house&auto=0`, (path, options) => {
-      if (options?.method === "POST") writes.push(path);
-      else reads.push(path);
-      if (path === "/demo/api/config") return Response.json({ server: true, hub: true, reset: true, household_id: "h_042" });
-      if (path === "/demo/api/hub") return Response.json(hub);
-      if (path === "/demo/api/sim/viewer") return new Response(viewer([]));
-      if (path === "/demo/api/sim/snapshot") return Response.json({ devices });
-      if (path.startsWith("/demo/api/sim/journal?")) return journal(path, []);
-      if (path.startsWith("/demo/api/sim/replay?")) {
-        const query = new URL("http://test" + path).searchParams;
-        assert.deepEqual(Object.fromEntries(query), { at: s5, clock: "wall", epoch: "test" });
-        return Response.json({ baseline, steps });
-      }
-      if (path.endsWith("/trace")) return Response.json({ episode_id: episode.episode_id, started_at: started, finished: true,
-        stages: ["s1", "s2", "s3", "s4", "s5"].map(name => ({ name, state: "done", done_s: 42 })) });
-      if (path.endsWith("/rationale")) return Response.json(rationale);
-      if (path.includes("/cards")) return Response.json({ cards: [card] });
-      if (path.endsWith(episode.episode_id)) return Response.json(episode);
-      return new Response(null, { status: 404 });
-    }, true);
-    const replay = shell.byId("house-replay");
-    const live = shell.byId("house-replay-live");
-    const lastLight = () => shell.worldMarkers.at(-1).children.find(node => node.dataset.device === "light_01");
-    assert.equal(replay.disabled, false);
-    shell.byId("house-replay-speed").value = String(speed);
-    reads.length = writes.length = 0;
-    const playing = replay.onclick();
-    await settle();
-    assert.equal(reads.filter(path => path.startsWith("/demo/api/sim/replay?")).length, 1);
-    assert.equal(shell.byId("home-title").textContent, "계획 확정 직후");
-    assert.equal(lastLight().dataset.observedContent, "꺼짐");
-    assert.equal(shell.byId("phone-dock").inert, true);
-    assert.equal(live.hidden, false);
-    await shell.runTimer(600 / speed);
-    assert.equal(lastLight().dataset.beforeContent, "꺼짐");
-    assert.equal(lastLight().dataset.afterContent, "따뜻한 빛");
-    assert.match(shell.byId("home-title").textContent, /13:59 · 거실 조명$/);
-    shell.pressKey("ArrowRight");
-    shell.byId("presenter-controls").onclick({ target: { closest: () => ({
-      dataset: { presenter: "guests_arrive", event: "guest_arrived" },
-    }) } });
-    await shell.runTimer(1200 / speed);
-    await playing;
-    assert.equal(lastLight().dataset.beforeContent, "따뜻한 빛");
-    assert.equal(lastLight().dataset.afterContent, "꺼짐");
-    assert.equal(shell.byId("home-running").textContent, "다시 보기 완료");
-    assert.deepEqual(writes, []);
-    assert.ok(!reads.some(path => path.endsWith("/memory")));
-    live.onclick();
-    await settle();
-    assert.equal(shell.byId("phone-dock").inert, false);
-    assert.equal(live.hidden, true);
-    assert.equal(shell.byId("reset-top").disabled, false);
-  });
-}
+test("previous and next restore the cleaning run and the initial house at the end", async t => {
+  const { episode, rationale, card, hub, viewer, devices, facts, relations } = sceneFixture();
+  for (const relation of Object.values(relations)) relation.observed = [];
+  const clean = relations["t_clean#1"];
+  const cleaner = "cleaner_01";
+  const start = clean.trigger.time;
+  const end = facts.find(({ event }) => event === "event_end");
+  const completed = new Date(Date.parse(start) + 60000).toISOString();
+  clean.operations = [{ device: cleaner, operation: "clean-run" }];
+  clean.observed = [{ device: cleaner, cmd: "clean", at: start, values: { job_status: "running" } }];
+  const changes = [
+    { sequence: 1, at: start, device: cleaner, operation: "clean-run", values: { job_status: "running" } },
+    { sequence: 2, at: completed, device: cleaner, operation: "clean-run", values: { job_status: "completed" } },
+    { sequence: 3, ...end },
+  ];
+  const reading = { id: cleaner, type: "cleaner", name: "로봇청소기", scene_zone: "living_room",
+    room_label: "거실", observation: "current", values: { job_status: "idle" }, content: "대기" };
+  const baseline = { devices: [reading], entrance: [], guests: null, has_entrance: true };
+  const steps = [
+    ...changes.slice(0, 2).map(({ sequence, at, values }) => ({
+      sequence, at, device: { ...reading, changed: true, values, content: values.job_status },
+    })),
+    { sequence: 3, at: end.at, entrance: { order: 3, signal: "empty", label: "손님 나감" }, guests: null },
+  ];
+  const writes = [];
+  const shell = await openShell(t, `?episode=${episode.episode_id}&page=house&auto=0`, (path, options) => {
+    if (options?.method === "POST" && path.startsWith("/demo/api/home/")) writes.push(path);
+    if (path === "/demo/api/config") return Response.json({ server: true, hub: true, household_id: "h_042" });
+    if (path === "/demo/api/hub") return Response.json(hub);
+    if (path === "/demo/api/sim/viewer") return new Response(viewer([end]).replace(
+      'id="viewer-markers"', 'id="viewer-markers" data-world-epoch="test" data-world-revision="3"'));
+    if (path === "/demo/api/sim/snapshot") return Response.json({ devices });
+    if (path.startsWith("/demo/api/sim/journal?")) return Response.json({
+      world_epoch: "test", world_revision: 3, changes,
+    });
+    if (path.startsWith("/demo/api/sim/replay?")) return Response.json({ baseline, steps });
+    if (path.endsWith("/trace")) return Response.json({ episode_id: episode.episode_id, started_at: episode.shared_at, finished: true,
+      stages: ["s1", "s2", "s3", "s4", "s5"].map(name => ({ name, state: "done", done_s: 42 })) });
+    if (path.endsWith("/rationale")) return Response.json(rationale);
+    if (path.includes("/cards")) return Response.json({ cards: [card] });
+    if (path.endsWith(episode.episode_id)) return Response.json(episode);
+    return new Response(null, { status: 404 });
+  }, true);
+  const current = () => shell.byId("timeline").innerHTML.match(/aria-current="step"[^>]*>[\s\S]*?<\/button>/)?.[0];
+  const lastDevice = () => shell.worldMarkers.at(-1).children.find(node => node.dataset.device === cleaner);
+  const job = () => JSON.parse(lastDevice().dataset.values).job_status;
+  const next = shell.byId("next-cue");
+  await settle();
+  assert.match(current(), /계획 받음/);
+  assert.equal(job(), "idle");
+  const projectedEpoch = shell.worldMarkers.at(-1).dataset.worldEpoch;
+  const initialRevision = Number(shell.worldMarkers.at(-1).dataset.worldRevision);
+  shell.byId("next").onclick();
+  assert.match(current(), /거실 청소/);
+  assert.equal(job(), "running");
+  await next.onclick();
+  assert.match(current(), /일정 종료/);
+  assert.equal(job(), "idle");
+  assert.equal(lastDevice().dataset.changeOrder, undefined);
+  shell.byId("previous").onclick();
+  assert.match(current(), /거실 청소/);
+  assert.equal(job(), "running");
+  assert.equal(shell.worldMarkers.at(-1).dataset.worldEpoch, projectedEpoch);
+  assert.ok(Number(shell.worldMarkers.at(-1).dataset.worldRevision) > initialRevision);
+  assert.deepEqual(writes, []);
+});

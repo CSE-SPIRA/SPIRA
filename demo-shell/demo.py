@@ -28,6 +28,9 @@ from recordings import RECORDING_ID, Batch, Label, RecordingStore, directory
 from tagger import TagCache, Tagger
 
 DEMO_UI = Path(__file__).with_name("ui")
+CHECKOUT = DEMO_UI.parent.parent
+SIM_HOUSE = CHECKOUT / "simulator/spira_simulator/ui/house"
+DEMO_HOME_PLAN = CHECKOUT / "app/assets/demo-home-plan.json"
 LOOPBACK = {"127.0.0.1", "::1"}
 THREE_MODULE = "three.module.min.js"
 HOUSE_ASSET = re.compile(
@@ -299,6 +302,18 @@ def create_app():
         if asset not in FONTS:
             raise HTTPException(404, "No such shared font")
         return FileResponse(DESIGN["FONTS"] / asset, media_type="font/otf")
+
+    @application.get("/demo/plan-house/{asset:path}")
+    def plan_house_asset(asset: str):
+        if asset == "demo-home.json":
+            path = DEMO_HOME_PLAN
+        elif HOUSE_ASSET.fullmatch(asset):
+            path = SIM_HOUSE / asset
+        else:
+            raise HTTPException(404, "No such house asset")
+        if not path.is_file():
+            raise HTTPException(404, "No such house asset")
+        return FileResponse(path, headers={"Cache-Control": "no-cache"})
 
     @application.get("/demo/replay-house/{asset:path}")
     @application.get("/sim/assets/house/{asset:path}")
@@ -721,8 +736,9 @@ def create_app():
         response = await call_next(request)
         if request.url.path.startswith(("/demo/api/", "/demo/app-api/")) or request.url.path == "/demo/tags":
             response.headers["Cache-Control"] = "no-store"
-        elif request.url.path.startswith("/demo/assets/") or request.url.path == "/demo":
-            # The shell's own files: the browser asks again each load (304 when unchanged), so an edit shows at once.
+        elif (request.url.path.startswith("/demo/assets/") or request.url.path == "/demo"
+              or request.url.path.startswith("/sim/assets/house/") and request.url.path.endswith((".js", ".css"))):
+            # Revalidate all live modules so the browser does not mix house renderer versions.
             response.headers["Cache-Control"] = "no-cache"
         return response
 

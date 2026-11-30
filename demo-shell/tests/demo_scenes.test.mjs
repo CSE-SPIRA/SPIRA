@@ -17,6 +17,7 @@ const { buildChain } = await import("../ui/chain.js");
 const { Raycaster, Vector2, Vector3 } = await import(new URL("vendor/three.module.min.js", house));
 const { buildMoments, momentScene, sendScene, worldFacts } = await import("../ui/scene-rules.js");
 const { replayFrames } = await import("../ui/run.js");
+const { projectHouseFrame } = await import("../ui/house-replay.js");
 const { withSceneArtwork } = await import("../ui/artwork/scene.js");
 const { fridgeValues } = await import("../ui/artwork/fridge.js");
 const { tvValues } = await import("../ui/artwork/tv.js");
@@ -27,7 +28,7 @@ const itemTypes = read("../ui/item-types.json");
 const input = sceneFixture();
 const MOOD_MOMENT = "line:t_mood#3";
 const image = "data:image/svg+xml;base64,PHN2Zy8+";
-const goods = ["strawberry", "cream", "balloon", "balloon", "cake_topper", "party_hat"];
+const goods = ["strawberry", "balloon", "balloon", "cake_topper", "party_hat"];
 const mood = input.rationale.tasks.find(({ task_id }) => task_id === "t_mood#3");
 const lineTag = { kind: "line", ref: mood.task_id, text: mood.line, tag: {
   devices: ["display_01", "light_01"], motion: "light_spread", palette: "ocean_blue",
@@ -58,6 +59,26 @@ function run({ facts = input.facts, relations = input.relations, tags = [], epis
     at: kind => scenes[index(kind)], valuesAt: kind => results[index(kind)]?.artwork };
 }
 
+test("selecting an earlier house stage restores device and guest readings from the same cut", () => {
+  const id = "display_01";
+  const history = {
+    baseline: { devices: [{ id, values: { power: false } }], entrance: [], guests: null, has_entrance: true },
+    steps: [
+      { sequence: 10, entrance: { signal: "package" }, guests: null },
+      { sequence: 20, entrance: { signal: "presence" }, guests: { count: 3 } },
+      { sequence: 25, device: { id, values: { power: true, ai_wallpaper: "공주" }, changed: true } },
+    ],
+  };
+  const after = projectHouseFrame(history, 25);
+  const before = projectHouseFrame(history, 10);
+  assert.equal(after.devices.get(id).values.ai_wallpaper, "공주");
+  assert.equal(after.guests.count, 3);
+  assert.deepEqual(before.devices.get(id).values, { power: false });
+  assert.deepEqual(before.entrance.map(entry => entry.signal), ["package"]);
+  assert.equal(before.guests, null);
+  assert.deepEqual(history.baseline.entrance, []);
+});
+
 test("ep_9031 orders the guest event and its observed device line separately", () => {
   const { moments } = run();
   assert.deepEqual(moments.map(({ kind, focusDevices, ready }) => [kind, focusDevices, ready]), [
@@ -81,6 +102,31 @@ test("ep_9031 orders the guest event and its observed device line separately", (
   assert.deepEqual(moments.flatMap(({ lines }) => lines ?? []).map(({ id }) => id).sort(), Object.keys(input.actions).sort());
 });
 
+test("live timeline associates observations by journal sequence, even when scheduled times match", () => {
+  const chain = buildChain({ episode: input.episode, rationale: input.rationale, card: input.card,
+    hubLedger: input.ledger });
+  const facts = input.facts.map((fact, index) => ({ ...fact, sequence: index + 1 }));
+  const journal = [...facts, ...Object.values(input.relations).flatMap(line => line.observed)
+    .map((change, index) => ({ ...change, sequence: index + 20 }))];
+  const moments = buildMoments({ chain, actions: input.actions, relations: input.relations, facts, journal, wording });
+  const delivery = moments.find(moment => moment.kind === "delivery");
+  assert.ok(delivery.insetOrders.includes(facts.find(fact => fact.event === "package.brought_in").sequence));
+  assert.ok(delivery.insetOrders.some(order => journal.find(change => change.sequence === order).device === "fridge_01"));
+  const safety = moments.find(moment => moment.id === "line:t_safe#2");
+  const oven = moments.find(moment => moment.lines?.some(line => line.devices.includes("oven_01")));
+  assert.ok(safety.insetOrders.length && oven.insetOrders.length);
+  assert.ok(safety.insetOrders.every(order => !oven.insetOrders.includes(order)));
+});
+
+test("an observed delivery retains its real position after earlier timed work", () => {
+  const at = "2026-10-17T13:45:00+09:00";
+  const { moments } = run({ facts: [{ event: "package.brought_in", at }] });
+  const delivery = moments.findIndex(moment => moment.kind === "delivery");
+  const safety = moments.findIndex(moment => moment.id === "line:t_safe#2");
+  assert.ok(safety > 0 && delivery > safety);
+  assert.equal(moments[delivery].story, "토 13:45");
+});
+
 test("arrival and departure markers produce one guest moment and one event end", () => {
   const arrival = input.facts.find(({ event }) => event === "guest_arrived").at;
   const departure = input.facts.find(({ event }) => event === "event_end").at;
@@ -101,6 +147,7 @@ test("SH-AT-18 waits for a World fact or verified device effect before sending i
   const pending = run({ facts: [], relations: Object.fromEntries(Object.entries(input.relations)
     .map(([id, row]) => [id, { ...row, observed: [] }])) });
   assert.equal(pending.moments[0].kind, "plan");
+  assert.equal(pending.moments[1].id, "waiting:package.brought_in");
   assert.ok(pending.moments.slice(1).every(({ ready }) => !ready));
   assert.ok(pending.scenes.every((scene) => scene === null));
   const delivered = run({ facts: input.facts.filter(({ event }) => event === "package.brought_in") });
@@ -129,7 +176,6 @@ test("only ordered goods appear after delivery, with counter and dining placemen
   const { slots } = run().at("delivery");
   assert.deepEqual(slots, [
     { slot: "strawberry", anchor: "kitchen", params: { placement: "counter" } },
-    { slot: "cream", anchor: "kitchen", params: { placement: "counter" } },
     { slot: "balloon", anchor: "living_room", params: { placement: "bunch", count: 7 } },
     { slot: "balloon", anchor: "living_room", params: { placement: "floor", count: 3 } },
     { slot: "cake_topper", anchor: "kitchen", params: {} },
@@ -137,7 +183,7 @@ test("only ordered goods appear after delivery, with counter and dining placemen
   ]);
   const episode = { ...input.episode, items: input.episode.items.filter(({ type }) => !["풍선", "케이크 토퍼"].includes(type)) };
   assert.deepEqual(run({ episode, tags: [lineTag] }).at("delivery").slots.map(({ slot }) => slot),
-    ["strawberry", "cream", "party_hat"]);
+    ["strawberry", "party_hat"]);
   assert.ok(run().scenes.filter(Boolean).flatMap(({ slots }) => slots)
     .every(({ slot }) => !["banner", "confetti"].includes(slot)));
 });
@@ -185,7 +231,7 @@ test("a fridge observation opens a readable inset over the fixed overview", t =>
   const meshes = [];
   view.scene.traverseVisible(mesh => { if (mesh.isMesh && !mesh.material.transparent) meshes.push(mesh); });
   assert.equal(ray.intersectObjects(meshes, false)[0]?.object, screen);
-  assert.ok(view.scene.getObjectByName("cream").visible);
+  assert.equal(view.scene.getObjectByName("cream"), undefined);
 });
 
 test("simultaneous World light and TV changes open two numbered insets independently of the mood line", t => {

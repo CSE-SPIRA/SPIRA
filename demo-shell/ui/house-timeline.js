@@ -2,30 +2,39 @@ import { houseDevicePresentation } from "./chain.js";
 import { esc, rows } from "./markup.js";
 import { withSceneArtwork } from "./artwork/scene.js";
 import { buildMoments, momentScene, sendScene } from "./scene-rules.js";
+import { planPreviewMoments, savedPlanStage } from "./plan-preview.js";
 
 export function createHouseTimeline(context, ui) {
   const { state, RECORDING, $, notice, REPLAY, observe, sleep, api } = context;
   let journalRead;
+  let failedScene;
 
   function journalChanges() {
     return [...state.journal?.changes.values() ?? []];
   }
 
   function canEnterHouse() {
+    if (state.serverReplay) return Boolean(savedPlanStage(state.trace, state.episodeId));
     return Boolean(state.episodeId && state.runPath === "house" && state.chain.ready.hub &&
       (!RECORDING || state.replay?.house.length));
   }
 
   function timeline() {
+    if (state.serverReplay) return planPreviewMoments(savedPlanStage(state.trace, state.episodeId));
     if (RECORDING) return state.replay?.house.map(({ moment }) => moment) ?? [];
     const journal = journalChanges();
-    return buildMoments({
+    const moments = buildMoments({
       chain: state.chain, actions: state.hub?.plan_actions?.[state.episodeId],
       relations: state.hub?.plan_lines?.[state.episodeId],
       guestWindows: state.hub?.guest_windows?.[state.episodeId], published: ui.presenter.publishedHouseMoments(),
       facts: journal.filter(({ event }) => event), journal, tags: state.tags,
       wording: state.scenes.house, since: state.episode?.shared_at,
     });
+    const marker = state.displayMarker;
+    if (REPLAY || !state.journal || !marker?.epoch || !Number.isFinite(marker.revision)) return moments;
+    return moments.map(moment => moment.insetOrders?.some(order =>
+      marker.epoch !== state.journal.epoch || order > marker.revision)
+      ? { ...moment, awaitingViewer: true } : moment);
   }
 
   function currentMoment(scenes = timeline()) {
@@ -33,25 +42,33 @@ export function createHouseTimeline(context, ui) {
   }
 
   function observedGuestLine(moment, moments) {
-    return moments.find(({ follows, ready }) => ready && follows === moment.id);
+    return moments.find(({ follows, ready, awaitingViewer }) => ready && !awaitingViewer && follows === moment.id);
   }
 
   function selectHouseMoment(moment) {
     state.homeId = moment.id;
+    state.playedMotion.clear();
+    state.house?.closeSelection?.();
     ui.recording.log("house", { moment: ui.recording.recordedMoment(moment) });
   }
 
   function updateHousePresentation(moment) {
+    if (state.serverReplay) {
+      state.house?.setPresentation(new Map(moment.focusDevices.map(id => [id, { focused: true }])));
+      return;
+    }
     state.house?.setPresentation(houseDevicePresentation(state.chain, moment?.focusDevices, moment?.title));
+
   }
 
-  function updateScene(moment, moments) {
-    if (!state.house || RECORDING || state.recordVisible) return;
+  function updateScene(moment, moments, historical) {
+    if (!state.house || RECORDING || state.serverReplay || state.recordVisible) return;
     const motionKey = (line) => JSON.stringify([moment.id, line]);
     const result = momentScene(moment, {
       moments, items: state.chain.items, itemTasks: state.chain.item_tasks,
       itemTypes: state.itemTypes, vocabulary: state.sceneVocabulary,
-      snapshot: state.snapshot, displayReadings: state.displayReadings ?? null,
+      snapshot: historical?.snapshot ?? state.snapshot,
+      displayReadings: historical?.displayReadings ?? state.displayReadings ?? null,
       devices: state.chain.devices, showArtwork: state.config.fixture,
       canPlay: (line) => !state.playedMotion.has(motionKey(line)),
     });
@@ -72,10 +89,25 @@ export function createHouseTimeline(context, ui) {
   }
 
   function renderTimeline({ follow = true } = {}) {
-    if (state.houseReplay) return;
-    ui.phone.renderEnding();
-    ui.phone.renderPhone();
     const moments = timeline();
+    ui.phone.renderEnding(moments);
+    ui.phone.renderPhone();
+    if (state.recordVisible) {
+      state.house?.setCleaningMoment?.(false);
+      state.house?.setGuestDeparture?.(null);
+      const end = moments.findLast(({ kind, ready }) => kind === "end" && ready) ?? { id: "record", kind: "end" };
+      ui.houseHistory.showMoment(end, []);
+      updateHousePresentation({ focusDevices: [] });
+      state.house?.setInsetOrders?.([], [], { reserveSpace: false });
+      state.house?.setDeliveryMoment?.(null);
+      if (state.appliedScene) {
+        state.house?.clearScene();
+        state.appliedScene = null;
+      }
+      state.house?.resize?.();
+      ui.presenter.renderControls();
+      return;
+    }
     let current = currentMoment(moments);
     if (!current) return;
     if (follow && state.followGuest && !state.homeBusy) {
@@ -86,26 +118,72 @@ export function createHouseTimeline(context, ui) {
         current = observed;
       }
     }
+    const selected = RECORDING ? state.replayStep : moments.indexOf(current);
+    const earlier = moments.slice(0, selected);
+    const cleaning = current.cleaning ?? (current.lines
+      ? current.lines.some(line => line.observed.some(({ cmd }) => cmd === "clean"))
+      : current.kind === "line" && current.focusDevices?.some(id =>
+        state.chain.devices.some(device => device.logicalId === id && device.type === "cleaner")));
+    state.house?.setCleaningMoment?.(Boolean(cleaning));
+    const lastGuestEvent = earlier.findLast(({ kind, ready }) => ready && (kind === "guests" || kind === "end"));
+    const guestEnd = !state.serverReplay && current.kind === "end" && current.ready && lastGuestEvent?.kind === "guests";
+    if (!guestEnd) state.house?.setGuestDeparture?.(null);
+    const historical = ui.houseHistory.showMoment(current, earlier);
+    const departing = historical?.departingGuests === undefined
+      ? (guestEnd ? { at: lastGuestEvent.at, count: 3 } : null) : historical.departingGuests;
+    state.house?.resize?.();
     updateHousePresentation(current);
-    updateScene(current, moments);
+    if (!REPLAY && !state.serverReplay && historical !== null) {
+      const orders = current.kind === "end" ? [] : historical?.orders ?? current.insetOrders ?? [];
+      state.house?.setInsetOrders?.(orders, earlier.map(moment => moment.insetOrders ?? []));
+    }
     const title = current.follows ? state.scenes.house.guests.title
       : current.kind === "line" ? state.scenes.house.line.title : current.title;
     $("home-title").textContent = [current.story, title,
       current.changedCount ? `${current.changedCount}개 바뀜` : ""].filter(Boolean).join(" · ");
     const steps = $("timeline");
-    const selected = RECORDING ? state.replayStep : moments.indexOf(current);
-    const markup = rows(moments, (moment, index) => `<li><button type="button" data-step="${index}"
-    ${index === selected ? 'aria-current="step"' : ""}
-    ${index < selected && moment.ready ? 'class="past"' : ""}
-    ${state.homeBusy || !moment.ready ? "disabled" : ""}>
-    <span>${esc(moment.kind === "line" && moment.focusDevices.length
-      ? `기기 ${moment.ready && moment.changedCount ? moment.changedCount : moment.focusDevices.length}개` : moment.title)}</span>${moment.ready ? "" : `<small>${moment.state === "off" ? "꺼짐" : "대기"}</small>`}
-    </button></li>`);
+    const markup = rows(moments, (moment, index) => {
+      const timing = moment.at && moment.story
+        ? `<time class="timeline-time" datetime="${esc(moment.at)}">${esc(moment.story)}</time>`
+        : moment.kind === "planned" || moment.planText?.length
+          ? `<span class="timeline-time">${esc(moment.story || moment.title)}</span>` : "";
+      const labels = moment.planText?.length
+        ? [...(moment.kind === "delivery" && moment.at ? [moment.title] : []), ...moment.planText]
+        : [moment.title];
+      if (index === selected && guestEnd && departing?.count > 0) labels.push("손님 나감");
+      return `<li${moment.kind === "delivery" && moment.planText?.length ? " class=\"delivery-plan\"" : ""}><button type="button" data-step="${index}"
+      ${index === selected ? 'aria-current="step"' : ""}
+      ${index < selected && moment.ready ? 'class="past"' : ""}
+      ${state.homeBusy || moment.awaitingViewer || !moment.ready ? "disabled" : ""}>
+      ${timing}${labels.map(label => `<span class="timeline-title">${esc(label)}</span>`).join("")}${moment.ready ? "" : `<small>${moment.state === "off" ? "꺼짐" : "대기"}</small>`}
+      </button></li>`;
+    });
     if (steps.dataset.content !== markup) {
       const focused = steps.contains(document.activeElement);
       steps.dataset.content = markup;
       steps.innerHTML = markup;
       if (focused) (steps.querySelector('[aria-current="step"]:enabled') || $("next")).focus({ preventScroll: true });
+    }
+    if (steps.dataset.selected !== current.id) {
+      steps.dataset.selected = current.id;
+      const button = steps.querySelector('[aria-current="step"]');
+      if (button) {
+        const left = button.offsetLeft, right = left + button.offsetWidth;
+        steps.scrollLeft = Math.max(right - steps.clientWidth, Math.min(left, steps.scrollLeft));
+      }
+    }
+    // A visual layer failure must not leave the timeline or Next button on an older step.
+    try {
+      if (historical !== null) {
+        state.house?.setDeliveryMoment?.(current.kind === "delivery" && current.ready ? current.id : null);
+        updateScene(current, moments, historical);
+        if (guestEnd) state.house?.setGuestDeparture?.(departing?.count > 0
+          ? { id: current.id, arrival: departing.at, count: departing.count } : null);
+      }
+      failedScene = undefined;
+    } catch (error) {
+      if (failedScene !== current.id) console.error("House scene failed", current.id, error);
+      failedScene = current.id;
     }
     ui.presenter.renderControls();
     if (state.recordLink) {
@@ -118,13 +196,12 @@ export function createHouseTimeline(context, ui) {
     }
   }
 
-  function goHouse(index, { followGuest = false, byPerson = false } = {}) {
+  function goHouse(index, { followGuest = false } = {}) {
     const moments = timeline();
     const moment = moments[index];
     const selected = RECORDING ? state.replayStep : moments.indexOf(currentMoment(moments));
-    if (state.houseReplay || !moment?.ready || state.homeBusy || index === selected) return false;
+    if (!moment?.ready || moment.awaitingViewer || state.homeBusy || index === selected) return false;
     notice();
-    if (byPerson) state.house?.closeSelection?.();
     state.recordOpen = state.recordRequested = false;
     if (RECORDING) {
       state.replayStep = index;
@@ -132,7 +209,7 @@ export function createHouseTimeline(context, ui) {
       return true;
     }
     state.pendingClockLines.clear();
-    state.followGuest = !REPLAY && moment.kind === "guests" && (followGuest || !observedGuestLine(moment, moments));
+    state.followGuest = !REPLAY && moment.kind === "guests" && followGuest && !observedGuestLine(moment, moments);
     selectHouseMoment(moment);
     renderTimeline({ follow: false });
     return true;
@@ -172,7 +249,7 @@ export function createHouseTimeline(context, ui) {
 
   async function pollHouse() {
     for (let tick = 0; ; tick += 1) {
-      if (state.resetting || state.houseReplay) {
+      if (state.resetting) {
         await sleep(800);
         continue;
       }
@@ -192,7 +269,7 @@ export function createHouseTimeline(context, ui) {
       await Promise.allSettled(reads);
       // Advance a manually requested clock step only once World has recorded a change.
       if (inHouse && state.page === "house" && !state.recordRequested && state.pendingClockLines.size) {
-        const moment = timeline().find(({ id, ready }) => ready && state.pendingClockLines.has(id));
+        const moment = timeline().find(({ id, ready, awaitingViewer }) => ready && !awaitingViewer && state.pendingClockLines.has(id));
         if (moment) {
           state.pendingClockLines.delete(moment.id);
           state.followGuest = false;
@@ -219,13 +296,13 @@ export function createHouseTimeline(context, ui) {
       RECORDING && state.replay.house.at(-1)?.frame.finalMemory;
   }
 
-  function openRecord() {
-    if (state.houseReplay || !canEnterHouse()) return;
+  function openRecord({ refresh = true } = {}) {
+    if (!canEnterHouse()) return;
     state.recordOpen = state.recordRequested = true;
     state.mapOpen = false;
     $("phone-content").scrollTop = 0;
     renderTimeline();
-    if (!RECORDING) {
+    if (refresh && !RECORDING) {
       const reader = state.reader;
       void ui.episode.refreshCards().then(() => {
         if (state.reader === reader) return ui.episode.refreshMemory();

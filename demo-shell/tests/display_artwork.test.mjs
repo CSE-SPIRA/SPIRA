@@ -11,7 +11,7 @@ import { TV_DEFAULTS, tvReading, tvValues, renderTv } from "../ui/artwork/tv.js"
 const lists = JSON.parse(readFileSync(new URL("../tag-lists.json", import.meta.url)));
 const itemTypes = JSON.parse(readFileSync(new URL("../ui/item-types.json", import.meta.url)));
 
-test("TV rules prefer supplied codes, then map Korean and English keywords with a calm fallback", () => {
+test("TV rules prefer supplied codes, then map Korean and English keywords", () => {
   for (const scene of Object.keys(TV_DEFAULTS)) {
     assert.equal(tvReading({ play_mood: { scene } }).template, scene);
   }
@@ -25,6 +25,9 @@ test("TV rules prefer supplied codes, then map Korean and English keywords with 
   assert.equal(tvReading({ play_mood: { scene: "Friday film" } }).template, "cinema");
   assert.equal(tvReading({ ai_wallpaper: "Movie night", power: false }), undefined);
   assert.equal(tvReading({ ai_wallpaper: " " }), undefined);
+  assert.deepEqual(tvReading({ ai_wallpaper: "민트색 추상 수채화" }), {
+    template: undefined, label: "민트색 추상 수채화", command: "ai_wallpaper",
+  });
 });
 
 test("calm wallpaper uses daylight by default and keeps the moon for night keywords", () => {

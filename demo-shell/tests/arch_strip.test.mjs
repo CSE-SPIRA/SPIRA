@@ -26,6 +26,7 @@ test("each judgment stage lights its own parts and links, and only those", () =>
     assert.deepEqual(labels(html), words, stage);
     assert.equal((html.match(/class="arch-link"/g) ?? []).length, ARCH_STAGES[stage].links.length, stage);   // no skeleton links
     assert.match(html, new RegExp(`data-arch="${stage}"`));
+    assert.doesNotMatch(html, /arch-field|arch-plate/);
   }
 });
 
@@ -46,14 +47,13 @@ test("a failed stage turns its links red; a replay is marked; other stages and n
   assert.match(archStrip(null, "s1"), /arch-pending/);
 });
 
-test("joined parts sit next to each other on one plate; the strip fits its width", () => {
+test("joined parts sit closer together and the strip fits its width", () => {
   const at = archLayout(1280);
   const last = ARCH_NODES.at(-1);
   assert.ok(at[last.id].x + last.w <= 1280.5);
   assert.equal(at.kb.x - (at.db.x + at.db.w), 28);
   assert.equal(at.home.x - (at.hub.x + at.hub.w), 28);
   assert.ok(at.hub.x - (at.kb.x + at.kb.w) > 28);
-  assert.equal((archStrip(trace([]), "s1").match(/class="arch-plate"/g) ?? []).length, 2);
   assert.match(archStrip(trace(["done", "done"]), "s2"), /M[\d.]+,90 H[\d.]+" marker-end/);   // Knowledge base → DB
 });
 

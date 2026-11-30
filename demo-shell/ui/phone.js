@@ -7,6 +7,8 @@ import { itemIcon } from "./tags.js";
 export function createPhone(context, ui) {
   const { state, REPLAY, $, PHONE_CLOCK, OWNERS, MANUAL, notice, exchange, defaultPath } = context;
 
+  let recordSelection;
+
   const SAMPLE_EPISODES = { birthday: "ep_9031", groceries: "ep_9150" };
 
   // These are sample inputs for the share action. Judgment always comes back from the Server.
@@ -279,6 +281,7 @@ export function createPhone(context, ui) {
   }
 
   async function share(files, sample = null) {
+    if (state.serverReplay) return;
     const demoPath = draftPath();
     state.sharing = true;
     ui.presenter.renderControls();
@@ -327,7 +330,7 @@ export function createPhone(context, ui) {
   }
 
   async function react(cardId, taskId, reaction) {
-    if (state.houseReplay || state.reactionPending || state.sharing || state.homeBusy || REPLAY) return;
+    if (state.serverReplay || state.reactionPending || state.sharing || state.homeBusy || REPLAY) return;
     const card = state.cards.find(({ card_id }) => card_id === cardId);
     const line = card?.lines.find(({ task_id }) => task_id === taskId);
     if (!card || card.stopped || state.episode?.status === "closed") return;
@@ -396,19 +399,115 @@ export function createPhone(context, ui) {
     return Boolean(state.runPath === "house" && reviewsReady() && state.finalMemory);
   }
 
-  function renderEnding() {
+  function recordCards(moments) {
+    const { rationale, chain } = state;
+    const casePrefix = `home_${state.config.household_id}_${state.episodeId}_`;
+    const currentCase = (id) => id?.startsWith(casePrefix) && /^\d+$/.test(id.slice(casePrefix.length));
+    const memories = (state.memory?.intents ?? []).filter(({ episodes }) =>
+      episodes?.some(({ case_id }) => currentCase(case_id)));
+    const timeline = new Map();
+    for (const moment of moments) {
+      for (const line of moment.lines ?? []) {
+        if (!timeline.has(line.id) || moment.ready) timeline.set(line.id, moment);
+      }
+    }
+    const tasks = chain.cards.flatMap(card => {
+      const review = rationale?.observations?.find(({ card_id }) => card_id === card.card_id);
+      const intent = rationale?.intents?.find(({ card_id }) => card_id === card.card_id);
+      const tags = JSON.stringify([...(intent?.calendar_tags ?? [])].sort());
+      const memory = memories.find(entry => entry.intent_id === (intent?.intent_id ?? card.intent_id) &&
+        (!intent?.calendar_tags || JSON.stringify([...(entry.calendar_tags ?? [])].sort()) === tags));
+      return card.lines.map(line => {
+        const id = line.task_id;
+        const feedback = review?.task_feedback?.find(row => row.task_id === id);
+        const runs = (rationale?.executions ?? []).filter(run => run.task_id === id);
+        const moment = timeline.get(id);
+        const off = feedback?.user === "off" || line.state === "off";
+        const changed = feedback?.user === "changed" || line.state === "user_changed";
+        const stopped = line.state === "stopped";
+        const ran = ["done", "partial", "user_changed"].includes(line.state) ||
+          runs.some(({ status }) => status === "completed");
+        const offLine = memory?.off_lines?.find(row => currentCase(row.case_id) && row.line === line.text);
+        const updates = feedback?.changes ?? [];
+        const facts = off ? [feedback?.when === "during_run" ? "실행 중에 끄셨어요." :
+          feedback?.when === "before_run" ? "실행 전에 끄셨어요." : "할 일을 끄셨어요."] :
+          changed ? updates.map(change => `${changeWords(change)}${Number.isInteger(change.after_start_minutes)
+            ? ` · 일정 시작 후 ${change.after_start_minutes}분` : ""}`) : [];
+        if (changed && !facts.length) facts.push("기기 설정을 바꾸셨어요.");
+        const next = offLine?.until ? `${offLine.until}까지 같은 의도의 계획에서 이 동작을 제외해요.`
+          : changed && updates.length && updates.every(change => memory?.changed?.some(row =>
+            currentCase(row.case_id) && row.device_type === change.device_type))
+            ? "같은 의도의 다음 계획에서 이 설정 변경을 참고해요."
+            : "";
+        const status = off ? (ran || feedback?.when === "during_run" ? "실행 중 끔" : "꺼짐")
+          : stopped ? "중지됨" : changed ? "설정 변경" : line.state === "partial" ? "일부 실행"
+            : line.state === "done" ? (feedback?.user === "kept" ? "그대로 실행" : "실행 완료")
+              : ran ? "기기 실행 확인" : "실행 확인 없음";
+        const devices = chain.tasks.find(task => task.id === id)?.devices ?? [];
+        return { id, text: line.text, time: moment?.story || line.time?.story,
+          at: Date.parse(line.when?.time || moment?.at || runs[0]?.at) || Infinity,
+          ran, adjusted: off || changed || stopped, status, facts, next, devices };
+      });
+    }).sort((left, right) => left.at - right.at);
+    return { tasks, saved: memories.length > 0 };
+  }
+
+  function renderEnding(moments) {
     const problem = stageNotice("record", state.readProblems);
     state.recordVisible = state.page === "house" && state.recordRequested && Boolean(recordReady() || problem);
-    $("reason").hidden = state.page !== "reason" && !state.recordVisible;
-    $("home").hidden = state.page !== "house" || state.recordVisible;
+    $("reason").hidden = state.page !== "reason";
+    $("home").hidden = state.page !== "house";
+    $("home").toggleAttribute("data-record", state.recordVisible);
+    $("record-heading").hidden = $("record-results").hidden = !state.recordVisible;
+    if (state.recordVisible && recordReady()) state.recordVisited = true;
     ui.reasoning.renderStageIndicator();
-    if (!state.recordVisible) return;
+    if (!state.recordVisible) {
+      if (recordSelection) state.house?.clearChangeMarkers?.();
+      recordSelection = undefined;
+      return;
+    }
     $("reason-layout").dataset.stage = "record";
-    const markup = `<div class="copy-enter"><header class="stage-head"><h1>${esc(state.scenes.record.title)}</h1></header>
-    <div class="record-grid"><section>${recordReviews(state.chain.cards, "h2") ||
-        (problem ? `<p>${problem}</p>` : "")}</section>
-    <section class="memory-panel"><h2>이 집의 기억</h2>${memoryContent()}</section></div></div>`;
-    setMarkup($("stage-copy"), markup);
+    const { tasks, saved } = recordCards(moments);
+    const adjusted = tasks.filter(task => task.adjusted).length;
+    const executed = tasks.filter(task => task.ran).length;
+    const allKept = tasks.length > 0 && tasks.every(task => task.status === "그대로 실행");
+    const results = $("record-results");
+    const active = results.contains(document.activeElement) ? document.activeElement.dataset.task : undefined;
+    const selectedId = recordSelection?.episode === state.episodeId ? recordSelection.id : null;
+    setMarkup(results, `<header class="record-results-head"><h2>이번 준비 결과</h2>
+      ${tasks.length ? `<p>${executed}개 실행${adjusted ? ` · 사용자 변경 ${adjusted}개` :
+        allKept ? " · 사용자 변경 없음" : ""}</p>` : ""}</header>
+      <div class="record-scroll">
+        ${problem ? `<p class="record-note">${esc(problem)}</p>` : ""}
+        ${tasks.length ? `<ol class="record-tasks">${rows(tasks, task => `<li data-adjusted="${task.adjusted}">
+          <button type="button" class="record-task" data-task="${esc(task.id)}"
+            ${task.devices.length ? `aria-pressed="${task.id === selectedId}"` : "disabled"}>
+            <span class="record-task-meta">${task.time ? `<span>${esc(task.time)}</span>` : ""}
+              <span class="record-status">${esc(task.status)}</span></span>
+            <strong>${esc(task.text)}</strong>
+          </button>
+          ${task.facts.length || task.next ? `<div class="record-feedback">
+            ${rows(task.facts, fact => `<p><b>사용자 반응</b> ${esc(fact)}</p>`)}
+            ${task.next ? `<p><b>다음 준비</b> ${esc(task.next)}</p>` : ""}
+          </div>` : ""}
+        </li>`)}</ol>` : problem ? "" : '<p class="record-note">표시할 준비 항목이 없어요.</p>'}
+      </div>
+      ${saved ? `<footer class="record-note">${allKept
+        ? "이번 실행을 기록했어요. 별도로 바꿀 설정은 없어요."
+        : "이번 준비를 이 집의 기억에 저장했어요."}</footer>` : ""}`);
+    if (active && !results.contains(document.activeElement)) {
+      results.querySelector(`[data-task="${CSS.escape(active)}"]`)?.focus({ preventScroll: true });
+    }
+    const selected = tasks.find(task => task.id === selectedId);
+    if (selected) state.house?.showChangeMarkers?.(selected.devices);
+    results.onclick = (event) => {
+      const id = event.target.closest("button[data-task]")?.dataset.task;
+      if (!tasks.some(task => task.id === id && task.devices.length)) return;
+      const same = recordSelection?.id === id;
+      recordSelection = same ? undefined : { episode: state.episodeId, id };
+      if (same) state.house?.clearChangeMarkers?.();
+      renderEnding(moments);
+    };
   }
 
   return {

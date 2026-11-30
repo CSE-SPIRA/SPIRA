@@ -19,17 +19,20 @@ const TV_KEYWORDS = [
   ["party", /파티|축하|연회|\b(?:party|parties|celebrat\w*)\b/iu],
 ];
 const NIGHT_KEYWORDS = /밤|달|별|저녁|등불|\b(?:night|moon|stars?|evening|lanterns?)\b/iu;
+const CALM_KEYWORDS = /조용|차분|숲|나무|햇살|오후|아침|^낮$|^봄$|^해$|\b(?:calm|forest|quiet|daylight|sunshine)\b/iu;
 
 export function tvReading({ play_mood, ai_wallpaper, power } = {}) {
   if (power === false) return;
   const mood = typeof play_mood === "string" ? play_mood : play_mood?.scene || play_mood?.mood;
   const wallpaper = typeof ai_wallpaper === "string" && ai_wallpaper.trim() ? ai_wallpaper : "";
-  const label = wallpaper || (typeof mood === "string" ? mood.trim() : "");
-  if (!label) return;
+  const label = wallpaper || (typeof mood === "string" ? mood : "");
+  if (!label.trim()) return;
   const code = [play_mood?.scene, play_mood?.mood, mood, label.trim()]
     .find(value => typeof value === "string" && Object.hasOwn(TV_DEFAULTS, value));
-  const template = code ?? TV_KEYWORDS.find(([, pattern]) => pattern.test(label))?.[0] ?? "calm";
-  if (wallpaper && template === "calm" && !NIGHT_KEYWORDS.test(wallpaper)) {
+  const night = NIGHT_KEYWORDS.test(label);
+  const template = code ?? TV_KEYWORDS.find(([, pattern]) => pattern.test(label))?.[0] ??
+    (night || CALM_KEYWORDS.test(label.trim()) ? "calm" : undefined);
+  if (wallpaper && template === "calm" && !night) {
     return { template, label, command: "ai_wallpaper", daylight: true };
   }
   return { template, label, command: wallpaper ? "ai_wallpaper" : "play_mood" };

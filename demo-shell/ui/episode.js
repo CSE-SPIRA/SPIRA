@@ -1,4 +1,3 @@
-import { stageFinished } from "./serverlog.js";
 import { replayAt } from "./replays.js";
 import { readProblem, startedLines } from "./wire.js";
 import { createRecorder } from "./run.js";
@@ -57,7 +56,6 @@ export function createEpisodeReader(context, ui) {
     const controller = new AbortController();
     state.reader = controller;
     if (state.episodeId !== id || share) {
-      ui.houseReplay.stop({ refresh: false });
       state.episodeId = id;
       state.runPath = share?.demoPath ?? state.config.demo_path ?? (state.config.fixture || REPLAY ? defaultPath(id) : "house");
       state.tags = [];
@@ -71,8 +69,9 @@ export function createEpisodeReader(context, ui) {
       state.journal = null;
       state.pendingClockLines.clear();
       state.playedMotion.clear();
-      state.appliedScene = state.displayReadings = null;
+      state.appliedScene = state.displayReadings = state.displayMarker = null;
       state.homeBusy = false;
+      ui.surface.restoreLiveMarkers();
       state.house?.clearScene();
       ui.surface.revealHouseState();
       state.rationaleMissing = false;
@@ -86,7 +85,7 @@ export function createEpisodeReader(context, ui) {
       state.reactionPending = null;
       state.controlError = "";
       state.memory = undefined;
-      state.finalMemory = state.recordRequested = state.recordVisible = state.recordFinished = false;
+      state.finalMemory = state.recordRequested = state.recordVisible = state.recordVisited = state.recordFinished = false;
       state.quietEnd = null;
       state.waiting = undefined;
       state.retryUntil = 0;
@@ -105,6 +104,14 @@ export function createEpisodeReader(context, ui) {
       if (share && state.config.fixture) void ui.presenter.readClock();
     }
     ui.reasoning.refreshChain();
+    if (state.serverReplay) {
+      while (!controller.signal.aborted) {
+        await readTrace(id, { signal: AbortSignal.any([controller.signal, AbortSignal.timeout(12000)]) });
+        if (controller.signal.aborted || state.trace?.finished) break;
+        await sleep(1000);
+      }
+      return;
+    }
     for (;;) {
       await refreshCards(state.cardCursor ?? "", 12000);
       if (controller.signal.aborted) return;
@@ -117,12 +124,6 @@ export function createEpisodeReader(context, ui) {
       if (state.config.fixture && state.clock && !REPLAY && state.episode?.status === "reading" &&
         state.chain.ready.extract && !state.quietRamped.has(id) && state.quietEnd === null) {
         ui.presenter.moveClockTo(QUIET_END, { episodeId: id, signal: controller.signal }).catch(() => {});
-      }
-      // A replay reads the finished run at once; keep reading the trace until its S5 is shown.
-      if (state.serverReplay && !stageFinished(state.trace, "s5")) {
-        await sleep(1000);
-        if (controller.signal.aborted) return;
-        continue;
       }
       if (state.chain.cardReady && state.chain.hasEpisode &&
         (state.judgment.some(({ id }) => id === "tasks") || ui.reasoning.missingJudgment())) return;

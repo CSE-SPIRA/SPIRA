@@ -169,8 +169,9 @@ export function createPresenter(context, ui) {
     }
   }
 
-  async function presenterAction({ name, event }) {
-    if (REPLAY || state.houseReplay || state.homeBusy || !ui.house.canEnterHouse()) return false;
+  async function presenterAction({ name, event }, { select = true } = {}) {
+    if (REPLAY || state.serverReplay || state.homeBusy ||
+        (select && pendingCue) || !ui.house.canEnterHouse()) return false;
     state.homeBusy = true;
     renderControls();
     const { reader } = state;
@@ -217,7 +218,7 @@ export function createPresenter(context, ui) {
     } finally {
       if (state.reader === reader) {
         state.homeBusy = false;
-        const index = focus ? ui.house.timeline().findIndex((moment) => moment.ready && moment.event === focus.event &&
+        const index = select && focus ? ui.house.timeline().findIndex((moment) => moment.ready && moment.event === focus.event &&
           Date.parse(moment.at) === Date.parse(focus.at) && (!focus.device || moment.focusDevices.includes(focus.device)))
           : -1;
         if (!ui.house.goHouse(index, { followGuest: event === "guest_arrived" })) ui.house.renderTimeline();
@@ -225,7 +226,7 @@ export function createPresenter(context, ui) {
     }
   }
 
-  function showPage(page) {
+  function showPage(page, { step } = {}) {
     if (page === "house" && !ui.house.canEnterHouse()) return;
     const focusedPanel = (page === "reason" ? $("home") : $("reason")).contains(document.activeElement);
     state.page = page;
@@ -239,6 +240,10 @@ export function createPresenter(context, ui) {
     if (page === "house") {
       ui.house.openHouseView();
       ui.reasoning.renderStageIndicator();
+    } else if (step !== undefined) {
+      state.recordRequested = false;
+      state.logOpen = null;
+      ui.reasoning.setStep(step);
     } else {
       ui.reasoning.renderReason();
       if (state.episodeId) ui.reasoning.autoAdvance();
@@ -256,7 +261,9 @@ export function createPresenter(context, ui) {
     }
     ui.recording.log("house", { moment: ui.recording.recordedMoment(ui.house.currentMoment()) });
     showPage("house");
-    void Promise.allSettled([ui.surface.refreshSnapshot(), ui.surface.refreshHouseMarkers(), ui.house.refreshJournal()]);
+    if (!state.serverReplay) {
+      void Promise.allSettled([ui.surface.refreshSnapshot(), ui.surface.refreshHouseMarkers(), ui.house.refreshJournal()]);
+    }
   }
 
   function tickClock() {
@@ -274,27 +281,13 @@ export function createPresenter(context, ui) {
     return ui.house.canEnterHouse() && !state.draft && (state.page === "house" || state.step >= ui.reasoning.reasonStep("plan"));
   }
 
-  const inTimeCue = (cue, { id, at }) => cue.momentIds.includes(id) && Date.parse(at) === cue.target;
-  const waitingForTimeCue = (cue, moments) => moments.some((moment) =>
-    inTimeCue(cue, moment) && !moment.ready && moment.lines.some(canObserveLine));
-
   function cueMomentIndex(cue, moments) {
-    if (cue.kind === "time") {
-      return waitingForTimeCue(cue, moments) ? -1
-        : moments.findLastIndex((moment) => moment.ready && inTimeCue(cue, moment));
-    }
-    const index = moments.findLastIndex(({ event, ready }) => ready && event === cue.event);
-    if (index < 0 || !["guest_arrived", "event_end"].includes(cue.event)) return index;
+    const index = moments.findIndex(moment => moment.ready && !moment.awaitingViewer &&
+      (cue.kind === "time" ? moment.id === cue.momentId : moment.event === cue.event));
+    if (index < 0 || cue.event !== "event_end") return index;
     const key = moments[index].id;
     if (!eventSeen.has(key)) eventSeen.set(key, Date.now());
-    const overdue = Date.now() - eventSeen.get(key) > FOLLOW_UP_MS;
-    if (cue.event === "event_end") return overdue || !partyStillShowing(moments) ? index : -1;
-    const device = moments.findIndex(({ follows, ready }) => ready && follows === moments[index].id);
-    // Lines the Hub has not yet matched to this arrival sit in the event's waiting moment.
-    const waiting = moments.some(({ id, event, follows, ready, lines }) => !ready &&
-      (event === cue.event || id === `waiting:${cue.event}` || follows === moments[index].id) &&
-      lines.some(canObserveLine));
-    return device >= 0 ? device : waiting && !overdue ? -1 : index;
+    return Date.now() - eventSeen.get(key) >= FOLLOW_UP_MS || !partyStillShowing(moments) ? index : -1;
   }
 
   // The party's device changes (TV scene, mood light) are still what the World reads.
@@ -311,6 +304,14 @@ export function createPresenter(context, ui) {
   }
 
   function nextCue(moments, current) {
+    if (state.serverReplay) {
+      if (state.page === "house") return current + 1 < moments.length ? { id: "preview-step", label: "예정 작업" } : {};
+      if (state.step >= ui.reasoning.reasonStep("plan")) {
+        return canUsePhoneMap() ? { id: "preview-house", label: "집에서 계획 보기" } : {};
+      }
+      if (!ui.reasoning.canMoveReasonForward()) return { wait: "다음 단계 결과" };
+      return { id: "step", label: STAGE_NAMES[state.scenes.reason[ui.reasoning.nextReasonStep()]?.id] ?? "다음 단계" };
+    }
     const clock = Boolean(state.clock && !state.cueClockMissing);
     const cues = buildPresenterCues({
       path: state.draft || !state.episodeId ? ui.phone.draftPath() : state.runPath, chain: state.chain, timeline: moments,
@@ -323,7 +324,6 @@ export function createPresenter(context, ui) {
     if (state.page === "reason") {
       // The presenter log has no phone card to tap yet: after S5 the next cue is the house.
       if (state.step >= ui.reasoning.reasonStep("plan") && (state.cardOpen || !state.cards.length || ui.reasoning.logMode())) {
-        if (state.serverReplay) return {};
         if (named("house")) return canUsePhoneMap() ? named("house") : { wait: "집의 계획 수신" };
         return state.chain.cardReady || state.readProblems.cards ? {} : { wait: "준비 카드" };
       }
@@ -340,17 +340,31 @@ export function createPresenter(context, ui) {
     }
     if (state.recordRequested) return state.recordVisible ? {} : { wait: "관찰 결과와 이 집의 기억" };
     if (!state.snapshot || !state.houseMarkup) return { wait: "집 상태" };
-    if (!state.clockMissing && !state.cueClockMissing && (momentRead?.reader !== state.reader || !momentRead?.ready)) {
-      return { wait: "시연 시계 확인" };
-    }
     const now = clockNow() ?? Date.now();
-    for (const cue of cues.filter(({ kind }) => kind)) {
-      const index = cueMomentIndex(cue, moments);
-      if (index >= 0 && index <= current) continue;
-      const observed = index >= 0 || moments.some(({ event, ready }) => ready && event === cue.event);
-      if (!observed && cue.until !== undefined && now >= cue.until) continue;
-      if (!observed && !clock && cue.target > now) return { wait: cue.label + " 시각" };
-      return cue;
+    const selected = moments[current];
+    if (selected?.kind === "guests" && moments.some(moment => !moment.ready &&
+        (moment.follows === selected.id || moment.id === "waiting:guest_arrived") && moment.lines.some(canObserveLine))) {
+      if (!eventSeen.has(selected.id)) eventSeen.set(selected.id, Date.now());
+      if (Date.now() - eventSeen.get(selected.id) < FOLLOW_UP_MS) return { wait: "손님 맞이 준비 확인" };
+    }
+    for (let index = current + 1; index < moments.length; index++) {
+      const moment = moments[index];
+      const cue = cues.find(entry => entry.kind === "time" && entry.momentIds.includes(moment.id)) ??
+        cues.find(entry => entry.kind === "event" &&
+          (entry.event === moment.event || moment.id === `waiting:${entry.event}`));
+      if (moment.awaitingViewer) return { wait: "집 화면 반영" };
+      if (moment.ready) {
+        const label = cue?.label ?? (moment.follows ? "손님 맞이 준비" :
+          moment.kind === "line" ? moment.story?.split(" ").at(-1) || moment.title : moment.title);
+        return { id: "house-step", label, index };
+      }
+      if (!cue || cue.kind === "event" && moments.some(entry => entry.ready && entry.event === cue.event)) continue;
+      if (cue.until !== undefined && now >= cue.until) continue;
+      if (!state.clockMissing && !state.cueClockMissing && (momentRead?.reader !== state.reader || !momentRead?.ready)) {
+        return { wait: "시연 시계 확인" };
+      }
+      if (!clock && cue.target > now) return { wait: cue.label + " 시각" };
+      return { ...cue, momentId: moment.id };
     }
     return named("record") ?? {};
   }
@@ -361,21 +375,25 @@ export function createPresenter(context, ui) {
       const { cue, running, deadline } = pendingCue;
       const observed = cueMomentIndex(cue, moments);
       const finished = !running && cue.kind === "time" &&
-        (state.clockMissing || state.cueClockMissing || !waitingForTimeCue(cue, moments));
+        (state.clockMissing || state.cueClockMissing ||
+          !moments.some(moment => moment.id === cue.momentId && (moment.awaitingViewer ||
+            !moment.ready && moment.lines.some(canObserveLine))));
       if (observed >= 0 || finished || !running && Date.now() >= deadline) {
         pendingCue = null;
         if (observed >= 0 && state.page === "house" && ui.house.goHouse(observed)) return;
+        if (!finished && observed < 0) notice("집에서 변경을 확인하지 못했어요.");
       }
     }
     const running = state.page === "house" && Boolean(pendingCue || state.homeBusy || state.pendingClockLines.size);
     $("home").setAttribute("aria-busy", String(running));
     const status = $("home-running");
     const text = running ? "실행 중" : "";
+    $("preview-empty").hidden = !(state.serverReplay && state.page === "house" && moments.length === 1);
     if (status.textContent !== text) status.textContent = text;
     const next = REPLAY ? { id: "replay", label: "다음 →" } : pendingCue ? {} : nextCue(moments, index);
     const button = $("next-cue");
     button.disabled = REPLAY ? $("next").disabled : Boolean(!next.id || running || state.reactionPending || state.resetting);
-    const label = REPLAY ? next.label : running ? "다음" : next.label ? `다음: ${next.label}` : next.wait ? `대기 · ${next.wait}` : "시연 완료";
+    const label = REPLAY || next.id === "preview-house" ? next.label : running ? "집 상태 확인 중" : next.label ? `다음: ${next.label}` : next.wait ? `대기 · ${next.wait}` : "시연 완료";
     if (button.textContent !== label) button.textContent = label;
   }
 
@@ -395,7 +413,7 @@ export function createPresenter(context, ui) {
 
   async function pressNext() {
     if (REPLAY) return move(1);
-    if (state.houseReplay || pendingCue || state.pendingClockLines.size || state.sharing || state.homeBusy || state.reactionPending || state.resetting) return;
+    if (pendingCue || state.pendingClockLines.size || state.sharing || state.homeBusy || state.reactionPending || state.resetting) return;
     const moments = ui.house.timeline();
     const cue = nextCue(moments, moments.indexOf(ui.house.currentMoment(moments)));
     if (cue.id === "share") {
@@ -408,12 +426,12 @@ export function createPresenter(context, ui) {
       ui.reasoning.autoAdvance({ cue: true });
       return;
     }
-    if (cue.id === "step") return move(1);
+    if (cue.id === "step" || cue.id === "preview-step") return move(1);
+    if (cue.id === "preview-house") return enterHouse();
     if (cue.id === "house") return $("phone-map").onclick();
     if (cue.id === "record") return ui.house.openRecord();
+    if (cue.id === "house-step") return ui.house.goHouse(cue.index);
     if (!cue.kind) return;
-    const observed = cueMomentIndex(cue, moments);
-    if (observed >= 0) return ui.house.goHouse(observed, { byPerson: true });
     const { reader } = state;
     const pending = pendingCue = { reader, cue, running: true, deadline: Date.now() + FOLLOW_UP_MS };
     renderControls();
@@ -424,7 +442,7 @@ export function createPresenter(context, ui) {
         if (cue.until !== undefined && (clockNow() ?? Date.now()) >= cue.until) {
           throw new Error("손님을 맞이할 시간이 지났어요.");
         }
-        if (await presenterAction(cue) === false) pendingCue = null;
+        if (await presenterAction(cue, { select: false }) === false) pendingCue = null;
       }
     } catch (error) {
       if (state.reader !== reader) return;
@@ -441,22 +459,21 @@ export function createPresenter(context, ui) {
 
   function renderControls() {
     const inHouse = state.page === "house";
-    const blocked = state.sharing || state.homeBusy || state.resetting || Boolean(state.houseReplay);
+    const blocked = state.sharing || state.homeBusy || state.resetting;
     for (const id of ["reset-top", "reset-notice"]) {
       $(id).hidden = REPLAY || Boolean(state.serverReplay) || !state.config.reset;
       $(id).disabled = blocked || Boolean(state.reactionPending);
     }
-    $("house-replay-controls").hidden = !inHouse || REPLAY || state.recordVisible;
-    $("house-replay").disabled = blocked || Boolean(pendingCue) || Boolean(state.pendingClockLines.size) ||
-      Boolean(state.reactionPending) || !ui.houseReplay.canStart();
-    $("house-replay-speed").disabled = Boolean(state.houseReplay);
-    $("house-replay-live").hidden = !state.houseReplay;
     $("phone-map").disabled = blocked || !canUsePhoneMap();
     const moments = ui.house.timeline();
     const index = RECORDING ? state.replayStep : moments.indexOf(ui.house.currentMoment(moments));
-    const previous = moments.slice(0, index).some(({ ready }) => ready);
-    const next = moments.slice(index + 1).some(({ ready }) => ready);
-    $("previous").disabled = blocked || (inHouse ? !previous && !state.recordRequested : state.step === 0);
+    const available = ({ ready, awaitingViewer }) => ready && !awaitingViewer;
+    const previous = moments.slice(0, index).some(available);
+    const next = moments.slice(index + 1).some(available);
+    const plan = ui.reasoning.reasonStep("plan");
+    $("previous").disabled = blocked || (inHouse
+      ? Boolean(pendingCue) || !previous && !state.recordRequested && !ui.reasoning.reasonReady(plan)
+      : state.step === 0);
     const needsShare = !inHouse && !state.episodeId;
     const waiting = !inHouse && state.episodeId && (!ui.reasoning.canMoveReasonForward() || state.draft);
     const atEnd = inHouse && (state.recordRequested || !next && !ui.house.houseEnded(moments));
@@ -466,8 +483,8 @@ export function createPresenter(context, ui) {
     $("clock-unavailable").hidden = !inHouse || !(clock.unavailable || state.cueClockMissing);
     // Judgment page: only 이전 / 다음 at the bottom right; 새로 시작 sits at the top right. The drawer keeps the
     // house controls for the house page.
-    $("presenter-drawer").hidden = !inHouse;
-    for (const button of $("presenter-controls").querySelectorAll("button")) button.disabled = blocked;
+    $("presenter-drawer").hidden = !inHouse || Boolean(state.serverReplay);
+    for (const button of $("presenter-controls").querySelectorAll("button")) button.disabled = blocked || Boolean(pendingCue);
     $("next").disabled = blocked || atEnd || waiting || needsShare;
     $("next-share").hidden = !needsShare || state.sharing;
     // Server runs always go on to the house (S5 → "다음: 집 보기"); the path choice stays for fixture recordings.
@@ -479,13 +496,12 @@ export function createPresenter(context, ui) {
       button.disabled = blocked || !state.config.server || REPLAY || Boolean(state.reactionPending);
     });
     for (const id of ["sample", "files"]) {
-      if ($(id)) $(id).disabled = blocked || !state.config.server;
+      if ($(id)) $(id).disabled = blocked || !state.config.server || Boolean(state.serverReplay);
     }
     document.querySelectorAll("[data-page]").forEach((button) => {
       button.disabled = blocked || (button.dataset.page === "house" && !canUsePhoneMap());
     });
-    if (state.houseReplay) $("next-cue").disabled = true;
-    else updateCue(moments, index);
+    updateCue(moments, index);
   }
 
   async function resetDemo() {
@@ -545,7 +561,7 @@ export function createPresenter(context, ui) {
   }
 
   function move(delta) {
-    if (state.houseReplay || state.sharing || state.homeBusy || state.resetting) return;
+    if (state.sharing || state.homeBusy || state.resetting || pendingCue) return;
     if (delta > 0 && state.page === "reason" && (!state.episodeId || !ui.reasoning.canMoveReasonForward() || state.draft)) return;
     state.auto = null;
     if (state.page === "house" && state.recordRequested) {
@@ -556,10 +572,13 @@ export function createPresenter(context, ui) {
     } else if (state.page === "house") {
       const moments = ui.house.timeline();
       const index = RECORDING ? state.replayStep : moments.indexOf(ui.house.currentMoment(moments));
-      const next = delta < 0 ? moments.findLastIndex(({ ready }, i) => ready && i < index)
-        : moments.findIndex(({ ready }, i) => ready && i > index);
-      if (next >= 0) ui.house.goHouse(next, { byPerson: true });
-      else if (delta > 0 && ui.house.houseEnded(moments)) {
+      const next = delta < 0 ? moments.findLastIndex(({ ready, awaitingViewer }, i) => ready && !awaitingViewer && i < index)
+        : moments.findIndex(({ ready, awaitingViewer }, i) => ready && !awaitingViewer && i > index);
+      if (next >= 0) ui.house.goHouse(next);
+      else if (delta < 0) {
+        const plan = ui.reasoning.reasonStep("plan");
+        if (ui.reasoning.reasonReady(plan)) showPage("reason", { step: plan });
+      } else if (ui.house.houseEnded(moments)) {
         if (RECORDING) ui.recording.applyReplayFrame(state.replay.house.at(-1).frame);
         ui.house.openRecord();
       }
@@ -616,7 +635,7 @@ export function createPresenter(context, ui) {
     });
     $("timeline").addEventListener("click", (event) => {
       const button = event.target.closest("[data-step]");
-      if (button) ui.house.goHouse(Number(button.dataset.step), { byPerson: true });
+      if (button && !pendingCue) ui.house.goHouse(Number(button.dataset.step));
     });
     $("presenter-controls").addEventListener("click", (event) => {
       const button = event.target.closest("[data-presenter]");
@@ -645,25 +664,39 @@ export function createPresenter(context, ui) {
     $("previous").onclick = () => move(-1);
     $("next").onclick = () => move(1);
     $("next-cue").onclick = pressNext;
-    // Log mode: a finished stage in the bar opens that stage (S1–S5).
     $("stage-steps").onclick = (event) => {
-      const id = event.target?.closest?.("[data-stage]")?.dataset.stage;
+      if (state.sharing || state.homeBusy || state.resetting || pendingCue) return;
+      const node = event.target?.closest?.("[data-stage]");
+      const id = node?.dataset.stage;
+      if (state.recordVisited) {
+        if (id === "record" && ui.house.canEnterHouse()) {
+          if (RECORDING) ui.recording.reviewRecordedEnding();
+          if (state.page !== "house") showPage("house");
+          ui.house.openRecord({ refresh: false });
+        } else if (id === "hub") {
+          state.recordOpen = state.recordRequested = false;
+          showPage("house");
+        } else {
+          const step = id ? ui.reasoning.reasonStep(id) : -1;
+          if (step < 0) return;
+          showPage("reason", { step });
+        }
+        return;
+      }
+      if (id === "hub") {
+        if (state.page === "house" && state.recordRequested) move(-1);
+        else if (state.page === "reason" && canUsePhoneMap()) enterHouse();
+        return;
+      }
       const step = id ? ui.reasoning.reasonStep(id) : -1;
-      if (step < 0 || state.page !== "reason" || !ui.reasoning.logMode() || state.resetting) return;
-      if (!ui.reasoning.reasonReady(step)) return;
-      state.auto = null;
-      state.logOpen = null;
-      ui.reasoning.setStep(step);
-      renderControls();
+      if (step < 0 || !ui.reasoning.reasonReady(step)) return;
+      if (!ui.reasoning.logMode() && !node.classList.contains("done")) return;
+      showPage("reason", { step });
     };
     $("reset-top").onclick = $("reset-notice").onclick = resetDemo;
-    $("house-replay").onclick = () => {
-      if (!$("house-replay").disabled) return ui.houseReplay.play();
-    };
-    $("house-replay-live").onclick = () => ui.houseReplay.stop();
     document.addEventListener("keydown", (event) => {
       if (state.resetting || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || event.repeat ||
-        event.target.closest("input, textarea, select, #reset-top, #reset-notice, #house-replay, #house-replay-live")) return;
+        event.target.closest("input, textarea, select, #reset-top, #reset-notice")) return;
       if (event.key.toLowerCase() === "r") {
         location.href = "/demo?recordings";
       } else if (event.key === "ArrowLeft") {

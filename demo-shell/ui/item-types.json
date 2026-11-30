@@ -2,7 +2,7 @@
   "generic": {"icon": "generic", "storage": "미확인"},
   "딸기": {"icon": "strawberry", "storage": "냉장", "props": [{"slot": "strawberry", "anchor": "kitchen", "placement": "counter"}]},
   "컵케이크 믹스": {"icon": "cake_mix", "storage": "실온"},
-  "휘핑크림": {"icon": "cream", "storage": "냉장", "props": [{"slot": "cream", "anchor": "kitchen", "placement": "counter"}]},
+  "휘핑크림": {"icon": "cream", "storage": "냉장"},
   "세탁 세제": {"icon": "detergent", "storage": "실온"},
   "로션": {"icon": "lotion", "storage": "실온"},
   "풍선": {"icon": "balloon", "storage": "실온", "props": [
