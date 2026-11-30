@@ -159,8 +159,8 @@ whether it is baking, the light's colour or colour temperature, the display's
 scene, and the fridge notices. Each observed fridge notice has its own row,
 with an item label when supplied by the device and the full notice available
 from the row. When the current notice names a food in the shared vocabulary
-with an icon, the enlarged fridge door display shows the first matching icon
-and a short storage label. The fridge inset frames the whole appliance and
+with an icon, the portrait fridge door display shows the first matching icon
+alongside the full current notice. The display also shows the notice without an icon when there is no match. The fridge inset frames the whole appliance and
 both handles, with the full notice in the caption below. The same tile MUST
 still follow E5-R1 and E5-R2.
 
@@ -191,9 +191,9 @@ The Server decides which scene or text to send. The Simulator renders the four o
 templates. With Vertex configured, it queues two 16:9 illustrations for
 each exact `ai_wallpaper` text when a plan or execution supplies it.
 The slideshow starts when both cached slides are ready. During generation
-and after a failure, wallpaper uses the existing template rules.
-A recognized scene or mood code takes precedence over text keywords, with
-`calm` as the fallback. Calm wallpaper uses the daytime variant unless the text
+and after a failure, wallpaper uses templates selected by an explicit scene or
+mood code or by matching text keywords. With no match, the TV shows the original
+text. Calm wallpaper uses the daytime variant unless the text
 contains a night keyword. The calm `play_mood` scene keeps its nighttime art.
 Generated slides fill the TV without a caption, including in the close-up.
 The fallback templates and mood scenes may show a short label in a lower
@@ -206,8 +206,8 @@ scores playable results by matches to the shortened query's keywords, worth
 two points in the name and one in the description, ignoring whitespace and
 punctuation. It takes the highest positive score in the first query with a
 match, keeping Spotify's order for ties. If neither playlist query matches,
-it ranks tracks the same way, then falls back to the first playable playlist
-from the initial query if there is still no match. Rate limits and transient
+it ranks tracks the same way. When neither type matches, the viewer shows the
+original request text. Rate limits and transient
 failures keep the search eligible for retry. Other 4xx search responses advance
 to the next query. The speaker playback state records the chosen query, name
 and cover URL. The search log records the query and name. The standalone
@@ -394,7 +394,7 @@ passing claim until an implementation change supplies bounded evidence.
 | SM-AT-10 | Observe the same World changes in the Simulator viewer and demo shell | Both keep the overview fixed and show the same inset entries and observed wording. The shell supplies no camera direction | SM-1, SM-5 | PC-4 | Required |
 | SIM-AT-22 | Select the light by mouse or keyboard and choose a person's yellow colour action | The close-up and its action panel open together. The house shows yellow immediately, then confirms yellow from World. Hub observes the change with `by: user`. Escape closes both views | D-5-R1, D-5-R2, SM-2, SM-4 | PC-4, PC-5 | **Provisional for the Class A panel signal, pending PQ-01** |
 | SIM-AT-23 | Choose a person action with an unavailable World read-back | The house shows pending feedback immediately, then restores the last observed value and reports the failure | D-5-R2 | PC-4 | Required |
-| SIM-AT-24 | Observe the live demo appliances in standby, running, and off states. Switch TV modes and play the speaker at two volumes with and without reduced motion | Appliances use their own displays, lights, or motion. Other values stay in the Korean tile and inset. Standby waits for a person to start it. The TV shows generated wallpaper without words, a template with a short corner label when applicable, or black when off. The speaker LED is lit during playback and the overview shows notes sized by volume. Reduced motion holds the notes still. Off darkens the LED and removes the notes | E5-R5, E5-R10 | PC-4 | Required |
+| SIM-AT-24 | Observe the live demo appliances in standby, running, and off states. Switch TV modes and play the speaker at two volumes with and without reduced motion | Appliances use their own displays, lights, or motion. Other values stay in the Korean tile and inset. Standby waits for a person to start it. The TV shows generated wallpaper without words, a matching template with a short corner label, the original text when no image matches, or black when off. The speaker LED is lit during playback and the overview shows notes sized by volume. Reduced motion holds the notes still. Off darkens the LED and removes the notes | E5-R5, E5-R10 | PC-4 | Required |
 | SIM-AT-25 | Add a device type without a model to a configured zone | A plain appliance box bears its Korean display name or the Korean fallback `가전 기기`. No raw identifier is shown | E5-R4, E5-R5, E5-R10 | PC-4 | Required |
 
 ## 4. Open items

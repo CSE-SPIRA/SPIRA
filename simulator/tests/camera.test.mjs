@@ -214,6 +214,85 @@ test("recordings without episode history keep numbered inset positions", t => {
   assert.notDeepEqual(rings[2].position.toArray(), lightFloor);
 });
 
+test("live timeline shows only the selected observation cards and raised numbers on the right", t => {
+  const view = houseHarness(t, { width: 1040, height: 600, timelineInsets: true, reducedMotion: true });
+  const strip = view.stage.children.find(node => node.className === "house-order-strip");
+  const insets = view.stage.children.find(node => node.className === "house-insets");
+  const badges = view.stage.children.find(node => node.className === "house-inset-numbers");
+  const entries = [
+    { id: "display_01", order: 9, after: "그림" },
+    { id: "oven_01", order: 12, after: "180°" },
+    { id: "light_01", order: 14, after: "노란 빛" },
+  ];
+  view.markers({ display_01: {}, oven_01: {}, light_01: {}, styler_01: {} }, {
+    inventory: { styler_01: { deviceType: "styler", sceneZone: "living_room" } },
+    dataset: { worldEpoch: "world", worldRevision: "14", episodeChanges: JSON.stringify({ episode: "live", entries }) },
+  });
+  view.draw(100);
+  const styler = view.scene.getObjectByName("styler_01");
+  assert.deepEqual(styler.position.toArray(), [-6.21, .075, -1.36]);
+  assert.equal(styler.rotation.y, Math.PI / 2);
+  assert.ok(strip.hidden);
+  assert.deepEqual(insets.children, []);
+  const show = (orders, time, numbers) => {
+    view.house.setInsetOrders(orders);
+    view.draw(time);
+    assert.deepEqual(insets.children.map(inset => inset.children[1].textContent), numbers);
+    assert.ok(insets.children.every(inset => parseFloat(inset.style.left) > 520));
+    if (numbers.length === 1) assert.equal(insets.children[0].style.top, "12px");
+    const marks = badges.children.filter(badge => !badge.hidden);
+    assert.deepEqual(marks.map(badge => badge.textContent), numbers);
+    assert.ok(marks.every(badge => badge.className.includes("has-leader")));
+    assert.ok(view.scene.getObjectByName("house_floor_rings").children.every(ring => !ring.visible));
+  };
+  view.house.setInsetOrders([]);
+  view.draw(150);
+  const projection = view.camera.projectionMatrix.toArray();
+  show([9], 200, ["①"]);
+  assert.deepEqual(view.camera.projectionMatrix.toArray(), projection);
+  show([12, 14], 300, ["②", "③"]);
+  assert.deepEqual(view.camera.projectionMatrix.toArray(), projection);
+  show([], 400, []);
+  assert.deepEqual(view.camera.projectionMatrix.toArray(), projection);
+  view.house.setInsetOrders([12, 14], [[9, 9]]);
+  view.draw(500);
+  assert.deepEqual(insets.children.map(inset => inset.children[1].textContent), ["②", "③"]);
+  view.house.setInsetOrders([14], []);
+  view.draw(600);
+  assert.deepEqual(insets.children.map(inset => inset.children[1].textContent), ["①"]);
+});
+
+test("the delivery badge points at the parcel by the door and other entrance badges do not", t => {
+  const width = 1040, height = 600;
+  const view = houseHarness(t, { width, height, timelineInsets: true, reducedMotion: true });
+  const entries = [
+    { id: "entrance", order: 3, after: "택배 들임" },
+    { id: "entrance", order: 4, after: "손님 도착" },
+  ];
+  view.markers({ styler_01: {} }, {
+    signals: [{ signal: "presence", changeOrder: "4" }, { signal: "package", changeOrder: "3" }],
+    dataset: { worldEpoch: "world", worldRevision: "4", episodeChanges: JSON.stringify({ episode: "live", entries }) },
+  });
+  view.house.setInsetOrders([3], []);
+  view.draw(100);
+  const parcel = view.scene.getObjectByName("delivery_parcel");
+  const door = view.scene.getObjectByName("entrance_door");
+  const styler = view.scene.getObjectByName("styler_01");
+  assert.ok(parcel.visible);
+  assert.ok(Math.abs(parcel.position.z - door.position.z) < Math.abs(parcel.position.z - styler.position.z));
+  const point = parcel.getWorldPosition(parcel.position.clone());
+  point.y += .455;
+  point.project(view.camera);
+  const [badge] = view.stage.children.find(node => node.className === "house-inset-numbers").children;
+  assert.ok(Math.abs(parseFloat(badge.style.left) - (point.x + 1) * width / 2) < .001);
+  assert.ok(Math.abs(parseFloat(badge.style.top) + 30 - (1 - point.y) * height / 2) < .001);
+
+  const deliveryTop = badge.style.top;
+  view.house.setInsetOrders([4], [[3]]);
+  view.draw(200);
+  assert.notEqual(badge.style.top, deliveryTop);
+});
+
 test("episode strip folds older observations and keeps floor rings after insets leave", t => {
   const view = houseHarness(t, { width: 1040, height: 600, reducedMotion: true, orderItemsPerRow: 2 });
   const strip = view.stage.children.find(node => node.className === "house-order-strip");
@@ -279,7 +358,8 @@ test("playing speaker shares the selected cover and name between its tag and ins
     assert.equal(node.hidden, false);
     assert.equal(node.children[0].className, "house-now-playing-glyph");
     assert.equal(node.children[1].hidden, true);
-    assert.equal(node.children[2].textContent, "생일에 어울리는 신나는 동요를 틀어 줘");
+    assert.equal(node.children[0].hidden, true);
+    assert.equal(node.children[2].textContent, music);
   }
   observe(2, { power: true, play_music: music }, { name: "신나는 동요 모음", cover_url: cover });
   for (const node of [tag, inset]) {

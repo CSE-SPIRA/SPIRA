@@ -52,7 +52,7 @@ function screenPoints(screen, columns, rows) {
   return columns.flatMap(x => rows.map(y => screen.localToWorld(new Vector3(x * width, y * height, 0))));
 }
 
-test("the live demo's 14 appliances stand within their zones in one wide footprint", (t) => {
+test("the live demo's 14 appliances stand within their zones within the former three-room width", (t) => {
   const view = houseHarness(t);
   showProfile(view, demoHome);
   view.draw(100);
@@ -70,7 +70,7 @@ test("the live demo's 14 appliances stand within their zones in one wide footpri
   const span = new Box3().setFromObject(geometry(view, "entrance"))
     .union(new Box3().setFromObject(geometry(view, "kitchen")))
     .union(new Box3().setFromObject(geometry(view, "utility")));
-  assert.ok(Math.abs((span.max.x - span.min.x) - 17.12) < .001);
+  assert.ok(Math.abs((span.max.x - span.min.x) - 15.38) < .001);
   assert.ok(Math.abs((span.max.z - span.min.z) - 7.95) < .001);
   const partition = mesh => {
     const { min, max } = new Box3().setFromObject(mesh);
@@ -95,7 +95,23 @@ test("the demo furniture and screens are placed for the fixed overview", t => {
   assert.ok(x("kitchen_sink") < x("fridge_01") && x("fridge_01") < x("washer_01"));
   assert.ok(Math.abs(x("dishwasher_01") - x("kitchen_sink")) < .10);
   assert.ok(center("dishwasher_01").y < center("kitchen_sink").y);
-  assert.equal(object("rice_cooker_01").visible, true);
+  const cooker = object("rice_cooker_01");
+  assert.equal(cooker.visible, true);
+  assert.equal(cooker.children.filter(mesh => mesh.geometry?.type === "LatheGeometry").length, 2);
+  const rice = new Box3().setFromObject(cooker);
+  const shelf = new Box3().setFromObject(object("rice_cooker_shelf"));
+  const counter = new Box3().setFromObject(object("kitchen_worktop"));
+  assert.ok(Math.abs(rice.min.y - shelf.max.y) < .01 && rice.max.y < counter.min.y);
+  assert.ok(rice.min.x > shelf.min.x && rice.max.x < shelf.max.x);
+  const kettle = new Box3().setFromObject(object("kettle_body"));
+  assert.ok(Math.abs(kettle.min.y - counter.max.y) < .01);
+  assert.ok(kettle.min.x > counter.min.x && kettle.max.x < counter.max.x);
+  const cord = object("kettle_cord");
+  const { path } = cord.geometry.parameters;
+  const plug = object("plug_indicator").getWorldPosition(new Vector3());
+  assert.ok(cord.localToWorld(path.getPoint(0)).distanceTo(plug) < .13);
+  assert.ok(kettle.containsPoint(cord.localToWorld(path.getPoint(1))));
+  assert.ok(plug.x < kettle.min.x && path.getLength() < .6);
 
   const cleaner = object("cleaner_body");
   const styler = object("styler_display");
@@ -228,6 +244,7 @@ test("the TV inset frames the artwork and gallery label above the resident at bo
   view.draw(100);
   showProfile(view, demoHome, true, { display_01: { ai_wallpaper: "지우의 일곱 번째 생일" } },
     2, residentAt("display_01"));
+  view.load(view.images.at(-1));
 
   for (const [width, height, time] of [[1600, 950, 200], [1920, 1080, 300]]) {
     Object.assign(view.stage, { clientWidth: width - 66, clientHeight: Math.round(height * .84) - 2 });
@@ -258,10 +275,38 @@ test("the TV inset frames the artwork and gallery label above the resident at bo
   }
 });
 
+test("the rice cooker cabinet opens for a focused or waiting plan and closes again", t => {
+  const view = houseHarness(t);
+  const id = "rice_cooker_01";
+  view.markers({ [id]: {} });
+  view.draw(100);
+  const door = view.scene.getObjectByName("rice_cooker_cabinet_door");
+  const cooker = view.scene.getObjectByName(id);
+  const front = new Box3().setFromObject(door);
+  const inner = new Box3().setFromObject(cooker);
+  assert.equal(door.rotation.y, 0);
+  assert.ok(front.min.z > inner.max.z && front.min.x < inner.min.x && front.max.x > inner.max.x);
+
+  view.house.setPresentation(new Map([[id, { focused: true }]]));
+  view.draw(200);
+  assert.ok(door.rotation.y < -Math.PI / 2);
+  assert.ok(new Box3().setFromObject(door, true).max.x < inner.min.x + .025);
+
+  view.house.setPresentation(new Map());
+  view.markers({ [id]: {} }, { planned: true });
+  view.draw(300);
+  assert.ok(door.rotation.y < -Math.PI / 2);
+
+  view.markers({ [id]: {} });
+  view.draw(400);
+  assert.equal(door.rotation.y, 0);
+});
+
 test("adjusted appliance insets keep their status surfaces visible next to a resident", async t => {
   const cases = [
     ["cooktop_01", { child_lock: true }, "cooktop_lock"],
     ["dishwasher_01", { course: "표준" }, "dishwasher_display"],
+    ["rice_cooker_01", { menu: "백미", finish_in_hours: 2 }, "rice_cooker_display"],
     ["fridge_01", { show_notice: "케이크는 냉장실에 있어요" }, "fridge_notice"],
     ["fridge_01", { super_freeze: true }, "freezer_display"],
     ["oven_01", { preset: { temp_c: 180, minutes: 20, cook_mode: "grill" } }, "oven_screen"],
@@ -270,8 +315,8 @@ test("adjusted appliance insets keep their status surfaces visible next to a res
     ["washer_01", { course: "표준" }, "washer_display"],
     ["styler_01", { course_standby: { course: "표준" } }, "styler_display"],
   ];
-  const positions = [-.499, -.25, 0, .25, .499];
   for (const [id, reading, name] of cases) await t.test(name, t => {
+    const positions = id === "rice_cooker_01" ? [0] : [-.499, -.25, 0, .25, .499];
     const view = houseHarness(t, { viewer: true, width: 1534, height: 796 });
     showProfile(view, demoHome);
     view.draw(100);

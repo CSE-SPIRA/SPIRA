@@ -214,7 +214,6 @@ class Spotify:
         shortened = shorten_query(text)
         queries = (shortened, text) if shortened and shortened != text else (text,)
         keywords = {search_key(word) for word in shortened.split()}
-        fallback = None
         rejected_queries = self.rejected_queries.get(text, set())
         for kind in ("playlist", "track"):
             for query in queries:
@@ -235,14 +234,12 @@ class Spotify:
                 best, best_score = None, 0
                 for item in playable_items(response.json(), kind):
                     result = SearchResult(query, item["uri"], item.get("name") or "", search_cover(item, kind))
-                    if fallback is None and kind == "playlist" and query == queries[0]:
-                        fallback = result
                     score = keyword_score(item, keywords)
                     if score > best_score:
                         best, best_score = result, score
                 if best is not None:
                     return best
-        return fallback
+        return None
 
     def submit(self, text: str):
         if text.strip() and text not in self.pending and text not in self.cache and time.monotonic() >= self.retry_at.get(text, 0):
