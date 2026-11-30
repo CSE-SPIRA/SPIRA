@@ -32,6 +32,7 @@ from .s2_context import item_types
 log = logging.getLogger(__name__)
 
 SITUATION_KEYS = ("event", "guests", "activity", "theme")
+IN_SENTENCE_KEYS = ("event", "guests", "activity")   # the theme stays out of intent_text and is shown beside it (R72)
 SHOWN_ATTRS = ("테마", "포장", "가공")
 
 
@@ -223,11 +224,11 @@ def format_check(decision: BaseModel, event_tags: dict[str, list[str]] | None = 
             tags = event_tags.get(bundle.calendar_event_id)
             if calendar_mismatch(bundle.intent_id, tags):
                 errors.append(calendar_error(n, bundle.intent_id, bundle.calendar_event_id, tags or []))
-        for key in SITUATION_KEYS:
+        for key in IN_SENTENCE_KEYS:
             value = getattr(bundle.situation, key)
             if value and not in_text(value, bundle.intent_text):
                 errors.append(f'묶음 {n}의 {key} "{value}": intent_text에 없다. '
-                              "채운 상황 칸을 intent_text에 모두 담는다")
+                              "채운 상황 칸(event · guests · activity)을 intent_text에 모두 담는다")
     reason = (decision.none_reason or "").strip()
     if not decision.bundles and not reason:
         errors.append("bundles가 비었는데 none_reason이 없다. 의도가 없으면 이유를 한 문장으로 쓴다")

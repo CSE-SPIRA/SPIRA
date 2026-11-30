@@ -83,7 +83,7 @@ def test_dry_run_end_to_end(tmp_path, monkeypatch, env):
     assert [t["task_id"] for t in plan["tasks"]] == [
         "t_clean#1", "t_safe#2", "t_mood#3", "t_oven#4", "t_fridge#5", "t_fridge#6"]
     [card] = json.loads((out / "card.json").read_text(encoding="utf-8"))
-    assert card["text"] == "토요일 생일(디즈니 공주 테마)에 맞춰 집을 준비해 둘게요"
+    assert card["text"] == "10/17(토) 생일에 맞춰 집을 준비해 둘게요 (테마: 디즈니 공주)"
     assert "[캘린더 일정]\n" in (out / "s3_message.txt").read_text(encoding="utf-8")
     io = [json.loads(x) for x in (out / "llm_io.jsonl").read_text(encoding="utf-8").splitlines()]
     assert [x["stage"] for x in io] == ["cal", "s1", "s3", "s4"]
