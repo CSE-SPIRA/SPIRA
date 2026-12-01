@@ -1,0 +1,13 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "exclusions.json",
+  "title": "Exclusions",
+  "description": "Devices the household left out of SPIRA from the App. App <-> server: GET and PUT /v1/households/{hid}/exclusions (PUT replaces the list; request and response). Later orders plan no task on them; tasks already planned keep running. A demo reset clears the list. (APP-17)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["device_ids"],
+  "properties": {
+    "household_id": {"$ref": "common.json#/$defs/HouseholdId", "description": "Response only."},
+    "device_ids": {"type": "array", "uniqueItems": true, "items": {"$ref": "common.json#/$defs/DeviceId"}}
+  }
+}
