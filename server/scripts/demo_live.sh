@@ -73,7 +73,7 @@ APP_STAMP="$ROOT/app/build/web/.demo-shell"         # written after a build from
 APP_FOR="http://127.0.0.1:$SHELL_PORT/demo/app-api $SPIRA_HOUSEHOLD_ID"
 app_stale() {
   [ -f "$APP_STAMP" ] && [ "$(cat "$APP_STAMP")" = "$APP_FOR" ] || return 0   # missing, by hand, or for another address
-  [ -n "$(find "$ROOT/app/lib" "$ROOT/app/pubspec.yaml" -newer "$APP_STAMP" -print -quit)" ]
+  [ -n "$(find "$ROOT/app/lib" "$ROOT/app/assets" "$ROOT/app/pubspec.yaml" -newer "$APP_STAMP" -print -quit)" ]
 }
 if [ "${DEMO_APP_BUILD:-1}" != 0 ] && app_stale; then
   if command -v flutter >/dev/null; then
