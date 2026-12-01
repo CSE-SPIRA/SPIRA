@@ -116,7 +116,10 @@ class OrderExtraction extends StatelessWidget {
       spacing: 14,
       children: [
         if (noCard) ...[
-          KoreanText('이 주문은 집에서 따로 준비할 게 없어요', style: _orderLead()),
+          KoreanText(
+            order.itemTasks.isNotEmpty ? '안내만 띄워 뒀어요' : '이번엔 준비할 게 없어요',
+            style: _orderLead(),
+          ),
           if (order.itemTasks.isNotEmpty) guidance,
         ],
         OrderItems(episode: order, expanded: expanded, cues: cues),

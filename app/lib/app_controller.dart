@@ -140,6 +140,8 @@ class AppController extends ChangeNotifier {
   static const _keptShots = 6;
   static const _shotWidth = 300;
   String? _lastIntake;
+  // Orders with nothing to prepare that the user has looked at; Main goes back to the upload box.
+  final _doneOrders = <String>{};
   String? _mainMemoryId;
   final _mainMemoryCards = <String, wire.Card>{};
   String? _closedRationaleId;
@@ -206,13 +208,33 @@ class AppController extends ChangeNotifier {
         card,
   ];
 
-  String? get currentOrderId =>
-      _lastIntake ??
-      accepted.lastOrNull ??
-      orderedEpisodes
-          .where((e) => e.status != wire.EpisodeStatus.CLOSED)
-          .firstOrNull
-          ?.episodeId;
+  String? get currentOrderId {
+    final id =
+        _lastIntake ??
+        accepted.lastOrNull ??
+        orderedEpisodes
+            .where(
+              (e) =>
+                  e.status != wire.EpisodeStatus.CLOSED &&
+                  !_doneOrders.contains(e.episodeId),
+            )
+            .firstOrNull
+            ?.episodeId;
+    return _doneOrders.contains(id) ? null : id;
+  }
+
+  /// The user has seen an order with nothing to prepare: Main shows the upload box again.
+  Future<void> finishOrder(String episodeId) async {
+    _doneOrders.add(episodeId);
+    if (_lastIntake == episodeId) _lastIntake = null;
+    _change();
+    try {
+      await _serialize(_save);
+    } catch (_) {
+      refreshError = '확인 상태를 저장하지 못했어요.';
+      _change();
+    }
+  }
 
   // The household's order history, newest first (for Main's recent memories).
   List<wire.EpisodeListEpisode> get recentHistory =>
@@ -457,6 +479,9 @@ class AppController extends ChangeNotifier {
     _cursor = value['cursor'] as String?;
     _mainMemoryId = memoryId;
     _lastIntake = value['lastIntake'] as String?;
+    _doneOrders
+      ..clear()
+      ..addAll((value['doneOrders'] as List<dynamic>? ?? const []).cast());
     for (final data in value['episodeHistory'] as List<dynamic>? ?? const []) {
       final row = wire.EpisodeListEpisode.fromJson(
         data as Map<String, dynamic>,
@@ -530,6 +555,7 @@ class AppController extends ChangeNotifier {
           .toList(),
       'accepted': accepted.toList(),
       'lastIntake': _lastIntake,
+      'doneOrders': _doneOrders.toList(),
       'episodes': episodes.values.map((episode) => episode.toJson()).toList(),
       'episodeHistory': _episodeHistory.values
           .map((row) => row.toJson())

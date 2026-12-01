@@ -425,7 +425,8 @@ void main() {
         expect(find.bySemanticsLabel('사진 1 보기'), findsNothing);
       }
       if (noCard) {
-        expect(find.text('이 주문은 집에서 따로 준비할 게 없어요'), findsOneWidget);
+        expect(find.text('안내만 띄워 뒀어요'), findsOneWidget);
+        expect(find.byKey(const ValueKey('order-done')), findsOneWidget);
         expect(find.text('품목 6개'), findsOneWidget);
         expect(find.text('바지락 냉장고에 손질 안내'), findsOneWidget);
       }

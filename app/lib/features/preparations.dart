@@ -352,6 +352,19 @@ class _OrderPanelState extends State<_OrderPanel> {
                       ]
                     : const ['주문 화면을 보내면 필요한 준비를 찾아드려요.'])
               KoreanText(instruction, style: f2Text(F2Tokens.typeBody)),
+          // Nothing to prepare: once read, the user goes back to the upload box for the next order.
+          if (orderId != null &&
+              !widget.collapsible &&
+              order != null &&
+              order.cardIds.isEmpty &&
+              (order.status == wire.EpisodeStatus.JUDGED ||
+                  order.status == wire.EpisodeStatus.CLOSED))
+            FilledButton(
+              key: const ValueKey('order-done'),
+              style: f2ActionStyle(),
+              onPressed: () => app.finishOrder(orderId),
+              child: const KoreanText('확인했어요'),
+            ),
           if (orderId == null && widget.showIntro && app.pickImages != null)
             const _OrderIntro(),
           if (widget.collapsible && app.pickImages != null) compactEntry,
