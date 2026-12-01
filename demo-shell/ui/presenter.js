@@ -369,7 +369,19 @@ export function createPresenter(context, ui) {
     return named("record") ?? {};
   }
 
+  let autoRecordFor = null;
+
   function updateCue(moments, index) {
+    // The App turns its card into the memory sheet as soon as the Server's verdict is in; the page follows at
+    // once with step 7 so the phone and the record show the same moment (12-01).
+    if (!REPLAY && !state.serverReplay && state.config?.server && !state.config.fixture &&
+        state.page === "house" && !state.recordRequested && !pendingCue && !state.resetting &&
+        state.sharedEpisode === state.episodeId && autoRecordFor !== state.episodeId &&
+        ui.house.houseEnded(moments) && ui.phone.reviewsReady()) {
+      autoRecordFor = state.episodeId;   // once per run: going back to the house afterwards stays there
+      ui.house.openRecord();
+      return;
+    }
     if (pendingCue?.reader !== state.reader) pendingCue = null;
     if (pendingCue && !state.homeBusy) {
       const { cue, running, deadline } = pendingCue;

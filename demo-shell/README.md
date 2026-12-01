@@ -125,6 +125,9 @@ real phone to the same household shows here too. **새로 시작** also clears t
 App's saved state (`spira.*` and `flutter.spira.*` in this origin's local storage). A replay
 shows the stored order on the phone instead of the App (`ui/replay-phone.js`).
 
+In the house, step 7 (기억 저장) opens by itself once every card has the
+Server's verdict, the moment the App turns its card into the memory sheet.
+
 Real phone (시연). `server/scripts/demo_live.sh --lan` listens on the local
 network and sets `DEMO_APP_LAN=1`: a phone on a private address may then call
 `/demo/app-api/…` only; every other path still answers loopback only. Build the
