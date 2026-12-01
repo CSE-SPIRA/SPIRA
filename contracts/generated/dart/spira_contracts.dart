@@ -15,6 +15,7 @@
 //     final event = eventFromJson(jsonString);
 //     final eventBatch = eventBatchFromJson(jsonString);
 //     final eventResponse = eventResponseFromJson(jsonString);
+//     final exclusions = exclusionsFromJson(jsonString);
 //     final executionResponse = executionResponseFromJson(jsonString);
 //     final executionResult = executionResultFromJson(jsonString);
 //     final health = healthFromJson(jsonString);
@@ -91,6 +92,10 @@ String eventBatchToJson(List<EventBatch> data) => json.encode(List<dynamic>.from
 EventResponse eventResponseFromJson(String str) => EventResponse.fromJson(json.decode(str));
 
 String eventResponseToJson(EventResponse data) => json.encode(data.toJson());
+
+Exclusions exclusionsFromJson(String str) => Exclusions.fromJson(json.decode(str));
+
+String exclusionsToJson(Exclusions data) => json.encode(data.toJson());
 
 ExecutionResponse executionResponseFromJson(String str) => ExecutionResponse.fromJson(json.decode(str));
 
@@ -1527,6 +1532,33 @@ class Rejected {
         "code": errorCodeValues.reverse[code],
         "event_id": eventId,
         "message": message,
+    };
+}
+
+
+///Devices the household left out of SPIRA from the App. App <-> server: GET and PUT
+////v1/households/{hid}/exclusions (PUT replaces the list; request and response). Later
+///orders plan no task on them; tasks already planned keep running. A demo reset clears the
+///list. (APP-17)
+class Exclusions {
+    final List<String> deviceIds;
+    
+    ///Response only.
+    final String? householdId;
+
+    Exclusions({
+        required this.deviceIds,
+        this.householdId,
+    });
+
+    factory Exclusions.fromJson(Map<String, dynamic> json) => Exclusions(
+        deviceIds: List<String>.from(json["device_ids"].map((x) => x)),
+        householdId: json["household_id"],
+    );
+
+    Map<String, dynamic> toJson() => {
+        "device_ids": List<dynamic>.from(deviceIds.map((x) => x)),
+        "household_id": householdId,
     };
 }
 
