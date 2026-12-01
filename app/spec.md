@@ -126,9 +126,13 @@ Our Home MUST show the whole fixed demo house plan and the chosen household
 types on one page. The types appear read-only with `수정`, which opens the full
 form with `저장` (`PUT …/profile`) and `취소`. Group its
 devices by room in the plan only and label the inventory `예시 집`. Tapping a
-device MUST toggle an excluded mark on its icon with no text. The mark is
-display only and sends nothing until the Server offers a device list including
-rooms and a write route for per-device delegation.
+device MUST leave it out of SPIRA, or bring it back, with
+`PUT …/exclusions` (APP-17), and show the excluded mark on its icon with no
+text once the Server returns the stored list. Later orders plan no task on an
+excluded device; tasks already planned keep running. With `SPIRA_PEER=server`
+the App MUST read `GET …/exclusions` with the household types, so a demo reset
+clears the marks. A Server without the route shows `아직 이 서버에서는 바꿀 수
+없어요` and keeps the plan unchanged.
 
 Our Home MUST match running lines of open cards to devices through
 `GET /v1/episodes/{id}/rationale`, using the task's card and task identifiers
@@ -201,7 +205,7 @@ the Hub or Simulator fails acceptance.
 | AP-AT-6 | A person changes a light at home. The next poll shows the human-change state and Server note. |
 | AP-AT-7 | Close the observation window, then the episode. The card becomes M9, stays on Main after close, and leaves a dot on its start day. Acknowledge it or accept another order. The sheet leaves Main and the dot remains. |
 | AP-AT-8 | Select the day with a memory dot and tap its memory. The M9 sheet opens without explanatory prose. |
-| AP-AT-9 | Open Our Home. The whole fixed demo plan appears with no device list below it. With a running line, its target devices and rooms are lit. Tap a device and see its excluded mark with no request sent; tap again to clear it. The household types show read-only until `수정`. |
+| AP-AT-9 | Open Our Home. The whole fixed demo plan appears with no device list below it. With a running line, its target devices and rooms are lit. Tap a device: the Server stores it in `exclusions` and its excluded mark appears; tap again to clear it. The next order plans nothing on an excluded device. The household types show read-only until `수정`. |
 | AP-AT-10 | Open Calendar. Navigate months and return to today. Find the birthday label and memory dot on their dates, and select a date to see its agenda. |
 | AP-AT-11 | Start a fixture or preview without Google. Calendar shows `예시 일정` and the Server receives the same events. Connect Google from Calendar and verify that its read replaces the samples. |
 | AP-AT-12 | With no card, see the full order. When the card arrives, see one summary row above its title. Expand and collapse the order and verify guidance appears only in the full list. |

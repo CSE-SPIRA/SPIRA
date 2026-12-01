@@ -154,6 +154,8 @@ class Peer {
   // GET …/profile and GET …/calendar; null answers 404 like a Server without the route.
   List<String>? storedTypes;
   List<Map<String, String>>? storedCalendar;
+  // GET and PUT …/exclusions; null answers 404.
+  Set<String>? excluded = {};
 
   AppApi client() =>
       AppApi(Uri.parse('https://test.invalid'), client: MockClient(handle));
@@ -197,6 +199,20 @@ class Peer {
         return response({'household_id': 'h_042', 'household_types': types});
       }
       return response({'code': 'not_found', 'message': 'no route'}, 404);
+    }
+    if (path == '$householdPath/exclusions' &&
+        (method == 'GET' || method == 'PUT')) {
+      final stored = excluded;
+      if (stored == null) {
+        return response({'code': 'not_found', 'message': 'no route'}, 404);
+      }
+      if (method == 'PUT') {
+        final body = jsonDecode(request.body) as Map<String, dynamic>;
+        stored
+          ..clear()
+          ..addAll((body['device_ids'] as List).cast<String>());
+      }
+      return response({'household_id': 'h_042', 'device_ids': stored.toList()});
     }
     if (method == 'GET' && path == '$householdPath/calendar') {
       if (storedCalendar case final events?) {
@@ -2930,6 +2946,32 @@ void main() {
     expect(reopened.displayCalendar.toJson(), app.displayCalendar.toJson());
   });
 
+  testWidgets('Our Home shows the Server exclusions and a reset clears them', (
+    tester,
+  ) async {
+    final peer = Peer()..excluded = {'display_01'};
+    final app = controller(peer, fixture: false);
+    await openApp(tester, app);
+    await tapTab(tester, '우리 집');
+    final display = find.byKey(
+      const ValueKey(('plan-device-excluded', 'display_01')),
+    );
+    expect(display, findsOneWidget);
+    peer.excluded!.clear();
+    peer.serverTime = '2026-11-05T01:02:40+09:00';
+    await app.sync();
+    await tester.pumpAndSettle();
+    expect(display, findsNothing);
+
+    peer.excluded = null;
+    await tester.tap(
+      find.byKey(const ValueKey(('plan-device', 'display_01', false))),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('아직 이 서버에서는 바꿀 수 없어요'), findsOneWidget);
+    expect(display, findsNothing);
+  });
+
   testWidgets('a Server household type change reaches Our Home', (
     tester,
   ) async {
@@ -3023,6 +3065,7 @@ void main() {
         'GET /v1/households/h_042/cards',
         'GET /v1/households/h_042/episodes',
         'GET /v1/households/h_042/profile',
+        'GET /v1/households/h_042/exclusions',
         'GET /v1/households/h_042/calendar',
         'PUT /v1/households/h_042/calendar',
       ]);
@@ -3043,7 +3086,7 @@ void main() {
       expect(setup.step, SetupStep.welcome);
       expect(find.text('시작하기'), findsOneWidget);
       expect(find.byKey(const ValueKey('home-tabs')), findsNothing);
-      expect(peer.requests, hasLength(5));
+      expect(peer.requests, hasLength(6));
     },
   );
 
@@ -3167,14 +3210,15 @@ void main() {
       final excluded = find.byKey(
         const ValueKey(('plan-device-excluded', 'cleaner_01')),
       );
-      final requestsBefore = peer.requests.length;
       await tester.tap(cleaner);
-      await tester.pump();
+      await tester.pumpAndSettle();
       expect(excluded, findsOneWidget);
-      expect(peer.requests.length, requestsBefore);
+      expect(peer.excluded, {'cleaner_01'});
+      expect(app.excludedDevices, {'cleaner_01'});
       await tester.tap(cleaner);
-      await tester.pump();
+      await tester.pumpAndSettle();
       expect(excluded, findsNothing);
+      expect(peer.excluded, isEmpty);
 
       expect(
         find.byKey(const ValueKey(('plan-device', 'cleaner_01', true))),

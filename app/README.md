@@ -138,9 +138,9 @@ The output folder is `/private/tmp/app-f2-shots/`.
 
 - Android share redelivery is identified by its ordered content URIs and
   bytes. Gallery selection uses a distinct source identity per selection.
-- Our Home shows the fixed demo plan as **예시 집**. Tapping a device marks it
-  excluded on screen only; nothing is sent until the Server has a delegation
-  route. Onboarding reviews the same fixed demo inventory with its `never`
+- Our Home shows the fixed demo plan as **예시 집**. Tapping a device leaves it
+  out of SPIRA through `PUT …/exclusions`: later orders plan nothing on it, and
+  a demo reset clears the list. Onboarding reviews the same fixed demo inventory with its `never`
   entries.
 - Line reactions are sent from the Main card only.
   The App keeps accepted reactions pending until a card refresh confirms them.

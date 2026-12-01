@@ -197,7 +197,7 @@ Source: [our_home.dart](lib/features/our_home.dart), [house_plan.dart](lib/featu
 | Region | What shows | Controls and data |
 | --- | --- | --- |
 | Devices `기기` | Whole-house plan with device artwork and names by room, labeled `예시 집`. Failure shows `집 기기를 불러오지 못했어요.` | Fixed demo home plan asset. |
-| Excluded device | A tapped device fades and its icon gets a diagonal stroke. No text. Tap again to clear. | Display only for this session. Nothing is sent; no Server route exists yet. |
+| Excluded device | A tapped device fades and its icon gets a diagonal stroke once the Server stores it. No text. Tap again to bring it back. | `PUT …/exclusions` with the whole list; read with `GET …/exclusions` every 30 s of Server time. Later orders plan nothing on it. A demo reset clears the list. Without the route: `아직 이 서버에서는 바꿀 수 없어요`; failure: `기기 설정을 바꾸지 못했어요.` |
 | Running devices | Devices targeted by running lines of open cards and their rooms are lit, as on the Main card. | Match the card ID, task ID, and device ID, type and room in the rationale. No line rows or controls. |
 | Household types `가구 유형` | The chosen types as ink chips, read-only. | `수정` opens the full chip form with `저장` → `PUT …/profile` and `취소`. |
 
@@ -208,6 +208,7 @@ Source: [our_home.dart](lib/features/our_home.dart), [house_plan.dart](lib/featu
 | `POST /v1/households`, `PUT …/profile`, `PUT …/calendar` | Setup, 우리 집, 캘린더 | Yes | — |
 | `GET …/profile` | 우리 집 | Yes | The saved types stay. |
 | `GET …/calendar` | 캘린더 | Yes | The list is sent only when it changes. |
+| `GET`, `PUT …/exclusions` | 우리 집 | Yes | `아직 이 서버에서는 바꿀 수 없어요`; no marks. |
 | `POST /v1/orders` | 메인 | Yes | — |
 | `GET …/cards` | 메인, 우리 집 | Yes | — |
 | `GET /v1/episodes/{id}`, `…/rationale` | 메인, 캘린더, 우리 집 | Yes (readable from the start, stage by stage) | — |

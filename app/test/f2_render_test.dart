@@ -602,8 +602,8 @@ void main() {
             await tester.tap(
               find.byKey(ValueKey(('plan-device', device, false))),
             );
+            await tester.pumpAndSettle();
           }
-          await tester.pump();
           expect(
             find.byKey(const ValueKey(('plan-device-excluded', 'display_01'))),
             findsOneWidget,

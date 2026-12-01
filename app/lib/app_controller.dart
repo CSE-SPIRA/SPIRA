@@ -119,6 +119,13 @@ class AppController extends ChangeNotifier {
   ({String sourceId, String sharedAt})? _exampleShare;
 
   final householdTypes = <String>{};
+
+  /// Devices left out of SPIRA, as the Server stores them (a demo reset clears them).
+  final excludedDevices = <String>{};
+
+  /// A device whose exclusion change is on its way to the Server.
+  String? exclusionPending;
+  String? exclusionError;
   final episodes = <String, wire.Episode>{};
   final cards = <String, wire.Card>{};
   final accepted = <String>{};
@@ -759,6 +766,31 @@ class AppController extends ChangeNotifier {
     });
   }
 
+  /// Leaves [deviceId] out of SPIRA, or brings it back. Later orders follow the stored list.
+  Future<void> toggleExclusion(String deviceId) async {
+    final id = household;
+    if (id == null || exclusionPending != null) return;
+    final next = {...excludedDevices};
+    if (!next.remove(deviceId)) next.add(deviceId);
+    exclusionPending = deviceId;
+    exclusionError = null;
+    _change();
+    try {
+      final stored = await api.exclusions(id, next);
+      excludedDevices
+        ..clear()
+        ..addAll(stored.deviceIds);
+    } on AppApiException catch (error) {
+      exclusionError = const {404, 405, 501}.contains(error.status)
+          ? '아직 이 서버에서는 바꿀 수 없어요'
+          : '기기 설정을 바꾸지 못했어요.';
+    } catch (_) {
+      exclusionError = '기기 설정을 바꾸지 못했어요.';
+    }
+    exclusionPending = null;
+    _change();
+  }
+
   /// The household types as the Server stores them (the demo reset puts them back). Read at most once per idle
   /// poll; a Server without the route keeps the saved types.
   Future<void> _readProfile(String id, DateTime now) async {
@@ -768,14 +800,28 @@ class AppController extends ChangeNotifier {
     try {
       final profile = await api.readProfile(id);
       final types = profile.householdTypes.toSet();
-      if (_disposed || setEquals(types, householdTypes)) return;
-      householdTypes
-        ..clear()
-        ..addAll(types);
-      await _saveSetup();
-      _change();
+      if (!_disposed && !setEquals(types, householdTypes)) {
+        householdTypes
+          ..clear()
+          ..addAll(types);
+        await _saveSetup();
+        _change();
+      }
     } on AppApiException {
-      return;
+      // A Server without the route keeps the saved types.
+    }
+    try {
+      final stored = (await api.readExclusions(id)).deviceIds.toSet();
+      if (!_disposed &&
+          exclusionPending == null &&
+          !setEquals(stored, excludedDevices)) {
+        excludedDevices
+          ..clear()
+          ..addAll(stored);
+        _change();
+      }
+    } on AppApiException {
+      // A Server without the route has no exclusions.
     }
   }
 

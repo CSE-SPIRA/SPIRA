@@ -21,13 +21,6 @@ class OurHome extends StatefulWidget {
 class _OurHomeState extends State<OurHome> {
   late final _demoPlan = readDemoHomePlan(DefaultAssetBundle.of(context));
 
-  // Display only: nothing is sent until the Server offers a delegation route.
-  final _excluded = <String>{};
-
-  void _toggle(String deviceId) => setState(() {
-    if (!_excluded.remove(deviceId)) _excluded.add(deviceId);
-  });
-
   @override
   Widget build(BuildContext context) => FutureBuilder(
     future: _demoPlan,
@@ -68,11 +61,15 @@ class _OurHomeState extends State<OurHome> {
             _HomeInventory(
               app,
               plan.rooms,
-              excluded: _excluded,
-              onDeviceTap: _toggle,
+              excluded: app.excludedDevices,
+              onDeviceTap: app.toggleExclusion,
             )
           else
             const SizedBox.shrink(),
+          if (app.exclusionError case final error?) ...[
+            const SizedBox(height: 10),
+            F2Notice(error, error: true),
+          ],
           const SizedBox(height: 14),
           const Divider(height: 1, color: F2Tokens.line),
           const SizedBox(height: 16),
