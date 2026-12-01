@@ -6,15 +6,20 @@ The four stage schemas are checked against the documented limits of strict schem
 
 import json
 from types import SimpleNamespace
+from unittest.mock import Mock
 
 import pytest
+from google import genai
+from google.genai import types
+from pydantic import ValidationError
 
 from spira_server.config import get_config, load_yaml
 from spira_server.kb.lists import get_lists
 from spira_server.llm.client import LLMError
-from spira_server.llm.providers import AnthropicProvider, anthropic_output_schema
+from spira_server.llm.providers import AnthropicProvider, anthropic_output_schema, make_provider
 from spira_server.paths import SERVER_DIR
 from spira_server.pipeline import s1_extract, s2_calendar, s3_intent, s4_tasks
+from spira_server.settings import Settings
 
 PNG = b"\x89PNG\r\n\x1a\n" + b"0" * 16
 
@@ -148,6 +153,61 @@ def test_openai_without_enforced_schema_uses_json_object():
     assert Completions.kwargs["response_format"] == {"type": "json_object"}
     assert "[답 JSON 스키마]" in Completions.kwargs["messages"][0]["content"]
     assert reply.text == '{"n": 1}'
+
+
+def test_vertex_client_uses_project_and_location(monkeypatch):
+    client = Mock()
+    monkeypatch.setattr(genai, "Client", client)
+
+    provider = make_provider("vertex", "gemini-4-hydrogen", "", vertex_project="test-project",
+                             vertex_location="us-central1")
+
+    client.assert_called_once_with(vertexai=True, project="test-project", location="us-central1")
+    assert provider.name == "vertex"
+
+
+def test_gemini_client_uses_api_key(monkeypatch):
+    client = Mock()
+    monkeypatch.setattr(genai, "Client", client)
+
+    provider = make_provider("gemini", "gemini-4-hydrogen", "test-key")
+
+    client.assert_called_once_with(api_key="test-key")
+    assert provider.name == "gemini"
+
+
+@pytest.mark.parametrize("provider_name", ["gemini", "vertex"])
+@pytest.mark.parametrize("thinking", [None, "medium"])
+def test_gemini_request_thinking_config(monkeypatch, provider_name, thinking):
+    client = Mock()
+    client.return_value.models.generate_content.return_value = SimpleNamespace(text='{"n": 3}')
+    monkeypatch.setattr(genai, "Client", client)
+    provider = make_provider(provider_name, "gemini-4-hydrogen", "test-key", vertex_project="test-project",
+                             thinking=thinking)
+
+    _complete(provider)
+
+    config = client.return_value.models.generate_content.call_args.kwargs["config"]
+    if thinking is None:
+        assert config.thinking_config is None
+        assert "thinking_config" not in config.model_fields_set
+    else:
+        assert isinstance(config.thinking_config, types.ThinkingConfig)
+        assert config.thinking_config.thinking_level == types.ThinkingLevel.MEDIUM
+
+
+def test_vertex_settings_require_project_without_api_key(monkeypatch):
+    monkeypatch.setenv("LLM_PROVIDER", "vertex")
+    monkeypatch.delenv("LLM_API_KEY", raising=False)
+    monkeypatch.delenv("LLM_VERTEX_PROJECT", raising=False)
+
+    with pytest.raises(ValidationError, match=r"Set in server/\.env: LLM_VERTEX_PROJECT"):
+        Settings(_env_file=None)
+
+    monkeypatch.setenv("LLM_VERTEX_PROJECT", "test-project")
+    settings = Settings(_env_file=None)
+    assert settings.llm_vertex_project == "test-project"
+    assert settings.llm_api_key == ""
 
 
 def test_parse_json_text_unwraps_prose_and_fences():

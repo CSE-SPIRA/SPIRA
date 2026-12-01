@@ -18,9 +18,12 @@ class Settings(BaseSettings):
     kb_database_url: str = Field("", alias="KB_DATABASE_URL")
     kb_version: str = Field("", alias="KB_VERSION")
 
-    llm_provider: Literal["anthropic", "openai", "gemini", "mock"] = Field(alias="LLM_PROVIDER")
+    llm_provider: Literal["anthropic", "openai", "gemini", "vertex", "mock"] = Field(alias="LLM_PROVIDER")
     llm_model: str = Field(alias="LLM_MODEL")
     llm_api_key: str = Field("", alias="LLM_API_KEY")
+    llm_vertex_project: str | None = Field(None, alias="LLM_VERTEX_PROJECT")
+    llm_vertex_location: str = Field("global", alias="LLM_VERTEX_LOCATION")
+    llm_thinking: Literal["low", "medium", "high"] | None = Field(None, alias="LLM_THINKING")
     llm_timeout_s: int = Field(60, alias="LLM_TIMEOUT_S")
 
     embed_mode: Literal["bge", "mock"] = Field("bge", alias="EMBED_MODE")
@@ -47,8 +50,10 @@ class Settings(BaseSettings):
             missing.append("CALENDAR_HMAC_KEY (32+ characters)")
         if not self.llm_model:
             missing.append("LLM_MODEL")
-        if self.llm_provider != "mock" and not self.llm_api_key:
+        if self.llm_provider not in ("mock", "vertex") and not self.llm_api_key:
             missing.append("LLM_API_KEY")
+        if self.llm_provider == "vertex" and not self.llm_vertex_project:
+            missing.append("LLM_VERTEX_PROJECT")
         if self.kb_mode == "on":
             if not self.kb_database_url:
                 missing.append("KB_DATABASE_URL (KB_MODE=on)")
