@@ -1,10 +1,13 @@
 // ignore: deprecated_member_use
+import 'package:flutter/cupertino.dart';
+// ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 
 import '../app_controller.dart';
 import '../contracts.dart' as wire;
 import '../f2_tokens.g.dart';
 import '../korean_text.dart';
+import 'card_event.dart';
 import 'f2_style.dart';
 import 'labels.dart';
 import 'memory_sheet.dart';
@@ -27,6 +30,7 @@ class _PreparationCalendarState extends State<PreparationCalendar> {
         .toIso8601String(),
   );
   DateTime? _chosenDay;
+  DateTime? _closedDay;
   MemoryDate? _memory;
 
   void _showMonth(DateTime month, int offset) => setState(() {
@@ -72,8 +76,17 @@ class _PreparationCalendarState extends State<PreparationCalendar> {
       final day = seoulDay(memory.startsAt);
       (memories[day] ??= []).add(memory);
     }
-    final memory = _memory;
-    final dayMemories = memories[selected] ?? const [];
+    final dayMemories = (memories[selected] ?? <MemoryDate>[])
+      ..sort((a, b) => b.startsAt.compareTo(a.startsAt));
+    for (final entry in dayMemories) {
+      app.preloadMemory(entry.episodeId);
+    }
+    // A day with one memory opens it at once; tapping its row closes it.
+    final memory =
+        _memory ??
+        (dayMemories.length == 1 && _closedDay != selected
+            ? dayMemories.single
+            : null);
     final opened = memory != null && dayMemories.contains(memory);
     final monthControl = f2ButtonStyle(
       padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
@@ -197,8 +210,15 @@ class _PreparationCalendarState extends State<PreparationCalendar> {
             events: dayEvents[selected] ?? const [],
             memories: dayMemories,
             compact: opened,
+            open: opened ? memory : null,
+            app: app,
             onMemory: (entry) => setState(() {
-              _memory = _memory == entry ? null : entry;
+              if (memory == entry) {
+                _memory = null;
+                _closedDay = selected;
+              } else {
+                _memory = entry;
+              }
             }),
             onAdd: app.ownsCalendar
                 ? () => showEventEditor(context, app, day: selected)
@@ -311,52 +331,75 @@ class _MonthDay extends StatelessWidget {
           borderRadius: f2Tile,
           onTap: onTap,
           child: Container(
-            constraints: const BoxConstraints(minHeight: 52),
-            padding: const EdgeInsets.fromLTRB(3, 5, 3, 4),
+            constraints: const BoxConstraints(minHeight: 70),
+            padding: const EdgeInsets.fromLTRB(2, 5, 2, 4),
             child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               spacing: 2,
               children: [
-                Container(
-                  key: today ? const ValueKey('calendar-today') : null,
-                  decoration: today
-                      ? BoxDecoration(
-                          border: Border(
-                            bottom: BorderSide(color: ink, width: 2),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    spacing: 2,
+                    children: [
+                      Container(
+                        key: today ? const ValueKey('calendar-today') : null,
+                        decoration: today
+                            ? BoxDecoration(
+                                border: Border(
+                                  bottom: BorderSide(color: ink, width: 2),
+                                ),
+                              )
+                            : null,
+                        padding: today
+                            ? const EdgeInsets.only(bottom: 1)
+                            : null,
+                        child: KoreanText(
+                          '${day.day}',
+                          style: f2Text(
+                            F2Tokens.typeSupport,
+                            color: ink,
+                            weight: today ? FontWeight.w800 : FontWeight.w700,
+                            height: 1.2,
+                            numbers: true,
                           ),
-                        )
-                      : null,
-                  padding: today ? const EdgeInsets.only(bottom: 1) : null,
-                  child: KoreanText(
-                    '${day.day}',
-                    style: f2Text(
-                      F2Tokens.typeSupport,
-                      color: ink,
-                      weight: today ? FontWeight.w800 : FontWeight.w700,
-                      height: 1.2,
-                      numbers: true,
-                    ),
+                        ),
+                      ),
+                      // A memory of this home: a small mark beside the date, apart from the event labels.
+                      for (final memory in memories.take(2))
+                        Icon(
+                          Icons.bookmark,
+                          key: ValueKey('memory-dot-${memory.episodeId}'),
+                          size: 11,
+                          color: selected ? F2Tokens.nowSoft : F2Tokens.now,
+                        ),
+                    ],
                   ),
                 ),
-                if (events.firstOrNull case final event?)
+                for (final event in events.take(2))
                   Tooltip(
                     message: _eventLabel(event),
                     excludeFromSemantics: true,
-                    child: _CalendarDot(
+                    child: _EventLabel(
                       key: ValueKey('event-${event.id}'),
-                      color: ink,
+                      title: _eventTitle(event),
+                      selected: selected,
+                      span: _spanOn(event, day),
                     ),
                   ),
-                if (memories.isNotEmpty)
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    spacing: 2,
-                    children: [
-                      for (final memory in memories.take(3))
-                        _CalendarDot(
-                          key: ValueKey('memory-dot-${memory.episodeId}'),
-                          color: ink,
-                        ),
-                    ],
+                if (events.length > 2)
+                  ExcludeSemantics(
+                    child: KoreanText(
+                      '+${events.length - 2}',
+                      textAlign: TextAlign.center,
+                      style: f2Text(
+                        F2Tokens.typeAside,
+                        color: selected ? F2Tokens.paper : F2Tokens.muted,
+                        weight: FontWeight.w700,
+                        height: 1.1,
+                      ),
+                    ),
                   ),
               ],
             ),
@@ -367,17 +410,102 @@ class _MonthDay extends StatelessWidget {
   }
 }
 
-class _CalendarDot extends StatelessWidget {
-  const _CalendarDot({super.key, required this.color});
+/// How an event that runs over several days sits on one day of the grid.
+typedef _Span = ({bool left, bool right, bool title});
 
-  final Color color;
+_Span? _spanOn(wire.CalendarEvent event, DateTime day) {
+  final midnight = day.subtract(_seoul);
+  final tomorrow = midnight.add(const Duration(days: 1));
+  final before = _eventInstant(event.start).isBefore(midnight);
+  final after = _eventInstant(event.end).isAfter(tomorrow);
+  if (!before && !after) return null;
+  final lastDay = DateTime.utc(day.year, day.month + 1, 0).day;
+  final weekStart = day.weekday == DateTime.sunday || day.day == 1;
+  final weekEnd = day.weekday == DateTime.saturday || day.day == lastDay;
+  return (
+    left: before && !weekStart,
+    right: after && !weekEnd,
+    // The title once per stretch: its first day, or the first day of a new week row.
+    title: !before || weekStart,
+  );
+}
+
+/// An event on the month grid: its title on a small label, cut to the cell.
+/// An event over several days joins its labels into one bar across the cells (and the 3 px gaps).
+class _EventLabel extends StatelessWidget {
+  const _EventLabel({
+    super.key,
+    required this.title,
+    required this.selected,
+    this.span,
+  });
+
+  final String title;
+  final bool selected;
+  final _Span? span;
+
+  // Cell padding (2) plus half the 3 px gap between cells.
+  static const _bleed = 3.5;
 
   @override
-  Widget build(BuildContext context) => Container(
-    width: 6,
-    height: 6,
-    decoration: BoxDecoration(shape: BoxShape.circle, color: color),
-  );
+  Widget build(BuildContext context) {
+    final span = this.span;
+    // A bar keeps its unselected colours on every day so it reads as one piece.
+    final onInk = selected && span == null;
+    final open = span != null && span.left;
+    final label = Container(
+      height: 15,
+      padding: EdgeInsets.only(left: open ? 2 : 3, right: 2),
+      decoration: BoxDecoration(
+        color: onInk ? F2Tokens.paper.withValues(alpha: .16) : F2Tokens.surface,
+        borderRadius: BorderRadius.horizontal(
+          left: Radius.circular(open ? 0 : 3),
+          right: Radius.circular(span != null && span.right ? 0 : 3),
+        ),
+        border: open
+            ? null
+            : Border(
+                left: BorderSide(
+                  color: onInk ? F2Tokens.paper : F2Tokens.inkSoft,
+                  width: 2,
+                ),
+              ),
+      ),
+      alignment: Alignment.centerLeft,
+      // A RichText so the agenda keeps the only Text of each title; the tooltip carries it for assistive tech.
+      child: RichText(
+        maxLines: 1,
+        softWrap: false,
+        overflow: TextOverflow.clip,
+        textScaler: MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.2),
+        text: TextSpan(
+          text: span == null || span.title ? title : '',
+          style: f2Text(
+            F2Tokens.typeAside,
+            color: onInk ? F2Tokens.paper : F2Tokens.ink,
+            weight: FontWeight.w600,
+            height: 1.2,
+          ),
+        ),
+      ),
+    );
+    if (span == null || (!span.left && !span.right)) return label;
+    return SizedBox(
+      height: 15,
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          Positioned(
+            left: span.left ? -_bleed : 0,
+            right: span.right ? -_bleed : 0,
+            top: 0,
+            bottom: 0,
+            child: label,
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 class _DayAgenda extends StatelessWidget {
@@ -387,9 +515,14 @@ class _DayAgenda extends StatelessWidget {
     required this.memories,
     required this.compact,
     required this.onMemory,
+    required this.app,
+    this.open,
     this.onAdd,
     this.onEdit,
   });
+
+  final AppController app;
+  final MemoryDate? open;
 
   final DateTime day;
   final List<wire.CalendarEvent> events;
@@ -468,16 +601,11 @@ class _DayAgenda extends StatelessWidget {
             ),
           ),
         for (final memory in memories)
-          TextButton(
-            key: ValueKey('calendar-memory-${memory.episodeId}'),
-            style: f2ButtonStyle(
-              background: F2Tokens.raised,
-              shape: const RoundedRectangleBorder(borderRadius: f2Tile),
-              side: const BorderSide(color: F2Tokens.ink, width: 1.5),
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
-            ).copyWith(alignment: Alignment.centerLeft),
-            onPressed: () => onMemory(memory),
-            child: const KoreanText('준비 기억'),
+          _MemoryRow(
+            app: app,
+            memory: memory,
+            open: open == memory,
+            onTap: () => onMemory(memory),
           ),
       ],
     ),
@@ -509,6 +637,7 @@ class _MemoryDetailSheetState extends State<MemoryDetailSheet> {
       future: _read,
       builder: (context, snapshot) => switch (snapshot) {
         AsyncSnapshot(:final data?) => MemorySheet(
+          app: widget.app,
           rationale: data.rationale,
           episode: data.episode,
           startsAt: widget.app.memoryStart(
@@ -658,15 +787,8 @@ const _seoul = Duration(hours: 9);
 /// Seoul wall time of an instant, as a UTC DateTime holding the Seoul fields.
 DateTime _seoulWall(String iso) => DateTime.parse(iso).toUtc().add(_seoul);
 
-DateTime _fromSeoulWall(DateTime day, TimeOfDay time) => DateTime.utc(
-  day.year,
-  day.month,
-  day.day,
-  time.hour,
-  time.minute,
-).subtract(_seoul);
-
 /// Add an event on [day], or edit or delete [event]. Title, date, start and end only.
+
 Future<void> showEventEditor(
   BuildContext context,
   AppController app, {
@@ -695,24 +817,22 @@ class _EventEditor extends StatefulWidget {
 
 class _EventEditorState extends State<_EventEditor> {
   late final _title = TextEditingController(text: widget.event?.title ?? '');
-  late DateTime _day;
-  late TimeOfDay _start;
-  late TimeOfDay _end;
+  // Seoul wall times held in UTC fields, as the rest of this file does.
+  late DateTime _start;
+  late DateTime _end;
+  bool _editingEnd = false;
   String? _problem;
 
   @override
   void initState() {
     super.initState();
     if (widget.event case final event?) {
-      final start = _seoulWall(event.start);
-      final end = _seoulWall(event.end);
-      _day = DateTime.utc(start.year, start.month, start.day);
-      _start = TimeOfDay(hour: start.hour, minute: start.minute);
-      _end = TimeOfDay(hour: end.hour, minute: end.minute);
+      _start = _seoulWall(event.start);
+      _end = _seoulWall(event.end);
     } else {
-      _day = widget.day;
-      _start = const TimeOfDay(hour: 10, minute: 0);
-      _end = const TimeOfDay(hour: 11, minute: 0);
+      final day = widget.day;
+      _start = DateTime.utc(day.year, day.month, day.day, 10);
+      _end = DateTime.utc(day.year, day.month, day.day, 11);
     }
   }
 
@@ -722,34 +842,22 @@ class _EventEditorState extends State<_EventEditor> {
     super.dispose();
   }
 
-  String _clock(TimeOfDay time) =>
-      '${time.hour.toString().padLeft(2, '0')}:${time.minute.toString().padLeft(2, '0')}';
-
-  Future<void> _pickDay() async {
-    final picked = await showDatePicker(
-      context: context,
-      initialDate: _day,
-      firstDate: DateTime.utc(_day.year - 1),
-      lastDate: DateTime.utc(_day.year + 2),
+  void _picked(DateTime value) {
+    final wall = DateTime.utc(
+      value.year,
+      value.month,
+      value.day,
+      value.hour,
+      value.minute,
     );
-    if (picked != null) {
-      setState(
-        () => _day = DateTime.utc(picked.year, picked.month, picked.day),
-      );
-    }
-  }
-
-  Future<void> _pickTime(bool start) async {
-    final picked = await showTimePicker(
-      context: context,
-      initialTime: start ? _start : _end,
-    );
-    if (picked == null) return;
     setState(() {
-      if (start) {
-        _start = picked;
+      if (_editingEnd) {
+        _end = wall;
       } else {
-        _end = picked;
+        // Moving the start keeps the length, as a phone calendar does.
+        final length = _end.difference(_start);
+        _start = wall;
+        _end = wall.add(length.isNegative ? const Duration(hours: 1) : length);
       }
       _problem = null;
     });
@@ -757,13 +865,11 @@ class _EventEditorState extends State<_EventEditor> {
 
   Future<void> _save() async {
     final title = _title.text.trim();
-    final start = _fromSeoulWall(_day, _start);
-    final end = _fromSeoulWall(_day, _end);
     if (title.isEmpty) {
       setState(() => _problem = '일정 이름을 적어 주세요.');
       return;
     }
-    if (!end.isAfter(start)) {
+    if (!_end.isAfter(_start)) {
       setState(() => _problem = '끝나는 시각을 시작보다 늦게 골라 주세요.');
       return;
     }
@@ -771,8 +877,8 @@ class _EventEditorState extends State<_EventEditor> {
     await widget.app.saveEvent(
       id: widget.event?.id,
       title: title,
-      start: start,
-      end: end,
+      start: _start.subtract(_seoul),
+      end: _end.subtract(_seoul),
     );
     navigator.pop();
   }
@@ -786,16 +892,8 @@ class _EventEditorState extends State<_EventEditor> {
   @override
   Widget build(BuildContext context) {
     final field = f2Text(F2Tokens.typeBody, weight: FontWeight.w600);
-    Widget choice(String label, String value, VoidCallback onTap, Key key) =>
-        TextButton(
-          key: key,
-          style: f2ButtonStyle(
-            shape: const RoundedRectangleBorder(borderRadius: f2Tile),
-            side: const BorderSide(color: F2Tokens.lineStrong),
-          ),
-          onPressed: onTap,
-          child: KoreanText('$label $value'),
-        );
+    final shown = _editingEnd ? _end : _start;
+    final minute = shown.minute - shown.minute % 5;
     return Padding(
       padding: EdgeInsets.fromLTRB(
         20,
@@ -824,29 +922,49 @@ class _EventEditorState extends State<_EventEditor> {
             ),
             onChanged: (_) => setState(() => _problem = null),
           ),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
+          Row(
             children: [
-              choice(
-                '날짜',
-                '${_day.month}월 ${_day.day}일',
-                _pickDay,
-                const ValueKey('event-day'),
+              Expanded(
+                child: _WhenStamp(
+                  key: const ValueKey('event-start'),
+                  label: '시작',
+                  at: _start,
+                  active: !_editingEnd,
+                  onTap: () => setState(() => _editingEnd = false),
+                ),
               ),
-              choice(
-                '시작',
-                _clock(_start),
-                () => _pickTime(true),
-                const ValueKey('event-start'),
-              ),
-              choice(
-                '끝',
-                _clock(_end),
-                () => _pickTime(false),
-                const ValueKey('event-end'),
+              const Icon(Icons.chevron_right, color: F2Tokens.muted),
+              Expanded(
+                child: _WhenStamp(
+                  key: const ValueKey('event-end'),
+                  label: '끝',
+                  at: _end,
+                  active: _editingEnd,
+                  onTap: () => setState(() => _editingEnd = true),
+                ),
               ),
             ],
+          ),
+          const Divider(height: 1, color: F2Tokens.line),
+          SizedBox(
+            height: 180,
+            child: CupertinoDatePicker(
+              // A new picker per side, so it opens on that side's time.
+              key: ValueKey(
+                _editingEnd ? 'event-picker-end' : 'event-picker-start',
+              ),
+              mode: CupertinoDatePickerMode.dateAndTime,
+              minuteInterval: 5,
+              use24hFormat: false,
+              initialDateTime: DateTime(
+                shown.year,
+                shown.month,
+                shown.day,
+                shown.hour,
+                minute,
+              ),
+              onDateTimeChanged: _picked,
+            ),
           ),
           if (_problem case final problem?) F2Notice(problem, error: true),
           FilledButton(
@@ -863,6 +981,178 @@ class _EventEditorState extends State<_EventEditor> {
               child: const KoreanText('삭제'),
             ),
         ],
+      ),
+    );
+  }
+}
+
+const _weekdays = ['월', '화', '수', '목', '금', '토', '일'];
+
+/// One end of an event in the editor: "26. 12. 22.(화)" over "오후 8:00"; the side being picked is orange.
+class _WhenStamp extends StatelessWidget {
+  const _WhenStamp({
+    super.key,
+    required this.label,
+    required this.at,
+    required this.active,
+    required this.onTap,
+  });
+
+  final String label;
+  final DateTime at;
+  final bool active;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = active ? F2Tokens.now : F2Tokens.ink;
+    final year = (at.year % 100).toString().padLeft(2, '0');
+    final date = '$year. ${at.month}. ${at.day}.(${_weekdays[at.weekday - 1]})';
+    final hour = at.hour % 12 == 0 ? 12 : at.hour % 12;
+    final time =
+        '${at.hour < 12 ? '오전' : '오후'} $hour:${at.minute.toString().padLeft(2, '0')}';
+    return Semantics(
+      button: true,
+      selected: active,
+      label: '$label $date $time',
+      excludeSemantics: true,
+      child: InkWell(
+        borderRadius: f2Tile,
+        onTap: onTap,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: f2TapSize),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              spacing: 2,
+              children: [
+                KoreanText(
+                  date,
+                  style: f2Text(
+                    F2Tokens.typeSupport,
+                    color: color,
+                    weight: FontWeight.w600,
+                    numbers: true,
+                  ),
+                ),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: KoreanText(
+                    time,
+                    style: f2Text(
+                      F2Tokens.typeTitle,
+                      color: color,
+                      weight: FontWeight.w700,
+                      numbers: true,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A memory on the day's list: the event it prepared for and the verdict, then the order in one line.
+class _MemoryRow extends StatelessWidget {
+  const _MemoryRow({
+    required this.app,
+    required this.memory,
+    required this.open,
+    required this.onTap,
+  });
+
+  final AppController app;
+  final MemoryDate memory;
+  final bool open;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final rationale = app.rationaleFor(memory.episodeId);
+    final verdict = switch (rationale?.observations
+        .where((row) => row.cardId == memory.cardId)
+        .firstOrNull
+        ?.verdict) {
+      wire.Verdict.MATCH => '예상대로 쓰였어요',
+      wire.Verdict.STOPPED => '멈추셨어요',
+      wire.Verdict.UNCONFIRMED => '확인하지 못했어요',
+      null => null,
+    };
+    final event = cardEvent(app, memory.episodeId, memory.cardId)?.title;
+    final title = [event ?? '준비', ?verdict].join(' · ');
+    final types = <String>{
+      for (final item
+          in app.pastEpisode(memory.episodeId)?.items ??
+              const <wire.EpisodeItem>[])
+        if (item.type.isNotEmpty) item.type,
+    }.toList();
+    final items = types.isEmpty
+        ? null
+        : types.length > 3
+        ? '${types.take(3).join(', ')} 외 ${types.length - 3}개'
+        : types.join(', ');
+    return Semantics(
+      button: true,
+      expanded: open,
+      child: Material(
+        key: ValueKey('calendar-memory-${memory.episodeId}'),
+        color: F2Tokens.raised,
+        borderRadius: f2Tile,
+        child: InkWell(
+          borderRadius: f2Tile,
+          onTap: onTap,
+          child: Container(
+            constraints: const BoxConstraints(minHeight: f2TapSize),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+            decoration: BoxDecoration(
+              borderRadius: f2Tile,
+              border: Border.all(color: open ? F2Tokens.now : F2Tokens.line),
+            ),
+            child: Row(
+              spacing: 10,
+              children: [
+                const Icon(Icons.bookmark, size: 16, color: F2Tokens.now),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    spacing: 3,
+                    children: [
+                      KoreanText(
+                        title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: f2Text(
+                          F2Tokens.typeSupport,
+                          weight: FontWeight.w800,
+                        ),
+                      ),
+                      if (items != null)
+                        KoreanText(
+                          items,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: f2Text(
+                            F2Tokens.typeSupport,
+                            color: F2Tokens.muted,
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+                Icon(
+                  open ? Icons.expand_less : Icons.expand_more,
+                  size: 18,
+                  color: F2Tokens.muted,
+                ),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }

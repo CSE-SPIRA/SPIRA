@@ -5,9 +5,8 @@ import '../app_controller.dart';
 import '../contracts.dart' as wire;
 import '../f2_tokens.g.dart';
 import '../korean_text.dart';
+import 'card_event.dart';
 import 'f2_style.dart';
-import 'house_plan.dart';
-import 'labels.dart';
 import 'preparation_line.dart';
 
 class LivePreparation extends StatelessWidget {
@@ -43,166 +42,66 @@ class LivePreparation extends StatelessWidget {
     if (latest != null) await app.stop(latest);
   }
 
-  String? _nextStart() {
-    String? earliest;
-    for (final line in card.lines) {
-      final time = line.when?.time;
-      if (line.state == wire.LineState.SCHEDULED &&
-          time != null &&
-          (earliest == null ||
-              DateTime.parse(time).isBefore(DateTime.parse(earliest)))) {
-        earliest = time;
-      }
-    }
-    return earliest ?? card.startsAt;
-  }
-
+  // One fixed card from the plan until the end (12-01): the intent sentence leads, the lines follow, and a
+  // running line is marked in place. Times, progress and the house plan are left to the presenter page.
   @override
   Widget build(BuildContext context) {
-    final summary = card.summary;
-    final running = card.lines
-        .where((line) => line.state == wire.LineState.RUNNING)
-        .toList();
-    final waiting = summary.waitingFor;
-    final held =
-        card.startsAt == null &&
-        (card.template.startsWith('held') ||
-            card.lines.any((line) => line.state == wire.LineState.HELD));
-    final finished =
-        card.stopped ||
-        (running.isEmpty &&
-            waiting == null &&
-            (card.lines.any((line) => line.state == wire.LineState.FAILED) ||
-                (summary.total > 0 && summary.done == summary.total)));
-    final inProgress =
-        !finished &&
-        (running.isNotEmpty || (waiting == null && summary.done > 0));
-    final preStart = !finished && !inProgress && !held;
-    final lead = switch ((finished, inProgress, held, waiting, _nextStart())) {
-      _ when card.stopped || held => card.text,
-      (true, _, _, _, _) =>
-        card.lines.any((line) => line.state == wire.LineState.FAILED)
-            ? '집이 ${summary.done}가지를\n해 뒀어요'
-            : '집이 ${summary.done}가지를 해 뒀어요',
-      (_, true, _, _, _) when running.isNotEmpty => running.first.text,
-      (_, true, _, _, final next?) => '${seoulDateTime(next)} 다음',
-      (_, _, _, final event?, _) => waitingLabel(event),
-      (_, _, _, _, final start?) => '${seoulDateTime(start)} 시작',
-      _ => null,
-    };
-    final targetTasks = running.map((line) => line.taskId).toSet();
-    final rationale = app.rationaleFor(card.episodeId);
-    final targets = {
-      for (final task in rationale?.tasks ?? const <wire.Task>[])
-        if (task.cardId == card.cardId && targetTasks.contains(task.taskId))
-          for (final device in task.devices) device.id,
-    };
     final stopPending = app.stopPending(card.cardId);
     final stopUncertain = app.stopUncertain(card.cardId);
     final stop = !card.stopped && card.buttons.contains(wire.CardButton.STOP)
         ? _StopButton(
             label: stopUncertain ? '멈추기 다시 요청' : '멈추기',
-            sectionSpacing: inProgress ? F2Tokens.space12 : 0,
             onPressed: !app.canControl || (stopPending && !stopUncertain)
                 ? null
                 : () => _confirmStop(context),
           )
         : null;
-    final plan = HousePlan(
-      targets: targets,
-      outlined: preStart,
-      showOtherDevicesAsDots: running.isNotEmpty,
-    );
+    final current = card.stopped ? const <String>{} : currentTasks(app, card);
     final notice = stopPending
         ? '요청함'
         : card.stopped
         ? '이 준비가 중지됐어요.'
         : null;
-    final intent = KoreanText(
-      card.text,
-      style: f2Text(
-        preStart ? F2Tokens.typeBody : F2Tokens.typeSupport,
-        color: preStart
-            ? F2Tokens.ink
-            : finished
-            ? F2Tokens.muted
-            : F2Tokens.inkSoft,
-        weight: preStart ? FontWeight.w700 : FontWeight.w500,
-        height: preStart ? 1.42 : 1.46,
-        tracking: preStart ? -.025 : -.015,
-      ),
-    );
     final sections = <Widget>[
-      if (preStart || lead != null)
-        DecoratedBox(
-          decoration: const BoxDecoration(
-            color: F2Tokens.raised,
-            borderRadius: f2Panel,
-          ),
-          child: Padding(
-            padding: EdgeInsets.fromLTRB(
-              18,
-              waiting != null || finished ? 22 : 24,
-              18,
-              waiting != null || finished ? 20 : 22,
-            ),
-            child: preStart
-                ? Row(
-                    crossAxisAlignment: CrossAxisAlignment.baseline,
-                    textBaseline: TextBaseline.alphabetic,
-                    spacing: F2Tokens.space12,
-                    children: [
-                      Expanded(
-                        child: _Lead(
-                          lead,
-                          height: waiting == null ? 1.12 : 1.18,
-                        ),
-                      ),
-                      _Progress(summary, bar: false),
-                    ],
-                  )
-                : Column(
-                    spacing: F2Tokens.space16,
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      if (lead != null)
-                        _Lead(lead, height: inProgress ? 1.16 : 1.18),
-                      if (inProgress && running.isNotEmpty) plan,
-                    ],
-                  ),
+      DecoratedBox(
+        key: const ValueKey('card-lead'),
+        decoration: const BoxDecoration(
+          color: F2Tokens.raised,
+          borderRadius: f2Panel,
+        ),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(18, 20, 18, 22),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: 10,
+            children: [
+              if (cardEvent(app, card.episodeId, card.cardId) case final event?)
+                CardEventLine(event),
+              _Lead(card.text),
+            ],
           ),
         ),
-      if (inProgress) _Progress(summary, bar: true),
-      if (!finished && !held) intent,
+      ),
       ?stop,
       if (notice != null) _CardNotice(notice),
       if (app.controlErrors[card.cardId] case final error?) _CardNotice(error),
-      if (finished && !card.stopped && !held) intent,
-      if (preStart) plan,
       if (card.lines.isNotEmpty)
-        Container(
-          decoration: BoxDecoration(
-            border: preStart || held
-                ? null
-                : const Border(top: BorderSide(color: F2Tokens.line)),
-          ),
-          padding: EdgeInsets.only(top: preStart || held ? 2 : 10),
-          child: Column(
-            spacing: preStart || held ? 7 : F2Tokens.space4,
-            children: [
-              for (final line in card.lines)
-                PreparationLine(
-                  key: ValueKey((card.cardId, line.taskId)),
-                  card: card,
-                  line: line,
-                  tiled: preStart || held,
-                  echoed: line.text == lead,
-                  pending: app.linePending(card, line),
-                  canSwitch: app.canSwitch(card, line),
-                  onToggle: () => app.switchLine(card, line),
-                ),
-            ],
-          ),
+        Column(
+          spacing: 7,
+          children: [
+            for (final line in card.lines)
+              PreparationLine(
+                key: ValueKey((card.cardId, line.taskId)),
+                card: card,
+                line: line,
+                tiled: true,
+                echoed: false,
+                pending: app.linePending(card, line),
+                canSwitch: app.canSwitch(card, line),
+                onToggle: () => app.switchLine(card, line),
+                current: current.contains(line.taskId),
+              ),
+          ],
         ),
     ];
     return Card(
@@ -211,112 +110,40 @@ class LivePreparation extends StatelessWidget {
       margin: EdgeInsets.zero,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          for (final (index, section) in sections.indexed) ...[
-            // The running Stop target already extends into the section gaps.
-            if (index > 0 &&
-                (!inProgress ||
-                    (section != stop && sections[index - 1] != stop)))
-              const SizedBox(height: F2Tokens.space12),
-            section,
-          ],
-        ],
+        spacing: F2Tokens.space12,
+        children: sections,
       ),
     );
   }
 }
 
 class _Lead extends StatelessWidget {
-  const _Lead(this.text, {required this.height});
+  const _Lead(this.text);
 
-  final String? text;
-  final double height;
+  final String text;
 
   @override
   Widget build(BuildContext context) {
-    final label = text;
-    if (label == null) return const SizedBox.shrink();
-    final long = label.runes.length > 20;
+    final long = text.runes.length > 28;
     return Semantics(
       header: true,
       child: KoreanText(
-        label,
+        text,
         style: f2Text(
           long ? F2Tokens.typeTitle : F2Tokens.typeHero,
           weight: FontWeight.w800,
-          height: long ? 1.22 : height,
+          height: long ? 1.24 : 1.18,
           tracking: -.04,
-          numbers: true,
         ),
       ),
-    );
-  }
-}
-
-class _Progress extends StatelessWidget {
-  const _Progress(this.summary, {required this.bar});
-
-  final wire.Summary summary;
-  final bool bar;
-
-  @override
-  Widget build(BuildContext context) {
-    final fraction = summary.total == 0
-        ? 0.0
-        : (summary.done / summary.total).clamp(0.0, 1.0);
-    final count = KoreanText(
-      '${summary.done}/${summary.total}',
-      semanticsLabel: '${summary.total}개 중 ${summary.done}개 끝남',
-      style: f2Text(
-        bar ? F2Tokens.numberProgress : F2Tokens.typeBody,
-        color: bar ? F2Tokens.ink : F2Tokens.muted,
-        weight: bar ? FontWeight.w800 : FontWeight.w700,
-        tracking: bar ? -.02 : 0,
-        numbers: true,
-      ),
-    );
-    if (!bar) return count;
-    return Row(
-      spacing: 10,
-      children: [
-        count,
-        Expanded(
-          child: ExcludeSemantics(
-            child: ClipRRect(
-              borderRadius: f2Round,
-              child: ColoredBox(
-                color: F2Tokens.line,
-                child: FractionallySizedBox(
-                  widthFactor: fraction,
-                  alignment: Alignment.centerLeft,
-                  child: const SizedBox(
-                    height: 4,
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        color: F2Tokens.ink,
-                        borderRadius: f2Round,
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
-      ],
     );
   }
 }
 
 class _StopButton extends StatelessWidget {
-  const _StopButton({
-    required this.label,
-    required this.sectionSpacing,
-    this.onPressed,
-  });
+  const _StopButton({required this.label, this.onPressed});
 
   final String label;
-  final double sectionSpacing;
   final VoidCallback? onPressed;
 
   @override
@@ -325,7 +152,7 @@ class _StopButton extends StatelessWidget {
     child: OutlinedButton(
       style: OutlinedButton.styleFrom(
         minimumSize: const Size.square(f2TapSize),
-        padding: EdgeInsets.symmetric(vertical: sectionSpacing),
+        padding: EdgeInsets.zero,
         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
         visualDensity: VisualDensity.standard,
         side: BorderSide.none,
@@ -346,7 +173,7 @@ class _StopButton extends StatelessWidget {
             F2Tokens.typeSupport,
             color: onPressed == null ? F2Tokens.muted : F2Tokens.inkSoft,
             weight: FontWeight.w600,
-            height: sectionSpacing > 0 ? 1.3 : 1.45,
+            height: 1.45,
           ),
         ),
       ),

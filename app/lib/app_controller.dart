@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
+import 'dart:ui' as ui;
 
 import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
@@ -95,6 +96,7 @@ class AppController extends ChangeNotifier {
   String get _snapshotKey => 'spira.snapshot.v1.$_scope';
   String get _calendarKey => 'spira.calendar.v1.$_scope';
   String get _ownCalendarKey => 'spira.own-calendar.v1.$_scope';
+  String get _orderShotsKey => 'spira.order-shots.v1.$_scope';
   String get _serverTokenKey => 'spira.server-token.v1.$_environment';
   String get _connectionKey => 'spira.connection.v1.$_environment';
 
@@ -132,6 +134,11 @@ class AppController extends ChangeNotifier {
   final _episodeHistory = <String, wire.EpisodeListEpisode>{};
   final _cardStarts = <String, _ObservedCardDate>{};
   final _captures = <String, List<Uint8List>>{};
+
+  // A small copy of each order's first screenshot, kept on this phone for its memory (the Server keeps none).
+  final _orderShots = <String, Uint8List>{};
+  static const _keptShots = 6;
+  static const _shotWidth = 300;
   String? _lastIntake;
   String? _mainMemoryId;
   final _mainMemoryCards = <String, wire.Card>{};
@@ -244,7 +251,34 @@ class AppController extends ChangeNotifier {
   }
 
   List<Uint8List> orderImages(String episodeId) =>
-      _captures[episodeId] ?? const [];
+      _captures[episodeId] ?? [?_orderShots[episodeId]];
+
+  Future<void> _keepShot(String episodeId, Uint8List image) async {
+    try {
+      final codec = await ui.instantiateImageCodec(
+        image,
+        targetWidth: _shotWidth,
+      );
+      final frame = await codec.getNextFrame();
+      final png = await frame.image.toByteData(format: ui.ImageByteFormat.png);
+      if (png == null || _disposed) return;
+      _orderShots
+        ..remove(episodeId)
+        ..[episodeId] = png.buffer.asUint8List();
+      while (_orderShots.length > _keptShots) {
+        _orderShots.remove(_orderShots.keys.first);
+      }
+      await store.write(
+        _orderShotsKey,
+        jsonEncode({
+          for (final MapEntry(:key, :value) in _orderShots.entries)
+            key: base64Encode(value),
+        }),
+      );
+    } catch (_) {
+      // A memory without its screenshot shows the order summary only.
+    }
+  }
 
   bool isSharedOrder(String id) => id == _lastIntake || accepted.contains(id);
 
@@ -375,6 +409,17 @@ class AppController extends ChangeNotifier {
       api.token = await store.read(_serverTokenKey) ?? api.token;
     }
     if (household == null) return;
+    try {
+      final shots = await store.read(_orderShotsKey);
+      if (shots != null) {
+        for (final MapEntry(:key, :value)
+            in (jsonDecode(shots) as Map<String, dynamic>).entries) {
+          _orderShots[key] = base64Decode(value as String);
+        }
+      }
+    } catch (_) {
+      // Unreadable screenshots are dropped; memories show the order summary.
+    }
     if (!_usesReplayCalendar) {
       final own = await store.read(_ownCalendarKey);
       if (own != null) _ownEvents = wire.calendarFromJson(own).events;
@@ -955,7 +1000,10 @@ class AppController extends ChangeNotifier {
           }
         }
         await platform.acknowledge(_scope, order.sourceId, episodeId);
-        if (images.isNotEmpty) _captures[episodeId] = images;
+        if (images.isNotEmpty) {
+          _captures[episodeId] = images;
+          unawaited(_keepShot(episodeId, images.first));
+        }
         queuedShares--;
         _change();
       }
@@ -1093,7 +1141,10 @@ class AppController extends ChangeNotifier {
     _mainMemoryId = null;
     _mainMemoryCards.clear();
     _captures.clear();
-    if (images.isNotEmpty) _captures[episodeId] = images;
+    if (images.isNotEmpty) {
+      _captures[episodeId] = images;
+      unawaited(_keepShot(episodeId, images.first));
+    }
   }
 
   void _recordStart(wire.Card card, String? sharedAt) {
@@ -1400,6 +1451,12 @@ class AppController extends ChangeNotifier {
           when memoryId != _closedRationaleId) {
         unawaited(_loadRationale(memoryId, closed: true));
       }
+      for (final row in recentHome) {
+        if (pastEpisode(row.episodeId) == null ||
+            (row.cardId != null && rationaleFor(row.episodeId) == null)) {
+          unawaited(_readPast(row.episodeId, memory: row.cardId != null));
+        }
+      }
       _serverNow = profileTime = serverTime;
       if (!_calendarConnected && !_usesReplayCalendar) {
         calendarTime = serverTime;
@@ -1645,7 +1702,56 @@ class AppController extends ChangeNotifier {
     _change();
   }
 
-  wire.Rationale? rationaleFor(String episodeId) => _rationales[episodeId];
+  wire.Rationale? rationaleFor(String episodeId) =>
+      _rationales[episodeId] ?? _pastRationales[episodeId];
+
+  /// A past order's stored detail for the recent list (items), read once.
+  wire.Episode? pastEpisode(String episodeId) =>
+      episodes[episodeId] ?? _pastEpisodes[episodeId];
+
+  final _pastEpisodes = <String, wire.Episode>{};
+  final _pastRationales = <String, wire.Rationale>{};
+  final _pastReads = <String>{};
+
+  /// The recent list on Main: the latest memories, then orders without a card, three at most.
+  List<({String episodeId, String? cardId, String at})> get recentHome {
+    final memories = memoryDates.toList()
+      ..sort((a, b) => b.startsAt.compareTo(a.startsAt));
+    final ids = {for (final memory in memories) memory.episodeId};
+    return [
+      for (final memory in memories)
+        (
+          episodeId: memory.episodeId,
+          cardId: memory.cardId,
+          at: memory.startsAt,
+        ),
+      for (final row in recentHistory)
+        if (!ids.contains(row.episodeId) &&
+            row.status == wire.EpisodeStatus.CLOSED)
+          (episodeId: row.episodeId, cardId: null, at: row.sharedAt),
+    ].take(3).toList();
+  }
+
+  /// Reads a memory's order and rationale once, for its summary on Calendar.
+  void preloadMemory(String episodeId) {
+    if (pastEpisode(episodeId) != null && rationaleFor(episodeId) != null) {
+      return;
+    }
+    unawaited(_readPast(episodeId, memory: true));
+  }
+
+  Future<void> _readPast(String id, {required bool memory}) async {
+    if (!_pastReads.add(id)) return;
+    try {
+      final episode = await api.episode(id);
+      if (_disposed || episode.householdId != household) return;
+      _pastEpisodes[id] = episode;
+      if (memory) _pastRationales[id] = await api.rationale(id);
+      _change();
+    } catch (_) {
+      _pastReads.remove(id); // tried again on a later poll
+    }
+  }
 
   bool isMemory(wire.Card card) =>
       _rationales[card.episodeId]?.observations.any(

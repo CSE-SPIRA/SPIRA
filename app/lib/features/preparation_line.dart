@@ -21,6 +21,7 @@ class PreparationLine extends StatelessWidget {
     this.onToggle,
     this.targetDevices,
     this.action,
+    this.current,
   });
 
   final wire.Card card;
@@ -33,11 +34,14 @@ class PreparationLine extends StatelessWidget {
   final String? targetDevices;
   final Widget? action;
 
+  /// Marks the line in the "now" colour: the line of the house's latest step. Without it, a running line is.
+  final bool? current;
+
   @override
   Widget build(BuildContext context) {
     final outcome = endLabel(line.endState);
     final state = line.state;
-    final running = state == wire.LineState.RUNNING;
+    final running = current ?? state == wire.LineState.RUNNING;
     final failure = switch (state) {
       wire.LineState.FAILED ||
       wire.LineState.UNKNOWN ||
@@ -51,7 +55,7 @@ class PreparationLine extends StatelessWidget {
     final dropped = state == wire.LineState.DROPPED;
     final (titleColor, titleWeight) = switch (state) {
       _ when echoed => (F2Tokens.inkSoft, FontWeight.w500),
-      wire.LineState.RUNNING => (F2Tokens.ink, FontWeight.w800),
+      _ when running => (F2Tokens.ink, FontWeight.w800),
       wire.LineState.DONE => (F2Tokens.inkSoft, FontWeight.w600),
       _ when off || cancelled => (F2Tokens.muted, FontWeight.w500),
       _ when dropped => (F2Tokens.muted, FontWeight.w400),
@@ -71,7 +75,7 @@ class PreparationLine extends StatelessWidget {
         : F2Tokens.muted;
     final (background, border) = switch (state) {
       _ when pending => (F2Tokens.paper, BorderSide.none),
-      wire.LineState.RUNNING => (F2Tokens.nowSoft, BorderSide.none),
+      _ when running => (F2Tokens.nowSoft, BorderSide.none),
       _ when failure => (
         F2Tokens.errorSoft,
         const BorderSide(color: F2Tokens.lineStrong),
@@ -124,7 +128,12 @@ class PreparationLine extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   spacing: 2,
                   children: [
-                    ?lineTimingText(line, card, echoed: echoed),
+                    ?lineTimingText(
+                      line,
+                      card,
+                      echoed: echoed,
+                      highlighted: running,
+                    ),
                     KoreanText(
                       normalizeKelvin(line.text),
                       style:
@@ -225,13 +234,14 @@ Widget? lineTimingText(
   wire.LineElement line,
   wire.Card card, {
   bool echoed = false,
+  bool? highlighted,
 }) {
   final time = line.when?.time;
   final relation = lineRelationLabel(line, card);
   final label = time == null ? relation : seoulDateTime(time);
   if (label == null) return null;
 
-  final running = line.state == wire.LineState.RUNNING;
+  final running = highlighted ?? line.state == wire.LineState.RUNNING;
   final style = f2Text(
     F2Tokens.typeSupport,
     color: running || echoed ? F2Tokens.nowInk : F2Tokens.muted,

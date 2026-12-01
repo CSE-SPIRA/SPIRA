@@ -352,6 +352,7 @@ class _DevicePin extends StatelessWidget {
       decoration: BoxDecoration(
         color: target ? F2Tokens.raised : null,
         borderRadius: f2Tile,
+        border: target ? Border.all(color: F2Tokens.now, width: 1.5) : null,
       ),
       padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 3),
       child: Opacity(
@@ -373,8 +374,8 @@ class _DevicePin extends StatelessWidget {
               textAlign: TextAlign.center,
               style: f2Text(
                 F2Tokens.typeAside,
-                color: target ? F2Tokens.ink : F2Tokens.inkSoft,
-                weight: FontWeight.w600,
+                color: target ? F2Tokens.nowInk : F2Tokens.inkSoft,
+                weight: target ? FontWeight.w800 : FontWeight.w600,
                 height: 1.15,
               ),
             ),

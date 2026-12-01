@@ -1,17 +1,26 @@
+import 'dart:typed_data';
+
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 
+import '../app_controller.dart';
 import '../contracts.dart' as wire;
 import '../f2_tokens.g.dart';
 import '../korean_text.dart';
+import 'card_event.dart';
 import 'f2_style.dart';
 import 'labels.dart';
 import 'order_extraction.dart';
 import 'preparation_line.dart';
+import 'preparations.dart' show openOrderScreenshots;
 
+/// What the house did for one order, in four parts that fit one screen (12-01): the day and the event, the verdict,
+/// the intent, the preparation lines with one result each, and the order as one line (its screenshot when this phone
+/// still has it). Main shows it after the episode closes; Calendar reopens it.
 class MemorySheet extends StatelessWidget {
   const MemorySheet({
     super.key,
+    required this.app,
     required this.rationale,
     required this.cardIds,
     this.episode,
@@ -20,6 +29,7 @@ class MemorySheet extends StatelessWidget {
     this.onAcknowledge,
   });
 
+  final AppController app;
   final wire.Rationale? rationale;
   final List<String> cardIds;
   final wire.Episode? episode;
@@ -36,19 +46,25 @@ class MemorySheet extends StatelessWidget {
     return MemoryPanel(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: 16,
+        spacing: 20,
         children: [
           for (final (index, cardId) in cardIds.indexed)
             _MemoryRecord(
+              app,
               rationale,
               cardId,
+              episodeId: episode?.episodeId ?? rationale?.episodeId,
               startsAt: index == 0 ? startsAt : null,
               card: mainCards
                   .where((card) => card.cardId == cardId)
                   .firstOrNull,
             ),
           if (episode case final order?)
-            OrderItems(episode: order, showHeading: false, cues: cues),
+            _MemoryOrder(
+              order: order,
+              cues: cues,
+              images: app.orderImages(order.episodeId),
+            ),
           if (onAcknowledge case final acknowledge?)
             TextButton(
               style: f2ButtonStyle(
@@ -70,6 +86,13 @@ class MemorySheet extends StatelessWidget {
   }
 }
 
+TextStyle _sectionLabel() => f2Text(
+  F2Tokens.typeAside,
+  color: F2Tokens.muted,
+  weight: FontWeight.w800,
+  tracking: .01,
+);
+
 class MemoryPanel extends StatelessWidget {
   const MemoryPanel({super.key, required this.child});
 
@@ -89,10 +112,19 @@ class MemoryPanel extends StatelessWidget {
 }
 
 class _MemoryRecord extends StatelessWidget {
-  const _MemoryRecord(this.rationale, this.cardId, {this.startsAt, this.card});
+  const _MemoryRecord(
+    this.app,
+    this.rationale,
+    this.cardId, {
+    this.episodeId,
+    this.startsAt,
+    this.card,
+  });
 
+  final AppController app;
   final wire.Rationale? rationale;
   final String cardId;
+  final String? episodeId;
   final String? startsAt;
   final wire.Card? card;
 
@@ -116,24 +148,50 @@ class _MemoryRecord extends StatelessWidget {
       for (final line in card?.lines ?? const <wire.LineElement>[])
         line.taskId: line,
     };
+    final rows = [
+      for (final task in tasks)
+        (
+          text: task.line,
+          state: task.state,
+          feedback: feedback[task.taskId],
+          line: cardLines.remove(task.taskId),
+        ),
+      for (final line in cardLines.values)
+        (
+          text: line.text,
+          state: line.state,
+          feedback: feedback[line.taskId],
+          line: line,
+        ),
+    ];
+    final event = episodeId == null ? null : cardEvent(app, episodeId!, cardId);
     final start = card?.startsAt ?? startsAt;
-    final dateAndTime = start == null ? null : seoulDateAndTime(start);
+    final day = start == null ? null : seoulDateAndTime(start).$1;
+    final heading = switch ((event, day)) {
+      ((when: final at, title: final title?), _) => '$at · $title',
+      ((when: final at, title: null), _) => '$at 일정',
+      (null, final day?) => day,
+      _ => null,
+    };
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: 16,
       children: [
         Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
-          spacing: 6,
+          spacing: 4,
           children: [
-            KoreanText(
-              '이렇게 기억할게요',
-              style: f2Text(
-                F2Tokens.typeSupport,
-                weight: FontWeight.w800,
-                tracking: -.01,
+            if (heading != null)
+              KoreanText(
+                heading,
+                key: ValueKey('memory-heading-$cardId'),
+                style: f2Text(
+                  F2Tokens.typeSupport,
+                  color: F2Tokens.inkSoft,
+                  weight: FontWeight.w700,
+                  numbers: true,
+                ),
               ),
-            ),
             KoreanText(
               switch (observation?.verdict) {
                 wire.Verdict.MATCH => '예상대로 쓰였어요',
@@ -142,58 +200,43 @@ class _MemoryRecord extends StatelessWidget {
                 null => '아직 판정 전',
               },
               style: f2Text(
-                F2Tokens.typeHero,
+                F2Tokens.typeTitle,
                 weight: FontWeight.w800,
-                height: 1.16,
-                tracking: -.04,
+                height: 1.22,
+                tracking: -.035,
               ),
             ),
-            if (intent != null)
+          ],
+        ),
+        if (intent != null)
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: 4,
+            children: [
+              KoreanText('의도', style: _sectionLabel()),
               KoreanText(
                 intent.intentText,
                 style: f2Text(
-                  F2Tokens.typeSupport,
-                  color: F2Tokens.inkSoft,
-                  height: 1.48,
+                  F2Tokens.typeBody,
+                  color: F2Tokens.ink,
+                  height: 1.45,
                 ),
               ),
-            if (dateAndTime case (final date, final time))
-              KoreanText.rich(
-                TextSpan(
-                  children: [
-                    TextSpan(
-                      text: date,
-                      style: const TextStyle(fontWeight: FontWeight.w800),
-                    ),
-                    TextSpan(text: ' $time'),
-                  ],
-                ),
-                style: f2Text(
-                  F2Tokens.typeSupport,
-                  color: F2Tokens.muted,
-                  tracking: -.01,
-                ),
-              ),
-          ],
-        ),
-        if (tasks.isNotEmpty || cardLines.isNotEmpty)
+            ],
+          ),
+        if (rows.isNotEmpty)
           Column(
-            spacing: 4,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: 2,
             children: [
-              for (final task in tasks)
+              KoreanText('준비 ${rows.length}가지', style: _sectionLabel()),
+              const SizedBox(height: 2),
+              for (final row in rows)
                 _MemoryLine(
-                  text: task.line,
-                  state: task.state,
-                  feedback: feedback[task.taskId],
-                  line: cardLines.remove(task.taskId),
-                  card: card,
-                ),
-              for (final line in cardLines.values)
-                _MemoryLine(
-                  text: line.text,
-                  state: line.state,
-                  feedback: feedback[line.taskId],
-                  line: line,
+                  text: row.text,
+                  state: row.state,
+                  feedback: row.feedback,
+                  line: row.line,
                   card: card,
                 ),
             ],
@@ -203,7 +246,9 @@ class _MemoryRecord extends StatelessWidget {
   }
 }
 
-class _MemoryLine extends StatelessWidget {
+/// One preparation line with a single result on the right: the person's reaction when there was one, else what
+/// the house did. Timing, restoration and the Server's note open on tap.
+class _MemoryLine extends StatefulWidget {
   const _MemoryLine({
     required this.text,
     required this.state,
@@ -219,106 +264,210 @@ class _MemoryLine extends StatelessWidget {
   final wire.Card? card;
 
   @override
+  State<_MemoryLine> createState() => _MemoryLineState();
+}
+
+class _MemoryLineState extends State<_MemoryLine> {
+  bool _open = false;
+
+  @override
   Widget build(BuildContext context) {
+    final line = widget.line;
+    final card = widget.card;
+    final result = switch (widget.feedback) {
+      wire.TaskFeedback.OFF => wire.LineState.OFF,
+      wire.TaskFeedback.CHANGED => wire.LineState.USER_CHANGED,
+      _ => widget.state,
+    };
+    final touched =
+        result == wire.LineState.OFF || result == wire.LineState.USER_CHANGED;
     final outcome = endLabel(line?.endState);
-    final off = state == wire.LineState.OFF;
-    final changed = state == wire.LineState.USER_CHANGED;
-    final statusColor = switch (state) {
+    final note = line?.note;
+    final timing = line != null && card != null
+        ? lineTimingText(line, card)
+        : null;
+    final details = [
+      ?timing,
+      if (outcome != null)
+        KoreanText(
+          outcome,
+          style: f2Text(
+            F2Tokens.typeSupport,
+            color:
+                line?.endState == wire.EndState.RESTORE_FAILED ||
+                    line?.endState == wire.EndState.WITHHELD
+                ? F2Tokens.error
+                : F2Tokens.inkSoft,
+            weight: FontWeight.w600,
+          ),
+        ),
+      if (note != null && note.isNotEmpty && note != outcome)
+        KoreanText(
+          note,
+          style: f2Text(F2Tokens.typeSupport, color: F2Tokens.inkSoft),
+        ),
+    ];
+    final statusColor = switch (result) {
       wire.LineState.BLOCKED ||
       wire.LineState.FAILED ||
       wire.LineState.UNKNOWN => F2Tokens.error,
       wire.LineState.OFF => F2Tokens.muted,
       _ => F2Tokens.inkSoft,
     };
-    return Container(
-      padding: const EdgeInsets.fromLTRB(12, 10, 10, 10),
+    final row = Container(
+      constraints: const BoxConstraints(minHeight: f2TapSize),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
       decoration: BoxDecoration(
-        color: changed ? F2Tokens.surface : Colors.transparent,
+        color: touched ? F2Tokens.surface : Colors.transparent,
         borderRadius: f2Tile,
-        border: Border.all(
-          color: off ? F2Tokens.lineStrong : Colors.transparent,
-        ),
       ),
-      child: LayoutBuilder(
-        builder: (context, constraints) => Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: 4,
+        children: [
+          Row(
+            spacing: 10,
+            children: [
+              Expanded(
+                child: KoreanText(
+                  normalizeKelvin(widget.text),
+                  style: f2Text(
+                    F2Tokens.typeSupport,
+                    color: result == wire.LineState.OFF
+                        ? F2Tokens.muted
+                        : F2Tokens.ink,
+                    weight: FontWeight.w700,
+                    height: 1.35,
+                  ),
+                ),
+              ),
+              F2LineStatus(result, color: statusColor),
+            ],
+          ),
+          if (_open) ...details,
+        ],
+      ),
+    );
+    if (details.isEmpty) return row;
+    return Semantics(
+      button: true,
+      expanded: _open,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () => setState(() => _open = !_open),
+        child: row,
+      ),
+    );
+  }
+}
+
+/// The order as one line: its screenshot when this phone still has it, the count and a few names; the full list
+/// opens on tap. The Server never keeps screenshots.
+class _MemoryOrder extends StatefulWidget {
+  const _MemoryOrder({
+    required this.order,
+    required this.cues,
+    required this.images,
+  });
+
+  final wire.Episode order;
+  final Set<String> cues;
+  final List<Uint8List> images;
+
+  @override
+  State<_MemoryOrder> createState() => _MemoryOrderState();
+}
+
+class _MemoryOrderState extends State<_MemoryOrder> {
+  bool _open = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final order = widget.order;
+    final items = order.items;
+    final names = widget.cues
+        .where((type) => items.any((item) => item.type == type))
+        .take(2)
+        .toList();
+    if (names.isEmpty && items.isNotEmpty) names.add(items.first.name);
+    final count = order.itemCount;
+    final summary = [
+      '$count개',
+      if (names.isNotEmpty)
+        '${names.join(', ')}${count > names.length ? ' 외 ${count - names.length}개' : ''}',
+    ].join(' · ');
+    final photo = widget.images.firstOrNull;
+    return Column(
+      key: const ValueKey('memory-order'),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 6,
+      children: [
+        KoreanText('주문', style: _sectionLabel()),
+        Row(
           spacing: 10,
           children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                spacing: 2,
-                children: [
-                  if (line case final timedLine?)
-                    ?lineTimingText(timedLine, card!),
-                  KoreanText(
-                    normalizeKelvin(text),
-                    style: f2Text(
-                      F2Tokens.typeBody,
-                      color: off ? F2Tokens.muted : F2Tokens.ink,
-                      weight: off ? FontWeight.w500 : FontWeight.w700,
-                      height: 1.35,
-                      tracking: -.02,
-                    ),
-                  ),
-                  if (outcome != null)
-                    KoreanText(
-                      outcome,
-                      style: f2Text(
-                        F2Tokens.typeSupport,
-                        color:
-                            line?.endState == wire.EndState.RESTORE_FAILED ||
-                                line?.endState == wire.EndState.WITHHELD
-                            ? F2Tokens.error
-                            : F2Tokens.inkSoft,
-                        weight: FontWeight.w600,
-                      ),
-                    ),
-                  if (line?.note case final note?
-                      when note.isNotEmpty && note != outcome)
-                    KoreanText(
-                      note,
-                      style: f2Text(F2Tokens.typeSupport, color: statusColor),
-                    ),
-                ],
-              ),
-            ),
-            ConstrainedBox(
-              constraints: BoxConstraints(maxWidth: constraints.maxWidth * .42),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                spacing: 6,
-                children: [
-                  F2LineStatus(state, color: statusColor),
-                  if (feedback case final result?)
-                    Container(
-                      decoration: BoxDecoration(
-                        color: changed ? F2Tokens.person : F2Tokens.surface,
-                        borderRadius: f2Round,
-                      ),
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 2,
-                      ),
-                      child: KoreanText(
-                        switch (result) {
-                          wire.TaskFeedback.OFF => '끔',
-                          wire.TaskFeedback.CHANGED => '바꿈',
-                          wire.TaskFeedback.KEPT => '그대로',
-                        },
-                        style: f2Text(
-                          F2Tokens.typeAside,
-                          color: changed ? F2Tokens.paper : F2Tokens.inkSoft,
-                          weight: FontWeight.w700,
+            if (photo != null)
+              Tooltip(
+                message: '주문 사진 크게 보기',
+                child: Semantics(
+                  button: true,
+                  child: GestureDetector(
+                    onTap: () =>
+                        openOrderScreenshots(context, widget.images, 0),
+                    child: SizedBox.square(
+                      dimension: f2TapSize,
+                      child: Align(
+                        alignment: Alignment.centerLeft,
+                        child: OrderPicture(
+                          photo,
+                          width: 32,
+                          height: 40,
+                          thumbnail: true,
                         ),
                       ),
                     ),
-                ],
+                  ),
+                ),
+              ),
+            Expanded(
+              child: Semantics(
+                button: true,
+                expanded: _open,
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () => setState(() => _open = !_open),
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(minHeight: f2TapSize),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: KoreanText(
+                            summary,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: f2Text(
+                              F2Tokens.typeSupport,
+                              color: F2Tokens.ink,
+                              weight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                        Icon(
+                          _open ? Icons.expand_less : Icons.expand_more,
+                          size: 18,
+                          color: F2Tokens.muted,
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
               ),
             ),
           ],
         ),
-      ),
+        if (_open)
+          OrderItems(episode: order, showHeading: false, cues: widget.cues),
+      ],
     );
   }
 }

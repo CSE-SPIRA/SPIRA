@@ -5,6 +5,7 @@ import '../app_controller.dart';
 import '../contracts.dart' as wire;
 import '../f2_tokens.g.dart';
 import '../korean_text.dart';
+import 'card_event.dart';
 import 'f2_style.dart';
 import 'house_plan.dart';
 import 'setup.dart';
@@ -93,8 +94,8 @@ class _HomeInventory extends StatelessWidget {
   final Set<String> excluded;
   final ValueChanged<String> onDeviceTap;
 
-  /// Devices targeted by running lines of open cards, matched through the
-  /// rationale as on the Main card.
+  /// Devices of the house's latest step on each open card (the lines in the
+  /// now colour on Main), matched through the rationale.
   Set<String> _runningTargets() {
     final known = {
       for (final room in inventory.values)
@@ -106,11 +107,7 @@ class _HomeInventory extends StatelessWidget {
           for (final task
               in app.rationaleFor(card.episodeId)?.tasks ?? const <wire.Task>[])
             if (task.cardId == card.cardId &&
-                card.lines.any(
-                  (line) =>
-                      line.taskId == task.taskId &&
-                      line.state == wire.LineState.RUNNING,
-                ))
+                currentTasks(app, card).contains(task.taskId))
               for (final target in task.devices)
                 if (known[target.id] case final device?
                     when target.type == device.type &&

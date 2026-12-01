@@ -9,6 +9,7 @@ import '../design_tokens.g.dart';
 import '../f2_tokens.g.dart';
 import '../korean_text.dart';
 import 'calendar.dart';
+import 'card_event.dart';
 import 'f2_style.dart';
 import 'live_preparation.dart';
 import 'labels.dart';
@@ -85,6 +86,12 @@ class Preparations extends StatelessWidget {
             app: app,
             orderId: orderId,
             showIntro: !recent,
+            memory:
+                orderId != null &&
+                (memory?.episodeId == orderId ||
+                    cards.any(
+                      (card) => card.episodeId == orderId && app.isMemory(card),
+                    )),
             collapsible:
                 orderId != null &&
                 (memory?.episodeId == orderId ||
@@ -98,6 +105,7 @@ class Preparations extends StatelessWidget {
             children: [
               if (memory != null)
                 MemorySheet(
+                  app: app,
                   key: ValueKey('memory-${app.mainMemoryCardIds.first}'),
                   rationale: app.rationaleFor(memory.episodeId),
                   episode: memory,
@@ -114,6 +122,7 @@ class Preparations extends StatelessWidget {
               for (final card in cards)
                 if (app.isMemory(card))
                   MemorySheet(
+                    app: app,
                     key: ValueKey('memory-${card.cardId}'),
                     rationale: app.rationaleFor(card.episodeId),
                     episode: app.episodes[card.episodeId],
@@ -146,12 +155,16 @@ class _OrderPanel extends StatefulWidget {
     required this.orderId,
     required this.collapsible,
     required this.showIntro,
+    this.memory = false,
   });
 
   final AppController app;
   final String? orderId;
   final bool collapsible;
   final bool showIntro;
+
+  /// The memory sheet below shows this order itself; only the entry for the next order stays here.
+  final bool memory;
 
   @override
   State<_OrderPanel> createState() => _OrderPanelState();
@@ -175,11 +188,7 @@ class _OrderPanelState extends State<_OrderPanel> {
             (order?.cardIds.contains(intent.cardId) ?? false))
           ...intent.basis.intent,
     };
-    void viewPhoto(int index) => showDialog<void>(
-      context: context,
-      useSafeArea: false,
-      builder: (context) => _OrderScreenshots(images, index),
-    );
+    void viewPhoto(int index) => openOrderScreenshots(context, images, index);
 
     final sending =
         app.queuedShares > 0 && !app.uploadDeferred && app.uploadError == null;
@@ -194,6 +203,18 @@ class _OrderPanelState extends State<_OrderPanel> {
         child: const KoreanText('주문 분석하기'),
       ),
     );
+    if (widget.memory) {
+      return Column(
+        key: const ValueKey('main-order'),
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: 12,
+        children: [
+          if (app.pickImages != null) compactEntry,
+          if (app.galleryError case final error?)
+            F2Notice(error, weight: F2NoticeWeight.body, error: true),
+        ],
+      );
+    }
     return Column(
       key: const ValueKey('main-order'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -290,18 +311,18 @@ class _UploadBox extends StatelessWidget {
         child: InkWell(
           onTap: select,
           child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 148),
+            constraints: const BoxConstraints(minHeight: 300),
             child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 22, horizontal: 20),
+              padding: const EdgeInsets.symmetric(vertical: 32, horizontal: 24),
               child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+                crossAxisAlignment: CrossAxisAlignment.center,
                 mainAxisAlignment: MainAxisAlignment.center,
-                spacing: 8,
+                spacing: 10,
                 children: [
                   Padding(
                     padding: const EdgeInsets.only(bottom: 4),
                     child: CircleAvatar(
-                      radius: 20,
+                      radius: 34,
                       backgroundColor: ink,
                       foregroundColor: F2Tokens.raised,
                       child: app.pickingImages
@@ -328,8 +349,9 @@ class _UploadBox extends StatelessWidget {
                   ),
                   KoreanText(
                     '주문 분석하기',
+                    textAlign: TextAlign.center,
                     style: f2Text(
-                      F2Tokens.typeTitle,
+                      F2Tokens.typeHero,
                       color: ink,
                       weight: FontWeight.w800,
                       height: 1.18,
@@ -338,6 +360,7 @@ class _UploadBox extends StatelessWidget {
                   ),
                   KoreanText(
                     '온라인 주문 화면 캡처를 올려 주세요 (1~3장)',
+                    textAlign: TextAlign.center,
                     style: f2Text(
                       F2Tokens.typeSupport,
                       color: select == null ? F2Tokens.muted : F2Tokens.inkSoft,
@@ -405,54 +428,79 @@ class _RecentMemories extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final prepared = app.memoryDates.toList()
-      ..sort((a, b) => b.startsAt.compareTo(a.startsAt));
-    final shown = prepared.take(5);
-    final memoryIds = {for (final memory in prepared) memory.episodeId};
-    final orders = app.recentHistory
-        .where((row) => !memoryIds.contains(row.episodeId))
-        .take(5 - shown.length);
-    if (shown.isEmpty && orders.isEmpty) return const SizedBox.shrink();
+    final rows = app.recentHome;
+    if (rows.isEmpty) return const SizedBox.shrink();
 
     String day(String raw) {
       final date = seoulDay(raw);
       return '${date.month}월 ${date.day}일';
     }
 
+    String items(String episodeId, int? count) {
+      final order = app.pastEpisode(episodeId);
+      final types = <String>{
+        for (final item in order?.items ?? const <wire.EpisodeItem>[])
+          if (item.type.isNotEmpty) item.type,
+      }.toList();
+      if (types.isEmpty) {
+        final n = order?.itemCount ?? count;
+        return n == null ? '주문' : '품목 $n개';
+      }
+      final shown = types.take(3).join(', ');
+      return types.length > 3 ? '$shown 외 ${types.length - 3}개' : shown;
+    }
+
     Widget tile({
       required Key key,
-      required TextSpan title,
+      required String title,
       required String subtitle,
+      bool memory = false,
       VoidCallback? onTap,
-    }) => Container(
+    }) => Material(
       key: key,
-      padding: const EdgeInsets.symmetric(vertical: 9),
-      decoration: const BoxDecoration(
-        border: Border(bottom: BorderSide(color: F2Tokens.line)),
-      ),
-      child: Material(
+      borderRadius: f2Tile,
+      color: F2Tokens.surface,
+      child: InkWell(
         borderRadius: f2Tile,
-        color: F2Tokens.surface,
-        child: InkWell(
-          borderRadius: f2Tile,
-          onTap: onTap,
+        onTap: onTap,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: f2TapSize),
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              spacing: 5,
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+            child: Row(
+              spacing: 10,
               children: [
-                KoreanText.rich(
-                  title,
-                  style: f2Text(
-                    F2Tokens.typeSupport,
-                    weight: FontWeight.w700,
-                    height: 1.38,
-                  ),
+                Icon(
+                  memory ? Icons.bookmark : Icons.receipt_long_outlined,
+                  size: 16,
+                  color: memory ? F2Tokens.now : F2Tokens.muted,
                 ),
-                KoreanText(
-                  subtitle,
-                  style: f2Text(F2Tokens.typeSupport, color: F2Tokens.muted),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    spacing: 3,
+                    children: [
+                      KoreanText(
+                        title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: f2Text(
+                          F2Tokens.typeSupport,
+                          color: memory ? F2Tokens.ink : F2Tokens.inkSoft,
+                          weight: FontWeight.w800,
+                        ),
+                      ),
+                      KoreanText(
+                        subtitle,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: f2Text(
+                          F2Tokens.typeSupport,
+                          color: F2Tokens.muted,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ],
             ),
@@ -461,77 +509,57 @@ class _RecentMemories extends StatelessWidget {
       ),
     );
 
-    return Container(
+    return Column(
       key: const ValueKey('recent-memories'),
-      padding: const EdgeInsets.only(top: 12),
-      decoration: const BoxDecoration(
-        border: Border(top: BorderSide(color: F2Tokens.line)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Padding(
-            padding: const EdgeInsets.only(bottom: 8),
-            child: KoreanText(
-              '최근 이 집의 기억',
-              style: f2Text(
-                F2Tokens.typeBody,
-                weight: FontWeight.w800,
-                tracking: -.02,
-              ),
-            ),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 8,
+      children: [
+        KoreanText(
+          '최근 기록',
+          style: f2Text(
+            F2Tokens.typeSupport,
+            color: F2Tokens.muted,
+            weight: FontWeight.w800,
           ),
-          for (final memory in shown)
+        ),
+        for (final row in rows)
+          if (row.cardId case final cardId?)
             tile(
-              key: ValueKey('recent-memory-${memory.episodeId}'),
-              title: TextSpan(
-                text:
-                    app
-                        .rationaleFor(memory.episodeId)
-                        ?.intents
-                        .where((intent) => intent.cardId == memory.cardId)
-                        .firstOrNull
-                        ?.intentText ??
-                    '${day(memory.startsAt)} · 준비 기억',
-              ),
-              subtitle: switch (app.episodes[memory.episodeId]) {
-                final order? when order.items.isNotEmpty =>
-                  order.items.map((item) => item.type).join(', '),
-                _ => '그날의 준비와 집의 반응',
+              key: ValueKey('recent-memory-${row.episodeId}'),
+              memory: true,
+              title: switch (cardEvent(app, row.episodeId, cardId)) {
+                (when: _, title: final title?) => '${day(row.at)} · $title',
+                _ => '${day(row.at)} · 준비',
               },
-              onTap: () => showModalBottomSheet<void>(
-                context: context,
-                backgroundColor: F2Tokens.paper,
-                isScrollControlled: true,
-                useSafeArea: true,
-                showDragHandle: true,
-                builder: (context) => MemoryDetailSheet(app, memory),
-              ),
-            ),
-          for (final row in orders)
+              subtitle: items(row.episodeId, null),
+              onTap: () {
+                final memory = app.memoryDates
+                    .where((entry) => entry.episodeId == row.episodeId)
+                    .firstOrNull;
+                if (memory == null) return;
+                showModalBottomSheet<void>(
+                  context: context,
+                  backgroundColor: F2Tokens.paper,
+                  isScrollControlled: true,
+                  useSafeArea: true,
+                  showDragHandle: true,
+                  builder: (context) => MemoryDetailSheet(app, memory),
+                );
+              },
+            )
+          else
             tile(
               key: ValueKey('recent-order-${row.episodeId}'),
-              title: TextSpan(
-                style: const TextStyle(
-                  color: F2Tokens.muted,
-                  fontWeight: FontWeight.w500,
-                ),
-                children: [
-                  TextSpan(
-                    text: day(row.sharedAt),
-                    style: const TextStyle(fontWeight: FontWeight.w800),
-                  ),
-                  const TextSpan(text: ' · 주문'),
-                ],
+              title: '${day(row.at)} · 주문',
+              subtitle: items(
+                row.episodeId,
+                app.recentHistory
+                    .where((entry) => entry.episodeId == row.episodeId)
+                    .firstOrNull
+                    ?.itemCount,
               ),
-              subtitle: switch (app.episodes[row.episodeId]) {
-                final episode? when episode.items.isNotEmpty =>
-                  episode.items.map((item) => item.type).take(4).join(', '),
-                _ => '품목 ${row.itemCount}개',
-              },
             ),
-        ],
-      ),
+      ],
     );
   }
 }
@@ -677,6 +705,16 @@ class _SummaryChevron extends CustomPainter {
   bool shouldRepaint(_SummaryChevron oldDelegate) =>
       expanded != oldDelegate.expanded;
 }
+
+Future<void> openOrderScreenshots(
+  BuildContext context,
+  List<Uint8List> images,
+  int index,
+) => showDialog<void>(
+  context: context,
+  useSafeArea: false,
+  builder: (context) => _OrderScreenshots(images, index),
+);
 
 class _OrderScreenshots extends StatefulWidget {
   const _OrderScreenshots(this.images, this.initialIndex);
