@@ -116,14 +116,21 @@ App in the phone (`ui/app-phone.js`). With a Server and no fixture, when
 `app/build/web/index.html` exists (or `DEMO_APP_WEB` points at a build), the
 phone shows the App itself in an iframe (`/demo/app/`) instead of the upload
 panel; build it with `app/scripts/demo-shell-web`. The App calls
-`/demo/app-api/…`: loopback only, the App routes of
+`/demo/app-api/…`: loopback only (or a LAN phone with `--lan`), the App routes of
 `contracts/openapi/app.yaml` for the active household (no household creation,
 no hub routes), forwarded with `DEMO_APP_TOKEN`. The right panel follows any
 **new** order of the household (`GET …/episodes?limit=5` every 1.5 s; orders
 already there when the page opened are not followed), so an order sent from a
 real phone to the same household shows here too. **새로 시작** also clears the
-App's saved state (`flutter.spira.*` in this origin's local storage). A replay
+App's saved state (`spira.*` and `flutter.spira.*` in this origin's local storage). A replay
 shows the stored order on the phone instead of the App (`ui/replay-phone.js`).
+
+Real phone (시연). `server/scripts/demo_live.sh --lan` listens on the local
+network and sets `DEMO_APP_LAN=1`: a phone on a private address may then call
+`/demo/app-api/…` only; every other path still answers loopback only. Build the
+phone's App against `http://<this Mac's address>:8733/demo/app-api` with
+`SPIRA_HOUSEHOLD_ID=h_demo`. Open `/demo?phone=0` to keep the phone's place
+empty for a mirrored screen; the panel still follows the household's orders.
 
 Server replay (`ui/replays.js`, server/spec.md 12.5). When a live run has
 finished S5, **재현용 보관** in the log head keeps it (`POST /demo/api/keep/{id}`,

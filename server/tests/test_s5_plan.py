@@ -8,7 +8,7 @@ from sqlalchemy import select
 
 from spira_server import clock
 from spira_server.db.engine import session_scope
-from spira_server.db.models import Card, CardLine, CareNoticeShown, Episode, Plan, Task, Window
+from spira_server.db.models import Card, CardLine, CareNoticeShown, Episode, Household, Plan, Task, Window
 from spira_server.pipeline import runner, s5_plan
 from spira_server.pipeline.s4_tasks import Draft, S4Result
 from spira_server.pipeline.s5_cards import ActionResult, LineInput, card_body, end_state, line_state
@@ -117,6 +117,20 @@ def test_t23_t59_t58_safety_net():
     assert [x["task_id"] for x in _plan(ep)["tasks"]] == ["t_ok#9"]
     with session_scope() as s:
         assert s.get(Task, (ep, "t_oven#4")).drop_reason == "unsafe_cmd"
+
+
+def test_excluded_device_plans_nothing():
+    """APP-17: a device the household left out from the App gets no new task; the others still do."""
+    ep = ep9031()
+    with session_scope() as s:
+        s.get(Household, "h_042").excluded_devices = ["display_01"]
+    t = {"time": "2026-10-17T13:30:00+09:00"}
+    out = _finalize(ep, [
+        _draft("t_tv#1", [{"device": "display_01", "cmd": "off"}], t),
+        _draft("t_ok#2", [{"device": "light_01", "cmd": "color_temp", "value": {"kelvin": 3000}}], t, room="거실"),
+    ])
+    assert out.dropped == {"t_tv#1": "not_delegated"}
+    assert [x["task_id"] for x in _plan(ep)["tasks"]] == ["t_ok#2"]
 
 
 def _notice(task_id, item, kind, intent_change=None):

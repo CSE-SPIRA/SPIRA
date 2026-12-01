@@ -1,4 +1,4 @@
-"""App routes (contracts/openapi/app.yaml): households, profile, calendar, cards, reactions, orders, the episode list,
+"""App routes (contracts/openapi/app.yaml): households, profile (get/put), calendar (get/put), cards, reactions, orders, the episode list,
 one episode and its rationale, this home's memory. Pause and order edit come with the rest of S6."""
 
 from __future__ import annotations
@@ -9,6 +9,7 @@ from datetime import datetime
 from fastapi import APIRouter, BackgroundTasks, Depends, File, Form, Path, Query, UploadFile
 from fastapi.responses import JSONResponse, Response
 from spira_contracts.calendar import Calendar
+from spira_contracts.exclusions import Exclusions
 from spira_contracts.household_create import HouseholdCreate
 from spira_contracts.profile import Profile
 from spira_contracts.reaction import Reaction
@@ -17,7 +18,7 @@ from sqlalchemy import func, select
 from .. import clock
 from ..config import get_config
 from ..db.engine import lock_household, next_id, session_scope
-from ..db.models import Card, Episode, Household, OrderItem
+from ..db.models import CalendarEvent, Card, DeviceList, Episode, Household, OrderItem
 from ..kb.household import check_types
 from ..pipeline import s1_extract, s2_calendar, s5_reactions, s7_observe
 from ..pipeline.s5_cards import card_body
@@ -62,6 +63,15 @@ def post_household(data: dict = body(HouseholdCreate, "household_create.json")) 
     return JSONResponse({"household_id": hid, "hub_api_key": key}, status_code=201)
 
 
+@router.get("/v1/households/{household_id}/profile")
+def get_profile(household_id: str = Path(pattern=HOUSEHOLD)) -> dict:
+    with session_scope() as s:
+        h = s.get(Household, household_id)
+        if h is None:
+            raise ApiError("not_found", "Unknown household.")
+        return {"household_id": household_id, "household_types": list(h.household_types or [])}
+
+
 @router.put("/v1/households/{household_id}/profile")
 def put_profile(household_id: str = Path(pattern=HOUSEHOLD),
                 data: dict = body(Profile, "profile.json")) -> dict:
@@ -72,6 +82,43 @@ def put_profile(household_id: str = Path(pattern=HOUSEHOLD),
             raise ApiError("not_found", "Unknown household.")
         h.household_types, h.updated_at = data["household_types"], clock.now()    # later orders only
     return {"household_id": household_id, "household_types": data["household_types"]}
+
+
+@router.get("/v1/households/{household_id}/exclusions")
+def get_exclusions(household_id: str = Path(pattern=HOUSEHOLD)) -> dict:
+    with session_scope() as s:
+        h = s.get(Household, household_id)
+        if h is None:
+            raise ApiError("not_found", "Unknown household.")
+        return {"household_id": household_id, "device_ids": sorted(h.excluded_devices or [])}
+
+
+@router.put("/v1/households/{household_id}/exclusions")
+def put_exclusions(household_id: str = Path(pattern=HOUSEHOLD),
+                   data: dict = body(Exclusions, "exclusions.json")) -> dict:
+    """Replace the devices left out of SPIRA (APP-17). Later orders plan nothing on them; planned tasks stay."""
+    with session_scope() as s:
+        h = lock_household(s, household_id)
+        if h is None:
+            raise ApiError("not_found", "Unknown household.")
+        dl = s.get(DeviceList, household_id)
+        known = {d["id"] for d in (dl.body if dl else {}).get("devices", [])}
+        unknown = [d for d in data["device_ids"] if d not in known]
+        if unknown:
+            raise ApiError("validation_error", f"Unknown device: {unknown[0]}.", {"path": "device_ids"})
+        h.excluded_devices, h.updated_at = sorted(set(data["device_ids"])), clock.now()
+        return {"household_id": household_id, "device_ids": h.excluded_devices}
+
+
+@router.get("/v1/households/{household_id}/calendar")
+def get_calendar(household_id: str = Path(pattern=HOUSEHOLD)) -> dict:
+    """Ids and times only: titles are never stored (spec §8.5). The app sends its list again when these differ."""
+    with session_scope() as s:
+        if s.get(Household, household_id) is None:
+            raise ApiError("not_found", "Unknown household.")
+        rows = s.execute(select(CalendarEvent).where(CalendarEvent.household_id == household_id)
+                         .order_by(CalendarEvent.start, CalendarEvent.id)).scalars()
+        return {"events": [{"id": e.id, "start": clock.iso(e.start), "end": clock.iso(e.end)} for e in rows]}
 
 
 @router.put("/v1/households/{household_id}/calendar")

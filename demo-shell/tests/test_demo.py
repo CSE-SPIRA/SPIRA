@@ -709,11 +709,23 @@ def test_app_web_build_is_served_and_its_server_calls_carry_the_shell_token(clie
         assert local.get("/demo/app-api/health").status_code == 503
     with TestClient(client.app, client=("192.0.2.1", 1)) as remote:
         assert remote.get("/demo/app-api/health").status_code == 403
+    monkeypatch.delenv("DEMO_FIXTURE_EPISODE")
+    with TestClient(client.app, client=("192.168.0.20", 1)) as phone:          # a real phone, only with --lan
+        assert phone.get("/demo/app-api/health").status_code == 403
+        monkeypatch.setenv("DEMO_APP_LAN", "1")
+        assert phone.get("/demo/app-api/v1/households/h_042/profile").status_code == 200
+        assert phone.get("/demo/app-api/v1/households/h_042/calendar").status_code == 200
+        assert phone.put("/demo/app-api/v1/households/h_042/exclusions", json={"device_ids": []}).status_code == 200
+        assert phone.get("/demo/api/config").status_code == 403
+        assert phone.get("/demo").status_code == 403
+    with TestClient(client.app, client=("8.8.8.8", 1)) as remote:               # not a private address
+        assert remote.get("/demo/app-api/health").status_code == 403
+    monkeypatch.delenv("DEMO_APP_LAN")
     method, url, params, headers, _ = seen[0]
     assert (method, url, params) == ("GET", "http://server.test/v1/households/h_042/episodes", {"limit": "5"})
     assert headers["Authorization"] == "Bearer t"                 # the shell's token, never the browser's
     assert seen[2][3]["content-type"].startswith("multipart/form-data") and seen[2][4] == b"--x--"
-    assert len(seen) == 4
+    assert len(seen) == 7
     assert any(rule.match("v1/households/h_042/episodes") for rule in demo.SERVER_READS)   # the panel's follow
     assert any(rule.match("v1/demo/households/h_042/status") for rule in demo.SERVER_READS)  # the idle console
 

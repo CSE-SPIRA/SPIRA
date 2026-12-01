@@ -23,6 +23,7 @@ class Household(Base):
     id: Mapped[str] = mapped_column(Text, primary_key=True)
     household_types: Mapped[list[str]] = mapped_column(ARRAY(Text), default=list)
     paused: Mapped[bool] = mapped_column(Boolean, default=False)
+    excluded_devices: Mapped[list[str]] = mapped_column(ARRAY(Text), default=list)   # left out from the App
     hub_key_hash: Mapped[str] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(TS, server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(TS, server_default=func.now())
