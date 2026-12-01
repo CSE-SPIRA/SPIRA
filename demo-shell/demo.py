@@ -67,8 +67,8 @@ SERVER_READS = (
 # call through /demo/app-api/ (contracts/openapi/app.yaml). The shell adds the app token; the browser never holds it.
 APP_ROUTES = (
     ("GET", re.compile(r"^health$")),
-    ("PUT", re.compile(r"^v1/households/h_[A-Za-z0-9_]+/(profile|calendar)$")),
-    ("GET", re.compile(r"^v1/households/h_[A-Za-z0-9_]+/(episodes|cards|memory|profile|calendar)$")),
+    ("PUT", re.compile(r"^v1/households/h_[A-Za-z0-9_]+/(profile|calendar|exclusions)$")),
+    ("GET", re.compile(r"^v1/households/h_[A-Za-z0-9_]+/(episodes|cards|memory|profile|calendar|exclusions)$")),
     ("GET", re.compile(r"^v1/episodes/ep_[A-Za-z0-9_]+(/rationale)?$")),
     ("POST", re.compile(r"^v1/cards/nc_[0-9]+/reactions$")),
     ("POST", re.compile(r"^v1/orders$")),

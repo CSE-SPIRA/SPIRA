@@ -715,6 +715,7 @@ def test_app_web_build_is_served_and_its_server_calls_carry_the_shell_token(clie
         monkeypatch.setenv("DEMO_APP_LAN", "1")
         assert phone.get("/demo/app-api/v1/households/h_042/profile").status_code == 200
         assert phone.get("/demo/app-api/v1/households/h_042/calendar").status_code == 200
+        assert phone.put("/demo/app-api/v1/households/h_042/exclusions", json={"device_ids": []}).status_code == 200
         assert phone.get("/demo/api/config").status_code == 403
         assert phone.get("/demo").status_code == 403
     with TestClient(client.app, client=("8.8.8.8", 1)) as remote:               # not a private address
@@ -724,7 +725,7 @@ def test_app_web_build_is_served_and_its_server_calls_carry_the_shell_token(clie
     assert (method, url, params) == ("GET", "http://server.test/v1/households/h_042/episodes", {"limit": "5"})
     assert headers["Authorization"] == "Bearer t"                 # the shell's token, never the browser's
     assert seen[2][3]["content-type"].startswith("multipart/form-data") and seen[2][4] == b"--x--"
-    assert len(seen) == 6
+    assert len(seen) == 7
     assert any(rule.match("v1/households/h_042/episodes") for rule in demo.SERVER_READS)   # the panel's follow
     assert any(rule.match("v1/demo/households/h_042/status") for rule in demo.SERVER_READS)  # the idle console
 

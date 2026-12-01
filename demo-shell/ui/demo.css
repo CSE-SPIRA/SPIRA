@@ -483,7 +483,7 @@ body{background:var(--page)}
 .arch-node{position:absolute;z-index:1;top:57px;height:64px;display:grid;align-content:center;
   grid-template-columns:18px minmax(0,1fr);column-gap:6px;padding:6px 10px;border:1px solid #c4c7c8;border-radius:3px;background:#f6f6f4;color:#343d44;white-space:nowrap;overflow:hidden}
 .arch-node::after{content:"";position:absolute;top:7px;right:7px;width:4px;height:4px;border-radius:50%;background:#858f97}
-.arch-icon{grid-column:1;grid-row:1 / span 2;align-self:center;width:18px;height:18px;object-fit:contain;filter:grayscale(1);opacity:.68}
+.arch-icon{grid-column:1;grid-row:1 / span 2;align-self:center;width:18px;height:18px;object-fit:contain}
 svg.arch-icon{fill:none;stroke:#4a535a;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .arch-node b{padding-right:8px;font:700 18px/1.2 var(--mono)}
 .arch-node span{font-size:16px;line-height:1.25;color:#555e65}
