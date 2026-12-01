@@ -134,12 +134,18 @@ class OpenAIProvider:
 class GeminiProvider:
     name = "gemini"
 
-    def __init__(self, model: str, api_key: str) -> None:
+    def __init__(self, model: str, api_key: str, *, vertex_project: str | None = None,
+                 vertex_location: str = "global", thinking: str | None = None) -> None:
         from google import genai
 
         self._genai = genai
         self.model = model
-        self.client = genai.Client(api_key=api_key)
+        self.thinking = thinking
+        if vertex_project:
+            self.name = "vertex"
+            self.client = genai.Client(vertexai=True, project=vertex_project, location=vertex_location)
+        else:
+            self.client = genai.Client(api_key=api_key)
 
     def complete(self, *, stage: str, system: str, user: str, json_schema: dict, schema_name: str,
                  images: Sequence[bytes], timeout_s: int, enforce_schema: bool = True) -> RawReply:
@@ -147,6 +153,9 @@ class GeminiProvider:
 
         parts = [types.Part.from_bytes(data=img, mime_type=image_media_type(img)) for img in images]
         parts.append(types.Part.from_text(text=user))
+        thinking_options = (
+            {"thinking_config": types.ThinkingConfig(thinking_level=self.thinking)} if self.thinking is not None else {}
+        )
         try:
             resp = self.client.models.generate_content(
                 model=self.model,
@@ -156,6 +165,7 @@ class GeminiProvider:
                     response_mime_type="application/json",
                     response_json_schema=json_schema if enforce_schema else None,
                     http_options=types.HttpOptions(timeout=timeout_s * 1000),
+                    **thinking_options,
                 ),
             )
         except errors.APIError as e:
@@ -179,7 +189,8 @@ class GeminiProvider:
         )
 
 
-def make_provider(provider: str, model: str, api_key: str):
+def make_provider(provider: str, model: str, api_key: str, *, vertex_project: str | None = None,
+                  vertex_location: str = "global", thinking: str | None = None):
     if provider == "mock":
         from .mock import MockProvider
 
@@ -188,6 +199,9 @@ def make_provider(provider: str, model: str, api_key: str):
         return AnthropicProvider(model, api_key)
     if provider == "openai":
         return OpenAIProvider(model, api_key)
+    if provider == "vertex":
+        return GeminiProvider(model, api_key, vertex_project=vertex_project, vertex_location=vertex_location,
+                              thinking=thinking)
     if provider == "gemini":
-        return GeminiProvider(model, api_key)
+        return GeminiProvider(model, api_key, thinking=thinking)
     raise ValueError(f"unknown LLM_PROVIDER {provider}")

@@ -179,9 +179,13 @@ Set in `server/.env` (never committed; template `server/.env.example`). No URL o
 | `KB_DATABASE_URL` | if `KB_MODE=on` | KB DB, read-only account (`kb_reader`). In deployment it may equal `DATABASE_URL` (KB-13, DEP-05) |
 | `KB_MIGRATION_URL` | migrations only | KB DB owner account, used by `alembic -x db=kb` (Seojin only, never deployed) |
 | `KB_VERSION` | if `KB_MODE=on` | e.g. `kb-v1`. Search cases with version number ≤ this (§8.4) |
-| `LLM_PROVIDER` | yes | `anthropic` / `openai` / `gemini` / `mock` |
+| `LLM_PROVIDER` | yes | `anthropic` / `openai` / `gemini` / `vertex` / `mock` |
 | `LLM_MODEL` | yes | Exact model name with version |
-| `LLM_API_KEY` | unless mock | Provider key |
+| `LLM_API_KEY` | unless `mock` or `vertex` | Provider key |
+| `LLM_VERTEX_PROJECT` | if `LLM_PROVIDER=vertex` | Google Cloud project for Vertex AI |
+| `LLM_VERTEX_LOCATION` | no | Vertex AI location, default `global` |
+| `LLM_THINKING` | no | Gemini thinking level (`low` / `medium` / `high`), for `gemini` and `vertex` only |
+| `GOOGLE_APPLICATION_CREDENTIALS` | `vertex` only | Standard Google variable for the service account JSON path used by Application Default Credentials; read from the process environment, not from `server/.env` |
 | `LLM_TIMEOUT_S` | no | Default `60` |
 | `EMBED_MODE` | no | `bge` (default): BGE-M3 via `spira.embedding` / `mock`: deterministic fake 1024-d vectors, no model download (tests and mock runs only, §17) |
 | `APP_DEMO_TOKEN` | yes | Bearer token the app uses (APP-08) |
@@ -444,7 +448,7 @@ class LLM(Protocol):
                    images: list[bytes] = (), episode_id: str | None = None, raw: bool = False) -> BaseModel | dict: ...
 ```
 
-- One implementation per provider (`anthropic`, `openai`, `gemini`) using that provider's structured-output feature with the Pydantic JSON schema: Anthropic JSON outputs (`output_config.format` json_schema, schema adapted with the SDK's `transform_schema`; forced `tool_choice` is refused by current models), OpenAI `response_format` json_schema, Gemini `response_json_schema`. Constraints a provider drops (e.g. `minimum`, `maxLength`) are still checked by the stage. **S4 is the exception** (`enforce_schema=False`): its schema grows with the household's device list and exceeded Anthropic's compiled-grammar size in dry run A, so the provider sends no constrained-output parameter, appends the JSON schema to the system prompt as text (`[답 JSON 스키마]`, OpenAI `response_format: json_object`, Gemini JSON mime type without schema), and the stage validates the answer exactly as before (§10.7, then S5). A JSON object wrapped in prose or a code fence is unwrapped (first `{` to last `}`). S1, calendar tagging and S3 keep the enforced schema. `LLM_PROVIDER` / `LLM_MODEL` choose; nothing else changes (model choice is made later by the evaluation plan).
+- One implementation per provider (`anthropic`, `openai`, `gemini`; `vertex` is the same Gemini implementation through Vertex AI with Application Default Credentials) using that provider's structured-output feature with the Pydantic JSON schema: Anthropic JSON outputs (`output_config.format` json_schema, schema adapted with the SDK's `transform_schema`; forced `tool_choice` is refused by current models), OpenAI `response_format` json_schema, Gemini `response_json_schema`. Constraints a provider drops (e.g. `minimum`, `maxLength`) are still checked by the stage. **S4 is the exception** (`enforce_schema=False`): its schema grows with the household's device list and exceeded Anthropic's compiled-grammar size in dry run A, so the provider sends no constrained-output parameter, appends the JSON schema to the system prompt as text (`[답 JSON 스키마]`, OpenAI `response_format: json_object`, Gemini JSON mime type without schema), and the stage validates the answer exactly as before (§10.7, then S5). A JSON object wrapped in prose or a code fence is unwrapped (first `{` to last `}`). S1, calendar tagging and S3 keep the enforced schema. `LLM_PROVIDER` / `LLM_MODEL` choose; nothing else changes (model choice is made later by the evaluation plan).
 - Default for development: `anthropic` with Claude Opus 5.5 until model selection.
 - Temperature: provider default (not set).
 - `raw=True` (S1 only): the schema is still sent to the provider, but the parsed JSON is returned without model validation; the stage validates parts itself (§7.3). Other stages validate the whole answer.

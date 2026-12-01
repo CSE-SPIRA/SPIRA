@@ -194,7 +194,9 @@ def get_llm() -> LLM:
         from .providers import make_provider
 
         s = get_settings()
-        _llm = LLM(make_provider(s.llm_provider, s.llm_model, s.llm_api_key), timeout_s=s.llm_timeout_s)
+        provider = make_provider(s.llm_provider, s.llm_model, s.llm_api_key, vertex_project=s.llm_vertex_project,
+                                 vertex_location=s.llm_vertex_location, thinking=s.llm_thinking)
+        _llm = LLM(provider, timeout_s=s.llm_timeout_s)
     return _llm
 
 
