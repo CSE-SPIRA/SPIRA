@@ -66,6 +66,14 @@ class Catalog:
                 and (room is None or d.room == room)]
 
 
+def without_excluded(body: dict | None, excluded: list[str] | None) -> dict | None:
+    """The device list minus the devices the household left out from the App (APP-17): new plans only."""
+    if not body or not excluded:
+        return body
+    gone = set(excluded)
+    return {**body, "devices": [d for d in body.get("devices", []) if d["id"] not in gone]}
+
+
 def catalog_from(body: dict | None) -> Catalog | None:
     """Devices with only delegated commands (`never` removed)."""
     if not body:
@@ -540,7 +548,7 @@ def prepare(episode_id: str, *, now: datetime | None = None) -> Prepared:
         if household.paused:
             return p
         dl = s.get(DeviceList, ep.household_id)
-        p.catalog = catalog_from(dl.body if dl else None)
+        p.catalog = catalog_from(without_excluded(dl.body if dl else None, household.excluded_devices))
         p.result.revision = dl.revision if dl else None
         p.bundles = (ep.intent or {}).get("bundles") or []
         items = s.execute(select(OrderItem).where(OrderItem.episode_id == episode_id, OrderItem.masked.is_(False))

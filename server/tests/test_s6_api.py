@@ -165,6 +165,27 @@ def test_unknown_device_type_accepted(client):
 
 # --------------------------------------------------------------------------------------------------- calendar
 
+def test_exclusions_round_trip(client, app_headers):
+    household()
+    with session_scope() as s:
+        s.add(DeviceList(household_id="h_042", revision=1, body=fixture("ep_9031/devices.json")))
+    url = "/v1/households/h_042/exclusions"
+    r = client.get(url, headers=app_headers)
+    assert r.json() == {"household_id": "h_042", "device_ids": []}
+    validate(r.json(), "exclusions.json")
+    r = client.put(url, json={"device_ids": ["light_01", "display_01"]}, headers=app_headers)
+    assert r.status_code == 200 and r.json() == {"household_id": "h_042", "device_ids": ["display_01", "light_01"]}
+    validate(r.json(), "exclusions.json")
+    assert client.get(url, headers=app_headers).json()["device_ids"] == ["display_01", "light_01"]
+    r = client.put(url, json={"device_ids": ["robot_99"]}, headers=app_headers)
+    assert (r.status_code, r.json()["code"], r.json()["details"]["path"]) == (422, "validation_error", "device_ids")
+    assert client.get(url, headers=app_headers).json()["device_ids"] == ["display_01", "light_01"]
+    r = client.put(url, json={"device_ids": []}, headers=app_headers)
+    assert r.json()["device_ids"] == []
+    r = client.get("/v1/households/h_999/exclusions", headers=app_headers)
+    assert (r.status_code, r.json()["code"]) == (404, "not_found")
+
+
 def test_calendar_put_tags_in_background(client, app_headers, mock_llm):
     household()
     cal = fixture("ep_9031/calendar.json")

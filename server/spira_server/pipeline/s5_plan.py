@@ -35,7 +35,7 @@ from ..db.models import (
     Window,
 )
 from ..kb.lists import get_lists
-from .s4_tasks import Catalog, Draft, S4Result, catalog_from
+from .s4_tasks import Catalog, Draft, S4Result, catalog_from, without_excluded
 from .s5_cards import card_text, touch
 
 log = logging.getLogger(__name__)
@@ -201,7 +201,7 @@ def finalize(episode_id: str, s4: S4Result, *, now: datetime | None = None) -> O
         now = now or clock.now()                   # read under the lock: card updated_at vs the poll (§12.2)
         ep = s.execute(select(Episode).where(Episode.id == episode_id).with_for_update()).scalar_one()
         dl = s.get(DeviceList, ep.household_id)
-        body = dl.body if dl else {"devices": []}
+        body = without_excluded(dl.body if dl else {"devices": []}, household.excluded_devices)   # APP-17
         catalog = catalog_from(body) or Catalog([], 0)
         bundles = (ep.intent or {}).get("bundles") or []
         drafts = list(s4.drafts)
