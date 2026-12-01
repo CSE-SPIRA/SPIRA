@@ -58,7 +58,8 @@ export function createAppPhone(context, ui) {
     state.recordOpen = state.draft = state.cardOpen = state.mapOpen = false;
     state.draftPath = null;
     ui.episode.readEpisode(id, { data: { episode_id: id, from: "app" }, at: ui.recording.stamp(), demoPath: "house" });
-    ui.reasoning.setStep(0);
+    // A new order starts on the judgment, even when the previous one ended in the house or its record.
+    ui.presenter.showPage("reason", { step: 0 });
     ui.reasoning.autoAdvance();
   }
 

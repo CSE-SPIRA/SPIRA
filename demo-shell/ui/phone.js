@@ -303,7 +303,7 @@ export function createPhone(context, ui) {
       state.cardOpen = false;
       state.mapOpen = false;
       ui.episode.readEpisode(accepted.episode_id, { data: { ...accepted, sample, images: files.length }, at: sharedAt, demoPath });
-      ui.reasoning.setStep(0);
+      ui.presenter.showPage("reason", { step: 0 });
       ui.reasoning.autoAdvance();
       notice();
       return true;
@@ -391,6 +391,8 @@ export function createPhone(context, ui) {
 
   function reviewsReady() {
     const ids = state.episode?.card_ids?.length ? state.episode.card_ids : state.cards.map(({ card_id }) => card_id);
+    // No card (nothing to prepare at home): nothing to review once the order has been judged.
+    if (!ids.length) return Boolean(state.cardsRead && state.episode && !["received", "reading"].includes(state.episode.status));
     return ids.length > 0 && ids.every((id) => state.cards.some(({ card_id }) => card_id === id) &&
       state.rationale?.observations?.some(({ card_id, verdict }) => card_id === id && verdict));
   }
@@ -490,7 +492,8 @@ export function createPhone(context, ui) {
             ${rows(task.facts, fact => `<p><b>사용자 반응</b> ${esc(fact)}</p>`)}
             ${task.next ? `<p><b>다음 준비</b> ${esc(task.next)}</p>` : ""}
           </div>` : ""}
-        </li>`)}</ol>` : problem ? "" : '<p class="record-note">표시할 준비 항목이 없어요.</p>'}
+        </li>`)}</ol>` : problem ? "" : `<p class="record-note">${state.chain.cards.length
+          ? "표시할 준비 항목이 없어요." : "이번엔 준비할 게 없어서 남길 결과가 없어요."}</p>`}
       </div>
       ${saved ? `<footer class="record-note">${allKept
         ? "이번 실행을 기록했어요. 별도로 바꿀 설정은 없어요."

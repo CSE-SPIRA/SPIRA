@@ -66,13 +66,16 @@ test("a folded stage opens again in place when asked, and S5 says why tasks were
   assert.match(plan, /<s>손님 오기 전 거실 청소<\/s>[\s\S]*late · 시각이 이미 지남/);
 });
 
-test("the replay head names the run and speed and stops its clock at S5; a live head offers the keep", () => {
+test("the replay head names the run and speed and stops its clock at S4; a live head offers the keep", () => {
   const ended = { ...trace, started_at: "2026-11-26T15:40:00+09:00",
     stages: trace.stages.map((s) => ({ ...s, state: "done", done_s: s.done_s ?? 51, result: s.result ?? {} })) };
-  const end = ended.stages.find((s) => s.name === "s5").done_s;
+  const end = ended.stages.find((s) => s.name === "s4").done_s;
   const replay = serverLog({ ...ended, at: 80 }, "s5", 90, { replay: { speed: 2 } });
   assert.match(replay, /재현 · 11-26 \d\d:40 · 2×/);
-  assert.match(replay, new RegExp(`경과 [^<]*`));
+  assert.match(replay, /분석 [^<]*/);
+  // A live run stops at S4 too: the clock shows the analysis, not the time since.
+  assert.match(serverLog(ended, "s5", 900), /분석 /);
+  assert.match(serverLog(trace, "s1", 20), /경과 /);
   assert.doesNotMatch(replay, /data-keep/);
   assert.equal(serverLog(ended, "s5", 90).match(/data-keep/g).length, 1);
   assert.match(serverLog(ended, "s5", 90, { kept: true }), /재현용 보관됨/);

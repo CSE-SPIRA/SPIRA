@@ -67,7 +67,7 @@ function stubJournal() {
 
 let shellRun = 0;
 
-async function openShell(t, query, reply, withHouse = false, { applyScene } = {}) {
+async function openShell(t, query, reply, withHouse = false, { applyScene, onFridgeNoticeItems } = {}) {
   const elements = new Map();
   const element = () => {
     const attributes = new Map();
@@ -121,6 +121,7 @@ async function openShell(t, query, reply, withHouse = false, { applyScene } = {}
       return {
         resize() {}, closeSelection() { selectionCloses.push(true); },
         setMarkers(markers) { worldMarkers.push(markers); }, setPresentation() {}, clearScene() {},
+        setFridgeNoticeItems: onFridgeNoticeItems,
         setScene(scene) {
           applyScene?.(scene);
           drawn.push(scene);
@@ -2045,6 +2046,32 @@ for (const status of [200, 503]) {
   });
 }
 
+test("the fridge door gets one representative item for shared advice without changing the guidance list", async (t) => {
+  const { episode, rationale, card } = birthday();
+  const shared = "냉동실에 두었다가 목요일 밤에 냉장실로 옮겨 해동해 주세요.";
+  const separate = "씻지 않고 냉장 보관해 주세요.";
+  const itemTasks = [
+    { task_id: "pizza#1", item: "피자", text: shared, state: "done" },
+    { task_id: "cake#2", item: "생크림 케이크", text: shared, state: "done" },
+    { task_id: "fruit#3", item: "딸기", text: separate, state: "done" },
+  ];
+  episode.item_tasks = rationale.item_tasks = itemTasks;
+  let doorItems;
+  const { viewer, devices } = sceneFixture();
+  await openShell(t, `?episode=${episode.episode_id}&page=house&auto=0`, (path) => {
+    if (path === "/demo/api/config") return Response.json({ server: true, hub: true, household_id: "h_042" });
+    if (path === "/demo/api/hub") return Response.json({ ledger: [receipt(episode)] });
+    if (path === "/demo/api/sim/viewer") return new Response(viewer());
+    if (path === "/demo/api/sim/snapshot") return Response.json({ devices });
+    if (path.endsWith("/cards")) return Response.json({ cards: [card] });
+    if (path.endsWith("/rationale")) return Response.json(rationale);
+    if (path.endsWith(episode.episode_id)) return Response.json(episode);
+    return new Response(null, { status: 404 });
+  }, true, { onFridgeNoticeItems(items) { doorItems = items; } });
+  assert.deepEqual(doorItems, new Map([[shared, "피자"], [separate, "딸기"]]));
+  assert.deepEqual(buildChain({ episode, rationale, card }).item_tasks, itemTasks);
+});
+
 test("the house phone shows item guidance separately through waiting, release and closure", async (t) => {
   const { episode, rationale, card } = birthday();
   episode.status = "notified";
@@ -2680,4 +2707,15 @@ test("previous and next restore the cleaning run and the initial house at the en
   assert.equal(shell.worldMarkers.at(-1).dataset.worldEpoch, projectedEpoch);
   assert.ok(Number(shell.worldMarkers.at(-1).dataset.worldRevision) > initialRevision);
   assert.deepEqual(writes, []);
+});
+
+test("the house leaves out World facts from before this plan and waits for no event without a card", () => {
+  const { chain, relations, actions } = birthdayCues();
+  const before = new Date(Date.parse(chain.receipt.at) - 3600000).toISOString();
+  const facts = [{ event: "guest_arrived", at: before }, { event: "event_end", at: before }];
+  // The phone's own clock may put the share far before the story clock.
+  const moments = buildMoments({ chain, wording, relations, actions, facts, since: "2020-01-01T00:00:00Z" });
+  assert.equal(moments.some(({ id }) => id.startsWith("event:")), false);
+  const cardless = buildMoments({ chain: { ...chain, cards: [] }, wording, facts });
+  assert.equal(cardless.some(({ id }) => id === "waiting:event_end"), false);
 });
