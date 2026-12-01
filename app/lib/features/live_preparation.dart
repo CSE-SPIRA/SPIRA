@@ -23,14 +23,30 @@ class LivePreparation extends StatelessWidget {
           ? AnimationStyle.noAnimation
           : null,
       builder: (context) => AlertDialog(
-        title: const KoreanText('이 준비를 멈출까요?'),
-        content: const KoreanText('이 카드의 준비만 멈춰요.'),
+        backgroundColor: reviewPaper,
+        surfaceTintColor: Colors.transparent,
+        shape: const RoundedRectangleBorder(borderRadius: f2Panel),
+        title: KoreanText(
+          '이 준비를 멈출까요?',
+          style: f2Text(22, weight: FontWeight.w800, height: 1.35),
+        ),
         actions: [
           TextButton(
+            style: f2ButtonStyle(
+              background: const Color(0xFFFBF3EB),
+              side: const BorderSide(color: reviewLine),
+            ),
             onPressed: () => Navigator.pop(context, false),
             child: const KoreanText('취소'),
           ),
           FilledButton(
+            style: FilledButton.styleFrom(
+              minimumSize: const Size(72, f2TapSize),
+              backgroundColor: const Color(0xFFFAE7D9),
+              foregroundColor: reviewInk,
+              side: const BorderSide(color: Color(0xFFDDAD98)),
+              textStyle: f2Text(14, weight: FontWeight.w700),
+            ),
             onPressed: () => Navigator.pop(context, true),
             child: const KoreanText('멈추기'),
           ),
@@ -62,56 +78,80 @@ class LivePreparation extends StatelessWidget {
         : card.stopped
         ? '이 준비가 중지됐어요.'
         : null;
-    final sections = <Widget>[
-      DecoratedBox(
-        key: const ValueKey('card-lead'),
-        decoration: const BoxDecoration(
-          color: F2Tokens.raised,
-          borderRadius: f2Panel,
-        ),
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(18, 20, 18, 22),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: 10,
-            children: [
-              if (cardEvent(app, card.episodeId, card.cardId) case final event?)
-                CardEventLine(event),
-              _Lead(card.text),
-            ],
-          ),
-        ),
-      ),
-      ?stop,
-      if (notice != null) _CardNotice(notice),
-      if (app.controlErrors[card.cardId] case final error?) _CardNotice(error),
-      if (card.lines.isNotEmpty)
-        Column(
-          spacing: 7,
-          children: [
-            for (final line in card.lines)
-              PreparationLine(
-                key: ValueKey((card.cardId, line.taskId)),
-                card: card,
-                line: line,
-                tiled: true,
-                echoed: false,
-                pending: app.linePending(card, line),
-                canSwitch: app.canSwitch(card, line),
-                onToggle: () => app.switchLine(card, line),
-                current: current.contains(line.taskId),
-              ),
-          ],
-        ),
-    ];
+    final event = cardEvent(app, card.episodeId, card.cardId);
     return Card(
+      key: ValueKey(('preparation-card', card.cardId)),
       semanticContainer: false,
-      color: Colors.transparent,
+      color: reviewPaper,
+      surfaceTintColor: Colors.transparent,
       margin: EdgeInsets.zero,
+      elevation: 0,
+      shape: const RoundedRectangleBorder(
+        borderRadius: f2Panel,
+        side: BorderSide(color: reviewLine),
+      ),
+      clipBehavior: Clip.antiAlias,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: F2Tokens.space12,
-        children: sections,
+        children: [
+          Padding(
+            key: const ValueKey('card-lead'),
+            padding: const EdgeInsets.fromLTRB(17, 9, 17, 17),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: 4,
+              children: [
+                if (stop != null || event != null)
+                  Row(
+                    spacing: 8,
+                    children: [
+                      Expanded(
+                        child: event != null
+                            ? CardEventLine(event)
+                            : const SizedBox.shrink(),
+                      ),
+                      ?stop,
+                    ],
+                  ),
+                _Lead(card.text),
+              ],
+            ),
+          ),
+          if (notice != null) _CardNotice(notice),
+          if (app.controlErrors[card.cardId] case final error?)
+            _CardNotice(error),
+          if (card.lines.isNotEmpty)
+            const Divider(height: 1, color: reviewLine),
+          if (card.lines.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(6, 1, 6, 7),
+              child: Column(
+                children: [
+                  for (final (index, line) in card.lines.indexed) ...[
+                    if (index > 0)
+                      const Padding(
+                        padding: EdgeInsets.symmetric(horizontal: 11),
+                        child: Divider(height: 1, color: reviewLine),
+                      ),
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(minHeight: 79),
+                      child: PreparationLine(
+                        key: ValueKey((card.cardId, line.taskId)),
+                        card: card,
+                        line: line,
+                        tiled: false,
+                        echoed: false,
+                        pending: app.linePending(card, line),
+                        canSwitch: app.canSwitch(card, line),
+                        onToggle: () => app.switchLine(card, line),
+                        current: current.contains(line.taskId),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+        ],
       ),
     );
   }

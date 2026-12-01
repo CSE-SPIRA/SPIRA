@@ -120,10 +120,12 @@ class SpiraTopBar extends StatelessWidget implements PreferredSizeWidget {
     this.showFixtureLabel = false,
     this.onEnterToken,
     this.f2 = false,
+    this.background = F2Tokens.paper,
   });
 
   final bool showFixtureLabel;
   final VoidCallback? onEnterToken;
+  final Color background;
   final bool f2;
 
   @override
@@ -170,7 +172,7 @@ class SpiraTopBar extends StatelessWidget implements PreferredSizeWidget {
     automaticallyImplyLeading: false,
     excludeHeaderSemantics: true,
     scrolledUnderElevation: 0,
-    backgroundColor: F2Tokens.paper,
+    backgroundColor: background,
     foregroundColor: F2Tokens.ink,
     titleSpacing: F2Tokens.space20,
     title: Padding(

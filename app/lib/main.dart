@@ -206,72 +206,98 @@ class _HomeState extends State<_Home> with WidgetsBindingObserver {
       final lastCheck = app.lastServerCheck;
       final tokenPrompt =
           _tokenSaveError || (!widget.devTools && app.needsToken);
-      return Scaffold(
-        backgroundColor: F2Tokens.paper,
-        appBar: welcome || app.starting
-            ? null
-            : SpiraTopBar(
-                f2: true,
-                showFixtureLabel:
-                    widget.devTools &&
-                    app.fixture &&
-                    (!ready || !app.demoPreview || _tab != _HomeTab.main),
-                onEnterToken:
-                    widget.devTools &&
-                        (app.needsToken || (ready && _tab == _HomeTab.ourHome))
-                    ? _token
-                    : null,
+      final background = !ready
+          ? null
+          : switch (_tab) {
+              _HomeTab.main => preparationBackground(app),
+              _HomeTab.ourHome => const LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [Color(0xFFF3EADE), Color(0xFFF6EEE3), F2Tokens.paper],
+                stops: [0, .12, .53],
               ),
-        body: SafeArea(
-          bottom: !ready,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              if (tokenPrompt)
-                _ConnectionNotice(
-                  app,
-                  _tokenSaveError ? '접속 정보를 저장하지 못했어요.' : null,
-                  action: TextButton(
-                    style: f2ActionStyle(),
-                    onPressed: _token,
-                    child: const KoreanText('서버 연결에 필요한 접속 토큰 입력'),
+              _HomeTab.calendar => const LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [
+                  Color(0xFFF5EFE9),
+                  Color(0xFFF8F3ED),
+                  Color(0xFFFBF8F3),
+                ],
+                stops: [0, .14, .42],
+              ),
+            };
+      return DecoratedBox(
+        decoration: BoxDecoration(gradient: background, color: F2Tokens.paper),
+        child: Scaffold(
+          backgroundColor: Colors.transparent,
+          appBar: welcome || app.starting
+              ? null
+              : SpiraTopBar(
+                  f2: true,
+                  background: ready ? Colors.transparent : F2Tokens.paper,
+                  showFixtureLabel:
+                      widget.devTools &&
+                      app.fixture &&
+                      (!ready || !app.demoPreview || _tab != _HomeTab.main),
+                  onEnterToken:
+                      widget.devTools &&
+                          (app.needsToken ||
+                              (ready && _tab == _HomeTab.ourHome))
+                      ? _token
+                      : null,
+                ),
+          body: SafeArea(
+            bottom: !ready,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (tokenPrompt)
+                  _ConnectionNotice(
+                    app,
+                    _tokenSaveError ? '접속 정보를 저장하지 못했어요.' : null,
+                    action: TextButton(
+                      style: f2ActionStyle(),
+                      onPressed: _token,
+                      child: const KoreanText('서버 연결에 필요한 접속 토큰 입력'),
+                    ),
                   ),
+                if (app.restoreError case final error?)
+                  _ConnectionNotice(app, error),
+                if (ready && app.serverUnavailable)
+                  _ConnectionNotice(
+                    app,
+                    '서버에 연결할 수 없어요.',
+                    detail: lastCheck == null
+                        ? null
+                        : '마지막 확인 ${seoulClock(lastCheck)}',
+                  ),
+                Expanded(
+                  child: app.starting
+                      ? const _LaunchMessage('저장된 정보를 불러오는 중이에요')
+                      : ready
+                      ? switch (_tab) {
+                          _HomeTab.main => Preparations(
+                            app,
+                            devTools: widget.devTools,
+                          ),
+                          _HomeTab.calendar => PreparationCalendar(app),
+                          _HomeTab.ourHome => OurHome(app),
+                        }
+                      : SetupScreen(app),
                 ),
-              if (app.restoreError case final error?)
-                _ConnectionNotice(app, error),
-              if (ready && app.serverUnavailable)
-                _ConnectionNotice(
-                  app,
-                  '서버에 연결할 수 없어요.',
-                  detail: lastCheck == null
-                      ? null
-                      : '마지막 확인 ${seoulClock(lastCheck)}',
-                ),
-              Expanded(
-                child: app.starting
-                    ? const _LaunchMessage('저장된 정보를 불러오는 중이에요')
-                    : ready
-                    ? switch (_tab) {
-                        _HomeTab.main => Preparations(
-                          app,
-                          devTools: widget.devTools,
-                        ),
-                        _HomeTab.calendar => PreparationCalendar(app),
-                        _HomeTab.ourHome => OurHome(app),
-                      }
-                    : SetupScreen(app),
-              ),
-            ],
+              ],
+            ),
           ),
+          bottomNavigationBar: ready
+              ? _TabBar(
+                  key: const ValueKey('home-tabs'),
+                  selected: _tab,
+                  f2: true,
+                  onSelect: (tab) => setState(() => _tab = tab),
+                )
+              : null,
         ),
-        bottomNavigationBar: ready
-            ? _TabBar(
-                key: const ValueKey('home-tabs'),
-                selected: _tab,
-                f2: true,
-                onSelect: (tab) => setState(() => _tab = tab),
-              )
-            : null,
       );
     },
   );
@@ -505,7 +531,11 @@ class _F2TabIcon extends CustomPainter {
             ..lineTo(12.8, 6),
           mark,
         );
-        canvas.drawLine(const Offset(6.6, 13.6), const Offset(13.4, 13.6), mark);
+        canvas.drawLine(
+          const Offset(6.6, 13.6),
+          const Offset(13.4, 13.6),
+          mark,
+        );
       case _HomeTab.ourHome:
         final home = Path()
           ..moveTo(3, 9.4)
@@ -536,7 +566,11 @@ class _F2TabIcon extends CustomPainter {
           canvas.drawRect(const Rect.fromLTWH(3.2, 4.6, 13.6, 4), ink);
           canvas.restore();
         } else {
-          canvas.drawLine(const Offset(3.2, 8.6), const Offset(16.8, 8.6), stroke);
+          canvas.drawLine(
+            const Offset(3.2, 8.6),
+            const Offset(16.8, 8.6),
+            stroke,
+          );
         }
         for (final x in [7.0, 13.0]) {
           canvas.drawLine(Offset(x, 2.8), Offset(x, 5.6), stroke);

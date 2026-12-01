@@ -44,68 +44,71 @@ void main() {
     ]);
   });
 
-  testWidgets('F2 renders the bundled demo rooms across two rows', (
-    tester,
-  ) async {
-    final plan = (await tester.runAsync(() => readDemoHomePlan(rootBundle)))!;
-    await tester.pumpWidget(
-      MaterialApp(
-        home: Scaffold(
-          body: Center(
-            child: SizedBox(
-              width: 360,
-              child: HousePlan(
-                targets: const {'washer_01'},
-                outlined: false,
-                inventory: plan.rooms,
+  testWidgets(
+    'F2 lists the bundled demo devices in vertically stacked room groups',
+    (tester) async {
+      final plan = (await tester.runAsync(() => readDemoHomePlan(rootBundle)))!;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Center(
+              child: SizedBox(
+                width: 360,
+                child: HousePlan(
+                  targets: const {'washer_01'},
+                  outlined: false,
+                  inventory: plan.rooms,
+                ),
               ),
             ),
           ),
         ),
-      ),
-    );
-    await tester.pumpAndSettle();
+      );
+      await tester.pumpAndSettle();
 
-    Finder room(String name, {bool lit = false}) =>
-        find.byKey(ValueKey<(String, String?, bool)>(('plan-room', name, lit)));
-    final entrance = tester.getRect(room('현관'));
-    final living = tester.getRect(room('거실'));
-    final kitchen = tester.getRect(room('주방'));
-    final utilityRoom = room('다용도실', lit: true);
-    final utility = tester.getRect(utilityRoom);
-    expect(entrance.top, living.top);
-    expect(kitchen.top, utility.top);
-    expect(kitchen.top - entrance.bottom, 6);
-    expect(entrance.left, kitchen.left);
-    expect(living.right, utility.right);
-    expect(living.width, greaterThan(entrance.width));
-    expect(kitchen.width, greaterThan(utility.width));
-    expect(
-      find.descendant(
-        of: room('현관'),
-        matching: find.byKey(
-          const ValueKey(('plan-device', 'styler_01', false)),
+      Finder room(String name, {bool lit = false}) => find.byKey(
+        ValueKey<(String, String?, bool)>(('plan-room', name, lit)),
+      );
+      final entrance = tester.getRect(room('현관'));
+      final living = tester.getRect(room('거실'));
+      final kitchen = tester.getRect(room('주방'));
+      final utilityRoom = room('다용도실', lit: true);
+      final utility = tester.getRect(utilityRoom);
+      expect(living.top - entrance.bottom, 8);
+      expect(kitchen.top - living.bottom, 8);
+      expect(utility.top - kitchen.bottom, 8);
+      expect(living.left, entrance.left);
+      expect(kitchen.width, entrance.width);
+      expect(utility.right, living.right);
+      expect(living.height, greaterThan(entrance.height));
+      expect(kitchen.height, greaterThan(utility.height));
+      expect(
+        find.descendant(
+          of: room('현관'),
+          matching: find.byKey(
+            const ValueKey(('plan-device', 'styler_01', false)),
+          ),
         ),
-      ),
-      findsOneWidget,
-    );
-    expect(
-      find.descendant(
-        of: utilityRoom,
-        matching: find.byKey(
-          const ValueKey(('plan-device', 'washer_01', true)),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: utilityRoom,
+          matching: find.byKey(
+            const ValueKey(('plan-device', 'washer_01', true)),
+          ),
         ),
-      ),
-      findsOneWidget,
-    );
-    expect(
-      find.descendant(
-        of: utilityRoom,
-        matching: find.byWidgetPredicate(
-          (widget) => widget is PlanArt && widget.name == 'room-utility',
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: utilityRoom,
+          matching: find.byWidgetPredicate(
+            (widget) => widget is PlanArt && widget.name == 'room-utility',
+          ),
         ),
-      ),
-      findsOneWidget,
-    );
-  });
+        findsOneWidget,
+      );
+    },
+  );
 }

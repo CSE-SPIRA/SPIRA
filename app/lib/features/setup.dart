@@ -327,25 +327,50 @@ class _HouseholdTypesFormState extends State<HouseholdTypesForm> {
             as Map<String, dynamic>,
       );
 
-  @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      _setupTitle(widget.title),
-      FutureBuilder(
-        future: _catalog,
-        builder: (context, snapshot) {
-          if (snapshot.hasError) {
-            return const F2Notice('가구 유형을 불러오지 못했어요.', error: true);
-          }
-          if (snapshot.data case final catalog?) return _form(context, catalog);
-          return const F2Notice('가구 유형을 불러오는 중이에요');
-        },
-      ),
-    ],
-  );
+  bool get _editingProfile => widget.onCancel != null;
 
-  Widget _form(BuildContext context, HouseholdTypeCatalog catalog) {
+  @override
+  Widget build(BuildContext context) {
+    final form = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (_editingProfile)
+          KoreanText(
+            widget.title,
+            style: f2Text(
+              23,
+              weight: FontWeight.w800,
+              tracking: -.03,
+              height: 1.5,
+            ),
+          )
+        else
+          _setupTitle(widget.title),
+        FutureBuilder(
+          future: _catalog,
+          builder: (context, snapshot) {
+            if (snapshot.hasError) {
+              return const F2Notice('가구 유형을 불러오지 못했어요.', error: true);
+            }
+            if (snapshot.data case final catalog?) return _form(catalog);
+            return const F2Notice('가구 유형을 불러오는 중이에요');
+          },
+        ),
+      ],
+    );
+    if (!_editingProfile) return form;
+    return Container(
+      decoration: BoxDecoration(
+        color: reviewPaper,
+        border: Border.all(color: reviewLine),
+        borderRadius: f2Panel,
+      ),
+      padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
+      child: form,
+    );
+  }
+
+  Widget _form(HouseholdTypeCatalog catalog) {
     final app = widget.app;
     final types =
         _editedTypes ??
@@ -353,11 +378,39 @@ class _HouseholdTypesFormState extends State<HouseholdTypesForm> {
     final blockedReason = widget.validateCombinations
         ? catalog.blockedReason(types)
         : null;
+    const selectionFill = Color(0xFFFBE9DE);
+    const selectionLine = Color(0xFFDB9E83);
+    const controlShape = RoundedRectangleBorder(
+      borderRadius: BorderRadius.all(Radius.circular(8)),
+    );
+    final selectedInk = _editingProfile ? reviewInk : F2Tokens.paper;
+    final selectedBorder = _editingProfile ? selectionLine : F2Tokens.ink;
+    final unselectedBorder = _editingProfile ? reviewLine : F2Tokens.lineStrong;
+    final save = FilledButton(
+      style: _editingProfile
+          ? f2ButtonStyle(
+              background: reviewInk,
+              foreground: Colors.white,
+              shape: controlShape,
+              fontSize: F2Tokens.typeBody,
+            )
+          : f2ActionStyle(),
+      onPressed: app.busy || types.isEmpty || blockedReason != null
+          ? null
+          : () async {
+              await widget.onSave({...types});
+              if (mounted) setState(() => _error = app.setupError);
+            },
+      child: KoreanText(widget.button),
+    );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         for (final axis in catalog.axes.entries) ...[
-          const SizedBox(height: 14),
+          if (!_editingProfile)
+            const SizedBox(height: 14)
+          else if (axis.key != catalog.axes.keys.first)
+            const Divider(height: 16, color: reviewLine),
           KoreanText(
             _axisLabels[axis.key]!,
             style: f2Text(
@@ -366,41 +419,45 @@ class _HouseholdTypesFormState extends State<HouseholdTypesForm> {
               weight: FontWeight.w800,
             ),
           ),
-          const SizedBox(height: 8),
+          SizedBox(height: _editingProfile ? 2 : 8),
           Wrap(
-            spacing: 7,
-            runSpacing: 4,
+            spacing: _editingProfile ? 6 : 7,
+            runSpacing: _editingProfile ? 0 : 4,
             children: [
               for (final type in axis.value.types)
                 FilterChip(
                   label: _HouseholdChipLabel(
                     type,
                     selected: types.contains(type),
+                    showIndicator: _editingProfile,
                   ),
                   selected: types.contains(type),
                   labelStyle: f2Text(
                     F2Tokens.typeSupport,
-                    color: types.contains(type) ? F2Tokens.paper : F2Tokens.ink,
+                    color: types.contains(type) ? selectedInk : F2Tokens.ink,
                     weight: types.contains(type)
                         ? FontWeight.w700
                         : FontWeight.w600,
                     height: 1.3,
                   ),
                   showCheckmark: false,
-                  backgroundColor: F2Tokens.paper,
-                  selectedColor: F2Tokens.ink,
-                  shape: const StadiumBorder(),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 9,
-                    vertical: 7,
-                  ),
+                  backgroundColor: _editingProfile
+                      ? reviewPaper
+                      : F2Tokens.paper,
+                  selectedColor: _editingProfile ? selectionFill : F2Tokens.ink,
+                  shape: _editingProfile ? controlShape : const StadiumBorder(),
+                  padding: _editingProfile
+                      ? const EdgeInsets.symmetric(horizontal: 4, vertical: 5)
+                      : const EdgeInsets.symmetric(horizontal: 9, vertical: 7),
                   labelPadding: const EdgeInsets.symmetric(horizontal: 4),
                   materialTapTargetSize: MaterialTapTargetSize.padded,
-                  visualDensity: VisualDensity.standard,
+                  visualDensity: _editingProfile
+                      ? const VisualDensity(vertical: -1)
+                      : VisualDensity.standard,
                   side: BorderSide(
                     color: types.contains(type)
-                        ? F2Tokens.ink
-                        : F2Tokens.lineStrong,
+                        ? selectedBorder
+                        : unselectedBorder,
                   ),
                   onSelected: app.busy
                       ? null
@@ -420,65 +477,91 @@ class _HouseholdTypesFormState extends State<HouseholdTypesForm> {
             ],
           ),
         ],
-        const SizedBox(height: 10),
+        if (_editingProfile)
+          const Divider(height: 16, color: reviewLine)
+        else
+          const SizedBox(height: 10),
         if (blockedReason ?? _error case final error?) ...[
           F2Notice(error, error: true),
           const SizedBox(height: 8),
         ],
-        FilledButton(
-          style: f2ActionStyle(),
-          onPressed: app.busy || types.isEmpty || blockedReason != null
-              ? null
-              : () async {
-                  await widget.onSave({...types});
-                  if (mounted) setState(() => _error = app.setupError);
-                },
-          child: KoreanText(widget.button),
-        ),
-        if (widget.onCancel case final cancel?) ...[
-          const SizedBox(height: 8),
-          TextButton(
-            style: f2ActionStyle(primary: false),
-            onPressed: app.busy ? null : cancel,
-            child: const KoreanText('취소'),
-          ),
-        ],
+        if (widget.onCancel case final cancel?)
+          Row(
+            children: [
+              Expanded(
+                child: TextButton(
+                  style: f2ButtonStyle(
+                    background: reviewPaper,
+                    shape: controlShape,
+                    side: const BorderSide(color: reviewLine),
+                    fontSize: F2Tokens.typeBody,
+                  ),
+                  onPressed: app.busy ? null : cancel,
+                  child: const KoreanText('취소'),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(flex: 2, child: save),
+            ],
+          )
+        else
+          save,
       ],
     );
   }
 }
 
 class _HouseholdChipLabel extends StatelessWidget {
-  const _HouseholdChipLabel(this.type, {required this.selected});
+  const _HouseholdChipLabel(
+    this.type, {
+    required this.selected,
+    required this.showIndicator,
+  });
 
   final String type;
   final bool selected;
+  final bool showIndicator;
 
   @override
-  Widget build(BuildContext context) => Stack(
-    alignment: Alignment.center,
-    children: [
-      for (final weight in [FontWeight.w600, FontWeight.w700])
-        // Reserve space for both weights so a tap never changes the wrapping.
-        if (weight == (selected ? FontWeight.w700 : FontWeight.w600))
-          KoreanText(type)
-        else
-          IgnorePointer(
-            child: ExcludeSemantics(
-              child: RichText(
-                textScaler: MediaQuery.textScalerOf(context),
-                text: TextSpan(
-                  text: type,
-                  style: f2Text(
-                    F2Tokens.typeSupport,
-                    color: Colors.transparent,
-                    weight: weight,
-                    height: 1.3,
+  Widget build(BuildContext context) {
+    final text = Stack(
+      alignment: Alignment.center,
+      children: [
+        for (final weight in [FontWeight.w600, FontWeight.w700])
+          // Reserve space for both weights so a tap never changes the wrapping.
+          if (weight == (selected ? FontWeight.w700 : FontWeight.w600))
+            KoreanText(type)
+          else
+            IgnorePointer(
+              child: ExcludeSemantics(
+                child: RichText(
+                  textScaler: MediaQuery.textScalerOf(context),
+                  text: TextSpan(
+                    text: type,
+                    style: f2Text(
+                      F2Tokens.typeSupport,
+                      color: Colors.transparent,
+                      weight: weight,
+                      height: 1.3,
+                    ),
                   ),
                 ),
               ),
             ),
-          ),
-    ],
-  );
+      ],
+    );
+    if (!showIndicator) return text;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        SizedBox(
+          width: 12,
+          child: selected
+              ? const Icon(Icons.check, size: 11, color: reviewInk)
+              : null,
+        ),
+        Flexible(child: text),
+      ],
+    );
+  }
 }

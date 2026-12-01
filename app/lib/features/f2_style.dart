@@ -152,3 +152,65 @@ class F2Notice extends StatelessWidget {
     );
   }
 }
+
+const reviewInk = Color(0xFF90361D);
+const reviewOrange = Color(0xFFB63213);
+const reviewPaper = Color(0xFFFFFCF7);
+const reviewLine = Color(0xFFE5D6C6);
+const reviewPeach = Color(0xFFF8E2CD);
+
+class ReceiptRule extends StatelessWidget {
+  const ReceiptRule({super.key});
+
+  @override
+  Widget build(BuildContext context) => const SizedBox(
+    width: double.infinity,
+    height: 1,
+    child: CustomPaint(painter: _ReceiptDashes()),
+  );
+}
+
+class _ReceiptDashes extends CustomPainter {
+  const _ReceiptDashes();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final ink = Paint()..color = const Color(0xFFD7BEA5);
+    for (var x = 0.0; x < size.width; x += 7) {
+      canvas.drawRect(
+        Rect.fromLTRB(x, 0, (x + 4).clamp(x, size.width), 1),
+        ink,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(_ReceiptDashes oldDelegate) => false;
+}
+
+class ReceiptEdge extends CustomClipper<Path> {
+  const ReceiptEdge({this.radius = 8});
+
+  final double radius;
+
+  @override
+  Path getClip(Size size) {
+    final shape = Path()
+      ..addRRect(
+        RRect.fromRectAndCorners(
+          Offset.zero & size,
+          topLeft: Radius.circular(radius),
+          topRight: Radius.circular(radius),
+        ),
+      );
+    for (var x = 4.0; x < size.width; x += 8) {
+      shape.addOval(
+        Rect.fromCircle(center: Offset(x, size.height), radius: 2.7),
+      );
+    }
+    return shape..fillType = PathFillType.evenOdd;
+  }
+
+  @override
+  bool shouldReclip(ReceiptEdge oldClipper) => radius != oldClipper.radius;
+}
