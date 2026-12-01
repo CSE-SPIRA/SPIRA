@@ -74,26 +74,10 @@ class OrderExtraction extends StatelessWidget {
                     ),
                   ),
                 ),
-                if (still)
-                  Semantics(
-                    key: const ValueKey('order-progress-track'),
-                    label: '주문 분석 응답 대기',
-                    child: const DecoratedBox(
-                      decoration: BoxDecoration(
-                        color: F2Tokens.surfaceDisabled,
-                        borderRadius: f2Round,
-                      ),
-                      child: SizedBox(height: 6),
-                    ),
-                  )
-                else
-                  const LinearProgressIndicator(
-                    minHeight: 6,
-                    borderRadius: f2Round,
-                    color: F2Tokens.ink,
-                    backgroundColor: F2Tokens.surfaceDisabled,
-                    semanticsLabel: '주문 분석 응답 대기',
-                  ),
+                _StagedProgress(
+                  target: _analysisStage(order, rationale),
+                  still: still,
+                ),
               ],
             ),
           ),
@@ -144,6 +128,74 @@ class OrderExtraction extends StatelessWidget {
   }
 }
 
+/// How far the Server's analysis has come, from what the App can see: received, items read (S1), intent
+/// found (S2-S3), card issued (S4-S5).
+double _analysisStage(wire.Episode? order, wire.Rationale? rationale) {
+  if (order != null && order.cardIds.isNotEmpty) return 1;
+  if (rationale?.intents.isNotEmpty ?? false) return .7;
+  if (order != null && (order.items.isNotEmpty || order.itemCount > 0)) {
+    return .4;
+  }
+  return .15;
+}
+
+/// A bar that fills stage by stage with the Server's results. Between results it creeps toward the next stage
+/// without reaching it, so it never stalls and never runs ahead. With reduced motion it only steps.
+class _StagedProgress extends StatelessWidget {
+  const _StagedProgress({required this.target, required this.still});
+
+  final double target;
+  final bool still;
+
+  static const _stages = [.15, .4, .7, 1.0];
+
+  @override
+  Widget build(BuildContext context) {
+    final next = _stages.firstWhere((stage) => stage > target, orElse: () => 1);
+    final gap = target >= 1 ? 0.0 : (next - target - .04).clamp(0.0, 1.0);
+    Widget bar(double value) => Semantics(
+      label: '주문 분석 응답 대기',
+      value: '${(value * 100).round()}%',
+      child: ClipRRect(
+        borderRadius: f2Round,
+        child: SizedBox(
+          height: 6,
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              const ColoredBox(color: F2Tokens.surfaceDisabled),
+              FractionallySizedBox(
+                alignment: Alignment.centerLeft,
+                widthFactor: value.clamp(0.0, 1.0),
+                child: const ColoredBox(color: F2Tokens.ink),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (still) {
+      return KeyedSubtree(
+        key: const ValueKey('order-progress-track'),
+        child: bar(target),
+      );
+    }
+    return TweenAnimationBuilder<double>(
+      key: const ValueKey('order-progress-bar'),
+      tween: Tween(end: target),
+      duration: const Duration(milliseconds: 500),
+      curve: Curves.easeOut,
+      builder: (context, base, _) => TweenAnimationBuilder<double>(
+        key: ValueKey(target),
+        tween: Tween(begin: 0, end: gap),
+        duration: const Duration(seconds: 25),
+        curve: Curves.easeOutCubic,
+        builder: (context, creep, _) => bar(base + creep),
+      ),
+    );
+  }
+}
+
 TextStyle _orderLead() => f2Text(
   F2Tokens.typeHero,
   weight: FontWeight.w800,
@@ -174,10 +226,36 @@ class _OrderPhotosState extends State<OrderPhotos> {
       children: [
         Stack(
           children: [
-            OrderPicture(
-              images[shown],
-              height: 384,
-              label: '보낸 사진 ${shown + 1}',
+            // The photo at its own width and shape, so no blank band sits under it; a very tall capture is
+            // cut at the bottom.
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxHeight: 420),
+              child: Container(
+                key: const ValueKey('order-photo-main'),
+                width: double.infinity,
+                decoration: BoxDecoration(
+                  color: F2Tokens.surface,
+                  borderRadius: f2Tile,
+                  border: Border.all(color: F2Tokens.line),
+                ),
+                clipBehavior: Clip.antiAlias,
+                child: SingleChildScrollView(
+                  physics: const NeverScrollableScrollPhysics(),
+                  child: Image.memory(
+                    images[shown],
+                    width: double.infinity,
+                    fit: BoxFit.fitWidth,
+                    semanticLabel: '보낸 사진 ${shown + 1}',
+                    errorBuilder: (_, _, _) => const SizedBox(
+                      height: 120,
+                      child: Icon(
+                        Icons.image_not_supported_outlined,
+                        color: F2Tokens.muted,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
             ),
             if (images.length > 1)
               Positioned(

@@ -8,9 +8,9 @@
 | --- | --- | --- |
 | Start and connection | App launch | Configuration check, token entry, Server reachability. |
 | Setup (first run) | No household stored, or `SPIRA_FIRST_RUN=1` | Welcome, Google calendar, household types and creation, Hub connection code, device check. |
-| 메인 | Tab 1 (default) | One preparation's lifecycle from sharing, analysis, and card controls through memory. |
-| 캘린더 | Tab 2 | Month of events and memories; a day's agenda; a memory sheet. |
-| 우리 집 | Tab 3 | Devices by room with what each is doing now; household types; Google connection. |
+| 준비 (Main) | Tab 1 (default) | One preparation's lifecycle from sharing, analysis, and card controls through memory. |
+| 캘린더 | Tab 3 | Month of events and memories; a day's agenda; a memory sheet. |
+| 우리 집 | Tab 2 | Devices by room, lit while a preparation uses them; household types. |
 | Order photos | Thumbnail in the order summary | Full-screen view of the submitted screenshots. |
 | Stop confirmation | 멈추기 on a card | Confirms stopping one card's preparation. |
 | Memory sheet | Main after close, or a memory on Calendar | What happened and the Server's verdict. |
@@ -44,7 +44,7 @@ A household configured at build time (`SPIRA_HOUSEHOLD_ID`, for example the hous
 
 The order on Main is the one this phone shared, else the newest order that is not `closed` (in progress or with open cards, also when shared from another phone or the presenter). Closed orders (for example the demo home's past orders) are not shown as the current order; they appear under 최근 이 집의 기억.
 
-The bottom navigation has three tabs: `메인`, `캘린더`, `우리 집`.
+The bottom navigation has three tabs, in order: `준비` (Main), `우리 집`, `캘린더`. The selected tab has a now-soft pill behind its filled icon and a now-ink label. Icons: a card with a check (준비), a house (우리 집), a calendar (캘린더).
 
 ## Setup (first run)
 
@@ -60,7 +60,7 @@ One step per screen, one primary button per step. After Welcome, the body shows 
 
 After step 4 the App opens Main.
 
-Canceling Google sign-in or authorization keeps step 1 visible with no error. Another sign-in or authorization failure shows `Google에 연결하지 못했어요. 건너뛰고 나중에 우리 집에서 연결할 수 있어요.` A calendar read failure shows `캘린더를 동기화하지 못했어요.` Server sync uses the messages under Calendar. A setup save failure shows `설정을 저장하지 못했어요. 다시 시도해 주세요.`
+Canceling Google sign-in or authorization keeps step 1 visible with no error. Another sign-in or authorization failure shows `Google에 연결하지 못했어요. 건너뛰고 나중에 캘린더에서 연결할 수 있어요.` A calendar read failure shows `캘린더를 동기화하지 못했어요.` Server sync uses the messages under Calendar. A setup save failure shows `설정을 저장하지 못했어요. 다시 시도해 주세요.`
 
 Step 2 shows the first applicable blocked reason directly above `우리 집 만들기`, in the order below. Rare combinations are allowed without a message. [Household type contract](../contracts/kb/household_types.json)
 
@@ -71,7 +71,7 @@ Step 2 shows the first applicable blocked reason directly above `우리 집 만�
 | Dual income without a couple | `맞벌이는 부부·커플과 함께 골라 주세요.` |
 | Retirement with dual income or remote work | `은퇴·노년은 맞벌이 또는 재택근무와 함께 고를 수 없어요.` |
 
-## 메인
+## 준비 (Main)
 
 Sources include [preparations.dart](lib/features/preparations.dart), [live_preparation.dart](lib/features/live_preparation.dart), [order_extraction.dart](lib/features/order_extraction.dart) and [memory_sheet.dart](lib/features/memory_sheet.dart).
 
@@ -85,10 +85,10 @@ Sources include [preparations.dart](lib/features/preparations.dart), [live_prepa
 | After a share: [ 주문 분석하기 ]     |
 | Order area (wait / items /       |
 |   collapsed row)                 |
-| Card (hero, plan, lines)         |
+| Card (intent lead, lines)        |
 | or memory sheet                  |
 +----------------------------------+
-| 메인 | 캘린더 | 우리 집              |
+| 준비 | 우리 집 | 캘린더              |
 +----------------------------------+
 ```
 
@@ -107,8 +107,11 @@ Sources include [preparations.dart](lib/features/preparations.dart), [live_prepa
 | Items, no card (M3, M4a) | Episode judged, no card | `이 주문은 집에서 따로 준비할 게 없어요`, guidance, `품목 N개`, item names and quantities, and `가린 품목 N개` when masked. | None. |
 | Live card (M5) | Open card for the order | Collapsed row with a 32 × 40 thumbnail when a local screenshot is available, `주문 N개`, up to three item names from the card's rationale and the remaining count, and a chevron. Falls back to the first item or `가린 품목 N개`. | Tap the summary or chevron to toggle the full order. Tap the thumbnail (`주문 사진 크게 보기`) to open the submitted screenshots full screen. Zoom or pan, use `이전 사진` or `다음 사진` for multiple screenshots, and dismiss with `닫기`. |
 
-The analysis bar is indeterminate. With reduced motion only the static track
-appears.
+The analysis bar fills by stage: received 15 %, items read 40 %, intent found
+70 %, card 100 %. Between results it creeps toward the next stage without
+reaching it; with reduced motion it only steps. No percentage or stage name is
+shown. The large photo keeps its own shape (at most 420 px tall) with
+thumbnails right below it.
 [order_extraction.dart](lib/features/order_extraction.dart)
 
 Item guidance uses `item_tasks[]` and displays each task once in the order its
@@ -122,11 +125,10 @@ Data: `GET /v1/households/{id}/cards`. Text is the Server's template text, verba
 
 | Region | What shows |
 | --- | --- |
-| Hero | The first running line, awaited event, or earliest scheduled preparation time. Between lines, show that time with `다음`, using `starts_at` if no scheduled line has a time. If both are missing, the in-progress layout starts with the progress bar. Held and stopped cards lead with `card.text`. An outcome uses the completed count. Long leads use the 24 px title role. |
-| Progress and intent | Count from `summary.done/total` and a proportional bar in the in-progress layout. The intent sentence uses `card.text`. |
-| House plan | Before preparation starts, the plan shows the full fixed demo inventory. While a line runs, all rooms keep their names and art. Match running lines to rationale tasks by card and line ID. Highlight the target rooms and show each target device's icon and name. Other devices appear as 6 px `line-strong` dots that wrap, with an accessible count per room. Four or more rooms use two rows. |
+| Lead | Above it, one small line for the calendar event the card prepares for: `{M}월 {D}일 ({요일}) {HH:MM} · {title}` from the phone's calendar via the rationale's `calendar_event_id` for this card; `{요일} {HH:MM} 일정` from the rationale's evidence when the phone no longer has the event; no line when the card has no event. Then `card.text`, the Server's intent sentence, in the hero role (title role when long), on a raised panel. It stays the same from the plan until the card closes: no time lead, progress count or bar, and no house plan. |
 | Card status | `요청함` while a stop is pending; `이 준비가 중지됐어요.` when stopped; control errors (below). |
 | Each line | Left: weekday and time or trigger, timing relation for times, line text, restore outcome and Server note. Right: state symbol and text, `요청함` while pending, and the switch where allowed. |
+| Current step | The lines of the house's latest step use the now colour (background, timing): among started lines, those with the latest scheduled time, else first execution time from the rationale. A line from an earlier step that still runs keeps `진행 중` without the colour; a line that finished at once still gets it, so the colour moves with the presenter page's steps. |
 | Stop | `멈추기` above the lines when the card offers `stop`, or `멈추기 다시 요청` after an unconfirmed stop. |
 
 Line state words ([design_vocabulary.g.dart](lib/design_vocabulary.g.dart) `lineWords`): `held` `시간을 기다리는 중`, `scheduled` `예정됨`, `running` `진행 중`, `done` `완료`, `partial` `일부 완료`, `failed` `실패`, `unknown` `결과 확인 불가`, `blocked` `실행하지 못함`, `user_changed` `직접 바꾸셨어요`, `off` `꺼짐`, `stopped` `중지됨`, `cancelled` `취소됨`, `dropped` `준비하지 않음`. Restore outcomes (`endWords`): `restored` `원래대로 돌렸어요`, `kept_user_change` `바꾸신 그대로 두었어요`, `restore_failed` `복원 실패 또는 결과 확인 불가`, `withheld` `행사 끝을 확인하지 못해 안전 설정을 그대로 두었어요.`
@@ -147,11 +149,15 @@ Errors: `준비 항목 변경을 확인하지 못했어요.`, `중지 요청을 
 
 ### Memory on Main (M9, M10)
 
-With no current order or memory sheet, **최근 이 집의 기억** shows up to five
-cards, with preparation memories first (tap to open the memory sheet),
-then recent orders without cards (`M월 D일 · 주문` with item types, or `품목 N개`
-while item types are unavailable). When both lists are empty, it shows three
-muted lines.
+With no current order or memory sheet, Main shows the large upload box
+(at least 300 px tall, centred `+`, `주문 분석하기`, `온라인 주문 화면 캡처를 올려 주세요 (1~3장)`)
+and below it **최근 기록**: three rows at most, memories first, then closed
+orders without a card. A memory row has a bookmark, `M월 D일 · {event title}`
+from the phone's calendar through the rationale (`M월 D일 · 준비` without one),
+and its item types (`휘핑크림, 감자, 종이컵 외 6개`); tapping it opens the memory
+sheet. An order row reads `M월 D일 · 주문` with its item types, or `품목 N개`
+until the order detail is read. The App reads each listed order's detail (and a
+memory's rationale) once. With nothing to list, the three intro lines show.
 
 1. 온라인 주문 화면 캡처를 올려요
 2. SPIRA가 그날에 맞는 준비를 정해요
@@ -159,7 +165,7 @@ muted lines.
 
 When the episode closes, live cards leave Main and the memory sheet takes their place until a new order is accepted or the user taps `확인` (`확인 상태를 저장하지 못했어요.` on failure). The Calendar keeps the marker either way.
 
-Memory sheet ([memory_sheet.dart](lib/features/memory_sheet.dart)): title `이렇게 기억할게요`; the order items; per line, the state and the task feedback `끔` (off) / `바꿈` (changed) / `그대로` (kept); the verdict `예상대로 쓰였어요` (match), `멈추셨어요` (stopped), `확인하지 못했어요` (unconfirmed), `아직 판정 전` before the Server's observation. Main also shows timing, restoration outcomes, and Server notes from the last observed card when available. Calendar reopens the sheet with episode and rationale data.
+Memory sheet ([memory_sheet.dart](lib/features/memory_sheet.dart)), one screen in four parts: the day and the event it prepared for (as on the card, else the card's date); the verdict `예상대로 쓰였어요` (match), `멈추셨어요` (stopped), `확인하지 못했어요` (unconfirmed) or `아직 판정 전`; `의도` with the intent sentence; `준비 N가지` with one row per line and one result on the right (the person's reaction when there was one: `꺼짐`, `사람이 바꿈`; else the house's: `완료`, `일부 완료`, `실패` …; touched rows on the surface colour); tapping a row opens its timing, restoration outcome and Server note (Main only, from the last observed card). Then `주문`: the first screenshot when this phone still has it (`주문 사진 크게 보기`), `{N}개 · {names} 외 {n}개`, and the full item list on tap. The phone keeps a 300 px copy of the first screenshot of its last six orders (`spira.order-shots.v1…`); the Server keeps none. On Main the order row above the sheet gives way to `주문 분석하기` only. Calendar reopens the sheet with episode and rationale data.
 
 ## 캘린더
 
@@ -179,14 +185,18 @@ Source: [calendar.dart](lib/features/calendar.dart), [sample_calendar.dart](lib/
 | Region | What shows | Data |
 | --- | --- | --- |
 | Month row | `{YYYY}년 {M}월`; `이전 달`, `다음 달`, `오늘` | Local. |
-| Sample label | `예시 일정` while samples are shown | Sample calendar. |
-| Grid | Weekdays `일 … 토`; today marked. Each day shows up to one event dot with its title and time in the label. The accessible label counts additional events. Memory dates keep their dots. | Events from Google or the samples; memories from closed episodes (date = the card's `starts_at` the App saw, else `shared_at`). |
-| Day agenda | `M월 D일`; every event's full title with `종일` or times; `준비 기억` for each memory; `이날의 일정과 기억이 없어요.` when empty. | Same. |
-| Memory open | Memory sheet below the agenda with rationale line states and feedback. `기억을 불러오는 중이에요`; failure `기억을 불러오지 못했어요.` with `다시 시도` | `GET /v1/episodes/{id}`, `…/rationale`. |
+| Source line | `예시 일정` while samples are shown. On Android with a Google client: `예시 일정 · Google 연결 안 됨` or `Google 캘린더 연결됨`, with `Google 연결` / `Google 연결 해제` at the end. | Sample calendar; Google sign-in on the phone. |
+| Grid | Weekdays `일 … 토`; today marked. Each day shows up to two events as small labels with the title cut to the cell (title and time in the tooltip), then `+N`; the accessible label counts additional events. A memory of this home is a small now-colour bookmark beside the date. | Events from Google or the samples; memories from closed episodes (date = the card's `starts_at` the App saw, else `shared_at`). |
+| Day agenda | `M월 D일`; every event's full title with `종일` or times; a row per memory, newest first (bookmark, `{event title} · {verdict}`, the order's item types in one line, a chevron); `이날의 일정과 기억이 없어요.` when empty. | Same. |
+| Memory open | Memory sheet below the agenda. A day with one memory opens it at once; tapping its row closes it, and with several the tapped one opens. `기억을 불러오는 중이에요`; failure `기억을 불러오지 못했어요.` with `다시 시도` | `GET /v1/episodes/{id}`, `…/rationale`. |
 
-**Which events**: Google events when connected (they replace the samples, even when empty). Without Google: in a fixture or preview build, the replay's sample (생일 파티 on the replay's Saturday 14:00–18:00, plus ordinary events); against the real Server, the same sample anchored to Server time (the birthday starts 20 minutes after the `server_time` of a cards read and lasts one hour; ordinary events on later days). The anchor is stored and survives restarts; a new one is made only when the birthday has ended or is under 10 minutes away and no card is open.
+**Which events**: Google events when connected (they replace everything else, even when empty). In a fixture or preview build without Google, the replay's sample (생일 파티 on the replay's Saturday 14:00–18:00, plus ordinary events) under `예시 일정`. Against the real Server without Google, the App's own calendar: the demo home's events (지아 생일파티 🎂 in two days 14:00–17:00, 주간 팀 회의, 치과 예약, 요가, 부모님 저녁 식사), resolved on Server time once and stored on the phone. Today on the grid follows Server time.
 
-**Sync**: `PUT /v1/households/{id}/calendar` after the household exists and when the events change. Failures: `캘린더를 동기화하지 못했어요.`, `예시 일정을 보내지 못했어요.`
+**Editing** (real Server, no Google): `일정 추가` beside the day's date opens a sheet with `일정 이름`, the start and the end side by side (`26. 12. 22.(화)` over `오후 8:00`; the side being picked is orange) above one date-and-time dial in 5-minute steps, and `저장`. Moving the start keeps the length; the end may fall on a later day; tapping an event opens the same sheet titled `일정 수정` with `삭제`. Messages: `일정 이름을 적어 주세요.`, `끝나는 시각을 시작보다 늦게 골라 주세요.`
+
+**Several days**: an event over several days is one bar across its cells in the month grid, titled on its first day and again at the start of each week row.
+
+**Sync**: `PUT /v1/households/{id}/calendar` with the events that have not ended and start within 14 days of Server time, after each change. Against the real Server the App also reads `GET …/calendar` (ids and times, no titles) at most every 30 s of Server time and sends the list again when they differ, for example after **새로 시작**. Failures: `캘린더를 동기화하지 못했어요.`, `예시 일정을 보내지 못했어요.`, `일정을 보내지 못했어요.`
 
 ## 우리 집
 
@@ -194,23 +204,25 @@ Source: [our_home.dart](lib/features/our_home.dart), [house_plan.dart](lib/featu
 
 | Region | What shows | Controls and data |
 | --- | --- | --- |
-| Devices `기기` | Whole-house plan and room groups with device artwork and names, labeled `예시 집`. Failure shows `집 기기를 불러오지 못했어요.` | Fixed demo home plan asset. |
-| Delegation | `… 안 맡김` beside each applicable device. | Fixed asset's `never` entries. |
-| Open card line | Server timing, text and state, plus matched target devices and `이 준비 끄기`. | Match the card ID, task ID, and device ID, type and room in the rationale. The button sends that line's `line_off` and shows `요청함` while pending. |
-| Household types `가구 유형` | The chosen types, with F2 selection styling. | `가구 유형 저장` → `PUT …/profile`. |
-| Google `Google 캘린더` | `연결됨` / `연결 안 됨` | `Google 연결` / `Google 연결 해제` (Android). |
+| Devices `기기` | Whole-house plan with device artwork and names by room, labeled `예시 집`. Failure shows `집 기기를 불러오지 못했어요.` | Fixed demo home plan asset. |
+| Excluded device | A tapped device fades and its icon gets a diagonal stroke once the Server stores it. No text. Tap again to bring it back. | `PUT …/exclusions` with the whole list; read with `GET …/exclusions` every 30 s of Server time. Later orders plan nothing on it. A demo reset clears the list. Without the route: `아직 이 서버에서는 바꿀 수 없어요`; failure: `기기 설정을 바꾸지 못했어요.` |
+| Current devices | Devices of the house's latest step on each open card (the lines in the now colour on Main) get a now-colour outline and label, and their rooms are lit. The light moves step by step with Main. | Match the card ID, task ID, and device ID, type and room in the rationale. No line rows or controls. |
+| Household types `가구 유형` | The chosen types as ink chips, read-only. | `수정` opens the full chip form with `저장` → `PUT …/profile` and `취소`. |
 
 ## Server routes the screens use
 
 | Route | Screen | Served by the real Server on this branch | Without it |
 | --- | --- | --- | --- |
 | `POST /v1/households`, `PUT …/profile`, `PUT …/calendar` | Setup, 우리 집, 캘린더 | Yes | — |
-| `POST /v1/orders` | 메인 | Yes | — |
-| `GET …/cards` | 메인, 우리 집 | Yes | — |
-| `GET /v1/episodes/{id}`, `…/rationale` | 메인, 캘린더, 우리 집 | Yes (readable from the start, stage by stage) | — |
-| `GET …/episodes` | 메인, 캘린더 | No | Main runs from cards and the shared order; retried every 60 s; Calendar keeps memories the App saw close. |
-| `POST /v1/cards/{id}/reactions` | 메인, 우리 집 | No | `아직 이 서버에서는 끌 수 없어요`; control restored. |
-| `GET …/memory` | — | No | Not used by these screens. |
+| `GET …/profile` | 우리 집 | Yes | The saved types stay. |
+| `GET …/calendar` | 캘린더 | Yes | The list is sent only when it changes. |
+| `GET`, `PUT …/exclusions` | 우리 집 | Yes | `아직 이 서버에서는 바꿀 수 없어요`; no marks. |
+| `POST /v1/orders` | 준비 | Yes | — |
+| `GET …/cards` | 준비, 우리 집 | Yes | — |
+| `GET /v1/episodes/{id}`, `…/rationale` | 준비, 캘린더, 우리 집 | Yes (readable from the start, stage by stage) | — |
+| `GET …/episodes` | 준비, 캘린더 | Yes | Main runs from cards and the shared order; retried every 60 s; Calendar keeps memories the App saw close. |
+| `POST /v1/cards/{id}/reactions` | 준비 | Yes | `아직 이 서버에서는 끌 수 없어요`; control restored. |
+| `GET …/memory` | — | Yes | Not used by these screens. |
 
 ## Acceptance
 

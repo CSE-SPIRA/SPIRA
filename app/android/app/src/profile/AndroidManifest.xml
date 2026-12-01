@@ -4,4 +4,6 @@
          to allow setting breakpoints, to provide hot reload, etc.
     -->
     <uses-permission android:name="android.permission.INTERNET"/>
+    <!-- The demo phone (scripts/demo-phone-android) talks to the demo shell on the local network over HTTP. -->
+    <application android:usesCleartextTraffic="true"/>
 </manifest>

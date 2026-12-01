@@ -293,12 +293,14 @@ class HouseholdTypesForm extends StatefulWidget {
     required this.onSave,
     this.defaultTypes = const {},
     this.validateCombinations = false,
+    this.onCancel,
   });
 
   final AppController app;
   final String title;
   final String button;
   final Future<void> Function(Set<String>) onSave;
+  final VoidCallback? onCancel;
   final Set<String> defaultTypes;
   final bool validateCombinations;
 
@@ -433,6 +435,14 @@ class _HouseholdTypesFormState extends State<HouseholdTypesForm> {
                 },
           child: KoreanText(widget.button),
         ),
+        if (widget.onCancel case final cancel?) ...[
+          const SizedBox(height: 8),
+          TextButton(
+            style: f2ActionStyle(primary: false),
+            onPressed: app.busy ? null : cancel,
+            child: const KoreanText('취소'),
+          ),
+        ],
       ],
     );
   }

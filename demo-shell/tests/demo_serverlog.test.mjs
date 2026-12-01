@@ -115,10 +115,11 @@ test("app phone: only orders after the first list are followed, and only the App
   assert.equal(newestNew([{ episode_id: "ep_3" }, { episode_id: "ep_2" }, { episode_id: "ep_1" }], known, null), "ep_3");
   assert.equal(newestNew([{ episode_id: "ep_3" }], known, null), null);
   assert.equal(newestNew([{ episode_id: "ep_4" }], known, "ep_4"), null);
-  const data = new Map([["flutter.spira.setup", "1"], ["flutter.spira.server-token.v1.x", "t"], ["demo.keep", "1"]]);
+  const data = new Map([["flutter.spira.setup", "1"], ["flutter.spira.server-token.v1.x", "t"], ["demo.keep", "1"],
+    ["spira.own-calendar.v1.x", "{}"], ["spira.setup.v1.x", "{}"]]);
   const storage = { get length() { return data.size; }, key: (i) => [...data.keys()][i],
     removeItem: (key) => data.delete(key) };
-  assert.equal(clearAppStore(storage), 2);
+  assert.equal(clearAppStore(storage), 4);
   assert.deepEqual([...data.keys()], ["demo.keep"]);
 });
 

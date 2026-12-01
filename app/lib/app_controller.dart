@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
+import 'dart:ui' as ui;
 
 import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
@@ -61,10 +62,14 @@ class AppController extends ChangeNotifier {
     this.pickImages,
     this.recoverImages,
     this.configuredHousehold,
-  });
+    Future<String> Function()? readHomePlan,
+  }) : _readHomePlan =
+           readHomePlan ??
+           (() => rootBundle.loadString('assets/demo-home-plan.json'));
 
   final AppApi api;
   final AppPlatform? platform;
+  final Future<String> Function() _readHomePlan;
   final AppStore store;
   final bool fixture;
   final bool browserPreview;
@@ -90,7 +95,8 @@ class AppController extends ChangeNotifier {
   String get _setupKey => 'spira.setup.v1.$_environment';
   String get _snapshotKey => 'spira.snapshot.v1.$_scope';
   String get _calendarKey => 'spira.calendar.v1.$_scope';
-  String get _sampleAnchorKey => 'spira.sample-anchor.v1.$_scope';
+  String get _ownCalendarKey => 'spira.own-calendar.v1.$_scope';
+  String get _orderShotsKey => 'spira.order-shots.v1.$_scope';
   String get _serverTokenKey => 'spira.server-token.v1.$_environment';
   String get _connectionKey => 'spira.connection.v1.$_environment';
 
@@ -115,12 +121,24 @@ class AppController extends ChangeNotifier {
   ({String sourceId, String sharedAt})? _exampleShare;
 
   final householdTypes = <String>{};
+
+  /// Devices left out of SPIRA, as the Server stores them (a demo reset clears them).
+  final excludedDevices = <String>{};
+
+  /// A device whose exclusion change is on its way to the Server.
+  String? exclusionPending;
+  String? exclusionError;
   final episodes = <String, wire.Episode>{};
   final cards = <String, wire.Card>{};
   final accepted = <String>{};
   final _episodeHistory = <String, wire.EpisodeListEpisode>{};
   final _cardStarts = <String, _ObservedCardDate>{};
   final _captures = <String, List<Uint8List>>{};
+
+  // A small copy of each order's first screenshot, kept on this phone for its memory (the Server keeps none).
+  final _orderShots = <String, Uint8List>{};
+  static const _keptShots = 6;
+  static const _shotWidth = 300;
   String? _lastIntake;
   String? _mainMemoryId;
   final _mainMemoryCards = <String, wire.Card>{};
@@ -140,15 +158,20 @@ class AppController extends ChangeNotifier {
   bool get hasPendingSelection => _gallery != null;
 
   wire.Calendar _googleCalendar = wire.Calendar(events: []);
-  DateTime? _sampleAnchor;
+  // Against a Server the App owns its calendar (titles stay on the phone): the demo home's events at first,
+  // then what the user adds, edits or deletes. Events within the next 14 days go to the Server.
+  List<wire.CalendarEvent>? _ownEvents;
+  DateTime? _serverNow;
+  DateTime? get serverNow => _serverNow;
+  DateTime? _calendarCheckedAt;
+  DateTime? _profileReadAt;
   bool get _usesReplayCalendar => fixture || browserPreview;
-  bool get showsSampleCalendar =>
-      !_calendarConnected && (_usesReplayCalendar || _sampleAnchor != null);
+  bool get showsSampleCalendar => !_calendarConnected && _usesReplayCalendar;
+  bool get ownsCalendar => !_calendarConnected && !_usesReplayCalendar;
   wire.Calendar get displayCalendar {
-    if (!showsSampleCalendar) return _googleCalendar;
-    return _usesReplayCalendar
-        ? sampleCalendar
-        : serverSampleCalendar(_sampleAnchor!);
+    if (_calendarConnected) return _googleCalendar;
+    if (_usesReplayCalendar) return sampleCalendar;
+    return wire.Calendar(events: _ownEvents ?? const []);
   }
 
   bool get calendarConnected => _calendarConnected;
@@ -228,7 +251,34 @@ class AppController extends ChangeNotifier {
   }
 
   List<Uint8List> orderImages(String episodeId) =>
-      _captures[episodeId] ?? const [];
+      _captures[episodeId] ?? [?_orderShots[episodeId]];
+
+  Future<void> _keepShot(String episodeId, Uint8List image) async {
+    try {
+      final codec = await ui.instantiateImageCodec(
+        image,
+        targetWidth: _shotWidth,
+      );
+      final frame = await codec.getNextFrame();
+      final png = await frame.image.toByteData(format: ui.ImageByteFormat.png);
+      if (png == null || _disposed) return;
+      _orderShots
+        ..remove(episodeId)
+        ..[episodeId] = png.buffer.asUint8List();
+      while (_orderShots.length > _keptShots) {
+        _orderShots.remove(_orderShots.keys.first);
+      }
+      await store.write(
+        _orderShotsKey,
+        jsonEncode({
+          for (final MapEntry(:key, :value) in _orderShots.entries)
+            key: base64Encode(value),
+        }),
+      );
+    } catch (_) {
+      // A memory without its screenshot shows the order summary only.
+    }
+  }
 
   bool isSharedOrder(String id) => id == _lastIntake || accepted.contains(id);
 
@@ -359,9 +409,20 @@ class AppController extends ChangeNotifier {
       api.token = await store.read(_serverTokenKey) ?? api.token;
     }
     if (household == null) return;
+    try {
+      final shots = await store.read(_orderShotsKey);
+      if (shots != null) {
+        for (final MapEntry(:key, :value)
+            in (jsonDecode(shots) as Map<String, dynamic>).entries) {
+          _orderShots[key] = base64Decode(value as String);
+        }
+      }
+    } catch (_) {
+      // Unreadable screenshots are dropped; memories show the order summary.
+    }
     if (!_usesReplayCalendar) {
-      final anchor = await store.read(_sampleAnchorKey);
-      if (anchor != null) _sampleAnchor = DateTime.tryParse(anchor);
+      final own = await store.read(_ownCalendarKey);
+      if (own != null) _ownEvents = wire.calendarFromJson(own).events;
     }
     final cached = await store.read(_snapshotKey);
     if (cached == null) return;
@@ -574,7 +635,7 @@ class AppController extends ChangeNotifier {
             GoogleSignInException(code: GoogleSignInExceptionCode.canceled) =>
               null,
             GoogleSignInException() || GoogleAuthorizationException() =>
-              'Google에 연결하지 못했어요. 건너뛰고 나중에 우리 집에서 연결할 수 있어요.',
+              'Google에 연결하지 못했어요. 건너뛰고 나중에 캘린더에서 연결할 수 있어요.',
             _ => _calendarSyncError,
           };
           return;
@@ -619,6 +680,7 @@ class AppController extends ChangeNotifier {
       await disconnectCalendar?.call();
       _calendarConnected = false;
       _googleCalendar = wire.Calendar(events: []);
+      _calendarCheckedAt = null;
       await _saveSetup();
       if (_usesReplayCalendar) {
         await resendCalendar();
@@ -643,17 +705,12 @@ class AppController extends ChangeNotifier {
       if (_disposed) return;
       try {
         if (!_calendarConnected) {
-          if (!_usesReplayCalendar) {
-            if (serverTime == null) return;
-            final birthday = _sampleAnchor?.add(sampleBirthdayOffset);
-            if (birthday == null ||
-                (cards.isEmpty && _sampleNeedsRenewal(birthday, serverTime))) {
-              await store.write(_sampleAnchorKey, serverTime.toIso8601String());
-              _sampleAnchor = serverTime;
-            }
-          }
-          if (!_calendarConnected) {
+          if (_usesReplayCalendar) {
             await _sendCalendar(id, displayCalendar, sample: true);
+          } else {
+            final now = serverTime ?? _serverNow;
+            if (now == null) return;
+            await _syncOwnCalendar(id, now);
           }
         } else if (readCalendar case final reader? when serverTime == null) {
           final calendar = selected ?? await reader(interactive: false);
@@ -672,15 +729,152 @@ class AppController extends ChangeNotifier {
     });
   }
 
-  bool _sampleNeedsRenewal(DateTime birthday, DateTime now) =>
-      !now.isBefore(birthday.add(sampleBirthdayDuration)) ||
-      (now.isBefore(birthday) &&
-          birthday.difference(now) < sampleBirthdayRenewalWindow);
+  /// Seeds the calendar from the demo home on first use, then sends the next 14 days again when the Server holds
+  /// other ids or times (for example after a demo reset). Checked at most once per idle poll of Server time.
+  Future<void> _syncOwnCalendar(String id, DateTime now) async {
+    if (_ownEvents == null) {
+      _ownEvents = demoHomeCalendar(await _readHomePlan(), now);
+      await _saveOwnCalendar();
+      _change();
+    }
+    final checked = _calendarCheckedAt;
+    if (checked != null && now.difference(checked).abs() < _idlePollInterval) {
+      return;
+    }
+    _calendarCheckedAt = now;
+    final send = wire.Calendar(events: calendarToSend(_ownEvents!, now));
+    wire.CalendarState? stored;
+    try {
+      stored = await api.calendarState(id);
+    } on AppApiException catch (error) {
+      if (!const {404, 405, 501}.contains(error.status)) rethrow;
+    }
+    if (stored == null) {
+      await _sendCalendar(id, send);
+    } else if (!sameCalendar(stored.events, send.events)) {
+      await _sendCalendar(id, send, force: true);
+    }
+  }
+
+  Future<void> _saveOwnCalendar() => store.write(
+    _ownCalendarKey,
+    jsonEncode(wire.Calendar(events: _ownEvents ?? const []).toJson()),
+  );
+
+  /// Adds an event, or replaces the one with [id], and sends the next 14 days to the Server.
+  Future<void> saveEvent({
+    String? id,
+    required String title,
+    required DateTime start,
+    required DateTime end,
+  }) => _editCalendar((events) {
+    final event = wire.CalendarEvent(
+      id: id ?? 'u${DateTime.now().microsecondsSinceEpoch}',
+      title: title.trim(),
+      start: seoulIso(start),
+      end: seoulIso(end),
+    );
+    final index = events.indexWhere((e) => e.id == event.id);
+    if (index < 0) {
+      events.add(event);
+    } else {
+      events[index] = event;
+    }
+  });
+
+  Future<void> deleteEvent(String id) =>
+      _editCalendar((events) => events.removeWhere((e) => e.id == id));
+
+  Future<void> _editCalendar(void Function(List<wire.CalendarEvent>) edit) {
+    final id = household;
+    if (!ownsCalendar || id == null) return Future<void>.value();
+    final events = [...?_ownEvents];
+    edit(events);
+    _ownEvents = events;
+    _change();
+    return _calendarQueue = _calendarQueue.then((_) async {
+      if (_disposed) return;
+      try {
+        await _saveOwnCalendar();
+        final now = _serverNow ?? DateTime.now();
+        await _sendCalendar(
+          id,
+          wire.Calendar(events: calendarToSend(events, now)),
+          force: true,
+        );
+        _calendarCheckedAt = now;
+        calendarError = null;
+      } catch (error) {
+        calendarError = _error(error, '일정을 보내지 못했어요.');
+      }
+      _change();
+    });
+  }
+
+  /// Leaves [deviceId] out of SPIRA, or brings it back. Later orders follow the stored list.
+  Future<void> toggleExclusion(String deviceId) async {
+    final id = household;
+    if (id == null || exclusionPending != null) return;
+    final next = {...excludedDevices};
+    if (!next.remove(deviceId)) next.add(deviceId);
+    exclusionPending = deviceId;
+    exclusionError = null;
+    _change();
+    try {
+      final stored = await api.exclusions(id, next);
+      excludedDevices
+        ..clear()
+        ..addAll(stored.deviceIds);
+    } on AppApiException catch (error) {
+      exclusionError = const {404, 405, 501}.contains(error.status)
+          ? '아직 이 서버에서는 바꿀 수 없어요'
+          : '기기 설정을 바꾸지 못했어요.';
+    } catch (_) {
+      exclusionError = '기기 설정을 바꾸지 못했어요.';
+    }
+    exclusionPending = null;
+    _change();
+  }
+
+  /// The household types as the Server stores them (the demo reset puts them back). Read at most once per idle
+  /// poll; a Server without the route keeps the saved types.
+  Future<void> _readProfile(String id, DateTime now) async {
+    final last = _profileReadAt;
+    if (last != null && now.difference(last).abs() < _idlePollInterval) return;
+    _profileReadAt = now;
+    try {
+      final profile = await api.readProfile(id);
+      final types = profile.householdTypes.toSet();
+      if (!_disposed && !setEquals(types, householdTypes)) {
+        householdTypes
+          ..clear()
+          ..addAll(types);
+        await _saveSetup();
+        _change();
+      }
+    } on AppApiException {
+      // A Server without the route keeps the saved types.
+    }
+    try {
+      final stored = (await api.readExclusions(id)).deviceIds.toSet();
+      if (!_disposed &&
+          exclusionPending == null &&
+          !setEquals(stored, excludedDevices)) {
+        excludedDevices
+          ..clear()
+          ..addAll(stored);
+        _change();
+      }
+    } on AppApiException {
+      // A Server without the route has no exclusions.
+    }
+  }
 
   Future<void> _sendCalendar(
     String id,
     wire.Calendar calendar, {
     bool sample = false,
+    bool force = false,
   }) async {
     // The peer replaces the list, so event order alone is immaterial.
     final events =
@@ -695,7 +889,7 @@ class AppController extends ChangeNotifier {
         sample && _usesReplayCalendar && _calendarFingerprint == null;
     final previous = _calendarFingerprint ?? await store.read(key);
     if (_disposed || (sample && !showsSampleCalendar)) return;
-    if (firstSampleSync || previous != fingerprint) {
+    if (force || firstSampleSync || previous != fingerprint) {
       await api.calendar(id, calendar);
       _calendarFingerprintDirty = true;
     }
@@ -806,7 +1000,10 @@ class AppController extends ChangeNotifier {
           }
         }
         await platform.acknowledge(_scope, order.sourceId, episodeId);
-        if (images.isNotEmpty) _captures[episodeId] = images;
+        if (images.isNotEmpty) {
+          _captures[episodeId] = images;
+          unawaited(_keepShot(episodeId, images.first));
+        }
         queuedShares--;
         _change();
       }
@@ -944,7 +1141,10 @@ class AppController extends ChangeNotifier {
     _mainMemoryId = null;
     _mainMemoryCards.clear();
     _captures.clear();
-    if (images.isNotEmpty) _captures[episodeId] = images;
+    if (images.isNotEmpty) {
+      _captures[episodeId] = images;
+      unawaited(_keepShot(episodeId, images.first));
+    }
   }
 
   void _recordStart(wire.Card card, String? sharedAt) {
@@ -995,6 +1195,7 @@ class AppController extends ChangeNotifier {
   Future<void> _refresh() async {
     final id = household!;
     DateTime? calendarTime;
+    DateTime? profileTime;
     try {
       final cursor = _cursor;
       var poll = await api.cards(id, since: cursor);
@@ -1250,6 +1451,13 @@ class AppController extends ChangeNotifier {
           when memoryId != _closedRationaleId) {
         unawaited(_loadRationale(memoryId, closed: true));
       }
+      for (final row in recentHome) {
+        if (pastEpisode(row.episodeId) == null ||
+            (row.cardId != null && rationaleFor(row.episodeId) == null)) {
+          unawaited(_readPast(row.episodeId, memory: row.cardId != null));
+        }
+      }
+      _serverNow = profileTime = serverTime;
       if (!_calendarConnected && !_usesReplayCalendar) {
         calendarTime = serverTime;
       }
@@ -1261,6 +1469,7 @@ class AppController extends ChangeNotifier {
           : _error(error, '새로 불러오지 못했어요. 다시 시도해 주세요.');
     }
     _change();
+    if (!fixture && profileTime != null) await _readProfile(id, profileTime);
     if (calendarTime != null) await _syncCalendar(serverTime: calendarTime);
     await _deliverNotifications();
   }
@@ -1493,7 +1702,56 @@ class AppController extends ChangeNotifier {
     _change();
   }
 
-  wire.Rationale? rationaleFor(String episodeId) => _rationales[episodeId];
+  wire.Rationale? rationaleFor(String episodeId) =>
+      _rationales[episodeId] ?? _pastRationales[episodeId];
+
+  /// A past order's stored detail for the recent list (items), read once.
+  wire.Episode? pastEpisode(String episodeId) =>
+      episodes[episodeId] ?? _pastEpisodes[episodeId];
+
+  final _pastEpisodes = <String, wire.Episode>{};
+  final _pastRationales = <String, wire.Rationale>{};
+  final _pastReads = <String>{};
+
+  /// The recent list on Main: the latest memories, then orders without a card, three at most.
+  List<({String episodeId, String? cardId, String at})> get recentHome {
+    final memories = memoryDates.toList()
+      ..sort((a, b) => b.startsAt.compareTo(a.startsAt));
+    final ids = {for (final memory in memories) memory.episodeId};
+    return [
+      for (final memory in memories)
+        (
+          episodeId: memory.episodeId,
+          cardId: memory.cardId,
+          at: memory.startsAt,
+        ),
+      for (final row in recentHistory)
+        if (!ids.contains(row.episodeId) &&
+            row.status == wire.EpisodeStatus.CLOSED)
+          (episodeId: row.episodeId, cardId: null, at: row.sharedAt),
+    ].take(3).toList();
+  }
+
+  /// Reads a memory's order and rationale once, for its summary on Calendar.
+  void preloadMemory(String episodeId) {
+    if (pastEpisode(episodeId) != null && rationaleFor(episodeId) != null) {
+      return;
+    }
+    unawaited(_readPast(episodeId, memory: true));
+  }
+
+  Future<void> _readPast(String id, {required bool memory}) async {
+    if (!_pastReads.add(id)) return;
+    try {
+      final episode = await api.episode(id);
+      if (_disposed || episode.householdId != household) return;
+      _pastEpisodes[id] = episode;
+      if (memory) _pastRationales[id] = await api.rationale(id);
+      _change();
+    } catch (_) {
+      _pastReads.remove(id); // tried again on a later poll
+    }
+  }
 
   bool isMemory(wire.Card card) =>
       _rationales[card.episodeId]?.observations.any(

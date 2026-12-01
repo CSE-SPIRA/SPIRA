@@ -11,8 +11,8 @@ order summary above the preparation card to see items and guidance.
 Cards and known episode history stay available when the Server has no episode list. The final memory stays on Main until
 **확인** or a new accepted order. Its Calendar marker remains available.
 Calendar shows a month of events and memory markers. Select a day to see its
-agenda and open a memory. Our Home shows rooms with devices, controls for
-matching preparation lines, household types, and Google connection.
+agenda and open a memory. Our Home shows rooms with devices, lit while a preparation uses them, and
+the household types with **수정**. Google connection is on Calendar.
 
 ## Run locally
 
@@ -45,14 +45,15 @@ connection code and enter it on the home Hub.
 To enable Google Calendar, register `org.cse_spira.spira_app` and the signing
 SHA-1 as an Android OAuth client, enable Calendar API, and set the Web client
 ID in `SPIRA_GOOGLE_CLIENT_ID`. Connected events are read from the primary
-calendar for 14 days and synced to the Server. Disconnect Google from **우리 집**
-to replace the synchronized list with **예시 일정**. Fixture and preview use
-the replay dates. With `SPIRA_PEER=server`, the sample birthday starts 20
-minutes after the first cards response's `server_time` and lasts one hour.
-The App sends the events and keeps the anchor for that household across
-restarts. When the birthday has ended or starts in less than 10 minutes, a
-cards refresh renews the sample if no card is open. The Server tags the
-events after accepting the calendar.
+calendar for 14 days and synced to the Server. Disconnect Google from **캘린더**
+to go back to the App's own events. Fixture and preview show **예시 일정** with
+the replay dates. With `SPIRA_PEER=server`, the App starts from the demo
+home's calendar (`server/dev/home.demo.yaml`, resolved on Server time like the
+Server's seed) and keeps it on the phone. Add, edit or delete events on
+**캘린더**; the next 14 days go to the Server after each change, and again when
+`GET …/calendar` shows other ids or times (for example after **새로 시작**).
+The Server tags the events after accepting the calendar and keeps no titles.
+Household types shown on **우리 집** are read from the Server.
 [Flutter Android sign-in setup](https://pub.dev/packages/google_sign_in_android)
 
 ## Local preview
@@ -93,6 +94,20 @@ after a rebuild.
 app/scripts/demo-shell-web
 ```
 
+## Real phone for the demo
+
+The demo phone uses the same `h_demo` household as the presenter page. Start
+the stack with `bash server/scripts/demo_live.sh --lan`, which prints the App
+address, then build and install the App on a phone connected with USB:
+
+```sh
+app/scripts/demo-phone-android <this Mac's address>
+```
+
+It is a profile build (HTTP to the demo shell allowed) with
+`SPIRA_HOUSEHOLD_ID=h_demo`. Open the presenter page as `/demo?phone=0` to keep
+the phone's place empty for a mirrored screen.
+
 ## Tests
 
 From `app/`:
@@ -123,9 +138,11 @@ The output folder is `/private/tmp/app-f2-shots/`.
 
 - Android share redelivery is identified by its ordered content URIs and
   bytes. Gallery selection uses a distinct source identity per selection.
-- Our Home shows the fixed demo plan as **예시 집** and uses its `never` entries
-  for delegation labels. Onboarding reviews the same fixed demo inventory.
-- **이 준비 끄기** sends the matching card's line reaction to the Server.
+- Our Home shows the fixed demo plan as **예시 집**. Tapping a device leaves it
+  out of SPIRA through `PUT …/exclusions`: later orders plan nothing on it, and
+  a demo reset clears the list. Onboarding reviews the same fixed demo inventory with its `never`
+  entries.
+- Line reactions are sent from the Main card only.
   The App keeps accepted reactions pending until a card refresh confirms them.
   A reaction 404 restores the control and shows a message.
 - A missing episode list falls back to direct reads of shared and known

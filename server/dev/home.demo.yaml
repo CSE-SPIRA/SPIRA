@@ -28,10 +28,9 @@ extra_devices:
 
 calendar:
   - {id: c1, title: "지아 생일파티 🎂", start: "+2d 14:00", end: "+2d 17:00"}
-  - {id: c2, title: "부모님 저녁 식사", start: "+8d 19:00", end: "+8d 21:00"}
-  - {id: c3, title: "주간 팀 회의", start: "+1d 10:00", end: "+1d 11:00"}
-  - {id: c4, title: "치과 예약", start: "+3d 09:30", end: "+3d 10:30"}
-  - {id: c5, title: "요가", start: "+4d 19:00", end: "+4d 20:00"}
+  - {id: c2, title: "집 대청소 🧹", start: "+3d 10:00", end: "+3d 12:00"}
+  - {id: c3, title: "집에서 축구 응원 ⚽", start: "+4d 18:30", end: "+4d 21:30"}
+  - {id: c4, title: "강릉 여행 1박 2일 🧳", start: "+6d 09:00", end: "+7d 18:00"}
 
 # Optional. 10 or more past orders turn on "unusual items" (spec §8.2); fewer -> "주문 기록이 10개 미만".
 past_orders:

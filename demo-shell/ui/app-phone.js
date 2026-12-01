@@ -2,7 +2,11 @@
 // the Server through /demo/app-api/. The right panel follows any new order of the demo household, whether it came
 // from this phone or from a real phone, by watching the household's order list.
 
-export const APP_STORE_PREFIX = "flutter.spira.";
+// The App keeps its state with SharedPreferencesAsync, which writes unprefixed keys on the web ("spira.…");
+// the older SharedPreferences API added "flutter.". Both are cleared.
+export const APP_STORE_PREFIXES = ["spira.", "flutter.spira."];
+// ?phone=0: a real phone is mirrored instead. The dock keeps its place (empty) and the panel still follows orders.
+export const phoneHidden = (search) => new URLSearchParams(search).get("phone") === "0";
 const FOLLOW_MS = 1500;
 
 // Orders not in the first list are new; the newest new one is followed (null when none).
@@ -17,7 +21,7 @@ export function clearAppStore(storage) {
   const keys = [];
   for (let index = 0; index < storage.length; index += 1) {
     const key = storage.key(index);
-    if (key?.startsWith(APP_STORE_PREFIX)) keys.push(key);
+    if (APP_STORE_PREFIXES.some((prefix) => key?.startsWith(prefix))) keys.push(key);
   }
   for (const key of keys) storage.removeItem(key);
   return keys.length;
@@ -36,6 +40,10 @@ export function createAppPhone(context, ui) {
   function mount() {
     if (!enabled() || mounted) return;
     mounted = true;
+    if (phoneHidden(location.search)) {
+      $("phone-dock").classList.add("phone-hidden");
+      return;
+    }
     const frame = document.createElement("iframe");
     frame.id = "phone-app";
     frame.title = "SPIRA 앱";

@@ -1,5 +1,5 @@
 # App <-> Server API: onboarding, orders, cards and reactions, rationale, memory.
-# Auth: Authorization: Bearer <demo token>. (APP-01..16, HUB-14)
+# Auth: Authorization: Bearer <demo token>. (APP-01..17, HUB-14)
 openapi: 3.1.0
 info:
   title: SPIRA App API
@@ -28,6 +28,13 @@ paths:
         '401': {$ref: '#/components/responses/Error'}
         '422': {$ref: '#/components/responses/Error'}
   /v1/households/{household_id}/profile:
+    get:
+      summary: Read the stored household types (with household_id). (APP-12)
+      parameters: [{$ref: '#/components/parameters/HouseholdId'}]
+      responses:
+        '200': {description: Stored types, content: {application/json: {schema: {$ref: '../schemas/profile.json'}}}}
+        '401': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
     put:
       summary: Set household types (several). Blocked combinations -> 422 household_types_invalid. (APP-12)
       parameters: [{$ref: '#/components/parameters/HouseholdId'}]
@@ -40,6 +47,13 @@ paths:
         '404': {$ref: '#/components/responses/Error'}
         '422': {$ref: '#/components/responses/Error'}
   /v1/households/{household_id}/calendar:
+    get:
+      summary: Read the stored events' ids and times by start, without titles, so the app can tell whether to send its list again. (APP-03)
+      parameters: [{$ref: '#/components/parameters/HouseholdId'}]
+      responses:
+        '200': {description: Stored events, content: {application/json: {schema: {$ref: '../schemas/calendar_state.json'}}}}
+        '401': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
     put:
       summary: Send calendar events (now .. +14 days, full list replaces the stored one). The server tags them and drops titles. (APP-03)
       parameters: [{$ref: '#/components/parameters/HouseholdId'}]
@@ -48,6 +62,25 @@ paths:
         content: {application/json: {schema: {$ref: '../schemas/calendar.json'}}}
       responses:
         '202': {description: Accepted, content: {application/json: {schema: {$ref: '../schemas/calendar_response.json'}}}}
+        '401': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '422': {$ref: '#/components/responses/Error'}
+  /v1/households/{household_id}/exclusions:
+    get:
+      summary: Read the devices left out of SPIRA. (APP-17)
+      parameters: [{$ref: '#/components/parameters/HouseholdId'}]
+      responses:
+        '200': {description: Stored, content: {application/json: {schema: {$ref: '../schemas/exclusions.json'}}}}
+        '401': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+    put:
+      summary: Replace the devices left out of SPIRA. Later orders plan no task on them. Unknown device -> 422 validation_error. (APP-17)
+      parameters: [{$ref: '#/components/parameters/HouseholdId'}]
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '../schemas/exclusions.json'}}}
+      responses:
+        '200': {description: Stored, content: {application/json: {schema: {$ref: '../schemas/exclusions.json'}}}}
         '401': {$ref: '#/components/responses/Error'}
         '404': {$ref: '#/components/responses/Error'}
         '422': {$ref: '#/components/responses/Error'}

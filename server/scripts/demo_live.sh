@@ -5,6 +5,7 @@
 #
 #   server/scripts/demo_live.sh            from the repository root, after scripts/demo_home.py (out/demo.env)
 #   server/scripts/demo_live.sh --fresh    also forget the Simulator's device states and the hub's plans
+#   server/scripts/demo_live.sh --lan      also let a real phone on this network use the App routes (demo-shell only)
 #
 # First run: makes simulator/.venv (Simulator, hub and demo shell share it) and out/operator.token.
 # The App in the phone: app/build/web is rebuilt (app/scripts/demo-shell-web, needs flutter) when it is missing,
@@ -26,6 +27,18 @@ SHELL_PORT="${SHELL_PORT:-8733}"
 MQTT_PORT="${MQTT_PORT:-1883}"
 TMP="${DEMO_TMP:-/private/tmp}"
 [ -d "$TMP" ] || TMP=/tmp
+
+FRESH=0
+LAN=0
+for arg in "$@"; do
+  case "$arg" in
+    --fresh) FRESH=1 ;;
+    --lan) LAN=1 ;;
+    *) printf 'unknown option: %s (use --fresh, --lan)\n' "$arg" >&2; exit 2 ;;
+  esac
+done
+SHELL_HOST=127.0.0.1
+[ "$LAN" = 1 ] && SHELL_HOST=0.0.0.0
 
 say() { printf '\033[1m[live]\033[0m %s\n' "$*"; }
 die() { say "$*"; exit 1; }
@@ -60,7 +73,7 @@ APP_STAMP="$ROOT/app/build/web/.demo-shell"         # written after a build from
 APP_FOR="http://127.0.0.1:$SHELL_PORT/demo/app-api $SPIRA_HOUSEHOLD_ID"
 app_stale() {
   [ -f "$APP_STAMP" ] && [ "$(cat "$APP_STAMP")" = "$APP_FOR" ] || return 0   # missing, by hand, or for another address
-  [ -n "$(find "$ROOT/app/lib" "$ROOT/app/pubspec.yaml" -newer "$APP_STAMP" -print -quit)" ]
+  [ -n "$(find "$ROOT/app/lib" "$ROOT/app/assets" "$ROOT/app/pubspec.yaml" -newer "$APP_STAMP" -print -quit)" ]
 }
 if [ "${DEMO_APP_BUILD:-1}" != 0 ] && app_stale; then
   if command -v flutter >/dev/null; then
@@ -76,7 +89,7 @@ OPERATOR_TOKEN="$(cat "$OUT/operator.token")"
 
 SIM_DB="$TMP/spira-$SPIRA_HOUSEHOLD_ID.db"
 HUB_DB="$TMP/spira-hub-$SPIRA_HOUSEHOLD_ID.sqlite3"
-if [ "${1:-}" = "--fresh" ]; then
+if [ "$FRESH" = 1 ]; then
   say "집 상태를 처음으로: 시뮬레이터·허브 저장 파일을 지워요"
   rm -f "$SIM_DB" "$SIM_DB"-* "$HUB_DB" "$HUB_DB"-* "$HUB_DB.lock"
 fi
@@ -114,8 +127,8 @@ hub() {
 shell() {
   DEMO_SERVER_URL="$SERVER" DEMO_APP_TOKEN="$SPIRA_APP_TOKEN" DEMO_HOUSEHOLD="$SPIRA_HOUSEHOLD_ID" \
     DEMO_HUB_URL="http://127.0.0.1:$HUB_PORT" DEMO_SIMULATOR_URL="http://127.0.0.1:$SIM_PORT" \
-    DEMO_OPERATOR_TOKEN="$OPERATOR_TOKEN" DEMO_NUMBERS_PATH="$ROOT/server/config/numbers.yaml" \
-    exec "$PEERS_VENV/bin/uvicorn" demo:app --app-dir demo-shell --host 127.0.0.1 --port "$SHELL_PORT"
+    DEMO_OPERATOR_TOKEN="$OPERATOR_TOKEN" DEMO_NUMBERS_PATH="$ROOT/server/config/numbers.yaml" DEMO_APP_LAN="$LAN" \
+    exec "$PEERS_VENV/bin/uvicorn" demo:app --app-dir demo-shell --host "$SHELL_HOST" --port "$SHELL_PORT"
 }
 
 if busy "$MQTT_PORT"; then
@@ -132,4 +145,8 @@ run shell shell
 
 for _ in $(seq 1 30); do busy "$SHELL_PORT" && break; sleep 1; done
 say "준비됐어요: http://127.0.0.1:$SHELL_PORT/demo   (끄기: Ctrl+C, 로그: server/out/live/)"
+if [ "$LAN" = 1 ]; then
+  LAN_IP="$(ipconfig getifaddr en0 2>/dev/null || hostname -I 2>/dev/null | awk '{print $1}')"
+  say "시연 폰 앱 주소: http://${LAN_IP:-<이 Mac 주소>}:$SHELL_PORT/demo/app-api   (데모 화면은 /demo?phone=0)"
+fi
 wait

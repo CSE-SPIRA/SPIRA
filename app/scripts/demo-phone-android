@@ -1,0 +1,16 @@
+#!/bin/sh
+# Build and install the App for the real demo phone (시연): the h_demo household through the demo shell on this
+# network (server/scripts/demo_live.sh --lan). Profile build: fast like release, HTTP allowed (src/profile).
+#   app/scripts/demo-phone-android 192.168.0.12
+set -eu
+cd "$(dirname "$0")/.."
+host="${1:?usage: app/scripts/demo-phone-android <this Mac address on the network>}"
+port="${SHELL_PORT:-8733}"
+household="${DEMO_HOUSEHOLD:-h_demo}"
+flutter pub get
+flutter build apk --profile \
+  --dart-define=SPIRA_BASE_URL="http://$host:$port/demo/app-api" \
+  --dart-define=SPIRA_PEER=server \
+  --dart-define=SPIRA_HOUSEHOLD_ID="$household"
+adb install -r build/app/outputs/flutter-apk/app-profile.apk
+echo "Installed the demo phone App for $household at http://$host:$port/demo/app-api"

@@ -302,9 +302,9 @@ class _ConnectionNotice extends StatelessWidget {
 }
 
 enum _HomeTab {
-  main('메인', Icons.checklist_rounded),
-  calendar('캘린더', Icons.calendar_month_outlined),
-  ourHome('우리 집', Icons.home_outlined);
+  main('준비', Icons.checklist_rounded),
+  ourHome('우리 집', Icons.home_outlined),
+  calendar('캘린더', Icons.calendar_month_outlined);
 
   const _HomeTab(this.label, this.icon);
 
@@ -422,9 +422,24 @@ class _TabBar extends StatelessWidget {
                           mainAxisAlignment: MainAxisAlignment.center,
                           spacing: F2Tokens.space4,
                           children: [
-                            CustomPaint(
-                              size: const Size.square(20),
-                              painter: _F2TabIcon(tab, tab == selected),
+                            AnimatedContainer(
+                              key: tab == selected
+                                  ? const ValueKey('tab-selected')
+                                  : null,
+                              duration: const Duration(milliseconds: 160),
+                              width: 56,
+                              height: 28,
+                              decoration: BoxDecoration(
+                                color: tab == selected
+                                    ? F2Tokens.nowSoft
+                                    : Colors.transparent,
+                                borderRadius: f2Round,
+                              ),
+                              alignment: Alignment.center,
+                              child: CustomPaint(
+                                size: const Size.square(20),
+                                painter: _F2TabIcon(tab, tab == selected),
+                              ),
                             ),
                             KoreanText(
                               tab.label,
@@ -432,7 +447,7 @@ class _TabBar extends StatelessWidget {
                               style: f2Text(
                                 F2Tokens.typeAside,
                                 color: tab == selected
-                                    ? F2Tokens.ink
+                                    ? F2Tokens.nowInk
                                     : F2Tokens.muted,
                                 weight: tab == selected
                                     ? FontWeight.w800
@@ -462,61 +477,69 @@ class _F2TabIcon extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final outline = Paint()
-      ..color = F2Tokens.muted
+    final ink = Paint()..color = F2Tokens.nowInk;
+    final stroke = Paint()
+      ..color = selected ? F2Tokens.nowInk : F2Tokens.muted
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1.7
       ..strokeJoin = StrokeJoin.round
       ..strokeCap = StrokeCap.round;
     switch (tab) {
       case _HomeTab.main:
-        final home = Path()
-          ..moveTo(selected ? 2.8 : 3.2, 9.4)
-          ..lineTo(10, selected ? 3.2 : 3.6)
-          ..lineTo(selected ? 17.2 : 16.8, 9.4)
-          ..lineTo(selected ? 17.2 : 16.8, 16)
-          ..quadraticBezierTo(17, 17.6, 15.5, 17.4)
-          ..lineTo(4.5, 17.4)
-          ..quadraticBezierTo(3, 17.6, selected ? 2.8 : 3.2, 16)
-          ..close();
-        canvas.drawPath(
-          home,
-          selected ? (Paint()..color = F2Tokens.ink) : outline,
+        // A preparation card: a sheet with a check and a line.
+        final sheet = RRect.fromRectAndRadius(
+          const Rect.fromLTWH(3.6, 2.8, 12.8, 14.6),
+          const Radius.circular(2.6),
         );
-        if (selected) {
-          canvas.drawCircle(
-            const Offset(10, 12.5),
-            2.3,
-            Paint()..color = F2Tokens.now,
-          );
-        }
-      case _HomeTab.calendar:
+        canvas.drawRRect(sheet, selected ? ink : stroke);
+        final mark = Paint()
+          ..color = selected ? F2Tokens.paper : F2Tokens.muted
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.6
+          ..strokeCap = StrokeCap.round
+          ..strokeJoin = StrokeJoin.round;
+        canvas.drawPath(
+          Path()
+            ..moveTo(6.6, 8.2)
+            ..lineTo(8.6, 10.2)
+            ..lineTo(12.8, 6),
+          mark,
+        );
+        canvas.drawLine(const Offset(6.6, 13.6), const Offset(13.4, 13.6), mark);
+      case _HomeTab.ourHome:
+        final home = Path()
+          ..moveTo(3, 9.4)
+          ..lineTo(10, 3.4)
+          ..lineTo(17, 9.4)
+          ..lineTo(17, 16)
+          ..quadraticBezierTo(17, 17.4, 15.5, 17.4)
+          ..lineTo(4.5, 17.4)
+          ..quadraticBezierTo(3, 17.4, 3, 16)
+          ..close();
+        canvas.drawPath(home, selected ? ink : stroke);
         canvas.drawRRect(
           RRect.fromRectAndRadius(
-            const Rect.fromLTWH(3.2, 4.6, 13.6, 12.2),
-            const Radius.circular(2.6),
+            const Rect.fromLTWH(8.2, 11.6, 3.6, 5.8),
+            const Radius.circular(1),
           ),
-          outline,
+          selected ? (Paint()..color = F2Tokens.paper) : stroke,
         );
-        canvas.drawLine(
-          const Offset(3.2, 8.6),
-          const Offset(16.8, 8.6),
-          outline,
+      case _HomeTab.calendar:
+        final body = RRect.fromRectAndRadius(
+          const Rect.fromLTWH(3.2, 4.6, 13.6, 12.2),
+          const Radius.circular(2.6),
         );
-        for (final x in [7.0, 13.0]) {
-          canvas.drawLine(Offset(x, 2.8), Offset(x, 5.6), outline);
+        canvas.drawRRect(body, stroke);
+        if (selected) {
+          canvas.save();
+          canvas.clipRRect(body);
+          canvas.drawRect(const Rect.fromLTWH(3.2, 4.6, 13.6, 4), ink);
+          canvas.restore();
+        } else {
+          canvas.drawLine(const Offset(3.2, 8.6), const Offset(16.8, 8.6), stroke);
         }
-      case _HomeTab.ourHome:
-        for (final x in [3.2, 11.2]) {
-          for (final y in [3.2, 11.2]) {
-            canvas.drawRRect(
-              RRect.fromRectAndRadius(
-                Rect.fromLTWH(x, y, 5.6, 5.6),
-                const Radius.circular(1.5),
-              ),
-              outline..strokeWidth = 1.6,
-            );
-          }
+        for (final x in [7.0, 13.0]) {
+          canvas.drawLine(Offset(x, 2.8), Offset(x, 5.6), stroke);
         }
     }
   }

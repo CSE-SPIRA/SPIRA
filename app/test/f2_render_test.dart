@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:convert';
 import 'dart:io';
 import 'dart:ui' as ui;
 
@@ -70,7 +69,7 @@ const _orderStates = [
 
 const _homeStates = [
   'home-03-with-line',
-  'home-06-delegation',
+  'home-06-excluded',
   'home-07-inventory-error',
 ];
 
@@ -94,7 +93,7 @@ const _calendarStates = [
   'calendar-11-sample-failed',
   'calendar-12-memory-loading',
   'calendar-13-memory-failed',
-  'calendar-14-real-anchor',
+  'calendar-14-own-calendar',
   'calendar-15-memory-ack-dot',
 ];
 
@@ -295,23 +294,23 @@ void main() {
         expect(size.width, greaterThanOrEqualTo(f2TapSize));
         expect(size.height, greaterThanOrEqualTo(f2TapSize));
       }
-      if (running) {
-        expect(
-          find.byKey(
-            const ValueKey<(String, String?, bool)>(('plan-room', '거실', true)),
-          ),
-          findsOneWidget,
-        );
-        expect(
-          find.byKey(const ValueKey(('plan-device', 'cleaner_01', true))),
-          findsOneWidget,
-        );
-        expect(
-          find.byKey(
-            const ValueKey<(String, String?, bool)>(('plan-room', '주방', false)),
-          ),
-          findsOneWidget,
-        );
+      // One fixed card: the intent sentence leads; no time lead, progress or house plan (12-01).
+      final lead = find.descendant(
+        of: find.byKey(const ValueKey('card-lead')),
+        matching: find.text(data['text'] as String),
+      );
+      expect(lead, findsOneWidget);
+      expect(find.text('10월 17일 (토) 14:00 · 생일 파티'), findsOneWidget);
+      expect(
+        tester.getTopLeft(find.byKey(const ValueKey('card-event'))).dy,
+        lessThan(tester.getTopLeft(lead).dy),
+      );
+      expect(find.byType(HousePlan), findsNothing);
+      expect(find.textContaining(RegExp(r'^\d+/\d+$')), findsNothing);
+      expect(find.textContaining(RegExp(r' (다음|시작)$')), findsNothing);
+      expect(find.textContaining('해 뒀어요'), findsNothing);
+      if (running || runningDemoHome) {
+        expect(find.text('진행 중'), findsOneWidget);
       }
       if (id == 'card-05-running') {
         final summaryText = tester.widget<Text>(caption);
@@ -325,128 +324,19 @@ void main() {
         expect(timingSpans.first.toPlainText(), '토 12:30');
         expect(timingSpans.first.style?.fontWeight, FontWeight.w800);
         expect(timingSpans.first.style?.color, F2Tokens.nowInk);
-        expect(timing.style?.fontWeight, FontWeight.w500);
-        expect(timing.style?.color, F2Tokens.muted);
 
-        final progress = tester.getRect(find.text('0/4'));
-        final intent = tester.getRect(find.text(data['text'] as String));
         final stop = tester.getRect(
           find.descendant(of: stopButton, matching: find.byType(Ink)),
         );
         final rows = find.byType(PreparationLine);
-        final divider = tester.getTopLeft(
-          find.ancestor(
-            of: rows.first,
-            matching: find.byWidgetPredicate(
-              (widget) =>
-                  widget is Container &&
-                  widget.decoration is BoxDecoration &&
-                  (widget.decoration! as BoxDecoration).border != null,
-            ),
-          ),
-        );
-        expect(intent.top - progress.bottom, closeTo(F2Tokens.space12, .01));
-        expect(stop.top - intent.bottom, closeTo(F2Tokens.space12, .01));
-        expect(divider.dy - stop.bottom, closeTo(F2Tokens.space12, .01));
-        final firstRow = tester.getRect(rows.first);
-        expect(firstRow.top - divider.dy, closeTo(11, .01));
-        expect(
-          tester.getTopLeft(rows.at(1)).dy - firstRow.bottom,
-          closeTo(F2Tokens.space4, .01),
-        );
-      }
-      if (id == 'card-07-partial') {
-        final fill = find.byWidgetPredicate(
-          (widget) =>
-              widget is FractionallySizedBox && widget.widthFactor == .25,
-        );
-        expect(fill, findsOneWidget);
+        expect(tester.getRect(lead).bottom, lessThan(stop.top));
+        expect(stop.bottom, lessThan(tester.getTopLeft(rows.first).dy));
       }
       if (betweenLines) {
-        final lead = find.text('일 20:50 다음');
-        final progress = find.text('1/2');
-        expect(lead, findsOneWidget);
-        expect(progress, findsOneWidget);
-        expect(
-          tester.getBottomLeft(lead).dy,
-          lessThan(tester.getTopLeft(progress).dy),
-        );
-        expect(find.byType(HousePlan), findsNothing);
         expect(find.byType(PreparationLine), findsNWidgets(2));
-      }
-      if (failed) {
-        final result = find.text('집이 0가지를\n해 뒀어요');
-        expect(tester.getSize(result).height, greaterThan(64));
-      }
-      if (id == 'card-23-wait-guest-arrived') {
-        expect(find.text('손님 도착을 기다리는 중'), findsOneWidget);
-      }
-
-      final plan = find.byType(HousePlan);
-      final dots = find.descendant(
-        of: plan,
-        matching: find.byWidgetPredicate((widget) {
-          if (widget is! DecoratedBox) return false;
-          final decoration = widget.decoration;
-          return decoration is BoxDecoration &&
-              decoration.shape == BoxShape.circle &&
-              decoration.color == F2Tokens.lineStrong;
-        }),
-      );
-      if (runningDemoHome) {
-        final names = find.descendant(
-          of: plan,
-          matching: find.byWidgetPredicate((widget) => widget is Text),
-        );
-        expect(
-          tester.widgetList<Text>(names).map((text) => text.data),
-          unorderedEquals(['현관', '거실', '주방', '다용도실', 'TV', '조명']),
-        );
-        final art = find.descendant(of: plan, matching: find.byType(PlanArt));
-        expect(
-          tester.widgetList<PlanArt>(art).map((art) => art.name),
-          unorderedEquals([
-            'room-entrance',
-            'room-living_room-lit',
-            'room-kitchen',
-            'room-utility',
-            'device-display-lit',
-            'device-light-lit',
-          ]),
-        );
-        expect(dots, findsNWidgets(12));
-        for (var index = 0; index < 12; index++) {
-          expect(tester.getSize(dots.at(index)), const Size.square(6));
-        }
-        expect(find.bySemanticsLabel('다른 기기 4대'), findsOneWidget);
-        expect(find.bySemanticsLabel('다른 기기 6대'), findsOneWidget);
-        expect(find.bySemanticsLabel('다른 기기 1대'), findsNWidgets(2));
-        Finder room(String name, {bool lit = false}) => find.byKey(
-          ValueKey<(String, String?, bool)>(('plan-room', name, lit)),
-        );
-        final entrance = tester.getRect(room('현관'));
-        final living = tester.getRect(room('거실', lit: true));
-        final kitchen = tester.getRect(room('주방'));
-        final utility = tester.getRect(room('다용도실'));
-        expect(entrance.top, living.top);
-        expect(kitchen.top, utility.top);
-        expect(kitchen.top - entrance.bottom, 6);
       }
 
       await _capture(tester, captureKey, id);
-
-      if (runningDemoHome) {
-        final fullHeight = tester.getSize(plan).height;
-        await tester.pumpWidget(const SizedBox.shrink());
-        await _openRenderApp(
-          tester,
-          controller(peer),
-          captureKey,
-          assets: _SevenDeviceHomePlan(),
-        );
-        expect(dots, findsNWidgets(5));
-        expect(tester.getSize(plan).height, closeTo(fullHeight, 4));
-      }
     });
   }
 
@@ -568,7 +458,9 @@ void main() {
       if (id == 'home-03-with-line') {
         peer.episodes['ep_9031'] = fixture('episode.json')
           ..['status'] = 'notified';
-        peer.cards = [fixture('card.v1.json')];
+        final card = fixture('card.v1.json');
+        ((card['lines'] as List).first as Map)['state'] = 'running';
+        peer.cards = [card];
       }
       final error = id == 'home-07-inventory-error';
       final app = controller(peer);
@@ -594,23 +486,36 @@ void main() {
           find.byKey(const ValueKey(('plan-device', 'rice_cooker_01', false))),
           findsOneWidget,
         );
-        expect(find.text('가열 안 맡김'), findsOneWidget);
-        expect(find.text('시작 안 맡김'), findsNWidgets(5));
+        expect(find.textContaining('안 맡김'), findsNothing);
+        if (id == 'home-06-excluded') {
+          for (final device in ['display_01', 'speaker_01']) {
+            await tester.tap(
+              find.byKey(ValueKey(('plan-device', device, false))),
+            );
+            await tester.pumpAndSettle();
+          }
+          expect(
+            find.byKey(const ValueKey(('plan-device-excluded', 'display_01'))),
+            findsOneWidget,
+          );
+        }
       }
       if (id == 'home-03-with-line') {
-        final controls = find.widgetWithText(TextButton, '이 준비 끄기');
-        expect(controls, findsNWidgets(4));
-        expect(find.text('대상 기기 인덕션·전기포트'), findsOneWidget);
+        expect(find.text('이 준비 끄기'), findsNothing);
         expect(
-          tester.getSize(controls.first).height,
-          greaterThanOrEqualTo(f2TapSize),
+          find.byKey(
+            const ValueKey<(String, String?, bool)>(('plan-room', '거실', true)),
+          ),
+          findsOneWidget,
         );
-        expect(find.text('대상 기기 TV·조명'), findsOneWidget);
-        await Scrollable.ensureVisible(
-          tester.element(controls.first),
-          alignment: .42,
+      }
+      if (!error) {
+        expect(
+          find.byKey(const ValueKey('household-types-summary')),
+          findsOneWidget,
         );
-        await tester.pumpAndSettle();
+        expect(find.byType(FilterChip), findsNothing);
+        expect(find.text('Google 캘린더'), findsNothing);
       }
       await _capture(tester, captureKey, id);
     });
@@ -648,10 +553,19 @@ void main() {
 
       final note = find.text('사용자가 조명을 바꿔 현재 상태를 유지했어요');
       final time = find.text('토 12:30 파티 전');
-      expect(note, findsOneWidget);
-      expect(time, findsOneWidget);
-      expect(find.text('원래대로 돌렸어요'), findsOneWidget);
+      // Details open on tap; the sheet starts with one result per line.
+      expect(note, findsNothing);
+      expect(time, findsNothing);
+      expect(find.text('원래대로 돌렸어요'), findsNothing);
+      expect(find.text('10월 17일 (토) 14:00 · 생일 파티'), findsOneWidget);
+      expect(find.byKey(const ValueKey('memory-order')), findsOneWidget);
+      expect(find.byTooltip('주문 사진 크게 보기'), findsOneWidget);
+      expect(find.text(_birthdaySummary), findsNothing);
       expect(app.cards, isEmpty);
+      if (id == 'memory-01-match') {
+        await tapText(tester, '사람이 바꿈');
+        expect(note, findsOneWidget);
+      }
       if (id == 'memory-05-ack' || id == 'calendar-03-memory-dot') {
         await tapText(tester, '확인');
         expect(find.byType(MemorySheet), findsNothing);
@@ -667,14 +581,13 @@ void main() {
           find.byKey(const ValueKey('memory-dot-ep_9031')),
           findsOneWidget,
         );
-        await tapText(tester, '준비 기억');
-        expect(find.text('예상대로 쓰였어요'), findsOneWidget);
+        await tester.pumpAndSettle();
+        expect(find.text('예상대로 쓰였어요'), findsWidgets);
         expect(note, findsNothing);
         expect(time, findsNothing);
         expect(find.text('원래대로 돌렸어요'), findsNothing);
         expect(find.text('확인'), findsNothing);
       } else if (id != 'memory-05-ack') {
-        expect(find.text(_birthdaySummary), findsOneWidget);
         expect(
           find.text(id == 'memory-02-stopped' ? '멈추셨어요' : '예상대로 쓰였어요'),
           findsOneWidget,
@@ -738,7 +651,7 @@ Future<void> _renderCalendar(WidgetTester tester, String id) async {
     'calendar-13-memory-failed',
     'calendar-15-memory-ack-dot',
   };
-  final realAnchor = id == 'calendar-14-real-anchor';
+  final realAnchor = id == 'calendar-14-own-calendar';
   final readsGoogle =
       currentMonth ||
       const {
@@ -769,7 +682,7 @@ Future<void> _renderCalendar(WidgetTester tester, String id) async {
         allDay: allDay,
       ),
     if (id == 'calendar-06-overflow')
-      wire.EventElement(
+      wire.CalendarEvent(
         id: 'family',
         title: '가족 모임',
         start: '${day}T18:00:00+09:00',
@@ -808,6 +721,11 @@ Future<void> _renderCalendar(WidgetTester tester, String id) async {
       await tapText(tester, '확인');
     }
   }
+  // One memory on the day opens by itself, so a slow read is set before Calendar opens.
+  final reply = Completer<http.Response>();
+  final pendingMemory = id == 'calendar-12-memory-loading';
+  final failedMemory = id == 'calendar-13-memory-failed';
+  if (pendingMemory || failedMemory) peer.readRationale = () => reply.future;
   await tapTab(tester, '캘린더');
   if (readsGoogle && !currentMonth) {
     final monthsBack = (today.year - 2026) * 12 + today.month - 10;
@@ -826,9 +744,6 @@ Future<void> _renderCalendar(WidgetTester tester, String id) async {
     await tester.pumpAndSettle();
   }
 
-  final reply = Completer<http.Response>();
-  final pendingMemory = id == 'calendar-12-memory-loading';
-  final failedMemory = id == 'calendar-13-memory-failed';
   if (id == 'calendar-04-agenda') {
     await select('2026-10-20');
     expect(find.text('예방접종'), findsOneWidget);
@@ -847,8 +762,6 @@ Future<void> _renderCalendar(WidgetTester tester, String id) async {
     await select(october);
     expect(find.byKey(const ValueKey('memory-dot-ep_9031')), findsOneWidget);
     if (pendingMemory || failedMemory) {
-      peer.readRationale = () => reply.future;
-      await tapText(tester, '준비 기억');
       if (failedMemory) {
         reply.complete(
           Peer.response({'code': 'not_found', 'message': 'missing'}, 404),
@@ -867,10 +780,15 @@ Future<void> _renderCalendar(WidgetTester tester, String id) async {
   }
   if (id == 'calendar-06-overflow') {
     expect(find.text('가족 모임'), findsOneWidget);
-    expect(find.byKey(const ValueKey('event-family')), findsNothing);
+    expect(find.byKey(const ValueKey('event-family')), findsOneWidget);
   }
   if (allDay) expect(find.text('종일'), findsOneWidget);
-  if (realAnchor) expect(peer.calendars.single.events, hasLength(3));
+  if (realAnchor) {
+    expect(peer.calendars.single.events, hasLength(4));
+    expect(peer.calendars.single.events.first.title, '지아 생일파티 🎂');
+    expect(find.text('일정 추가'), findsOneWidget);
+    expect(find.text('예시 일정'), findsNothing);
+  }
   if (readsGoogle) expect(find.text('예시 일정'), findsNothing);
   if (peer.failCalendar) {
     expect(
@@ -1244,33 +1162,6 @@ class _DelayedHomePlan extends TestAppAssets {
   @override
   Future<ByteData> load(String key) =>
       key == demoHomePlanAsset ? reply.future : super.load(key);
-}
-
-class _SevenDeviceHomePlan extends TestAppAssets {
-  @override
-  Future<ByteData> load(String key) async {
-    final bytes = await super.load(key);
-    if (key != demoHomePlanAsset) return bytes;
-    const ids = {
-      'styler_01',
-      'light_01',
-      'display_01',
-      'cooktop_01',
-      'fridge_01',
-      'oven_01',
-      'washer_01',
-    };
-    final plan = jsonDecode(
-      utf8.decode(
-        bytes.buffer.asUint8List(bytes.offsetInBytes, bytes.lengthInBytes),
-      ),
-    ) as Map<String, dynamic>;
-    final devices = (plan['devices'] as List).cast<Map<String, dynamic>>();
-    plan['devices'] = devices
-        .where((device) => ids.contains(device['id']))
-        .toList();
-    return ByteData.sublistView(utf8.encode(jsonEncode(plan)));
-  }
 }
 
 class _BrokenHomePlan extends TestAppAssets {
