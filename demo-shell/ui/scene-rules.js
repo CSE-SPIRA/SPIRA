@@ -33,6 +33,9 @@ export function worldFacts(markers) {
 export function buildMoments({ chain, actions = {}, relations = {}, guestWindows, published, facts = [], journal,
   tags = [], wording, since }) {
   if (!chain.receipt) return [];
+  // Nothing before this plan arrived belongs to it: the World keeps the previous order's guests and readings,
+  // and the shared time comes from the phone's own clock, not the story clock.
+  const from = Math.max(Number.isFinite(time(since)) ? time(since) : -Infinity, time(chain.receipt.at));
   const inventory = new Map(chain.devices.map((device) => [device.logicalId, device]));
   const tasks = new Map(chain.tasks.map((task) => [task.id, task]));
   const itemTasks = new Map((chain.item_tasks ?? []).map(task => [task.task_id, task]));
@@ -57,7 +60,7 @@ export function buildMoments({ chain, actions = {}, relations = {}, guestWindows
     const focus = Array.isArray(subset) && subset.length && subset.every((device) => devices.includes(device))
       ? subset : devices;
     const observed = (relation?.observed ?? []).filter(({ device, at }) =>
-      devices.includes(device) && time(at) >= time(since ?? chain.receipt.at));
+      devices.includes(device) && time(at) >= from);
     const changes = journal && [
       ...(relation?.operations ?? []).flatMap(({ operation, device }) => {
         return devices.includes(device) ? (byOperation.get(operation) ?? []).filter(change => change.device === device) : [];
@@ -65,7 +68,7 @@ export function buildMoments({ chain, actions = {}, relations = {}, guestWindows
       // Older World databases lack operation IDs. Require the same device and observed instant.
       ...journal.filter(change => !change.operation && observed.some(({ device, at }) =>
         change.device === device && time(change.at) === time(at))),
-    ].filter(({ at }) => time(at) >= time(since ?? chain.receipt.at));
+    ].filter(({ at }) => time(at) >= from);
     const item = itemTasks.get(id);
     const notice = item?.text || (actions[id] ?? []).find(action => action.cmd === "show_notice")?.value;
     const text = card?.text || task?.line ||
@@ -106,7 +109,7 @@ export function buildMoments({ chain, actions = {}, relations = {}, guestWindows
   }
 
   for (const [arrival, fact] of facts.entries()) {
-    if (time(fact.at) < time(since ?? chain.receipt.at) || !Number.isFinite(time(fact.at))) continue;
+    if (time(fact.at) < from || !Number.isFinite(time(fact.at))) continue;
     if (fact.event === "person") {
       addMoment({ id: `person:${fact.device}:${fact.at}`, kind: "person", at: fact.at, ready: true, event: "person",
         focus: [fact.device], arrival, sequence: fact.sequence });
@@ -148,6 +151,8 @@ export function buildMoments({ chain, actions = {}, relations = {}, guestWindows
         if (!guest) continue;
         at = new Date(guest.target).toISOString();
       }
+      // An order with no card has no event to end: only the delivery and its own lines wait.
+      if (event === "event_end" && !pending.size && !chain.cards.length) continue;
       addMoment({ id: `waiting:${event}`, at, ready: false, kind, attached: [...pending] });
     }
   }

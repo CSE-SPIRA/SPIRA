@@ -89,13 +89,15 @@ class _PreparationCalendarState extends State<PreparationCalendar> {
             : null);
     final opened = memory != null && dayMemories.contains(memory);
     final monthControl = f2ButtonStyle(
+      background: reviewPaper,
+      side: const BorderSide(color: reviewLine),
       padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
     );
     return RefreshIndicator(
       onRefresh: () => Future.wait([app.resendCalendar(), app.sync()]),
       child: ListView(
         physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.fromLTRB(20, 10, 20, 20),
+        padding: const EdgeInsets.fromLTRB(16, 10, 16, 20),
         children: [
           Wrap(
             alignment: WrapAlignment.spaceBetween,
@@ -105,7 +107,7 @@ class _PreparationCalendarState extends State<PreparationCalendar> {
               KoreanText(
                 '${month.year}년 ${month.month}월',
                 style: f2Text(
-                  opened ? F2Tokens.typeTitle : F2Tokens.typeHero,
+                  27,
                   weight: FontWeight.w800,
                   tracking: -.035,
                   numbers: true,
@@ -142,74 +144,120 @@ class _PreparationCalendarState extends State<PreparationCalendar> {
               ),
             ],
           ),
-          const SizedBox(height: 6),
-          if (app.readCalendar != null)
-            _GoogleRow(app)
-          else if (app.showsSampleCalendar)
-            KoreanText(
-              '예시 일정',
-              style: f2Text(F2Tokens.typeSupport, color: F2Tokens.muted),
-            ),
+          if (app.readCalendar != null) ...[
+            const SizedBox(height: 6),
+            _GoogleRow(app),
+          ],
           const SizedBox(height: 10),
-          LayoutBuilder(
-            builder: (context, constraints) {
-              const minWidth = 7 * f2TapSize + 6 * 3;
-              final grid = Column(
-                spacing: 3,
-                children: [
-                  Row(
-                    spacing: 3,
-                    children: [
-                      for (final name in ['일', '월', '화', '수', '목', '금', '토'])
-                        Expanded(
-                          child: Padding(
-                            padding: const EdgeInsets.only(bottom: 6),
-                            child: KoreanText(
-                              name,
-                              textAlign: TextAlign.center,
-                              style: f2Text(
-                                F2Tokens.typeAside,
-                                color: F2Tokens.muted,
-                                weight: FontWeight.w700,
-                              ),
-                            ),
-                          ),
-                        ),
-                    ],
-                  ),
-                  for (var row = 0; row < rows; row++)
-                    Row(
+          Container(
+            padding: const EdgeInsets.fromLTRB(8, 7, 8, 10),
+            decoration: BoxDecoration(
+              color: reviewPaper,
+              borderRadius: f2Tile,
+              border: Border.all(color: reviewLine),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: 7,
+              children: [
+                LayoutBuilder(
+                  builder: (context, constraints) {
+                    const minWidth = 7 * f2TapSize + 6 * 3;
+                    final grid = Column(
                       spacing: 3,
                       children: [
-                        for (var col = 0; col < 7; col++)
-                          Expanded(
-                            child: _gridCell(
-                              row * 7 + col - firstColumn + 1,
-                              days,
-                              today,
-                              selected,
-                              dayEvents,
-                              memories,
-                            ),
+                        Row(
+                          spacing: 3,
+                          children: [
+                            for (final name in [
+                              '일',
+                              '월',
+                              '화',
+                              '수',
+                              '목',
+                              '금',
+                              '토',
+                            ])
+                              Expanded(
+                                child: Padding(
+                                  padding: const EdgeInsets.only(bottom: 6),
+                                  child: KoreanText(
+                                    name,
+                                    textAlign: TextAlign.center,
+                                    style: f2Text(
+                                      F2Tokens.typeAside,
+                                      color: F2Tokens.muted,
+                                      weight: FontWeight.w700,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                          ],
+                        ),
+                        for (var row = 0; row < rows; row++) ...[
+                          const Divider(height: 1, color: Color(0xFFF0E7DC)),
+                          Row(
+                            spacing: 3,
+                            children: [
+                              for (var col = 0; col < 7; col++)
+                                Expanded(
+                                  child: _gridCell(
+                                    row * 7 + col - firstColumn + 1,
+                                    days,
+                                    today,
+                                    selected,
+                                    dayEvents,
+                                    memories,
+                                  ),
+                                ),
+                            ],
                           ),
+                        ],
                       ],
-                    ),
-                ],
-              );
-              return constraints.maxWidth >= minWidth
-                  ? grid
-                  : SingleChildScrollView(
-                      scrollDirection: Axis.horizontal,
-                      child: SizedBox(width: minWidth, child: grid),
                     );
-            },
+                    return constraints.maxWidth >= minWidth
+                        ? grid
+                        : SingleChildScrollView(
+                            scrollDirection: Axis.horizontal,
+                            child: SizedBox(width: minWidth, child: grid),
+                          );
+                  },
+                ),
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: Wrap(
+                    spacing: 12,
+                    children: [
+                      KoreanText(
+                        '일정',
+                        style: f2Text(11, color: F2Tokens.muted),
+                      ),
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        spacing: 4,
+                        children: [
+                          const Icon(
+                            Icons.bookmark,
+                            size: 12,
+                            color: reviewOrange,
+                          ),
+                          KoreanText(
+                            '준비 기억',
+                            style: f2Text(11, color: F2Tokens.muted),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: 13),
           _DayAgenda(
             day: selected,
             events: dayEvents[selected] ?? const [],
             memories: dayMemories,
-            compact: opened,
             open: opened ? memory : null,
             app: app,
             onMemory: (entry) => setState(() {
@@ -231,15 +279,6 @@ class _PreparationCalendarState extends State<PreparationCalendar> {
           if (app.calendarError case final error?) ...[
             const SizedBox(height: 14),
             F2Notice(error, error: true),
-          ],
-          if (opened) ...[
-            const SizedBox(height: 14),
-            MemoryDetailSheet(
-              app,
-              memory,
-              key: ValueKey(memory.episodeId),
-              embedded: true,
-            ),
           ],
         ],
       ),
@@ -325,13 +364,13 @@ class _MonthDay extends StatelessWidget {
         if (memories.isNotEmpty) '준비 기억 ${memories.length}개',
       ].join(' · '),
       child: Material(
-        color: selected ? F2Tokens.ink : Colors.transparent,
+        color: selected ? const Color(0xFFFCF0E4) : Colors.transparent,
         borderRadius: f2Tile,
         child: InkWell(
           borderRadius: f2Tile,
           onTap: onTap,
           child: Container(
-            constraints: const BoxConstraints(minHeight: 70),
+            constraints: const BoxConstraints(minHeight: 57),
             padding: const EdgeInsets.fromLTRB(2, 5, 2, 4),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -345,16 +384,21 @@ class _MonthDay extends StatelessWidget {
                     children: [
                       Container(
                         key: today ? const ValueKey('calendar-today') : null,
-                        decoration: today
+                        decoration: selected
                             ? BoxDecoration(
-                                border: Border(
-                                  bottom: BorderSide(color: ink, width: 2),
-                                ),
+                                color: reviewOrange,
+                                borderRadius: BorderRadius.circular(7),
+                              )
+                            : today
+                            ? BoxDecoration(
+                                border: Border.all(color: reviewInk),
+                                borderRadius: BorderRadius.circular(7),
                               )
                             : null,
-                        padding: today
-                            ? const EdgeInsets.only(bottom: 1)
-                            : null,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 6,
+                          vertical: 3,
+                        ),
                         child: KoreanText(
                           '${day.day}',
                           style: f2Text(
@@ -372,7 +416,7 @@ class _MonthDay extends StatelessWidget {
                           Icons.bookmark,
                           key: ValueKey('memory-dot-${memory.episodeId}'),
                           size: 11,
-                          color: selected ? F2Tokens.nowSoft : F2Tokens.now,
+                          color: reviewOrange,
                         ),
                     ],
                   ),
@@ -384,7 +428,6 @@ class _MonthDay extends StatelessWidget {
                     child: _EventLabel(
                       key: ValueKey('event-${event.id}'),
                       title: _eventTitle(event),
-                      selected: selected,
                       span: _spanOn(event, day),
                     ),
                   ),
@@ -395,7 +438,7 @@ class _MonthDay extends StatelessWidget {
                       textAlign: TextAlign.center,
                       style: f2Text(
                         F2Tokens.typeAside,
-                        color: selected ? F2Tokens.paper : F2Tokens.muted,
+                        color: F2Tokens.muted,
                         weight: FontWeight.w700,
                         height: 1.1,
                       ),
@@ -433,15 +476,9 @@ _Span? _spanOn(wire.CalendarEvent event, DateTime day) {
 /// An event on the month grid: its title on a small label, cut to the cell.
 /// An event over several days joins its labels into one bar across the cells (and the 3 px gaps).
 class _EventLabel extends StatelessWidget {
-  const _EventLabel({
-    super.key,
-    required this.title,
-    required this.selected,
-    this.span,
-  });
+  const _EventLabel({super.key, required this.title, this.span});
 
   final String title;
-  final bool selected;
   final _Span? span;
 
   // Cell padding (2) plus half the 3 px gap between cells.
@@ -450,26 +487,19 @@ class _EventLabel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final span = this.span;
-    // A bar keeps its unselected colours on every day so it reads as one piece.
-    final onInk = selected && span == null;
     final open = span != null && span.left;
     final label = Container(
       height: 15,
       padding: EdgeInsets.only(left: open ? 2 : 3, right: 2),
       decoration: BoxDecoration(
-        color: onInk ? F2Tokens.paper.withValues(alpha: .16) : F2Tokens.surface,
+        color: F2Tokens.surface,
         borderRadius: BorderRadius.horizontal(
           left: Radius.circular(open ? 0 : 3),
           right: Radius.circular(span != null && span.right ? 0 : 3),
         ),
         border: open
             ? null
-            : Border(
-                left: BorderSide(
-                  color: onInk ? F2Tokens.paper : F2Tokens.inkSoft,
-                  width: 2,
-                ),
-              ),
+            : Border(left: BorderSide(color: F2Tokens.inkSoft, width: 2)),
       ),
       alignment: Alignment.centerLeft,
       // A RichText so the agenda keeps the only Text of each title; the tooltip carries it for assistive tech.
@@ -482,7 +512,7 @@ class _EventLabel extends StatelessWidget {
           text: span == null || span.title ? title : '',
           style: f2Text(
             F2Tokens.typeAside,
-            color: onInk ? F2Tokens.paper : F2Tokens.ink,
+            color: F2Tokens.ink,
             weight: FontWeight.w600,
             height: 1.2,
           ),
@@ -513,7 +543,6 @@ class _DayAgenda extends StatelessWidget {
     required this.day,
     required this.events,
     required this.memories,
-    required this.compact,
     required this.onMemory,
     required this.app,
     this.open,
@@ -527,16 +556,17 @@ class _DayAgenda extends StatelessWidget {
   final DateTime day;
   final List<wire.CalendarEvent> events;
   final List<MemoryDate> memories;
-  final bool compact;
   final ValueChanged<MemoryDate> onMemory;
   final VoidCallback? onAdd;
   final ValueChanged<wire.CalendarEvent>? onEdit;
 
   @override
   Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.only(top: 14),
-    decoration: const BoxDecoration(
-      border: Border(top: BorderSide(color: F2Tokens.line)),
+    padding: const EdgeInsets.all(13),
+    decoration: BoxDecoration(
+      color: reviewPaper,
+      borderRadius: f2Tile,
+      border: Border.all(color: reviewLine),
     ),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -547,10 +577,7 @@ class _DayAgenda extends StatelessWidget {
             Expanded(
               child: KoreanText(
                 '${day.month}월 ${day.day}일',
-                style: f2Text(
-                  compact ? F2Tokens.typeBody : F2Tokens.typeTitle,
-                  weight: FontWeight.w800,
-                ),
+                style: f2Text(20, weight: FontWeight.w800),
               ),
             ),
             if (onAdd case final add?)
@@ -617,12 +644,12 @@ class MemoryDetailSheet extends StatefulWidget {
     this.app,
     this.memory, {
     super.key,
-    this.embedded = false,
+    this.inlineHeader,
   });
 
   final AppController app;
   final MemoryDate memory;
-  final bool embedded;
+  final Widget Function(String?)? inlineHeader;
 
   @override
   State<MemoryDetailSheet> createState() => _MemoryDetailSheetState();
@@ -633,30 +660,56 @@ class _MemoryDetailSheetState extends State<MemoryDetailSheet> {
 
   @override
   Widget build(BuildContext context) {
+    final header = widget.inlineHeader;
     final content = FutureBuilder(
       future: _read,
-      builder: (context, snapshot) => switch (snapshot) {
-        AsyncSnapshot(:final data?) => MemorySheet(
-          app: widget.app,
-          rationale: data.rationale,
-          episode: data.episode,
-          startsAt: widget.app.memoryStart(
-            data.episode.episodeId,
-            data.cardIds,
+      builder: (context, snapshot) {
+        final details = switch (snapshot) {
+          AsyncSnapshot(:final data?) => MemorySheet(
+            app: widget.app,
+            rationale: data.rationale,
+            episode: data.episode,
+            startsAt: widget.app.memoryStart(
+              data.episode.episodeId,
+              data.cardIds,
+            ),
+            cardIds: data.cardIds,
+            inlineCardId: header == null ? null : widget.memory.cardId,
           ),
-          cardIds: data.cardIds,
-        ),
-        AsyncSnapshot(hasError: true, connectionState: ConnectionState.done) =>
-          _MemoryReadStatus(
-            '기억을 불러오지 못했어요.',
-            onRetry: () => setState(() {
-              _read = widget.app.readMemory(widget.memory.episodeId);
-            }),
-          ),
-        _ => const _MemoryReadStatus('기억을 불러오는 중이에요'),
+          AsyncSnapshot(
+            hasError: true,
+            connectionState: ConnectionState.done,
+          ) =>
+            _MemoryReadStatus(
+              '기억을 불러오지 못했어요.',
+              inline: header != null,
+              onRetry: () => setState(() {
+                _read = widget.app.readMemory(widget.memory.episodeId);
+              }),
+            ),
+          _ => _MemoryReadStatus('기억을 불러오는 중이에요', inline: header != null),
+        };
+        if (header == null) return details;
+        final rationale = snapshot.hasData
+            ? snapshot.data?.rationale
+            : widget.app.rationaleFor(widget.memory.episodeId);
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            header(preparationResultLabel(rationale, widget.memory.cardId)),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(11, 0, 11, 12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: 9,
+                children: [const ReceiptRule(), details],
+              ),
+            ),
+          ],
+        );
       },
     );
-    if (widget.embedded) return content;
+    if (header != null) return content;
     return SafeArea(
       child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
@@ -667,26 +720,28 @@ class _MemoryDetailSheetState extends State<MemoryDetailSheet> {
 }
 
 class _MemoryReadStatus extends StatelessWidget {
-  const _MemoryReadStatus(this.message, {this.onRetry});
+  const _MemoryReadStatus(this.message, {this.onRetry, required this.inline});
 
   final String message;
   final VoidCallback? onRetry;
+  final bool inline;
 
   @override
-  Widget build(BuildContext context) => MemoryPanel(
-    child: Column(
+  Widget build(BuildContext context) {
+    final content = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: 16,
       children: [
-        KoreanText(
-          '준비 기억',
-          style: f2Text(
-            F2Tokens.typeHero,
-            weight: FontWeight.w800,
-            height: 1.16,
-            tracking: -.04,
+        if (!inline)
+          KoreanText(
+            '준비 기억',
+            style: f2Text(
+              F2Tokens.typeHero,
+              weight: FontWeight.w800,
+              height: 1.16,
+              tracking: -.04,
+            ),
           ),
-        ),
         F2Notice(
           message,
           error: onRetry != null,
@@ -709,8 +764,9 @@ class _MemoryReadStatus extends StatelessWidget {
                 ),
         ),
       ],
-    ),
-  );
+    );
+    return inline ? content : MemoryPanel(child: content);
+  }
 }
 
 /// Which events Calendar shows, and the Google connection where the phone can
@@ -732,10 +788,6 @@ class _GoogleRow extends StatelessWidget {
             spacing: 6,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              if (app.showsSampleCalendar) ...[
-                KoreanText('예시 일정', style: muted),
-                ExcludeSemantics(child: Text('·', style: muted)),
-              ],
               KoreanText(
                 connected ? 'Google 캘린더 연결됨' : 'Google 연결 안 됨',
                 style: muted,
@@ -1074,17 +1126,8 @@ class _MemoryRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final rationale = app.rationaleFor(memory.episodeId);
-    final verdict = switch (rationale?.observations
-        .where((row) => row.cardId == memory.cardId)
-        .firstOrNull
-        ?.verdict) {
-      wire.Verdict.MATCH => '예상대로 쓰였어요',
-      wire.Verdict.STOPPED => '멈추셨어요',
-      wire.Verdict.UNCONFIRMED => '확인하지 못했어요',
-      null => null,
-    };
+    final resultLabel = preparationResultLabel(rationale, memory.cardId);
     final event = cardEvent(app, memory.episodeId, memory.cardId)?.title;
-    final title = [event ?? '준비', ?verdict].join(' · ');
     final types = <String>{
       for (final item
           in app.pastEpisode(memory.episodeId)?.items ??
@@ -1096,64 +1139,88 @@ class _MemoryRow extends StatelessWidget {
         : types.length > 3
         ? '${types.take(3).join(', ')} 외 ${types.length - 3}개'
         : types.join(', ');
-    return Semantics(
+    Widget header(String? result) => Semantics(
       button: true,
       expanded: open,
-      child: Material(
-        key: ValueKey('calendar-memory-${memory.episodeId}'),
-        color: F2Tokens.raised,
-        borderRadius: f2Tile,
-        child: InkWell(
-          borderRadius: f2Tile,
-          onTap: onTap,
-          child: Container(
-            constraints: const BoxConstraints(minHeight: f2TapSize),
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
-            decoration: BoxDecoration(
-              borderRadius: f2Tile,
-              border: Border.all(color: open ? F2Tokens.now : F2Tokens.line),
-            ),
-            child: Row(
-              spacing: 10,
-              children: [
-                const Icon(Icons.bookmark, size: 16, color: F2Tokens.now),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    spacing: 3,
-                    children: [
+      child: InkWell(
+        onTap: onTap,
+        child: Container(
+          constraints: const BoxConstraints(minHeight: f2TapSize),
+          padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 9),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: 8,
+            children: [
+              const Padding(
+                padding: EdgeInsets.only(top: 2),
+                child: Icon(Icons.bookmark, size: 15, color: reviewOrange),
+              ),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  spacing: 3,
+                  children: [
+                    Wrap(
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      spacing: 4,
+                      children: [
+                        KoreanText(
+                          event ?? '준비',
+                          style: f2Text(
+                            F2Tokens.typeSupport,
+                            weight: FontWeight.w800,
+                          ),
+                        ),
+                        if (result != null || open)
+                          KoreanText(
+                            result ?? '결과 확인 전',
+                            style: f2Text(
+                              11,
+                              color: reviewInk,
+                              weight: FontWeight.w700,
+                            ),
+                          ),
+                      ],
+                    ),
+                    if (items != null)
                       KoreanText(
-                        title,
+                        items,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: f2Text(
                           F2Tokens.typeSupport,
-                          weight: FontWeight.w800,
+                          color: F2Tokens.muted,
                         ),
                       ),
-                      if (items != null)
-                        KoreanText(
-                          items,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: f2Text(
-                            F2Tokens.typeSupport,
-                            color: F2Tokens.muted,
-                          ),
-                        ),
-                    ],
-                  ),
+                  ],
                 ),
-                Icon(
-                  open ? Icons.expand_less : Icons.expand_more,
-                  size: 18,
-                  color: F2Tokens.muted,
-                ),
-              ],
-            ),
+              ),
+              Icon(
+                open ? Icons.expand_less : Icons.expand_more,
+                size: 18,
+                color: reviewInk,
+              ),
+            ],
           ),
         ),
       ),
+    );
+    return Material(
+      key: ValueKey('calendar-memory-${memory.episodeId}'),
+      color: const Color(0xFFFFF4E8),
+      shape: const RoundedRectangleBorder(
+        borderRadius: f2Tile,
+        side: BorderSide(color: Color(0xFFE6BEA4)),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: open
+          ? MemoryDetailSheet(
+              app,
+              memory,
+              key: ValueKey((memory.episodeId, memory.cardId)),
+              inlineHeader: header,
+            )
+          : header(resultLabel),
     );
   }
 }

@@ -10,6 +10,9 @@ from .design_vocabulary import ROOM_NAMES
 
 _BASE_PROFILE = Path(__file__).resolve().parent / "profiles" / "ep_9031.json"
 _LOCAL_CYCLE_SECONDS = {"styler": 1800, "washer": 3600, "dishwasher": 3600, "rice_cooker": 1800}
+# Job times run on the wall clock while the story clock jumps; a demo walks the whole day in a few minutes,
+# so the robot cleaner finishes in seconds (it is seen sweeping, then done by the record).
+_DEMO_CLEANER_SECONDS = 5
 
 
 def _add_local_cycle(device: dict, duration: int) -> None:
@@ -118,4 +121,6 @@ def build_profile(devices: dict, household_id: str, bindings: dict) -> dict:
         dev["commands"] = [c["cmd"] for c in d["commands"]]
         if d["type"] in _LOCAL_CYCLE_SECONDS and "start" in d.get("never", []) and not dev.get("job"):
             _add_local_cycle(dev, _LOCAL_CYCLE_SECONDS[d["type"]])
+        if d["type"] == "cleaner" and dev.get("job"):
+            dev["job"]["duration_seconds"] = _DEMO_CLEANER_SECONDS
     return out

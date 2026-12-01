@@ -268,7 +268,12 @@ export function serverLog(trace, shown, now, { replay = null, open = null, kept 
   });
   const end = traceStage(trace, "s5");
   const ended = stageFinished(trace, "s5") && end?.done_s != null;
-  const elapsed = replay ? Math.min(now ?? trace.at ?? 0, ended ? end.done_s : Infinity) : now;
+  // The clock counts the analysis (upload to S4) and stops there; S5 only confirms the plan.
+  const analysis = traceStage(trace, "s4");
+  const analyzed = stageFinished(trace, "s4") && analysis?.done_s != null ? analysis.done_s
+    : ended ? end.done_s : null;
+  const elapsed = analyzed != null ? Math.min(now ?? analyzed, analyzed)
+    : replay ? now ?? trace.at ?? 0 : now;
   const badge = replay ? ["재현", startedLabel(trace.started_at), replay.speed ? `${replay.speed}×` : ""]
     .filter(Boolean).join(" · ") : "LIVE";
   // A finished live run can be kept for the replay (it survives the next reset).
@@ -276,7 +281,7 @@ export function serverLog(trace, shown, now, { replay = null, open = null, kept 
     : kept ? '<span class="log-kept">✓ 재현용 보관됨</span>'
     : `<button type="button" class="log-keep" data-keep${keeping ? " disabled" : ""}>재현용 보관</button>`;
   return `<div class="server-log${replay ? " is-replay" : ""}"><div class="log-head"><b>SPIRA server</b><span>${esc(trace.episode_id)}</span>
-    <span class="log-badge${replay ? " replay" : ""}">${esc(badge)}</span><span>경과 ${clock(elapsed)}</span>${keep}</div>
+    <span class="log-badge${replay ? " replay" : ""}">${esc(badge)}</span><span>${analyzed != null && (now == null || now >= analyzed) ? "분석" : "경과"} ${clock(elapsed)}</span>${keep}</div>
     <div class="log-body">${lines.join("")}</div></div>`;
 }
 

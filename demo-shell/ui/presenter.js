@@ -1,6 +1,7 @@
 import { rehearsalControls } from "./wire.js";
 import { buildPresenterCues, canObserveLine, receivedGuestWindows } from "./presenter-cues.js";
 import { STAGE_NAMES } from "./flow.js";
+import { savedPlanStage } from "./plan-preview.js";
 
 export function createPresenter(context, ui) {
   const { state, observe, RECORDING, QUIET_END, notice, exchange, sleep, $, REPLAY, MANUAL, PHONE_CLOCK } = context;
@@ -324,6 +325,9 @@ export function createPresenter(context, ui) {
     if (state.page === "reason") {
       // The presenter log has no phone card to tap yet: after S5 the next cue is the house.
       if (state.step >= ui.reasoning.reasonStep("plan") && (state.cardOpen || !state.cards.length || ui.reasoning.logMode())) {
+        // Nothing went to the home (no card, and S5 dropped every notice): the run ends after S5.
+        const s5 = savedPlanStage(state.trace, state.episodeId);
+        if (s5 && s5.plan_version == null && !state.cards.length && !ui.house.canEnterHouse()) return {};
         if (named("house")) return canUsePhoneMap() ? named("house") : { wait: "집의 계획 수신" };
         return state.chain.cardReady || state.readProblems.cards ? {} : { wait: "준비 카드" };
       }
@@ -377,7 +381,7 @@ export function createPresenter(context, ui) {
     if (!REPLAY && !state.serverReplay && state.config?.server && !state.config.fixture &&
         state.page === "house" && !state.recordRequested && !pendingCue && !state.resetting &&
         state.sharedEpisode === state.episodeId && autoRecordFor !== state.episodeId &&
-        ui.house.houseEnded(moments) && ui.phone.reviewsReady()) {
+        state.chain.cards.length > 0 && ui.house.houseEnded(moments) && ui.phone.reviewsReady()) {
       autoRecordFor = state.episodeId;   // once per run: going back to the house afterwards stays there
       ui.house.openRecord();
       return;
@@ -724,7 +728,7 @@ export function createPresenter(context, ui) {
   }
 
   return {
-    clockNow, renderControls, enterHouse, canUsePhoneMap, resolveHouseLink, readClock, moveClockTo,
+    clockNow, renderControls, enterHouse, showPage, canUsePhoneMap, resolveHouseLink, readClock, moveClockTo,
     bindControls, tickClock, publishedHouseMoments,
   };
 }

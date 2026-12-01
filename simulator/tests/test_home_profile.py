@@ -394,3 +394,9 @@ def test_house_replay_reconstructs_s5_and_reads_the_journal_without_mutating_wor
         assert client.get("/sim/replay", params={**params, "epoch": "different"}).status_code == 409
         assert world.store.truth() == before
         assert world.snapshot() == current
+
+
+def test_demo_cleaner_finishes_in_seconds(demo_devices):
+    live = Profile.model_validate(profile_for(demo_devices))
+    [cleaner] = [device for device in live.devices if device.device_type == "cleaner"]
+    assert cleaner.job.duration_seconds == 5

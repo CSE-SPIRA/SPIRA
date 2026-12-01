@@ -14,6 +14,40 @@ import 'order_extraction.dart';
 import 'preparation_line.dart';
 import 'preparations.dart' show openOrderScreenshots;
 
+String? preparationResultLabel(
+  wire.Rationale? rationale,
+  String cardId, {
+  wire.Card? card,
+}) {
+  final observation = rationale?.observations
+      .where((entry) => entry.cardId == cardId)
+      .firstOrNull;
+  if (observation?.verdict == wire.Verdict.STOPPED || card?.stopped == true) {
+    return '준비를 멈췄어요';
+  }
+  if (observation?.verdict == null) return null;
+
+  final states = {
+    for (final line in card?.lines ?? const <wire.LineElement>[])
+      line.taskId: line.state,
+    for (final task in rationale!.tasks)
+      if (task.cardId == cardId) task.taskId: task.state,
+    for (final entry in observation!.taskFeedback)
+      if (entry.user == wire.TaskFeedback.OFF) entry.taskId: wire.LineState.OFF,
+  };
+  final off = states.values
+      .where((state) => state == wire.LineState.OFF)
+      .length;
+  if (off > 0) {
+    return off == states.length ? '모든 준비를 껐어요' : '일부 준비를 껐어요';
+  }
+  if (states.isNotEmpty &&
+      states.values.every((state) => state == wire.LineState.DONE)) {
+    return '계획대로 실행했어요';
+  }
+  return '실행 결과를 확인해 주세요';
+}
+
 /// What the house did for one order, in four parts that fit one screen (12-01): the day and the event, the verdict,
 /// the intent, the preparation lines with one result each, and the order as one line (its screenshot when this phone
 /// still has it). Main shows it after the episode closes; Calendar reopens it.
@@ -27,6 +61,7 @@ class MemorySheet extends StatelessWidget {
     this.startsAt,
     this.mainCards = const [],
     this.onAcknowledge,
+    this.inlineCardId,
   });
 
   final AppController app;
@@ -36,6 +71,7 @@ class MemorySheet extends StatelessWidget {
   final String? startsAt;
   final List<wire.Card> mainCards;
   final VoidCallback? onAcknowledge;
+  final String? inlineCardId;
 
   @override
   Widget build(BuildContext context) {
@@ -43,44 +79,55 @@ class MemorySheet extends StatelessWidget {
       for (final intent in rationale?.intents ?? const <wire.IntentElement>[])
         if (cardIds.contains(intent.cardId)) ...intent.basis.intent,
     };
-    return MemoryPanel(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: 20,
-        children: [
-          for (final (index, cardId) in cardIds.indexed)
-            _MemoryRecord(
-              app,
-              rationale,
-              cardId,
-              episodeId: episode?.episodeId ?? rationale?.episodeId,
-              startsAt: index == 0 ? startsAt : null,
-              card: mainCards
-                  .where((card) => card.cardId == cardId)
-                  .firstOrNull,
-            ),
-          if (episode case final order?)
-            _MemoryOrder(
-              order: order,
-              cues: cues,
-              images: app.orderImages(order.episodeId),
-            ),
-          if (onAcknowledge case final acknowledge?)
-            TextButton(
-              style: f2ButtonStyle(
-                background: F2Tokens.ink,
-                foreground: F2Tokens.paper,
-                shape: const RoundedRectangleBorder(borderRadius: f2Tile),
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 18,
-                  vertical: 13,
-                ),
-                fontSize: F2Tokens.typeBody,
-              ),
-              onPressed: acknowledge,
-              child: const KoreanText('확인'),
-            ),
+    final content = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 13,
+      children: [
+        for (final (index, cardId) in cardIds.indexed)
+          _MemoryRecord(
+            app,
+            rationale,
+            cardId,
+            episodeId: episode?.episodeId ?? rationale?.episodeId,
+            startsAt: index == 0 ? startsAt : null,
+            inline: cardId == inlineCardId,
+            card: mainCards.where((card) => card.cardId == cardId).firstOrNull,
+          ),
+        if (episode case final order?) ...[
+          const ReceiptRule(),
+          _MemoryOrder(
+            order: order,
+            cues: cues,
+            images: app.orderImages(order.episodeId),
+          ),
         ],
+        if (onAcknowledge case final acknowledge?)
+          TextButton(
+            style: f2ButtonStyle(
+              background: F2Tokens.ink,
+              foreground: F2Tokens.paper,
+              shape: const RoundedRectangleBorder(borderRadius: f2Tile),
+              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 13),
+              fontSize: F2Tokens.typeBody,
+            ),
+            onPressed: acknowledge,
+            child: const KoreanText('확인'),
+          ),
+      ],
+    );
+    if (inlineCardId != null) return content;
+    return ClipPath(
+      clipper: const ReceiptEdge(radius: 18),
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: const Color(0xFFFFFAF2),
+          border: Border.all(color: reviewLine),
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(18)),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(17, 15, 17, 19),
+          child: content,
+        ),
       ),
     );
   }
@@ -119,6 +166,7 @@ class _MemoryRecord extends StatelessWidget {
     this.episodeId,
     this.startsAt,
     this.card,
+    required this.inline,
   });
 
   final AppController app;
@@ -127,6 +175,7 @@ class _MemoryRecord extends StatelessWidget {
   final String? episodeId;
   final String? startsAt;
   final wire.Card? card;
+  final bool inline;
 
   @override
   Widget build(BuildContext context) {
@@ -173,41 +222,82 @@ class _MemoryRecord extends StatelessWidget {
       (null, final day?) => day,
       _ => null,
     };
+    final title = KoreanText(
+      '준비 결과',
+      style: f2Text(
+        inline ? F2Tokens.typeBody : F2Tokens.typeTitle,
+        weight: FontWeight.w800,
+        height: 1.22,
+        tracking: -.035,
+      ),
+    );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: 16,
+      spacing: inline ? 9 : 13,
       children: [
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          spacing: 4,
-          children: [
-            if (heading != null)
-              KoreanText(
-                heading,
-                key: ValueKey('memory-heading-$cardId'),
-                style: f2Text(
-                  F2Tokens.typeSupport,
-                  color: F2Tokens.inkSoft,
-                  weight: FontWeight.w700,
-                  numbers: true,
-                ),
-              ),
+        if (inline) ...[
+          title,
+          if (heading != null)
             KoreanText(
-              switch (observation?.verdict) {
-                wire.Verdict.MATCH => '예상대로 쓰였어요',
-                wire.Verdict.STOPPED => '멈추셨어요',
-                wire.Verdict.UNCONFIRMED => '확인하지 못했어요',
-                null => '아직 판정 전',
-              },
+              heading,
+              key: ValueKey('memory-heading-$cardId'),
               style: f2Text(
-                F2Tokens.typeTitle,
-                weight: FontWeight.w800,
-                height: 1.22,
-                tracking: -.035,
+                F2Tokens.typeSupport,
+                color: F2Tokens.muted,
+                numbers: true,
               ),
             ),
-          ],
-        ),
+        ] else ...[
+          DecoratedBox(
+            decoration: const BoxDecoration(
+              color: Color(0xFFF6EEE0),
+              borderRadius: f2Tile,
+            ),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                spacing: 4,
+                children: [
+                  if (heading != null)
+                    KoreanText(
+                      heading,
+                      key: ValueKey('memory-heading-$cardId'),
+                      style: f2Text(
+                        F2Tokens.typeSupport,
+                        color: F2Tokens.inkSoft,
+                        weight: FontWeight.w700,
+                        numbers: true,
+                      ),
+                    ),
+                  title,
+                  DecoratedBox(
+                    decoration: BoxDecoration(
+                      border: Border.all(color: reviewLine),
+                      borderRadius: f2Round,
+                    ),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 2,
+                      ),
+                      child: KoreanText(
+                        preparationResultLabel(rationale, cardId, card: card) ??
+                            '결과 확인 전',
+                        style: f2Text(
+                          12,
+                          color: reviewInk,
+                          weight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const ReceiptRule(),
+        ],
         if (intent != null)
           Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,

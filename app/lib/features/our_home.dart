@@ -32,10 +32,14 @@ class _OurHomeState extends State<OurHome> {
     final app = widget.app;
     final plan = snapshot.data;
     return SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(20, 10, 20, 20),
+      padding: const EdgeInsets.fromLTRB(16, 10, 16, 18),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          _HouseholdTypes(app, defaultTypes: plan?.householdTypes ?? const {}),
+          const SizedBox(height: 12),
+          const Divider(height: 1, color: reviewLine),
+          const SizedBox(height: 8),
           if (snapshot.hasError || plan?.rooms.isEmpty == true)
             Semantics(
               liveRegion: true,
@@ -71,10 +75,6 @@ class _OurHomeState extends State<OurHome> {
             const SizedBox(height: 10),
             F2Notice(error, error: true),
           ],
-          const SizedBox(height: 14),
-          const Divider(height: 1, color: F2Tokens.line),
-          const SizedBox(height: 16),
-          _HouseholdTypes(app, defaultTypes: plan?.householdTypes ?? const {}),
         ],
       ),
     );
@@ -123,18 +123,13 @@ class _HomeInventory extends StatelessWidget {
       KoreanText(
         '기기',
         style: f2Text(
-          F2Tokens.typeHero,
+          25,
           weight: FontWeight.w800,
-          tracking: -.04,
+          tracking: -.05,
+          height: 1.32,
         ),
       ),
-      Padding(
-        padding: const EdgeInsets.only(top: 4, bottom: 8),
-        child: KoreanText(
-          '예시 집',
-          style: f2Text(F2Tokens.typeSupport, color: F2Tokens.muted),
-        ),
-      ),
+      const SizedBox(height: 8),
       HousePlan(
         targets: _runningTargets(),
         outlined: false,
@@ -170,9 +165,10 @@ class _HouseholdTypesState extends State<_HouseholdTypes> {
   Widget build(BuildContext context) {
     final app = widget.app;
     final heading = f2Text(
-      F2Tokens.typeTitle,
+      25,
       weight: FontWeight.w800,
-      tracking: -.025,
+      tracking: -.05,
+      height: 1.32,
     );
     if (_editing) {
       return HouseholdTypesForm(
@@ -188,54 +184,67 @@ class _HouseholdTypesState extends State<_HouseholdTypes> {
     final types = app.householdTypes.isEmpty
         ? widget.defaultTypes
         : app.householdTypes;
-    return Column(
-      key: const ValueKey('household-types-summary'),
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Row(
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: reviewPeach,
+        border: Border.all(color: const Color(0xFFE1BEA6)),
+        borderRadius: f2Tile,
+      ),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(12, 8, 12, 11),
+        child: Column(
+          key: const ValueKey('household-types-summary'),
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Expanded(child: KoreanText('가구 유형', style: heading)),
-            TextButton(
-              style: f2ButtonStyle(
-                side: const BorderSide(color: F2Tokens.lineStrong),
-              ),
-              onPressed: app.busy
-                  ? null
-                  : () => setState(() => _editing = true),
-              child: const KoreanText('수정'),
+            Row(
+              children: [
+                Expanded(child: KoreanText('가구 유형', style: heading)),
+                TextButton(
+                  style: f2ButtonStyle(
+                    background: reviewPaper,
+                    side: const BorderSide(color: Color(0xFFDFBEA7)),
+                  ),
+                  onPressed: app.busy
+                      ? null
+                      : () => setState(() => _editing = true),
+                  child: const KoreanText('수정'),
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            Wrap(
+              spacing: 7,
+              runSpacing: 7,
+              children: [
+                for (final type in types)
+                  DecoratedBox(
+                    decoration: const ShapeDecoration(
+                      color: reviewPaper,
+                      shape: StadiumBorder(
+                        side: BorderSide(color: Color(0xFFE0C6B0)),
+                      ),
+                    ),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 13,
+                        vertical: 7,
+                      ),
+                      child: KoreanText(
+                        type,
+                        style: f2Text(
+                          12,
+                          color: F2Tokens.ink,
+                          weight: FontWeight.w700,
+                          height: 1.3,
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
             ),
           ],
         ),
-        const SizedBox(height: 10),
-        Wrap(
-          spacing: 7,
-          runSpacing: 7,
-          children: [
-            for (final type in types)
-              DecoratedBox(
-                decoration: const ShapeDecoration(
-                  color: F2Tokens.ink,
-                  shape: StadiumBorder(),
-                ),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 13,
-                    vertical: 7,
-                  ),
-                  child: KoreanText(
-                    type,
-                    style: f2Text(
-                      F2Tokens.typeSupport,
-                      color: F2Tokens.paper,
-                      weight: FontWeight.w700,
-                      height: 1.3,
-                    ),
-                  ),
-                ),
-              ),
-          ],
-        ),
-      ],
+      ),
     );
   }
 }

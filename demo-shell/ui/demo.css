@@ -427,7 +427,7 @@ body{background:var(--page)}
 
 /* The phone sits on its own panel: a darker tone and one rule set it apart from the server and the house.
    Its bottom edge lines up with the bottom of the right area (the terminal, or the house). */
-#phone-dock{justify-content:flex-end;padding:14px 0 16px;background:#e2e1dd;border-right:1px solid #d4d1ca}
+#phone-dock{justify-content:flex-end;padding:14px 0 16px;background:#dce4e8;border-right:1px solid #d4d1ca}
 
 /* Stepper */
 .stage-indicator{flex:none;position:relative}

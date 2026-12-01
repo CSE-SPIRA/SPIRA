@@ -105,94 +105,27 @@ class _HousePlanState extends State<HousePlan> {
       ),
       if (inventory.containsKey(null)) null,
     ];
-    final split = rooms.length < 4 ? rooms.length : (rooms.length + 1) ~/ 2;
-    final rows = [
-      rooms.take(split).toList(),
-      if (split < rooms.length) rooms.skip(split).toList(),
-    ];
-    final standardThree = rooms.length == 3 && rooms.every(firstRooms.contains);
-    final wideRooms = widget.showOtherDevicesAsDots
-        ? {roomNames['living_room'], roomNames['kitchen']}
-        : inventory.keys.where((room) => inventory[room]!.length > 2).toSet();
-    final weights = [
-      for (final row in rows)
-        [
-          for (final room in row)
-            rows.length > 1 && wideRooms.contains(room) ? 3.0 : 1.0,
-        ],
-    ];
-    final columns = weights.map(_sum).reduce((a, b) => a > b ? a : b);
     return Semantics(
       container: true,
-      label: '우리 집 평면',
-      child: LayoutBuilder(
-        builder: (context, constraints) => Column(
-          spacing: 6,
-          children: [
-            for (final (index, row) in rows.indexed)
-              _buildRow(
-                row,
-                weights[index],
-                columns,
-                inventory,
-                constraints.maxWidth,
-                standardThree: standardThree,
-              ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildRow(
-    List<String?> rooms,
-    List<double> weights,
-    double columns,
-    Map<String?, List<DemoPlanDevice>> inventory,
-    double width, {
-    required bool standardThree,
-  }) {
-    // In the two-row plan the first largest room absorbs any unused columns.
-    final largest = weights.indexOf(weights.reduce((a, b) => a > b ? a : b));
-    final extra = columns - _sum(weights);
-    const gap = 6.0;
-    final unit = (width - (columns - 1) * gap) / columns;
-    final List<double> widths;
-    if (standardThree) {
-      final available = width - 2 * gap;
-      final entrance = (available * .42 / 2.57).clamp(48.0, available);
-      final living = (available - entrance) / 2.15;
-      widths = [entrance, living, available - entrance - living];
-    } else {
-      widths = [
-        for (final (index, weight) in weights.indexed)
-          (weight + (index == largest ? extra : 0)) * (unit + gap) - gap,
-      ];
-    }
-    return IntrinsicHeight(
-      child: Row(
-        spacing: gap,
+      label: '방별 기기',
+      child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: 8,
         children: [
-          for (final (index, room) in rooms.indexed)
-            SizedBox(
-              width: widths[index],
-              child: _Room(
-                room: room,
-                devices: inventory[room]!,
-                targets: widget.targets,
-                outlined: widget.outlined,
-                showOtherDevicesAsDots: widget.showOtherDevicesAsDots,
-                excluded: widget.excluded,
-                onDeviceTap: widget.onDeviceTap,
-              ),
+          for (final room in rooms)
+            _Room(
+              room: room,
+              devices: inventory[room]!,
+              targets: widget.targets,
+              outlined: widget.outlined,
+              showOtherDevicesAsDots: widget.showOtherDevicesAsDots,
+              excluded: widget.excluded,
+              onDeviceTap: widget.onDeviceTap,
             ),
         ],
       ),
     );
   }
-
-  double _sum(List<double> values) => values.fold(0, (a, b) => a + b);
 }
 
 class _Room extends StatelessWidget {
@@ -223,7 +156,6 @@ class _Room extends StatelessWidget {
         ? devices.where((entry) => targets.contains(entry.device.id)).toList()
         : devices;
     final otherDeviceCount = devices.length - pins.length;
-    const dotSize = 6.0;
     final art = switch (room) {
       '현관' => 'entrance',
       '거실' => lit ? 'living_room-lit' : 'living_room',
@@ -231,97 +163,89 @@ class _Room extends StatelessWidget {
       '다용도실' => 'utility',
       _ => null,
     };
-    final border = lit
-        ? const BorderSide(color: F2Tokens.now, width: 1.5)
-        : outlined
-        ? const BorderSide(color: F2Tokens.lineStrong)
-        : BorderSide.none;
+    final heading = Row(
+      mainAxisSize: MainAxisSize.min,
+      spacing: 5,
+      children: [
+        if (art != null)
+          ExcludeSemantics(child: PlanArt('room-$art', width: 24, height: 14)),
+        Flexible(
+          child: KoreanText(
+            room ?? '방 미지정',
+            style: f2Text(14, weight: FontWeight.w800),
+          ),
+        ),
+      ],
+    );
+    Widget pin(DemoPlanDevice entry, {bool horizontal = false}) => _DevicePin(
+      entry,
+      target: targets.contains(entry.device.id),
+      excluded: excluded.contains(entry.device.id),
+      horizontal: horizontal,
+      onTap: onDeviceTap == null ? null : () => onDeviceTap!(entry.device.id),
+    );
+    final largeText = MediaQuery.textScalerOf(context).scale(12) > 16;
     return Container(
       key: ValueKey(('plan-room', room, lit)),
-      constraints: const BoxConstraints(minHeight: 82),
       decoration: BoxDecoration(
-        color: lit
-            ? F2Tokens.nowSoft
-            : outlined
-            ? null
-            : F2Tokens.surface,
+        color: outlined ? Colors.transparent : reviewPaper,
         borderRadius: f2Tile,
-        border: Border.fromBorderSide(border),
+        border: Border.all(color: reviewLine),
       ),
-      padding: const EdgeInsets.fromLTRB(7, 9, 7, 8),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          SizedBox(
-            height: 16,
-            child: art == null
-                ? null
-                : Opacity(
-                    opacity: .78,
-                    child: PlanArt('room-$art', width: 32, height: 16),
-                  ),
-          ),
-          const SizedBox(height: 5),
-          KoreanText(
-            room ?? '방 미지정',
-            style: f2Text(
-              F2Tokens.typeAside,
-              color: lit ? F2Tokens.nowInk : F2Tokens.muted,
-              weight: lit ? FontWeight.w800 : FontWeight.w700,
-              tracking: -.015,
-            ),
-          ),
-          const Spacer(),
-          Padding(
-            padding: const EdgeInsets.only(top: 7),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              spacing: F2Tokens.space4,
+      padding: const EdgeInsets.all(8),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          if (pins.length == 1 &&
+              otherDeviceCount == 0 &&
+              constraints.maxWidth >= 280 &&
+              !largeText) {
+            return Row(
+              spacing: 8,
               children: [
-                if (pins.isNotEmpty)
-                  Wrap(
-                    spacing: F2Tokens.space4,
-                    runSpacing: F2Tokens.space4,
-                    children: [
-                      for (final entry in pins)
-                        _DevicePin(
-                          entry,
-                          target: targets.contains(entry.device.id),
-                          excluded: excluded.contains(entry.device.id),
-                          onTap: onDeviceTap == null
-                              ? null
-                              : () => onDeviceTap!(entry.device.id),
-                        ),
-                    ],
-                  ),
-                if (otherDeviceCount > 0)
-                  Semantics(
-                    container: true,
-                    label: '다른 기기 $otherDeviceCount대',
-                    child: Wrap(
-                      spacing: F2Tokens.space4,
-                      runSpacing: F2Tokens.space4,
-                      children: List.filled(
-                        otherDeviceCount,
-                        const SizedBox.square(
-                          dimension: dotSize,
-                          child: DecoratedBox(
-                            decoration: BoxDecoration(
-                              color: F2Tokens.lineStrong,
-                              shape: BoxShape.circle,
-                            ),
+                SizedBox(width: 100, child: heading),
+                Expanded(child: pin(pins.single, horizontal: true)),
+              ],
+            );
+          }
+          final columns = constraints.maxWidth >= 288 && !largeText ? 3 : 2;
+          final tileWidth =
+              (constraints.maxWidth - 6 * (columns - 1)) / columns;
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: 6,
+            children: [
+              heading,
+              if (pins.isNotEmpty)
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: [
+                    for (final entry in pins)
+                      SizedBox(width: tileWidth, child: pin(entry)),
+                  ],
+                ),
+              if (otherDeviceCount > 0)
+                Semantics(
+                  label: '다른 기기 $otherDeviceCount대',
+                  child: Wrap(
+                    spacing: 4,
+                    children: List.filled(
+                      otherDeviceCount,
+                      const SizedBox.square(
+                        dimension: 6,
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            color: F2Tokens.lineStrong,
+                            shape: BoxShape.circle,
                           ),
                         ),
                       ),
                     ),
-                  )
-                else if (showOtherDevicesAsDots)
-                  // Keep room for the first dot row as the inventory changes.
-                  const SizedBox(height: dotSize),
-              ],
-            ),
-          ),
-        ],
+                  ),
+                ),
+            ],
+          );
+        },
       ),
     );
   }
@@ -332,12 +256,14 @@ class _DevicePin extends StatelessWidget {
     this.entry, {
     required this.target,
     this.excluded = false,
+    required this.horizontal,
     this.onTap,
   });
 
   final DemoPlanDevice entry;
   final bool target;
   final bool excluded;
+  final bool horizontal;
   final VoidCallback? onTap;
 
   @override
@@ -347,40 +273,71 @@ class _DevicePin extends StatelessWidget {
     final art = target && (type == 'light' || type == 'display')
         ? '$type-lit'
         : type;
+    final icon = CustomPaint(
+      key: excluded
+          ? ValueKey(('plan-device-excluded', entry.device.id))
+          : null,
+      foregroundPainter: excluded ? const _ExcludedMark() : null,
+      child: PlanArt('device-$art', width: 29, height: 29),
+    );
+    final name = KoreanText(
+      label,
+      semanticsLabel: target ? '$label, 준비 대상 기기' : null,
+      textAlign: horizontal ? TextAlign.left : TextAlign.center,
+      style: f2Text(
+        12,
+        color: target ? reviewInk : F2Tokens.inkSoft,
+        weight: FontWeight.w700,
+        height: 1.18,
+      ),
+    );
     final pin = Container(
       key: ValueKey(('plan-device', entry.device.id, target)),
+      constraints: BoxConstraints(minHeight: horizontal ? f2TapSize : 62),
       decoration: BoxDecoration(
-        color: target ? F2Tokens.raised : null,
-        borderRadius: f2Tile,
-        border: target ? Border.all(color: F2Tokens.now, width: 1.5) : null,
+        color: target ? const Color(0xFFFFF0E3) : const Color(0xFFF4EDE3),
+        borderRadius: const BorderRadius.all(Radius.circular(9)),
+        border: Border.all(
+          color: target ? const Color(0xFFDE8E67) : reviewLine,
+        ),
       ),
-      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 3),
-      child: Opacity(
-        opacity: excluded ? .38 : 1,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          spacing: 2,
-          children: [
-            CustomPaint(
-              key: excluded
-                  ? ValueKey(('plan-device-excluded', entry.device.id))
-                  : null,
-              foregroundPainter: excluded ? const _ExcludedMark() : null,
-              child: PlanArt('device-$art', width: 20, height: 20),
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+            child: Opacity(
+              opacity: excluded ? .38 : 1,
+              child: horizontal
+                  ? Row(
+                      spacing: 6,
+                      children: [
+                        icon,
+                        Expanded(child: name),
+                      ],
+                    )
+                  : Column(
+                      mainAxisSize: MainAxisSize.min,
+                      spacing: 2,
+                      children: [icon, name],
+                    ),
             ),
-            KoreanText(
-              label,
-              semanticsLabel: target ? '$label, 준비 대상 기기' : null,
-              textAlign: TextAlign.center,
-              style: f2Text(
-                F2Tokens.typeAside,
-                color: target ? F2Tokens.nowInk : F2Tokens.inkSoft,
-                weight: target ? FontWeight.w800 : FontWeight.w600,
-                height: 1.15,
+          ),
+          if (target)
+            const Positioned(
+              right: 5,
+              top: 5,
+              child: SizedBox.square(
+                dimension: 6,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: reviewOrange,
+                    shape: BoxShape.circle,
+                  ),
+                ),
               ),
             ),
-          ],
-        ),
+        ],
       ),
     );
     if (onTap == null) return pin;
@@ -395,7 +352,7 @@ class _DevicePin extends StatelessWidget {
             minWidth: f2TapSize,
             minHeight: f2TapSize,
           ),
-          child: Center(widthFactor: 1, heightFactor: 1, child: pin),
+          child: pin,
         ),
       ),
     );

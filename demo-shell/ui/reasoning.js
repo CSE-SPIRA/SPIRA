@@ -35,9 +35,8 @@ export function createReasoning(context, ui) {
       const fridgeNoticeItems = new Map();
       for (const { text, item } of state.chain.item_tasks) {
         const notice = text?.trim();
-        if (!notice || !item) continue;
-        if (!fridgeNoticeItems.has(notice)) fridgeNoticeItems.set(notice, item);
-        else if (fridgeNoticeItems.get(notice) !== item) fridgeNoticeItems.set(notice, undefined);
+        // The door shows one notice. Use the first item when multiple foods share its text.
+        if (notice && item && !fridgeNoticeItems.has(notice)) fridgeNoticeItems.set(notice, item);
       }
       state.house.setFridgeNoticeItems(fridgeNoticeItems);
     }

@@ -16,7 +16,13 @@ export function createHouseTimeline(context, ui) {
   function canEnterHouse() {
     if (state.serverReplay) return Boolean(savedPlanStage(state.trace, state.episodeId));
     return Boolean(state.episodeId && state.runPath === "house" && state.chain.ready.hub &&
-      (!RECORDING || state.replay?.house.length));
+      (RECORDING ? state.replay?.house.length : stepsSettled()));
+  }
+
+  // The house steps take their wording from the rationale (notice text) and the tags (step wording, focus).
+  // The Hub plan comes with its receipt. Wait for both, so the steps shown on entering S6 keep their text.
+  function stepsSettled() {
+    return Boolean((state.rationale || state.rationaleMissing || !state.episode) && (!state.config.tagger || state.tagsReady));
   }
 
   function timeline() {
@@ -109,7 +115,13 @@ export function createHouseTimeline(context, ui) {
       return;
     }
     let current = currentMoment(moments);
-    if (!current) return;
+    if (!current) {
+      // A new order before its plan: leave nothing of the previous order's steps on screen.
+      $("timeline").innerHTML = "";
+      $("timeline").dataset.content = $("timeline").dataset.selected = "";
+      $("home-title").textContent = "";
+      return;
+    }
     if (follow && state.followGuest && !state.homeBusy) {
       const observed = observedGuestLine(current, moments);
       if (observed) {
@@ -293,6 +305,8 @@ export function createHouseTimeline(context, ui) {
 
   function houseEnded(moments) {
     return moments.some(({ kind, ready }) => kind === "end" && ready) ||
+      // An order with no card ends once every step it has (delivery, notices) has happened.
+      (!RECORDING && !state.chain.cards.length && moments.length > 1 && moments.every(({ ready }) => ready)) ||
       RECORDING && state.replay.house.at(-1)?.frame.finalMemory;
   }
 

@@ -329,7 +329,7 @@ void main() {
           find.descendant(of: stopButton, matching: find.byType(Ink)),
         );
         final rows = find.byType(PreparationLine);
-        expect(tester.getRect(lead).bottom, lessThan(stop.top));
+        expect(stop.bottom, lessThan(tester.getRect(lead).top));
         expect(stop.bottom, lessThan(tester.getTopLeft(rows.first).dy));
       }
       if (betweenLines) {
@@ -398,7 +398,7 @@ void main() {
         expect(find.text('온라인 주문 화면 캡처를 올려요'), findsOneWidget);
       }
       if (reading || receiving) {
-        expect(find.text(reading ? '분석 결과를 기다리고 있어요' : '받았어요'), findsOneWidget);
+        expect(find.text(reading ? '주문 분석 중' : '받았어요'), findsOneWidget);
         expect(
           find.byKey(const ValueKey('order-progress-track')),
           findsOneWidget,
@@ -409,10 +409,11 @@ void main() {
       }
       if (id == 'order-10-intent') {
         final intent = find.text(_intent(peer));
-        expect(intent, findsOneWidget);
+        expect(intent, findsNothing);
+        expect(find.text('주문 분석하기'), findsNothing);
         expect(
-          tester.getTopLeft(intent).dy,
-          greaterThanOrEqualTo(tester.getBottomLeft(find.byType(Image)).dy),
+          tester.getSize(find.byKey(const ValueKey('order-photo-main'))).height,
+          greaterThan(420),
         );
       }
       if (id.startsWith('order-23')) {
@@ -424,7 +425,8 @@ void main() {
         expect(find.bySemanticsLabel('사진 1 보기'), findsNothing);
       }
       if (noCard) {
-        expect(find.text('이 주문은 집에서 따로 준비할 게 없어요'), findsOneWidget);
+        expect(find.text('안내만 띄워 뒀어요'), findsOneWidget);
+        expect(find.byKey(const ValueKey('order-done')), findsOneWidget);
         expect(find.text('품목 6개'), findsOneWidget);
         expect(find.text('바지락 냉장고에 손질 안내'), findsOneWidget);
       }
@@ -582,14 +584,21 @@ void main() {
           findsOneWidget,
         );
         await tester.pumpAndSettle();
-        expect(find.text('예상대로 쓰였어요'), findsWidgets);
+        final memoryCard = find.byKey(
+          const ValueKey('calendar-memory-ep_9031'),
+        );
+        expect(
+          find.descendant(of: memoryCard, matching: find.text('준비 결과')),
+          findsOneWidget,
+        );
+        expect(find.text('일부 준비를 껐어요'), findsOneWidget);
         expect(note, findsNothing);
         expect(time, findsNothing);
         expect(find.text('원래대로 돌렸어요'), findsNothing);
         expect(find.text('확인'), findsNothing);
       } else if (id != 'memory-05-ack') {
         expect(
-          find.text(id == 'memory-02-stopped' ? '멈추셨어요' : '예상대로 쓰였어요'),
+          find.text(id == 'memory-02-stopped' ? '준비를 멈췄어요' : '일부 준비를 껐어요'),
           findsOneWidget,
         );
         expect(find.text('확인'), findsOneWidget);

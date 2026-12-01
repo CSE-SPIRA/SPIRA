@@ -9,6 +9,15 @@ import '../korean_text.dart';
 import 'f2_style.dart';
 import 'labels.dart';
 
+bool showingOrderIntake(wire.Episode? order, bool processing) {
+  final status = order?.status;
+  return processing &&
+      (status == null ||
+          status == wire.EpisodeStatus.RECEIVED ||
+          status == wire.EpisodeStatus.READING ||
+          (status != wire.EpisodeStatus.CLOSED && order!.cardIds.isNotEmpty));
+}
+
 class OrderExtraction extends StatelessWidget {
   const OrderExtraction({
     super.key,
@@ -20,6 +29,7 @@ class OrderExtraction extends StatelessWidget {
     required this.expanded,
     required this.cues,
     required this.onOpenPhoto,
+    required this.photoHeight,
   });
 
   final wire.Episode? episode;
@@ -30,19 +40,13 @@ class OrderExtraction extends StatelessWidget {
   final bool expanded;
   final Set<String> cues;
   final ValueChanged<int> onOpenPhoto;
+  final double photoHeight;
 
   @override
   Widget build(BuildContext context) {
     final order = episode;
     final status = order?.status;
-    final intake =
-        processing &&
-        (status == null ||
-            status == wire.EpisodeStatus.RECEIVED ||
-            status == wire.EpisodeStatus.READING ||
-            (status != wire.EpisodeStatus.CLOSED && order!.cardIds.isNotEmpty));
-    if (intake) {
-      final intent = rationale?.intents.firstOrNull?.intentText;
+    if (showingOrderIntake(order, processing)) {
       final still =
           MediaQuery.disableAnimationsOf(context) ||
           MediaQuery.reduceMotionOf(context);
@@ -68,7 +72,7 @@ class OrderExtraction extends StatelessWidget {
                                     status == wire.EpisodeStatus.RECEIVED) &&
                                 received
                             ? '받았어요'
-                            : '분석 결과를 기다리고 있어요',
+                            : '주문 분석 중',
                         style: _orderLead(),
                       ),
                     ),
@@ -81,12 +85,8 @@ class OrderExtraction extends StatelessWidget {
               ],
             ),
           ),
-          if (images.isNotEmpty) OrderPhotos(images: images),
-          if (intent != null && intent.isNotEmpty)
-            KoreanText(
-              intent,
-              style: f2Text(F2Tokens.typeBody, weight: FontWeight.w700),
-            ),
+          if (images.isNotEmpty)
+            OrderPhotos(images: images, maxHeight: photoHeight),
         ],
       );
     }
@@ -116,7 +116,10 @@ class OrderExtraction extends StatelessWidget {
       spacing: 14,
       children: [
         if (noCard) ...[
-          KoreanText('이 주문은 집에서 따로 준비할 게 없어요', style: _orderLead()),
+          KoreanText(
+            order.itemTasks.isNotEmpty ? '안내만 띄워 뒀어요' : '이번엔 준비할 게 없어요',
+            style: _orderLead(),
+          ),
           if (order.itemTasks.isNotEmpty) guidance,
         ],
         OrderItems(episode: order, expanded: expanded, cues: cues),
@@ -153,47 +156,108 @@ class _StagedProgress extends StatelessWidget {
   Widget build(BuildContext context) {
     final next = _stages.firstWhere((stage) => stage > target, orElse: () => 1);
     final gap = target >= 1 ? 0.0 : (next - target - .04).clamp(0.0, 1.0);
-    Widget bar(double value) => Semantics(
-      label: '주문 분석 응답 대기',
-      value: '${(value * 100).round()}%',
-      child: ClipRRect(
-        borderRadius: f2Round,
+    Widget bar(double value, {Key? key}) {
+      final fraction = value.clamp(0.0, 1.0);
+      return Semantics(
+        label: '주문 분석 응답 대기',
+        value: '${(fraction * 100).round()}%',
         child: SizedBox(
+          key: key,
           height: 6,
-          child: Stack(
-            fit: StackFit.expand,
-            children: [
-              const ColoredBox(color: F2Tokens.surfaceDisabled),
-              FractionallySizedBox(
-                alignment: Alignment.centerLeft,
-                widthFactor: value.clamp(0.0, 1.0),
-                child: const ColoredBox(color: F2Tokens.ink),
-              ),
-            ],
+          child: LayoutBuilder(
+            builder: (context, dimensions) => Stack(
+              clipBehavior: Clip.none,
+              fit: StackFit.expand,
+              children: [
+                const Center(child: ReceiptRule()),
+                FractionallySizedBox(
+                  alignment: Alignment.centerLeft,
+                  widthFactor: fraction,
+                  child: const DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: reviewOrange,
+                      borderRadius: f2Round,
+                    ),
+                  ),
+                ),
+                Positioned(
+                  left: (dimensions.maxWidth * fraction - 9).clamp(
+                    -9.0,
+                    dimensions.maxWidth - 9,
+                  ),
+                  top: -6,
+                  child: const DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: reviewOrange,
+                      shape: BoxShape.circle,
+                    ),
+                    child: SizedBox.square(
+                      dimension: 18,
+                      child: Icon(
+                        Icons.chevron_right,
+                        size: 15,
+                        color: reviewPaper,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
-      ),
-    );
-    if (still) {
-      return KeyedSubtree(
-        key: const ValueKey('order-progress-track'),
-        child: bar(target),
       );
     }
-    return TweenAnimationBuilder<double>(
-      key: const ValueKey('order-progress-bar'),
-      tween: Tween(end: target),
-      duration: const Duration(milliseconds: 500),
-      curve: Curves.easeOut,
-      builder: (context, base, _) => TweenAnimationBuilder<double>(
-        key: ValueKey(target),
-        tween: Tween(begin: 0, end: gap),
-        duration: const Duration(seconds: 25),
-        curve: Curves.easeOutCubic,
-        builder: (context, creep, _) => bar(base + creep),
-      ),
+
+    return Row(
+      spacing: 10,
+      children: [
+        const _RouteEndpoint(icon: Icons.inventory_2_outlined, start: true),
+        Expanded(
+          child: still
+              ? bar(target, key: const ValueKey('order-progress-track'))
+              : TweenAnimationBuilder<double>(
+                  key: const ValueKey('order-progress-bar'),
+                  tween: Tween(end: target),
+                  duration: const Duration(milliseconds: 500),
+                  curve: Curves.easeOut,
+                  builder: (context, base, _) => TweenAnimationBuilder<double>(
+                    key: ValueKey(target),
+                    tween: Tween(begin: 0, end: gap),
+                    duration: const Duration(seconds: 25),
+                    curve: Curves.easeOutCubic,
+                    builder: (context, creep, _) => bar(base + creep),
+                  ),
+                ),
+        ),
+        const _RouteEndpoint(icon: Icons.home_outlined),
+      ],
     );
   }
+}
+
+class _RouteEndpoint extends StatelessWidget {
+  const _RouteEndpoint({required this.icon, this.start = false});
+
+  final IconData icon;
+  final bool start;
+
+  @override
+  Widget build(BuildContext context) => ExcludeSemantics(
+    child: DecoratedBox(
+      decoration: BoxDecoration(
+        color: start ? const Color(0xFFF9DDCB) : const Color(0xFFF6E9DE),
+        borderRadius: const BorderRadius.all(Radius.circular(10)),
+      ),
+      child: SizedBox.square(
+        dimension: 34,
+        child: Icon(
+          icon,
+          size: 20,
+          color: start ? reviewInk : F2Tokens.inkSoft,
+        ),
+      ),
+    ),
+  );
 }
 
 TextStyle _orderLead() => f2Text(
@@ -204,9 +268,10 @@ TextStyle _orderLead() => f2Text(
 );
 
 class OrderPhotos extends StatefulWidget {
-  const OrderPhotos({super.key, required this.images});
+  const OrderPhotos({super.key, required this.images, this.maxHeight = 420});
 
   final List<Uint8List> images;
+  final double maxHeight;
 
   @override
   State<OrderPhotos> createState() => _OrderPhotosState();
@@ -226,32 +291,27 @@ class _OrderPhotosState extends State<OrderPhotos> {
       children: [
         Stack(
           children: [
-            // The photo at its own width and shape, so no blank band sits under it; a very tall capture is
-            // cut at the bottom.
-            ConstrainedBox(
-              constraints: const BoxConstraints(maxHeight: 420),
+            SizedBox(
+              height: widget.maxHeight,
               child: Container(
                 key: const ValueKey('order-photo-main'),
                 width: double.infinity,
                 decoration: BoxDecoration(
-                  color: F2Tokens.surface,
+                  color: const Color(0xFFFFFEFA),
                   borderRadius: f2Tile,
-                  border: Border.all(color: F2Tokens.line),
+                  border: Border.all(color: reviewLine),
                 ),
                 clipBehavior: Clip.antiAlias,
-                child: SingleChildScrollView(
-                  physics: const NeverScrollableScrollPhysics(),
-                  child: Image.memory(
-                    images[shown],
-                    width: double.infinity,
-                    fit: BoxFit.fitWidth,
-                    semanticLabel: '보낸 사진 ${shown + 1}',
-                    errorBuilder: (_, _, _) => const SizedBox(
-                      height: 120,
-                      child: Icon(
-                        Icons.image_not_supported_outlined,
-                        color: F2Tokens.muted,
-                      ),
+                child: Image.memory(
+                  images[shown],
+                  width: double.infinity,
+                  fit: BoxFit.contain,
+                  semanticLabel: '보낸 사진 ${shown + 1}',
+                  errorBuilder: (_, _, _) => const SizedBox(
+                    height: 120,
+                    child: Icon(
+                      Icons.image_not_supported_outlined,
+                      color: F2Tokens.muted,
                     ),
                   ),
                 ),
