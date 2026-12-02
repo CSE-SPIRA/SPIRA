@@ -195,7 +195,7 @@ and after a failure, wallpaper uses templates selected by an explicit scene or
 mood code or by matching text keywords. With no match, the TV shows the original
 text. Calm wallpaper uses the daytime variant unless the text
 contains a night keyword. The calm `play_mood` scene keeps its nighttime art.
-Generated slides fill the TV without a caption, including in the close-up.
+Generated slides are backgrounds: a place and objects, without people. They fill the TV without a caption, including in the close-up.
 The fallback templates and mood scenes may show a short label in a lower
 corner. The inset caption still shows the observed value below the picture.
 The TV is black when off. The Simulator makes no model calls by default.
