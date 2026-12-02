@@ -31,7 +31,7 @@ paths:
         '422': {$ref: '#/components/responses/Error'}
   /v1/demo/households/{household_id}/reset:
     post:
-      summary: Write the demo home again from DEMO_HOME; test orders, tasks, cards, plans and memory go, the hub key stays.
+      summary: Archive replays and judged runs, then write the demo home again from DEMO_HOME with the same hub key.
       description: >-
         What the presenter put in the demo home on purpose stays (household types, devices, calendar re-based to now,
         past orders). Takes a few seconds (the calendar is tagged again). Not while an order is being judged.
@@ -48,6 +48,7 @@ paths:
                 required: [replays_kept, household_id, devices, calendar, calendar_tagged, past_orders, now]
                 properties:
                   replays_kept: {type: integer, minimum: 0, description: Kept episodes moved to the replay archive.}
+                  runs_logged: {type: integer, minimum: 0, description: Judged demo runs moved to the run log.}
                   household_id: {$ref: '../schemas/common.json#/$defs/HouseholdId'}
                   devices: {type: integer, minimum: 0}
                   calendar: {type: integer, minimum: 0}

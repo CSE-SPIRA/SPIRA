@@ -148,10 +148,12 @@ def get_trace(episode_id: str = Path(pattern=r"^ep_[0-9A-Za-z_]+$"),
 @router.post("/v1/demo/households/{household_id}/reset", dependencies=[Depends(_demo_only)])
 def reset_household(household_id: str = Path(pattern=r"^h_[0-9a-z]+$")) -> dict:
     """Write the demo home again from DEMO_HOME (spec §12.5): what the presenter put there on purpose stays
-    (household types, devices, calendar re-based to now, past orders); test orders, tasks, cards, plans and memory
-    rows go. The hub key stays, so a running hub keeps working. Do not press it while an order is being judged."""
-    from ..dev.seed import HomeError, existing_hub_key_hash, load_home, park_replays, seed
+    (household types, devices, calendar re-based to now, past orders). Park replays and judged runs first.
+    The hub key stays, so a running hub keeps working. Do not press it while an order is being judged."""
+    from ..dev.seed import HomeError, existing_hub_key_hash, is_run_log, load_home, park_replays, park_runs, seed
 
+    if is_run_log(household_id):
+        raise ApiError("not_found", "Unknown demo household.")
     key_hash = existing_hub_key_hash(household_id)
     if key_hash is None:
         raise ApiError("not_found", "Unknown household.")
@@ -167,15 +169,18 @@ def reset_household(household_id: str = Path(pattern=r"^h_[0-9a-z]+$")) -> dict:
     home.household_id = household_id
     home.devices["household_id"] = household_id
     parked = park_replays(household_id)
+    logged = park_runs(household_id)
     written = seed(home, now, hub_key_hash=key_hash)
-    return {"replays_kept": len(parked),"household_id": household_id, "devices": written["devices"], "calendar": written["calendar"],
-            "calendar_tagged": written["calendar_tagged"], "past_orders": written["past_orders"],
-            "now": clock.iso(now)}
+    return {"replays_kept": len(parked), "runs_logged": len(logged), "household_id": household_id,
+            "devices": written["devices"], "calendar": written["calendar"],
+            "calendar_tagged": written["calendar_tagged"], "past_orders": written["past_orders"], "now": clock.iso(now)}
 
 
 @router.post("/v1/demo/episodes/{episode_id}/keep", dependencies=[Depends(_demo_only)])
 def keep_for_replay(body: dict | None = None, episode_id: str = Path(pattern=r"^ep_[0-9A-Za-z_]+$")) -> dict:
     """Mark a judged episode to keep for the replay (`{"keep": false}` undoes it). It survives the next reset."""
+    from ..dev.seed import is_run_log
+
     keep = True if not body or "keep" not in body else body["keep"]
     if not isinstance(keep, bool):
         raise ApiError("validation_error", "keep must be true or false.")
@@ -185,6 +190,8 @@ def keep_for_replay(body: dict | None = None, episode_id: str = Path(pattern=r"^
             raise ApiError("not_found", "Unknown episode.")
         if keep and not ep.judged:
             raise ApiError("invalid_request", "Only a judged episode can be kept.")
+        if keep and is_run_log(ep.household_id):
+            raise ApiError("invalid_request", "A logged run cannot be kept for replay.")
         ep.replay_kept = keep
         return {"episode_id": ep.id, "kept": keep}
 

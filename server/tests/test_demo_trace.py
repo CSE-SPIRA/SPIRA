@@ -177,25 +177,34 @@ def test_reset_keeps_the_hub_key_and_the_seeded_home(env, app_headers, tmp_path)
         assert s.get(Household, "h_042").hub_key_hash == before                 # a running hub keeps working
         assert s.get(Episode, ep) is None                                        # test orders are gone
         assert s.query(Episode).filter(Episode.household_id == "h_042").count() == 12
+    r = client.post("/v1/demo/households/h_042/reset", headers=app_headers)
+    assert r.status_code == 200 and r.json()["runs_logged"] == 0                # seed history is written again
+    with session_scope() as s:
+        assert s.query(Episode).filter(Episode.household_id == "h_042").count() == 12
     assert client.post("/v1/demo/households/h_404/reset", headers=app_headers).status_code == 404
     env(DEMO_MODE="0")
     client = TestClient(create_app(start_background=False))
     assert client.post("/v1/demo/households/h_042/reset", headers=app_headers).status_code == 404
 
 
-def test_kept_episode_survives_reset_in_the_replay_archive(env, app_headers, tmp_path):
-    from spira_server.db.models import Task
+def test_reset_parks_replays_and_judged_runs(env, app_headers, tmp_path):
+    from spira_server.db.models import EpisodeSource, Household, Task
     text = (SERVER_DIR / "dev/home.example.yaml").read_text(encoding="utf-8")
-    text = text[: text.index("\ncalendar:")] + text[text.index("\npast_orders:"):]
+    text = text[: text.index("\ncalendar:")]                      # no calendar or past orders
     text = text.replace("devices_from: ../../contracts", f"devices_from: {CONTRACTS}")
     home = tmp_path / "home.yaml"
     home.write_text(text, encoding="utf-8")
     household()
-    kept, other = episode(), episode("ep_9032")
+    kept, logged, other = episode(), episode("ep_9032"), episode("ep_9033")
     _set(kept, judged=True, status="notified", stage="done", stage_times=_times(**FULL))
+    _set(logged, judged=True, status="notified", stage="done", stage_times=_times(**FULL), source_ids=["share"])
     with session_scope() as s:
         s.add(Task(task_id="t_clean#1", episode_id=kept, source="situation", way="run", end={}, status="live",
                    actions=[{"device": "cleaner_01", "cmd": "clean"}], line="거실 청소", meta={}))
+        s.add(EpisodeSource(household_id="h_042", source_id="share", episode_id=logged))
+        for n, status in enumerate(("live", "held", "dropped"), start=1):
+            s.add(Task(task_id=f"t_clean#{n}", episode_id=logged, source="situation", way="run", end={},
+                       actions=[{"device": "cleaner_01", "cmd": "clean"}], status=status, line="거실 청소", meta={}))
     env(DEMO_MODE="1", DEMO_HOME=str(home))
     client = TestClient(create_app(start_background=False))
     assert client.post(f"/v1/demo/episodes/{other}/keep", headers=app_headers).status_code == 400   # not judged
@@ -205,18 +214,35 @@ def test_kept_episode_survives_reset_in_the_replay_archive(env, app_headers, tmp
     assert [(x["episode_id"], x["duration_s"], x["parked"]) for x in listed] == [(kept, 51.0, False)]
 
     r = client.post("/v1/demo/households/h_042/reset", headers=app_headers)
-    assert r.status_code == 200 and r.json()["replays_kept"] == 1
+    assert r.status_code == 200 and r.json()["replays_kept"] == r.json()["runs_logged"] == 1
     with session_scope() as s:
         assert s.get(Episode, other) is None
+        assert s.query(Episode).filter(Episode.household_id == "h_042").count() == 0
         assert s.get(Episode, kept).household_id == "h_042replay"          # out of the live household
         assert s.get(Task, (kept, "t_clean#1")).status == "cancelled"      # nothing left to run or merge with
+        run = s.get(Episode, logged)
+        assert run.household_id == "h_042log" and run.source_ids == ["share"] and not run.replay_kept
+        assert s.get(EpisodeSource, ("h_042", "share")) is None
+        assert s.get(EpisodeSource, ("h_042log", "share")) is None
+        assert [s.get(Task, (logged, f"t_clean#{n}")).status for n in range(1, 4)] == [
+            "cancelled", "cancelled", "dropped"]
+        log_home = s.get(Household, "h_042log")
+        assert log_home.paused and log_home.hub_key_hash != s.get(Household, "h_042").hub_key_hash
     listed = client.get("/v1/demo/households/h_042/replays", headers=app_headers).json()["replays"]
     assert [(x["episode_id"], x["parked"]) for x in listed] == [(kept, True)]
     trace = client.get(f"/v1/demo/episodes/{kept}/trace", headers=app_headers, params={"at": 20}).json()
     assert [x["state"] for x in trace["stages"]] == ["done", "done", "running", "pending", "pending"]
-    assert client.post("/v1/demo/households/h_042/reset", headers=app_headers).json()["replays_kept"] == 0
+    detail = client.get(f"/v1/episodes/{logged}", headers=app_headers)
+    assert detail.status_code == 200 and detail.json()["household_id"] == "h_042log" and detail.json()["items"]
+    trace = client.get(f"/v1/demo/episodes/{logged}/trace", headers=app_headers)
+    assert trace.status_code == 200 and trace.json()["finished"]
+    assert client.post(f"/v1/demo/episodes/{logged}/keep", headers=app_headers).status_code == 400
+    assert client.post("/v1/demo/households/h_042log/reset", headers=app_headers).status_code == 404
+    r = client.post("/v1/demo/households/h_042/reset", headers=app_headers)
+    assert r.status_code == 200 and r.json()["replays_kept"] == r.json()["runs_logged"] == 0
     with session_scope() as s:
         assert s.get(Episode, kept) is not None                              # the archive is never reset
+        assert s.get(Episode, logged).household_id == "h_042log"
     assert client.post(f"/v1/demo/episodes/{kept}/keep", headers=app_headers, json={"keep": False}).json()["kept"] is False
 
 

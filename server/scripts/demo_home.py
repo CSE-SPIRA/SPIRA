@@ -4,9 +4,10 @@
     python scripts/demo_home.py --home dev/home.yaml
     source out/demo.env
 
-Run before `scripts/demo-up --server` (repository root). The household is deleted and written again (test orders,
-tasks, cards and memory go). The hub key stays when the household already exists, so a running hub keeps working;
-`--new-key` makes a new one. With DEMO_MODE=1 the demo page's "새로 시작" does the same through the server. The calendar is relative to now (`+2d 14:00`) and tagged by the server LLM, as in a dry run.
+Run before `scripts/demo-up --server` (repository root). Park replays and judged runs before the household is deleted
+and written again. The hub key stays when the household already exists, so a running hub keeps working.
+`--new-key` makes a new one. With DEMO_MODE=1 the demo page's "새로 시작" does the same through the server.
+The calendar is relative to now (`+2d 14:00`) and tagged by the server LLM, as in a dry run.
 out/demo.env (mode 600, never committed) holds SPIRA_HOUSEHOLD_ID, SPIRA_HUB_KEY and SPIRA_APP_TOKEN; written only
 when a key is made (the key is shown nowhere else). The keys are not printed.
 """
@@ -35,7 +36,15 @@ def main(argv: list[str] | None = None) -> int:
 
     from spira_server import clock
     from spira_server.api.auth import new_hub_key
-    from spira_server.dev.seed import HomeError, existing_hub_key_hash, load_home, park_replays, seed
+    from spira_server.dev.seed import (
+        HomeError,
+        existing_hub_key_hash,
+        is_run_log,
+        load_home,
+        park_replays,
+        park_runs,
+        seed,
+    )
     from spira_server.settings import get_settings
 
     settings = get_settings()
@@ -52,9 +61,13 @@ def main(argv: list[str] | None = None) -> int:
     if args.household:
         home.household_id = args.household
         home.devices["household_id"] = args.household
+    if is_run_log(home.household_id):
+        print("A demo run log cannot be reset.", file=sys.stderr)
+        return 2
     kept = None if args.new_key else existing_hub_key_hash(home.household_id)
     key, digest = (None, kept) if kept else new_hub_key()
     parked = park_replays(home.household_id)
+    logged = park_runs(home.household_id)
     written = seed(home, now, hub_key_hash=digest)
     if written["calendar"] and not written["calendar_tagged"]:
         print("calendar was stored but not tagged (LLM call failed): S3 will see no events", file=sys.stderr)
@@ -68,7 +81,7 @@ def main(argv: list[str] | None = None) -> int:
             f.write(f"export SPIRA_APP_TOKEN={settings.app_demo_token}\n")
     print(f"demo home {home.household_id}: {written['devices']} devices, {written['calendar']} calendar events "
           f"(tagged: {written['calendar_tagged']}), {written['past_orders']} past orders, "
-          f"{len(parked)} replays kept, now={clock.iso(now)}")
+          f"{len(parked)} replays kept, {len(logged)} runs logged, now={clock.iso(now)}")
     if key is not None:
         print(f"keys -> {args.out} (source it before scripts/demo-up)")
     elif args.out.exists():

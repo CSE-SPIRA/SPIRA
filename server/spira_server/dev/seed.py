@@ -12,17 +12,18 @@ from dataclasses import dataclass
 from datetime import date, datetime, time, timedelta
 from pathlib import Path
 
-from sqlalchemy import delete, select, update
+from sqlalchemy import ColumnElement, delete, select, update
 
 from .. import clock
 from ..api.auth import new_hub_key
 from ..config import load_yaml
-from ..db.engine import session_scope
+from ..db.engine import lock_household, session_scope
 from ..db.models import Case, DeviceList, Episode, EpisodeSource, Household, OrderItem, Task
 from ..kb.household import check_types
 from ..pipeline.s2_calendar import CalendarInput, receive_calendar, tag_events
 
 RELATIVE = re.compile(r"^\+(\d+)d (\d{1,2}):(\d{2})$")
+RUN_LOG_SUFFIX = "log"
 
 
 class HomeError(ValueError):
@@ -73,7 +74,14 @@ def load_home(path: Path, now: datetime) -> Home:
     return Home(hid, types, body, calendar, list(raw.get("past_orders") or []))
 
 
+def is_run_log(household_id: str) -> bool:
+    """The `log` suffix is reserved for demo run logs."""
+    return household_id.endswith(RUN_LOG_SUFFIX)
+
+
 def reset(household_id: str) -> None:
+    if is_run_log(household_id):
+        raise HomeError("A demo run log cannot be reset.")
     with session_scope() as s:
         s.execute(delete(Case).where(Case.household_id == household_id))
         s.execute(delete(Household).where(Household.id == household_id))       # cascades to episodes, plans, ...
@@ -88,20 +96,36 @@ def park_replays(household_id: str) -> list[str]:
     """Move the episodes kept for replay out of the household before a reset: into its replay archive, with every
     task that could still run cancelled. Their items, context, intent, S4 result, cards and stage times stay, so the
     trace replays them; the live household no longer sees them (history, merge, hub plans, cards)."""
-    archive = replay_archive(household_id)
+    return _park_episodes(household_id, replay_archive(household_id), Episode.replay_kept.is_(True))
+
+
+def _past_order_prefix(household_id: str) -> str:
+    return f"ep_{household_id[2:]}p"
+
+
+def park_runs(household_id: str) -> list[str]:
+    """Save judged demo runs for reading by id. The seeded past orders are written again with the same ids."""
+    past_orders = rf"^{re.escape(_past_order_prefix(household_id))}[0-9]+$"
+    return _park_episodes(household_id, f"{household_id}{RUN_LOG_SUFFIX}",
+                          Episode.judged.is_(True), Episode.replay_kept.is_(False),
+                          ~Episode.id.regexp_match(past_orders))
+
+
+def _park_episodes(household_id: str, archive: str, *filters: ColumnElement[bool]) -> list[str]:
     with session_scope() as s:
-        kept = s.execute(select(Episode).where(Episode.household_id == household_id,
-                                               Episode.replay_kept.is_(True))).scalars().all()
-        if not kept:
+        if lock_household(s, household_id) is None:
+            return []
+        episodes = s.execute(select(Episode).where(Episode.household_id == household_id, *filters)).scalars().all()
+        if not episodes:
             return []
         if s.get(Household, archive) is None:
             s.add(Household(id=archive, household_types=[], paused=True, hub_key_hash=new_hub_key()[1]))
             s.flush()
-        ids = [e.id for e in kept]
+        ids = [e.id for e in episodes]
         s.execute(update(Task).where(Task.episode_id.in_(ids), Task.status.in_(("live", "held")))
                   .values(status="cancelled"))
         s.execute(delete(EpisodeSource).where(EpisodeSource.episode_id.in_(ids)))
-        for e in kept:
+        for e in episodes:
             e.household_id = archive
         return ids
 
@@ -123,7 +147,7 @@ def seed(home: Home, now: datetime, hub_key_hash: str | None = None) -> dict:
         s.add(DeviceList(household_id=home.household_id, revision=home.devices["revision"], body=home.devices))
         for n, order in enumerate(home.past_orders):
             at = now - timedelta(days=int(order["days_ago"]))
-            eid = f"ep_{home.household_id[2:]}p{n}"
+            eid = f"{_past_order_prefix(home.household_id)}{n}"
             s.add(Episode(id=eid, household_id=home.household_id, status="closed", shared_at=at, received_at=at,
                           source_ids=[], judged=True, stage="done", plan_version=0, closed_at=at,
                           next_item_n=len(order["items"]) + 1, next_task_n=1, next_card_ordinal=1,
