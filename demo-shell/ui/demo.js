@@ -13,7 +13,7 @@ import { createHouseTimeline } from "./house-timeline.js";
 import { createPresenter } from "./presenter.js";
 import { createRecordingPlayback } from "./recording.js";
 import { createReplays, replayFromQuery } from "./replays.js";
-import { createAppPhone } from "./app-phone.js";
+import { createAppPhone, phoneHidden } from "./app-phone.js";
 import { planPreviewMarkers } from "./plan-preview.js";
 
 document.querySelector('meta[name="theme-color"]').content =
@@ -324,6 +324,7 @@ async function boot() {
   state.scenes.reason = stages.flatMap(stageScenes);
   if (state.serverReplay && (!state.config.server || state.config.fixture)) state.serverReplay = null;
   $("frame").classList.toggle("server-replay", Boolean(state.serverReplay));
+  $("phone-dock").hidden = phoneHidden(query, REPLAY || Boolean(state.serverReplay));
   ui.replays.bind();
   state.flow = createFlow($("stage-steps"), $("stage-beat"));
   ui.presenter.bindControls();

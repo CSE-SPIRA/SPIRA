@@ -774,27 +774,38 @@ test("the presenter log moves on to the plan once the Server finished S5, withou
   assert.equal(shell.byId("reason-layout").dataset.stage, "context");      // no auto-advance after a manual pick
 });
 
-test("the right panel follows a new order of the household from any phone", async (t) => {
-  const { episode, rationale, card } = birthday();
-  const id = episode.episode_id;
-  let list = [{ episode_id: "ep_old", shared_at: "2026-10-14T10:00:00+09:00", status: "judged", item_count: 3, card_ids: [] }];
-  const reads = [];
-  const shell = await openShell(t, "", (path) => {
-    if (path === "/demo/api/config") return Response.json({ server: true, household_id: "h_042", reset: true, app: true });
-    if (path.includes("/episodes?limit=")) return Response.json({ episodes: list, next_before: null });
-    if (path.includes("/trace")) { reads.push(path); return new Response(null, { status: 404 }); }
-    if (path.endsWith("/rationale")) return Response.json(rationale);
-    if (path.includes("/cards")) return Response.json({ cards: [card] });
-    if (path.endsWith(id)) return Response.json(episode);
-    return new Response(null, { status: 404 });
+for (const [query, app, hidden] of [["", true, false], ["", false, false], ["?phone=0", true, true], ["?phone=0", false, true]]) {
+  test(`the right panel follows new household orders with the phone ${hidden ? "hidden" : "visible"} and App build ${app ? "present" : "absent"}`, async (t) => {
+    const { episode, rationale, card } = birthday();
+    const id = episode.episode_id;
+    let list = [{ episode_id: "ep_old", shared_at: "2026-10-14T10:00:00+09:00", status: "judged", item_count: 3, card_ids: [] }];
+    const reads = [];
+    const shell = await openShell(t, query, (path) => {
+      if (path === "/demo/api/config") return Response.json({ server: true, household_id: "h_042", reset: true, app });
+      if (path.includes("/episodes?limit=")) return Response.json({ episodes: list, next_before: null });
+      if (path.includes("/trace")) { reads.push(path); return new Response(null, { status: 404 }); }
+      if (path.endsWith("/rationale")) return Response.json(rationale);
+      if (path.includes("/cards")) return Response.json({ cards: [card] });
+      if (path.endsWith(id)) return Response.json(episode);
+      return new Response(null, { status: 404 });
+    });
+    assert.equal(shell.byId("phone-dock").hidden, hidden);
+    assert.equal(shell.byId("frame").classList.contains("app-phone"), app && !hidden);
+    const next = shell.byId("next-cue");
+    assert.equal(next.disabled, hidden);
+    if (hidden) {
+      assert.equal(next.textContent, "대기 · 주문 접수");
+      shell.byId("files").click = () => assert.fail("opened the upload picker");
+      await next.onclick();
+      shell.pressKey(" ");
+    }
+    await shell.runFor(4000);
+    assert.equal(reads.length, 0);                       // the order that was there before the page is not followed
+    list = [{ episode_id: id, shared_at: episode.shared_at, status: "received", item_count: 0, card_ids: [] }, ...list];
+    await shell.runFor(2000);
+    assert.ok(reads.some((path) => path.includes(`/episodes/${id}/trace`)), reads.join(","));
   });
-  assert.ok(shell.byId("frame").classList.contains("app-phone"));
-  await shell.runFor(4000);
-  assert.equal(reads.length, 0);                       // the order that was there before the page is not followed
-  list = [{ episode_id: id, shared_at: episode.shared_at, status: "received", item_count: 0, card_ids: [] }, ...list];
-  await shell.runFor(2000);
-  assert.ok(reads.some((path) => path.includes(`/episodes/${id}/trace`)), reads.join(","));
-});
+}
 
 test("a finished live run can be kept for the replay from the log head", async (t) => {
   const { episode, rationale, card } = birthday();
@@ -839,9 +850,10 @@ test("a kept run replays by trace time at the chosen speed and opens a read-only
       return { name, state, done_s: state === "done" ? end : null, llm: null,
         result: state !== "done" ? null : name === "s5" ? { cards: [card], plan_version: 1, dropped: [], preview_plan: hubPlan } : {} };
     }) });
-  const shell = await openShell(t, `?replay_episode=${id}&speed=4`, (path, options) => {
+  const shell = await openShell(t, `?replay_episode=${id}&speed=4&phone=0`, (path, options) => {
     calls.push([path, options?.method ?? "GET"]);
-    if (path === "/demo/api/config") return Response.json({ server: true, household_id: "h_042", reset: true });
+    if (path === "/demo/api/config") return Response.json({ server: true, household_id: "h_042", reset: true, app: true });
+    if (path === `/demo/api/photos/${id}`) return Response.json({ count: 1 });
     if (path.includes("/trace")) {
       const at = Number(new URL(path, "http://x").searchParams.get("at"));
       asked.push(at);
@@ -853,12 +865,15 @@ test("a kept run replays by trace time at the chosen speed and opens a read-only
   assert.equal(shell.byId("reset-top").hidden, true);
   assert.equal(shell.byId("replay-top").textContent, "재현 중 · 4×");
   assert.ok(shell.byId("frame").classList.contains("server-replay"));
+  assert.equal(shell.byId("phone-dock").hidden, false);
+  assert.equal(shell.byId("frame").classList.contains("app-phone"), false);
   await shell.runFor(3000);
   // At 4x, 3 seconds in is 12 seconds of the run: S1 still running.
   assert.ok(asked.at(-1) >= 8 && asked.at(-1) <= 13, String(asked.at(-1)));
   assert.notEqual(stage(), "plan");
   assert.match(shell.byId("stage-copy").innerHTML, /재현 · /);
   assert.match(shell.byId("stage-copy").innerHTML, /4×/);
+  assert.ok(shell.byId("replay-phone").innerHTML.includes(`/demo/api/photos/${id}/1`));
   await shell.runFor(60000);
   assert.equal(stage(), "plan");
   assert.ok(asked.every((at, index) => index === 0 || at >= asked[index - 1]));

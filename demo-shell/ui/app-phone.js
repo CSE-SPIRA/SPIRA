@@ -5,8 +5,8 @@
 // The App keeps its state with SharedPreferencesAsync, which writes unprefixed keys on the web ("spira.…");
 // the older SharedPreferences API added "flutter.". Both are cleared.
 export const APP_STORE_PREFIXES = ["spira.", "flutter.spira."];
-// ?phone=0: a real phone is mirrored instead. The dock keeps its place (empty) and the panel still follows orders.
-export const phoneHidden = (search) => new URLSearchParams(search).get("phone") === "0";
+// The dock can be hidden in live mode. Kept order screenshots are only shown on the replay phone.
+export const phoneHidden = (search, replay = false) => !replay && new URLSearchParams(search).get("phone") === "0";
 const FOLLOW_MS = 1500;
 
 // Orders not in the first list are new; the newest new one is followed (null when none).
@@ -38,12 +38,8 @@ export function createAppPhone(context, ui) {
   }
 
   function mount() {
-    if (!enabled() || mounted) return;
+    if (!enabled() || mounted || $("phone-dock").hidden) return;
     mounted = true;
-    if (phoneHidden(location.search)) {
-      $("phone-dock").classList.add("phone-hidden");
-      return;
-    }
     const frame = document.createElement("iframe");
     frame.id = "phone-app";
     frame.title = "SPIRA 앱";

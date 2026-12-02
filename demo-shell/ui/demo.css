@@ -380,7 +380,6 @@ h1{font-size:var(--size-60);line-height:1.11;letter-spacing:-.065em;font-weight:
 /* The App's web build in the phone */
 #phone-app{position:absolute;inset:0;width:100%;height:100%;border:0;background:var(--surface)}
 .app-phone .phone-screen > :not(#phone-app){display:none}
-#phone-dock.phone-hidden{visibility:hidden}
 
 /* ---------------------------------------------------------------------------------------------------------------
    Presenter split (11-28): three surfaces on one neutral page. The phone keeps its App colours; the progress area
@@ -415,6 +414,7 @@ body{background:var(--page)}
 .presenter-drawer-panel,.replay-menu{border-radius:4px;box-shadow:none}
 
 .stage{inset:60px 0 68px;grid-template-columns:560px minmax(0,1fr);gap:0}
+.stage:has(> #phone-dock[hidden]){grid-template-columns:minmax(0,1fr)}
 .machine{display:flex;align-items:baseline;gap:12px;height:36px;margin:0;font-size:16px;color:var(--muted)}
 .machine b{font-size:18px;font-weight:700;color:var(--ink)}
 #phone-dock{flex-direction:column;justify-content:flex-start;padding-top:14px}

@@ -321,7 +321,10 @@ export function createPresenter(context, ui) {
     });
     const named = (id) => cues.find((cue) => cue.id === id);
     if (state.sharing) return { wait: "주문 접수" };
-    if (!state.episodeId || state.draft) return state.config.server ? named("share") : { wait: "서버 연결" };
+    if (!state.episodeId || state.draft) {
+      if (!state.config.server) return { wait: "서버 연결" };
+      return $("phone-dock").hidden ? { wait: "주문 접수" } : named("share");
+    }
     if (state.page === "reason") {
       // The presenter log has no phone card to tap yet: after S5 the next cue is the house.
       if (state.step >= ui.reasoning.reasonStep("plan") && (state.cardOpen || !state.cards.length || ui.reasoning.logMode())) {
