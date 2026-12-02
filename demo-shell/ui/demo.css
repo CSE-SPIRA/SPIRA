@@ -263,6 +263,9 @@ h1{font-size:var(--size-60);line-height:1.11;letter-spacing:-.065em;font-weight:
 #presenter-controls{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}
 #timeline .timeline-time{color:var(--ink);font-size:19px;font-weight:700;line-height:1.2;font-variant-numeric:tabular-nums}
 #timeline button.past{border-color:var(--green-line)}
+#timeline button{transition:background-color .25s ease,border-color .25s ease,color .25s ease}
+#timeline .timeline-person{font-size:var(--size-14,14px);color:var(--muted)}
+@media (prefers-reduced-motion: reduce){#timeline button{transition:none}}
 #timeline button[aria-current="step"]{border-color:var(--green-deep);background:var(--green-soft);color:var(--green-deep);font-weight:600;border-radius:0 0 9px 9px}
 .error{position:absolute;inset:43% 10% auto;text-align:center;color:var(--muted)}
 @media(prefers-reduced-motion:reduce){

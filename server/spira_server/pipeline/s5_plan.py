@@ -35,7 +35,7 @@ from ..db.models import (
     Window,
 )
 from ..kb.lists import get_lists
-from .s4_tasks import Catalog, Draft, S4Result, catalog_from, without_excluded
+from .s4_tasks import Catalog, Draft, S4Result, catalog_from, in_timeline_order, without_excluded
 from .s5_cards import card_text, touch
 
 log = logging.getLogger(__name__)
@@ -233,7 +233,7 @@ def finalize(episode_id: str, s4: S4Result, *, now: datetime | None = None) -> O
 
         # ④ cards ⑤ store
         cards = _cards(s, ep, bundles, kept, s4, now, cfg, out)
-        _store(s, ep, drafts, cards, out, now)
+        _store(s, ep, drafts, cards, out, now, line_order=in_timeline_order(drafts, s4.whens))
 
         # ⑥ publish
         if any(d.task_id not in out.dropped and not d.held for d in drafts):
@@ -373,8 +373,11 @@ def _cards(s: Session, ep: Episode, bundles: list[dict], kept: list[Draft], s4: 
     return task_card
 
 
-def _store(s: Session, ep: Episode, drafts: list[Draft], cards: dict[str, str], out: Outcome, now: datetime) -> None:
+def _store(s: Session, ep: Episode, drafts: list[Draft], cards: dict[str, str], out: Outcome, now: datetime,
+           line_order: list[Draft] | None = None) -> None:
+    """Tasks keep their numbered order; card lines follow `line_order` (schedule order, R74)."""
     positions: dict[str, int] = {}
+    rank = {d.task_id: k for k, d in enumerate(line_order or drafts)}
     for d in drafts:
         reason = out.dropped.get(d.task_id)
         if reason is None and d.source == "situation" and d.task_id not in cards:
@@ -388,7 +391,8 @@ def _store(s: Session, ep: Episode, drafts: list[Draft], cards: dict[str, str], 
                    status=status, need=d.need, line=d.line, actions=d.actions, trigger=d.trigger, end=d.end,
                    target_room=d.target_room, end_after_start_minutes=d.end_after_start_minutes, meta=meta,
                    drop_reason=reason))
-        if d.task_id in cards and not reason:
+    for d in sorted(drafts, key=lambda d: rank[d.task_id]):
+        if d.task_id in cards and not out.dropped.get(d.task_id):
             card_id = cards[d.task_id]
             positions[card_id] = positions.get(card_id, 0) + 1
             s.add(CardLine(card_id=card_id, task_id=d.task_id, position=positions[card_id], checked=True,

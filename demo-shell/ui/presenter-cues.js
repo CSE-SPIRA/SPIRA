@@ -56,6 +56,17 @@ export function houseEventTiming(chain, guestWindows, published = [], observedEn
   return { endTarget, guest: { target, until } };
 }
 
+// The parcel comes in the next day: 24 hours after the plan, or a minute before the first timed task
+// when that is sooner, so no task runs before the delivery while the clock jumps.
+export const DELIVERY_AFTER_MS = 24 * 3600 * 1000;
+export function deliveryTarget(chain, timeline = []) {
+  const planned = Date.parse(chain?.receipt?.at);
+  if (!Number.isFinite(planned)) return undefined;
+  const firstTask = Math.min(...timeline.filter(({ lines }) => lines?.some(({ when }) => when?.time))
+    .map(({ at }) => Date.parse(at)).filter(Number.isFinite));
+  return Math.min(planned + DELIVERY_AFTER_MS, firstTask - 60 * 1000);
+}
+
 export function buildPresenterCues({ path, chain, timeline = [], published = [], guestWindows = {}, clock }) {
   const cues = [{ id: "share", label: "공유" }, { id: "card", label: "준비 카드" }];
   if (path !== "house") return cues;
@@ -64,7 +75,8 @@ export function buildPresenterCues({ path, chain, timeline = [], published = [],
   const addEvent = (event, { at, target, until, label = HOME_CUES[event].label } = {}) => {
     moments.push({ id: event, kind: "event", event, ...HOME_CUES[event], label, at, target, until });
   };
-  addEvent("package.brought_in", { at: eventTime(published, "package.brought_in") ?? -Infinity });
+  addEvent("package.brought_in", { at: eventTime(published, "package.brought_in") ?? -Infinity,
+    target: clock ? deliveryTarget(chain, timeline) : undefined });
 
   if (clock) {
     const timed = new Map();
