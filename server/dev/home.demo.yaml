@@ -27,10 +27,10 @@ extra_devices:
   - {"id": "rice_cooker_01", "type": "rice_cooker", "room": "주방", "substrate": "virtual", "commands": [{"cmd": "set_cook_standby", "value_schema": {"menu": {"enum": ["백미", "잡곡", "현미"], "default": "백미"}, "finish_in_hours": {"range": [0, 12], "default": 0}}}], "events": ["started"], "never": ["start"], "noisy": false}
 
 calendar:
-  - {id: c1, title: "지아 생일파티 🎂", start: "+2d 14:00", end: "+2d 17:00"}
-  - {id: c2, title: "집 대청소 🧹", start: "+3d 10:00", end: "+3d 12:00"}
-  - {id: c3, title: "집에서 축구 응원 ⚽", start: "+4d 18:30", end: "+4d 21:30"}
-  - {id: c4, title: "강릉 여행 1박 2일 🧳", start: "+6d 09:00", end: "+7d 18:00"}
+  - {id: c1, title: "지아 생일파티 🎂", start: "+3d 14:00", end: "+3d 17:00"}
+  - {id: c2, title: "집 대청소 🧹", start: "+4d 10:00", end: "+4d 12:00"}
+  - {id: c3, title: "집에서 축구 응원 ⚽", start: "+5d 18:30", end: "+5d 21:30"}
+  - {id: c4, title: "강릉 여행 1박 2일 🧳", start: "+7d 09:00", end: "+8d 18:00"}
 
 # Optional. 10 or more past orders turn on "unusual items" (spec §8.2); fewer -> "주문 기록이 10개 미만".
 past_orders:

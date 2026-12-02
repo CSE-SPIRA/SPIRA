@@ -234,6 +234,14 @@ The old `/demo?episode=ep_9031&replay=1` link redirects to a completed local rec
 when available. Otherwise it keeps its read-only rehearsal behavior against the
 running stack.
 
+The house steps keep one cell per planned step from the moment the plan is shown: a guest arrival and the
+lines it sets off share the guest cell, and a person's control is counted on the cell it happened in
+(사람 조작 n) instead of adding a cell. When only a cell's state changes, that cell alone is redrawn.
+
+With a rehearsal clock, the 택배 들이기 cue first moves the clock to the next day
+(24 hours after the plan) or to one minute before the first timed line, whichever
+is sooner, so no line runs before the parcel comes in.
+
 The house timeline lists timed plan lines and World events. A timed line opens
 when the Simulator journal records a change from its Hub operation. The automatic
 손님 맞이 cue and its waiting step require a `guest_arrived` line with a valid

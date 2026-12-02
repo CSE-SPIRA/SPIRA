@@ -1447,11 +1447,16 @@ test("cue keys send once, wait for observations and reach the scheduled time bef
   await settle();
   assert.equal(shell.byId("home-running").textContent, "실행 중");
   assert.equal(cue.disabled, true);
+  // The clock first moves to the next day (or just before the first timed task), then the parcel comes in.
+  assert.equal(commands.length, 1);
+  assert.ok(Date.parse(commands[0]) > Date.parse(start));
+  await shell.runTimer(1300);
+  await settle();
   delivery.resolve(Response.json({ applied: true }));
   await settle();
   shell.pressKey("ArrowRight");
   await settle();
-  assert.deepEqual(commands, ["delivery"]);
+  assert.deepEqual(commands.slice(1), ["delivery"]);
   visible.push(delivered);
   await shell.runFor(800);
 
@@ -1499,7 +1504,7 @@ test("cue keys send once, wait for observations and reach the scheduled time bef
     values: Object.fromEntries(Object.keys(row.values).map(key => [key, null])) })));
   await shell.runTimer(800);
   assert.deepEqual(commands, [
-    "delivery", ...["t_clean#1", "t_safe#2"].map((id) => new Date(relations[id].trigger.time).toISOString()),
+    commands[0], "delivery", ...["t_clean#1", "t_safe#2"].map((id) => new Date(relations[id].trigger.time).toISOString()),
     new Date(guests.at).toISOString(), "guests_arrive", new Date(relations["t_oven#4"].trigger.time).toISOString(),
     new Date(end.at).toISOString(), "event_end",
   ]);
@@ -2718,4 +2723,33 @@ test("the house leaves out World facts from before this plan and waits for no ev
   assert.equal(moments.some(({ id }) => id.startsWith("event:")), false);
   const cardless = buildMoments({ chain: { ...chain, cards: [] }, wording, facts });
   assert.equal(cardless.some(({ id }) => id === "waiting:event_end"), false);
+});
+
+
+test("timeline cells stay the same from the plan to the guests and a person's control", async () => {
+  const { timelineCells } = await import("../ui/house-timeline.js");
+  const keys = (moments) => { const cells = timelineCells(moments); return cells.map(({ head }) => cells.keyOf(head)); };
+  const before = [{ id: "plan", kind: "plan" }, { id: "waiting:package.brought_in", kind: "delivery" },
+    { id: "line:t_clean#1", kind: "line" }, { id: "waiting:guest_arrived", kind: "guests" },
+    { id: "waiting:event_end", kind: "end" }];
+  const after = [{ id: "plan", kind: "plan" }, { id: "event:package.brought_in:1", kind: "delivery" },
+    { id: "line:t_clean#1", kind: "line" }, { id: "person:cleaner_01:2", kind: "person" },
+    { id: "event:guest_arrived:3", kind: "guests" }, { id: "line:t_mood#3", kind: "line", follows: "event:guest_arrived:3" },
+    { id: "event:event_end:4", kind: "end" }];
+  assert.deepEqual(keys(after), keys(before));
+  const cells = timelineCells(after);
+  assert.deepEqual(cells[2].people, [3]);
+  assert.deepEqual(cells[3].members, [4, 5]);
+});
+
+test("the parcel comes in a day after the plan, or a minute before the first timed task", async () => {
+  const { deliveryTarget } = await import("../ui/presenter-cues.js");
+  const chain = { receipt: { at: "2026-12-02T13:37:00+09:00" } };
+  const at = (iso) => Date.parse(iso);
+  const timed = (iso) => ({ at: iso, lines: [{ when: { time: iso } }] });
+  assert.equal(deliveryTarget(chain, [timed("2026-12-04T13:00:00+09:00")]), at("2026-12-03T13:37:00+09:00"));
+  assert.equal(deliveryTarget(chain, [timed("2026-12-03T10:00:00+09:00")]), at("2026-12-03T09:59:00+09:00"));
+  assert.equal(deliveryTarget(chain, [{ at: "2026-12-02T14:00:00+09:00", lines: [{ when: { event: "guest_arrived" } }] }]),
+    at("2026-12-03T13:37:00+09:00"));
+  assert.equal(deliveryTarget({ receipt: {} }, []), undefined);
 });

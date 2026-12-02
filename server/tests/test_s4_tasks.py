@@ -313,3 +313,24 @@ def test_r69_guest_arrival_only_with_guests():
     assert not guests_expected(bundle("kid_birthday_party"))
     assert not guests_expected(bundle("home_party"))
     assert guests_expected(bundle("home_party", "손님 여러 명"))
+
+
+def test_r74_situation_tasks_in_schedule_order():
+    """R74: card lines and the display follow the schedule; ids keep the numbered order."""
+    from datetime import datetime, timezone, timedelta
+    from spira_server.pipeline.s4_tasks import Draft, When, in_timeline_order
+    kst = timezone(timedelta(hours=9))
+    w = When(start=datetime(2026, 12, 4, 14, 0, tzinfo=kst), end=datetime(2026, 12, 4, 17, 0, tzinfo=kst),
+             source="calendar")
+
+    def draft(task_id, trigger, source="situation"):
+        return Draft(task_id=task_id, source=source, way="run", actions=[], trigger=trigger, end={}, need=None,
+                     line=task_id, target_room=None, bundle=0 if source == "situation" else None)
+    drafts = [draft("t_safe#1", {"time": "2026-12-04T13:30:00+09:00"}),
+              draft("t_clean#2", {"time": "2026-12-04T13:00:00+09:00"}),
+              draft("t_mood#3", {"event": "guest_arrived", "first_only": True}),
+              draft("t_oven#4", {"time": "2026-12-04T13:30:00+09:00"}),
+              draft("t_fridge#5", {"event": "package.brought_in", "released": False}, source="item"),
+              draft("t_wait#6", None)]
+    assert [d.task_id for d in in_timeline_order(drafts, {0: w})] == [
+        "t_clean#2", "t_safe#1", "t_oven#4", "t_mood#3", "t_fridge#5", "t_wait#6"]

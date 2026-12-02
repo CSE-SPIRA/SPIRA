@@ -4,6 +4,41 @@ import { withSceneArtwork } from "./artwork/scene.js";
 import { buildMoments, momentScene, sendScene } from "./scene-rules.js";
 import { planPreviewMoments, savedPlanStage } from "./plan-preview.js";
 
+// Timeline cells (R75): each planned step keeps one cell. A guest arrival and the lines it sets off form one cell;
+// a waiting event and its occurrence share a key; a person's control belongs to the cell before it.
+export function timelineCells(moments) {
+  const cells = [];
+  const byKey = new Map();
+  const occurrences = new Map();
+  const keyOf = new Map();
+  moments.forEach((moment, index) => {
+    if (moment.kind === "person" && cells.length) {
+      cells.at(-1).people.push(index);
+      return;
+    }
+    const lead = moment.follows && byKey.get(keyOf.get(moments.findIndex(({ id }) => id === moment.follows)));
+    if (lead) {
+      lead.members.push(index);
+      return;
+    }
+    let key = moment.id;
+    const waiting = /^waiting:(.+)$/.exec(moment.id);
+    const event = /^event:(.+):[^:]+$/.exec(moment.id);
+    if (waiting || event) {
+      const name = (waiting ?? event)[1];
+      const seen = occurrences.get(name) ?? 0;
+      occurrences.set(name, seen + 1);
+      key = seen ? `${moment.id}` : `event:${name}`;
+    }
+    keyOf.set(index, key);
+    const cell = { head: index, members: [index], people: [] };
+    byKey.set(key, cell);
+    cells.push(cell);
+  });
+  cells.keyOf = (head) => keyOf.get(head);
+  return cells;
+}
+
 export function createHouseTimeline(context, ui) {
   const { state, RECORDING, $, notice, REPLAY, observe, sleep, api } = context;
   let journalRead;
@@ -154,26 +189,47 @@ export function createHouseTimeline(context, ui) {
     $("home-title").textContent = [current.story, title,
       current.changedCount ? `${current.changedCount}개 바뀜` : ""].filter(Boolean).join(" · ");
     const steps = $("timeline");
-    const markup = rows(moments, (moment, index) => {
+    // One cell per planned step, fixed from the moment the plan is shown: an arrival and the lines it sets off
+    // share the guest cell, and a person's control is marked on the cell it happened in (no new cell).
+    const cells = timelineCells(moments);
+    const cellMarkup = cells.map(({ head, members, people }) => {
+      const moment = moments[head];
       const timing = moment.at && moment.story
         ? `<time class="timeline-time" datetime="${esc(moment.at)}">${esc(moment.story)}</time>`
         : moment.kind === "planned" || moment.planText?.length
           ? `<span class="timeline-time">${esc(moment.story || moment.title)}</span>` : "";
-      const labels = moment.planText?.length
-        ? [...(moment.kind === "delivery" && moment.at ? [moment.title] : []), ...moment.planText]
+      const followers = members.slice(1).map(index => moments[index]);
+      const planText = [...new Set([...moment.planText ?? [], ...followers.flatMap(step => step.planText ?? [])])];
+      const labels = planText.length
+        ? [...((moment.kind === "delivery" && moment.at) || followers.length ? [moment.title] : []), ...planText]
         : [moment.title];
-      if (index === selected && guestEnd && departing?.count > 0) labels.push("손님 나감");
-      return `<li${moment.kind === "delivery" && moment.planText?.length ? " class=\"delivery-plan\"" : ""}><button type="button" data-step="${index}"
-      ${index === selected ? 'aria-current="step"' : ""}
-      ${index < selected && moment.ready ? 'class="past"' : ""}
-      ${state.homeBusy || moment.awaitingViewer || !moment.ready ? "disabled" : ""}>
-      ${timing}${labels.map(label => `<span class="timeline-title">${esc(label)}</span>`).join("")}${moment.ready ? "" : `<small>${moment.state === "off" ? "꺼짐" : "대기"}</small>`}
+      const inCell = members.includes(selected) || people.includes(selected);
+      if (inCell && guestEnd && departing?.count > 0) labels.push("손님 나감");
+      const ready = members.some(index => moments[index].ready);
+      const past = ready && Math.max(...members, ...people) < selected;
+      const pick = inCell ? selected : head;
+      const blocked = state.homeBusy || moment.awaitingViewer || !ready;
+      return `<li${moment.kind === "delivery" && moment.planText?.length ? " class=\"delivery-plan\"" : ""}><button type="button" data-step="${pick}"
+      ${inCell ? 'aria-current="step"' : ""}
+      ${past ? 'class="past"' : ""}
+      ${blocked ? "disabled" : ""}>
+      ${timing}${labels.map(label => `<span class="timeline-title">${esc(label)}</span>`).join("")}${people.length
+        ? `<span class="timeline-person">사람 조작 ${people.length}</span>` : ""}${ready ? "" : `<small>${moment.state === "off" ? "꺼짐" : "대기"}</small>`}
       </button></li>`;
     });
+    const markup = cellMarkup.join("");
     if (steps.dataset.content !== markup) {
       const focused = steps.contains(document.activeElement);
+      const keys = cells.map(({ head }) => cells.keyOf(head)).join("\n");
+      const items = [...steps.querySelectorAll?.(":scope > li") ?? []];
+      if (steps.dataset.keys === keys && items.length === cellMarkup.length) {
+        // Same cells as before: change only the cells that differ, so the strip does not redraw.
+        cellMarkup.forEach((cell, index) => { if (items[index].outerHTML !== cell) items[index].outerHTML = cell; });
+      } else {
+        steps.innerHTML = markup;
+      }
       steps.dataset.content = markup;
-      steps.innerHTML = markup;
+      steps.dataset.keys = keys;
       if (focused) (steps.querySelector('[aria-current="step"]:enabled') || $("next")).focus({ preventScroll: true });
     }
     if (steps.dataset.selected !== current.id) {
@@ -181,7 +237,9 @@ export function createHouseTimeline(context, ui) {
       const button = steps.querySelector('[aria-current="step"]');
       if (button) {
         const left = button.offsetLeft, right = left + button.offsetWidth;
-        steps.scrollLeft = Math.max(right - steps.clientWidth, Math.min(left, steps.scrollLeft));
+        const target = Math.max(right - steps.clientWidth, Math.min(left, steps.scrollLeft));
+        if (typeof steps.scrollTo === "function") steps.scrollTo({ left: target, behavior: "smooth" });
+        else steps.scrollLeft = target;
       }
     }
     // A visual layer failure must not leave the timeline or Next button on an older step.

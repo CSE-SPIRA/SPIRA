@@ -661,6 +661,30 @@ def lenient_parse(raw: Any, schema: type[BaseModel]) -> tuple[BaseModel | None, 
     return schema.model_construct(**parts), invalid
 
 
+def timeline_key(trigger: dict | None, w: When | None) -> tuple[float, int]:
+    """Where a task falls on the schedule (R74): a time trigger at its time; a guest_arrived trigger at the
+    schedule start and an event_end trigger at its end (ahead of a time task at that same moment); a held task
+    (no trigger) last."""
+    if not trigger:
+        return (float("inf"), 2)
+    if "time" in trigger:
+        return (clock.parse(trigger["time"]).timestamp(), 1)
+    if w is None:
+        return (float("inf"), 0)
+    at = w.end if trigger.get("event") == "event_end" else w.start
+    return (at.timestamp(), 0)
+
+
+def in_timeline_order(drafts: list[Draft], whens: dict[int, When | None]) -> list[Draft]:
+    """Situation tasks of each bundle in schedule order (R74), for the card and the display; item tasks stay
+    where they were. Task ids keep the order the tasks were numbered in."""
+    def key(pos: int, d: Draft) -> tuple:
+        return (d.bundle, *timeline_key(d.trigger, whens.get(d.bundle)), pos)
+    situation = [i for i, d in enumerate(drafts) if d.source == "situation" and d.bundle is not None]
+    ordered = iter(sorted(situation, key=lambda i: key(i, drafts[i])))
+    return [drafts[next(ordered)] if i in situation else d for i, d in enumerate(drafts)]
+
+
 def _situation_drafts(plan: BaseModel, bad: set[int], active: list[int], bundles: list[dict],
                       whens: dict[int, When | None], reactions: dict[int, Reactions], catalog: Catalog, cfg: Config,
                       result: S4Result) -> list[Draft]:
@@ -738,7 +762,8 @@ def store_result(episode_id: str, result: S4Result) -> None:
                   for k, w in result.whens.items()},
         "skipped_bundles": {str(k): v for k, v in result.skipped_bundles.items()},
         "drafts": [{**d.contract(), "need": d.need, "line": d.line, "target_room": d.target_room, "bundle": d.bundle,
-                    "meta": {k: v for k, v in d.meta.items() if k in ("item", "kind", "slug")}} for d in result.drafts],
+                    "meta": {k: v for k, v in d.meta.items() if k in ("item", "kind", "slug")}}
+                   for d in in_timeline_order(result.drafts, result.whens)],
         "dropped": [{**x, **result.dropped_detail.get(x.get("slug") or "", {})} for x in result.dropped],
     }
     with session_scope() as s:
