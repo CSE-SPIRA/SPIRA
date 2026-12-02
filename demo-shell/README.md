@@ -121,9 +121,11 @@ panel; build it with `app/scripts/demo-shell-web`. The App calls
 no hub routes), forwarded with `DEMO_APP_TOKEN`. The right panel follows any
 **new** order of the household (`GET …/episodes?limit=5` every 1.5 s; orders
 already there when the page opened are not followed), so an order sent from a
-real phone to the same household shows here too. **새로 시작** also clears the
-App's saved state (`spira.*` and `flutter.spira.*` in this origin's local storage). A replay
-shows the stored order on the phone instead of the App (`ui/replay-phone.js`).
+real phone to the same household shows here too. In a live run, `?phone=0`
+hides the phone dock, including the upload panel when there is no App build.
+**새로 시작** also clears the App's saved state (`spira.*` and `flutter.spira.*`
+in this origin's local storage). A replay keeps the phone even with `?phone=0`
+to show the stored order, including any saved screenshots (`ui/replay-phone.js`).
 
 In the house, step 7 (기억 저장) opens by itself once every card has the
 Server's verdict, the moment the App turns its card into the memory sheet.
@@ -132,8 +134,9 @@ Real phone (시연). `server/scripts/demo_live.sh --lan` listens on the local
 network and sets `DEMO_APP_LAN=1`: a phone on a private address may then call
 `/demo/app-api/…` only; every other path still answers loopback only. Build the
 phone's App against `http://<this Mac's address>:8733/demo/app-api` with
-`SPIRA_HOUSEHOLD_ID=h_demo`. Open `/demo?phone=0` to keep the phone's place
-empty for a mirrored screen; the panel still follows the household's orders.
+`SPIRA_HOUSEHOLD_ID=h_demo`. Open `/demo?phone=0` to give the Server log, stepper
+and house the full stage width. Share from the real phone; the shell still
+follows new orders for the same household.
 
 Server replay (`ui/replays.js`, server/spec.md 12.5). When a live run has
 finished S5, **재현용 보관** in the log head keeps it (`POST /demo/api/keep/{id}`,
@@ -337,8 +340,8 @@ for the story clock.
 - `ready` records arrival by stage. The house uses the active Hub `receipt`
   to open and builds its timeline from card times, Hub task relations and World facts.
 
-The fixed 1920×1080 stage has two columns. The 448×850 phone stays at the top
-of the left column under its label. The right column has the stepper (and, on
+By default, the fixed 1920×1080 stage has two columns. The 448×850 phone stays
+at the top of the left column under its label. The right column has the stepper (and, on
 S1–S5, the architecture strip) above the judgment or house. At 1440×900, `fit()` scales the frame to 75% and centers it. The phone
 content can scroll when a card is long or several cards arrive.
 

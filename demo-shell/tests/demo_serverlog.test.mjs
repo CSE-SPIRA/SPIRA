@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import { idleLog, serverLog, stageFinished } from "../ui/serverlog.js";
-import { clearAppStore, newestNew } from "../ui/app-phone.js";
+import { clearAppStore, newestNew, phoneHidden } from "../ui/app-phone.js";
 import { replayAt, replayFromQuery, replayHref, replayMenu } from "../ui/replays.js";
 
 const trace = {
@@ -110,6 +110,13 @@ test("S1 attributes show key and value, not an object", () => {
       attributes: [{ key: "보관", value: "냉장", source: "냉장" }] }] } } : s) }, "s1", 20);
   assert.match(html, /보관 냉장/);
   assert.doesNotMatch(html, /object Object/);
+});
+
+test("phone=0 hides the live dock and keeps the replay phone", () => {
+  assert.equal(phoneHidden("?phone=0"), true);
+  assert.equal(phoneHidden("?phone=0", true), false);
+  assert.equal(phoneHidden("?phone=1"), false);
+  assert.equal(phoneHidden("?owners=1"), false);
 });
 
 test("app phone: only orders after the first list are followed, and only the App's own keys are cleared", () => {
