@@ -39,12 +39,12 @@
 \IEEEauthorblockN{Yejoon Kim}
 \IEEEauthorblockA{\small\textit{Dept. of Information Systems}\\\textit{Hanyang University}\\Seoul, Republic of Korea\\yejoonkim1340@gmail.com}
 }
-\IEEEaftertitletext{\vspace{-\baselineskip}{\centering\footnotesize CSE 406 Software Engineering --- Team SPIRA --- Submissions C and D (draft of 2026-11-30)\par}\vspace{0.5em}}
+\IEEEaftertitletext{\vspace{-\baselineskip}{\centering\footnotesize CSE 406 Software Engineering --- Team SPIRA --- Submissions C, D, and E (draft of 2026-12-03)\par}\vspace{0.5em}}
 \begin{document}
 \maketitle
 \raggedbottom
 \begin{abstract}
-Online delivery brings products to the door, but users must still prepare the home for the situation those products indicate. \textbf{SPIRA} connects a shared order to household preparation through retrieval-augmented purchase-intent inference. Before launch there are no real purchase-intent records, so language-model agents from three companies generate synthetic order cases over 30 intents; two models from different companies label each case blindly, and batches pass a quality gate before they are embedded and loaded. For each shared order, the Server reads the screenshot, retrieves similar cases, and makes one intent judgment with a language model. Code then finds the time, limits tasks to the household's delegated devices, and publishes a versioned plan that the Home Hub pulls, executes, reads back, and restores. The home acts at only two moments: the time of the intended occasion and the moment a package is brought in. The user receives one card per preparation and can stop it or switch off a single line. Stops, switched-off lines, and person-made changes become household memory. The knowledge base holds 17,998 synthetic cases in three versions, and the Server, Home Hub, test home, and App run together on a demonstration home of 13 devices. This paper updates the requirements and specifications of Submission B to the current design and adds the architecture, implementation, and use cases.
+Online delivery brings products to the door, but users must still prepare the home for the situation those products indicate. \textbf{SPIRA} connects a shared order to household preparation through retrieval-augmented purchase-intent inference. Before launch there are no real purchase-intent records, so language-model agents from three companies generate synthetic order cases over 30 intents; two models from different companies label each case blindly, and batches pass a quality gate before they are embedded and loaded. For each shared order, the Server reads the screenshot, retrieves similar cases, and makes one intent judgment with a language model. Code then finds the time, limits tasks to the household's delegated devices, and publishes a versioned plan that the Home Hub pulls, executes, reads back, and restores. The home acts at only two moments: the time of the intended occasion and the moment a package is brought in. The user receives one card per preparation and can stop it or switch off a single line. Stops, switched-off lines, and person-made changes become household memory. The knowledge base holds 24,779 synthetic cases in four versions, the Server runs on Amazon Web Services, and the Home Hub, test home, and App run against it on a demonstration home of 13 devices. On 100 new orders built from real shopping-mall product names, adding the synthetic knowledge base raised intent accuracy from 78\% to 83\% and, on orders where intent items are mixed with ordinary groceries, from 68\% to 78\%; with 100 orders the difference is not yet significant (McNemar $p=0.18$). This paper updates the requirements and specifications of Submission B to the current design and adds the architecture, implementation, use cases, and evaluation.
 \end{abstract}
 \begin{IEEEkeywords}smart home, purchase intent, synthetic knowledge, retrieval-augmented generation, household preparation\end{IEEEkeywords}
 
@@ -127,7 +127,7 @@ The requirements of Submissions A and B remain the basis. This section restates 
 
 \textbf{Privacy and Data Minimization.} Masked items store only group and quantity and never reach embedding, intent, tasks, notices, or rationale. Temporary images are deleted within one day, and device-state events after 14 days. Synthetic-case generation and labeling never receive real orders or household records.
 
-\textbf{Evaluability.} The retrieval contribution shall be evaluated on new orders that are not in the knowledge base, under three conditions: no knowledge base (C0), knowledge base (C1), and knowledge base with household context (C2), each with a free Gemini model and Claude Sonnet 5.5, with the knowledge base fixed at one version before the main run (the evaluation plan names \texttt{kb-v1}; tuning on 2026-11-29 used \texttt{kb-v3}). Synthetic results shall not be presented as evidence of real adoption.
+\textbf{Evaluability.} The retrieval contribution shall be evaluated on new orders that are not in the knowledge base, with the same model, prompt, and orders, changing only whether the synthetic knowledge base is attached: no knowledge base (C0), knowledge base (C1), and a control that gives C1's text with another order's case block (C1-shuffled). Household context (C2) is used only in tuning. Answers, retrieval numbers, prompts, and the knowledge-base version shall be fixed before the main run (Section~\ref{sec:eval}). Synthetic results shall not be presented as evidence of real adoption.
 
 \textbf{Demonstration Boundary.} The demonstration shall prioritize the birthday episode and an ordinary grocery order. Simulated and physical devices shall be labeled on every interface.
 
@@ -137,10 +137,10 @@ Development uses a MacBook Air (\texttt{Mac16,12}) with an Apple M4 processor, 1
 
 Python 3.12 is used for the Server, Home Hub, and test home because these parts share HTTP handling, validation, and test utilities, and because the knowledge-base embedding package is a Python library. The App uses Flutter with Dart 3.14 so that sharing, cards, rationale, and settings live in one codebase. PostgreSQL 16 with pgvector stores episodes, plans, memory, and the synthetic-case index.
 
-\textbf{Cost.} The prototype reuses the MacBook Air and existing Android phones, so its hardware cost is KRW 0; a Tapo light is the only planned new device. Synthetic cases are generated with team members' existing language-model subscriptions, so the knowledge base adds no cost. Runtime model calls are logged per call for later cost reporting. Deployment on Amazon Web Services is planned: one RDS for PostgreSQL instance with pgvector holding the server tables and a knowledge-base snapshot, an S3 bucket for screenshots with a one-day lifecycle, and a Server host with at least 4 GB of memory for BGE-M3. The database was estimated at USD 20--25 per month for a \texttt{db.t4g.micro} class; it is not deployed yet.
+\textbf{Cost.} The prototype reuses the MacBook Air and existing Android phones, so its hardware cost is KRW 0; a Tapo light is the only planned new device. Synthetic cases are generated with team members' existing language-model subscriptions, so the knowledge base adds no cost. Runtime model calls are logged per call; the evaluation's model calls cost about USD 10 in total (Section~\ref{sec:eval}). Since 2026-12-02 the Server runs on Amazon Web Services: an EC2 \texttt{t4g.large} instance (arm64, 8 GB, enough for BGE-M3) runs the Server in Docker Compose behind Caddy with TLS, and one RDS for PostgreSQL 16 \texttt{db.t4g.micro} instance with pgvector holds the server tables and a knowledge-base snapshot copied from Neon (\texttt{kb-v4}, 24,779 rows). Settings and secrets come from Systems Manager Parameter Store, and shell access uses Session Manager without SSH. Running costs about USD 3 per day, or under USD 1 per day with the EC2 instance stopped between demonstrations.
 
 \subsection{Software in Use}
-The Server uses FastAPI, Uvicorn, Pydantic, SQLAlchemy 2, Alembic, psycopg 3, pgvector, APScheduler, and the Anthropic SDK; the Hub and test home use FastAPI, httpx, SQLite, and Paho MQTT with a Mosquitto broker. Exact versions are pinned in each folder's project file. The knowledge base is built in a separate repository whose GitHub Actions workflow assembles, compares, gates, deduplicates, embeds with BGE-M3 \cite{ref15}, and loads cases. During development the knowledge base is served from a Neon PostgreSQL database through a read-only role. Official policies for Python, PostgreSQL, pgvector, and Flutter are cited in \cite{ref9}--\cite{ref14}.
+The Server uses FastAPI, Uvicorn, Pydantic, SQLAlchemy 2, Alembic, psycopg 3, pgvector, APScheduler, and the Anthropic SDK; the Hub and test home use FastAPI, httpx, SQLite, and Paho MQTT with a Mosquitto broker. Exact versions are pinned in each folder's project file. The knowledge base is built in a separate repository whose GitHub Actions workflow assembles, compares, gates, deduplicates, embeds with BGE-M3 \cite{ref15}, and loads cases. During development the knowledge base is served from a Neon PostgreSQL database through a read-only role; for deployment a script copies cases up to one version into RDS in one transaction. Official policies for Python, PostgreSQL, pgvector, and Flutter are cited in \cite{ref9}--\cite{ref14}.
 
 \subsection{Task Distribution}
 \begin{table}[H]
@@ -254,16 +254,16 @@ close_window(card):
 The App polls cards every 30 seconds and shows at most one local notification per card update flagged \texttt{notify}. The rationale view reads stored evidence, intents, knowledge-base counts, tasks with devices and rooms, executions, and observations.
 
 \subsection{Evaluation and Demonstration}
-The evaluation varies only the input to S3 (C0, C1, C2) and the model, records intent or no-intent, bundle items, unsupported details, and output validity, and uses orders that are not in the knowledge base. Switches \texttt{KB\_MODE}, \texttt{HOME\_CONTEXT}, and \texttt{KB\_SAMPLE} select the conditions, and every model call is logged. A tuning set of 20 orders (four basket types, three calendar kinds, and three homes) stores rendered cart images and a frozen S1 output, so retrieval numbers can be swept without calling S1 again (\texttt{server/scripts/tune.py}). Main results are pending. The demonstration combines the birthday order and an ordinary grocery order, with labeled simulated and physical devices.
+The evaluation varies only the input to S3 (C0, C1, C2) and the model, records intent or no-intent, bundle items, unsupported details, and output validity, and uses orders that are not in the knowledge base. Switches \texttt{KB\_MODE}, \texttt{HOME\_CONTEXT}, and \texttt{KB\_SAMPLE} select the conditions, and every model call is logged. A tuning set of 20 orders (four basket types, three calendar kinds, and three homes) stores rendered cart images and a frozen S1 output, so retrieval numbers can be swept without calling S1 again (\texttt{server/scripts/tune.py}). The main evaluation and its results are in Section~\ref{sec:eval}. The demonstration combines the birthday order and an ordinary grocery order, with labeled simulated and physical devices.
 
 \section{Architecture Design and Implementation}
 \subsection{Overall Architecture}
-Fig.~\ref{fig:arch} shows the components and the data that flows between them. On the phone, the user takes a screenshot of an order in a shopping app such as Coupang and shares it to the SPIRA App (Flutter), which sends the order screenshots to the Server and receives suggested home actions as preparation cards. The Server is a FastAPI application in Docker on Amazon EC2; it contains S1--S7, sends the order and similar cases to the Claude API and receives the intent and tasks, and searches similar cases in Amazon RDS for PostgreSQL with pgvector, which also stores episodes and memory. The Home Hub, drawn as an LG ThinQ ON hub, receives the device schedule and returns events and results; it sends commands to home appliances and IoT devices and receives their state. The knowledge base holds synthetic purchase-intent cases from three language models: Claude, ChatGPT (Codex), and Gemini agents produce cases and cross-labels, and a GitHub Actions pipeline collects cases, compares blind cross-labels, validates batches (pass or reject), embeds item lists with BGE-M3, and loads cases and embeddings into the database. Arrows show the direction of data; the App and the Hub fetch cards and plans from the Server, which never calls them. The AWS deployment is planned; the prototype runs on one Mac.
+Fig.~\ref{fig:arch} shows the components and the data that flows between them. On the phone, the user takes a screenshot of an order in a shopping app such as Coupang and shares it to the SPIRA App (Flutter), which sends the order screenshots to the Server and receives suggested home actions as preparation cards. The Server is a FastAPI application in Docker on Amazon EC2; it contains S1--S7, sends the order and similar cases to the Claude API and receives the intent and tasks, and searches similar cases in Amazon RDS for PostgreSQL with pgvector, which also stores episodes and memory. The Home Hub, drawn as an LG ThinQ ON hub, receives the device schedule and returns events and results; it sends commands to home appliances and IoT devices and receives their state. The knowledge base holds synthetic purchase-intent cases from three language models: Claude, ChatGPT (Codex), and Gemini agents produce cases and cross-labels, and a GitHub Actions pipeline collects cases, compares blind cross-labels, validates batches (pass or reject), embeds item lists with BGE-M3, and loads cases and embeddings into the database. Arrows show the direction of data; the App and the Hub fetch cards and plans from the Server, which never calls them. The Server has run on AWS since 2026-12-02 (\texttt{https://api.spirademo.click}); the Home Hub, the test home with its MQTT broker, and the demonstration shell run on a laptop and pull from the deployed Server over HTTPS.
 
 \begin{figure*}[!t]
 \centering
 \includegraphics[width=\textwidth]{spira-architecture.png}
-\caption{Overall architecture of SPIRA. Arrows show the direction of data. The AWS boundary (EC2, RDS) marks the planned deployment.}
+\caption{Overall architecture of SPIRA. Arrows show the direction of data. The AWS boundary (EC2, RDS) marks the deployment that has served the demonstration since 2026-12-02.}
 \label{fig:arch}
 \end{figure*}
 
@@ -290,8 +290,9 @@ Table~\ref{tab:dirs} lists the source layout of the \texttt{CSE-SPIRA/SPIRA} rep
 \texttt{contracts/} & \texttt{openapi/app.yaml}, \texttt{openapi/hub.yaml}, \texttt{schemas/*.json}, \texttt{kb/intents.json}, \texttt{fixtures/}, \texttt{generated/} & Shared contract & Generated Python and Dart models \\
 \texttt{demo-shell/} & \texttt{demo.py}, \texttt{ui/}, \texttt{design/} (tokens, vocabulary) & Demonstration & Phone and Server judgment side by side \\
 \texttt{server/scripts/}, \texttt{server/eval/} & \texttt{dry\_run.py}, \texttt{tune.py}, \texttt{demo\_live.sh}, \texttt{demo\_peers.py}, \texttt{eval/tuning/} (orders, images, frozen S1 output) & Tools and tuning & Dry runs, retrieval sweep, demo launcher \\
+\texttt{deploy/aws/} & \texttt{compose.yml}, \texttt{Caddyfile}, \texttt{make-env.sh}, \texttt{migrate.sh}, \texttt{kb-cut.sh} & Deployment & EC2, RDS, Parameter Store \\
 \texttt{docs/} & \texttt{architecture.md}, \texttt{spira-architecture.png}, \texttt{paper.tex}, \texttt{paper.pdf} & Documentation & This paper \\
-\texttt{SPIRA\_KB} (separate) & \texttt{config/pipeline.yaml}, \texttt{data/*/batches/}, \texttt{config/lists/seed\_with.yaml}, embedding package \texttt{spira-kb} & Knowledge base & GitHub Actions; tags \texttt{kb-v1}--\texttt{kb-v3} \\
+\texttt{SPIRA\_KB} (separate) & \texttt{config/pipeline.yaml}, \texttt{data/*/batches/}, \texttt{config/lists/seed\_with.yaml}, embedding package \texttt{spira-kb} & Knowledge base & GitHub Actions; tags \texttt{kb-v1}--\texttt{kb-v4} \\
 \bottomrule
 \end{tabularx}
 \label{tab:dirs}
@@ -307,9 +308,30 @@ Table~\ref{tab:dirs} lists the source layout of the \texttt{CSE-SPIRA/SPIRA} rep
 \subsection{Synthetic Purchase-Intent Knowledge Base}
 \textbf{Purpose.} The knowledge base provides retrievable purchase-intent cases before real records exist.
 
-\textbf{Process.} Lists are fixed first: 30 intents, 30 calendar tags, and 20 household types. Agents built on Gemini, Codex, and Claude generate order bundles; two models from different companies label each case without seeing each other's label; a GitHub Actions job (\texttt{spira tick}) assembles batches, compares labels, applies a quality gate, removes near duplicates above 0.97 similarity, embeds item lists with BGE-M3, and loads cases.
+\textbf{Process.} Lists are fixed first: 30 intents, 30 calendar tags, and 20 household types. Agents built on Gemini, Codex, and Claude generate order bundles; two models from different companies label each case without seeing each other's label; a GitHub Actions job (\texttt{spira tick}) assembles batches, compares labels, applies a quality gate, removes near duplicates above 0.97 similarity, embeds item lists with BGE-M3, and loads cases. A team member starts a cycle with the \texttt{/spira-start} command; each agent commits its generated cases or labels to the repository, and the commit, not a running server, triggers the next workflow step, so the pipeline needs no always-on machine. Generation targets in the fourth cycle are seeded from Amazon purchase records in five steps: category clean-up, domain filtering, extraction of base events, co-purchase analysis within a time window, and threshold filtering; the surviving cue kinds and co-purchased item hints feed the generation targets. Table~\ref{tab:kbcase} follows one case from intent definition to database row.
 
-\textbf{Status.} The tag \texttt{kb-v1} contains the first-cycle batches A1 and B1; five of six batches recorded 5,166 loaded cases, and one batch records zero loaded rows, which is under review. All six first-cycle batches missed the automatic gate, mostly by small margins: on the B-type re-read metric, three batches scored 84.0--84.8\% against a starting threshold of 85\%, and every batch had three to five underproduced intents. The knowledge-base owner passed each batch with a written reason, as the design treats the first thresholds as starting values. Human review covered 30 cases per batch, with 0 to 3 of 30 labels judged wrong. The most frequent label disagreements were between an intent and \texttt{none} (e.g., home party versus none in 35 cases), which shows that deciding whether an order has an intent is harder than choosing among intents. Two more cycles followed: \texttt{kb-v2} (2026-11-26) and \texttt{kb-v3} (2026-11-29). By 2026-11-29 eighteen batches were loaded with 17,998 cases (6,203, 6,236, and 6,184 rows per version); only one batch passed the automatic gate, and the others were loaded on the same written-reason basis. From the fourth cycle, which was being labeled on 2026-11-29, each generation target draws cue kinds and co-purchased item hints from an analysis of Amazon purchase records; the raw data stay outside the repository, and only Korean names and shares are kept. Intent definitions version 4 add a scope with the boundary to similar intents, and labelers now see only the scope.
+\begin{table*}[!t]
+\caption{One Synthetic Case Through the Knowledge-Base Pipeline (\texttt{kid\_birthday\_party}; Korean Values Translated)}
+\centering
+\footnotesize
+\begin{tabularx}{\textwidth}{@{}l l X@{}}
+\toprule
+\textbf{Step} & \textbf{Role} & \textbf{Data (abridged JSON)} \\
+\midrule
+Intent definition & Human & \texttt{\{"id": "kid\_birthday\_party", "name": "child's birthday party", "scope": "preparing to celebrate a child's birthday at home\ldots", "definition": "children's party decorations and props + cake ingredients or a toy gift"\}} \\
+Generation target & Code & \texttt{\{"goal\_id": "A4-1\_g0212", "household\_types": ["3--4 people", "couple", "primary-school child", "office worker"], "cue\_kinds": ["balloon", "toy gift"], "with\_hints": \{"balloon": ["birthday candle", "photo backdrop", "disposable tableware", "birthday card"]\}\}} \\
+Intent bundle & LLM & \texttt{\{"items": ["silver number balloon", "LEGO bricks", "birthday candle", "balloon pump", "gift wrap"]\}} \\
+Order assembly & Code & \texttt{\{"case\_ref": "c51b8025", "items": [\ldots{} + "toothbrush", "kitchen towel"], "arrival\_weekday": "Thu", "calendar": [\{"tag": "birthday", "days\_from\_arrival": 2\}]\}} \\
+Blind labels & LLM $\times$2 & \texttt{\{"intent\_id": "kid\_birthday\_party", "intent\_text": "light the candles and inflate the number balloon with the pump\ldots", "situation": \{"event": "birthday", "activity": "number-balloon decoration and wrapping a LEGO gift"\}\}} \\
+Label agreement & Code & \texttt{\{"final": ["kid\_birthday\_party"], "chosen": "label\_1"\}} (fixed when the two labels agree) \\
+Sample review & Human & reviewer checks \texttt{intent\_id} on a sample (correct / wrong + corrected value); batch passes \\
+Load & Code & \texttt{\{"case\_id": "syn\_A4-1\_0390", "basket\_emb": [0.0213, -0.0087, \ldots], "kb\_version": "kb-v4"\}} $\rightarrow$ \texttt{cases} table \\
+\bottomrule
+\end{tabularx}
+\label{tab:kbcase}
+\end{table*}
+
+\textbf{Status.} The tag \texttt{kb-v1} contains the first-cycle batches A1 and B1; five of six batches recorded 5,166 loaded cases, and one batch records zero loaded rows, which is under review. All six first-cycle batches missed the automatic gate, mostly by small margins: on the B-type re-read metric, three batches scored 84.0--84.8\% against a starting threshold of 85\%, and every batch had three to five underproduced intents. The knowledge-base owner passed each batch with a written reason, as the design treats the first thresholds as starting values. Human review covered 30 cases per batch, with 0 to 3 of 30 labels judged wrong. The most frequent label disagreements were between an intent and \texttt{none} (e.g., home party versus none in 35 cases), which shows that deciding whether an order has an intent is harder than choosing among intents. Two more cycles followed: \texttt{kb-v2} (2026-11-26) and \texttt{kb-v3} (2026-11-29). By 2026-11-29 eighteen batches were loaded with 17,998 cases (6,203, 6,236, and 6,184 rows per version); only one batch passed the automatic gate, and the others were loaded on the same written-reason basis. From the fourth cycle, which was being labeled on 2026-11-29, each generation target draws cue kinds and co-purchased item hints from an analysis of Amazon purchase records; the raw data stay outside the repository, and only Korean names and shares are kept. Intent definitions version 4 add a scope with the boundary to similar intents, and labelers now see only the scope. On 2026-12-01 the knowledge base reached 24,779 cases up to \texttt{kb-v4}, which the deployed Server and the main evaluation use; tuning used \texttt{kb-v3}.
 
 \subsection{Home Hub}
 \textbf{Purpose.} The Hub turns plans into effects at the right home and time, observes what actually happened, and preserves person-made changes. It does not infer intent or choose targets or values.
@@ -327,7 +349,7 @@ Table~\ref{tab:dirs} lists the source layout of the \texttt{CSE-SPIRA/SPIRA} rep
 \textbf{Contracts.} The \texttt{contracts/} folder fixes every value exchanged between parts: OpenAPI files for the App and Hub routes, JSON schemas for plans, cards, rationale, events, and memory rows, enums in English codes, the knowledge-base lists, and fixtures for the example episodes. Python and Dart models are generated from it, so a change is made once and checked in every part.
 
 \section{Use Cases}
-The use cases follow the contract fixtures in \texttt{contracts/fixtures/} (\texttt{ep\_9031}, \texttt{ep\_9120}), which the App, Hub, and test home already pass against the fixture Server. Screenshots will be added from the demonstration build.
+The use cases follow the contract fixtures in \texttt{contracts/fixtures/} (\texttt{ep\_9031}, \texttt{ep\_9120}), which the App, Hub, and test home already pass against the fixture Server. The demonstration video on the project blog shows these flows on the App and the test home.
 
 \subsection{Use Case 1: Birthday Order (S1--S5, Hub)}
 Satisfies order sharing, extraction, retrieval, intent judgment, time by code, task generation, plan validation, and execution.
@@ -363,6 +385,127 @@ Satisfies the stop control, explanation, and memory deletion.
 \item The user opens a card's rationale and sees the items, the intent, knowledge-base counts by intent, and each task with its device and room.
 \item In settings the user lists this home's memory rows and deletes one; later preparation no longer uses it.
 \end{enumerate}
+
+\section{Evaluation}\label{sec:eval}
+\subsection{Research Question}
+At first use a household has no context and no memory (cold start). The question is whether attaching the synthetic purchase-intent knowledge base through retrieval helps S3 infer the intent of an order from its items alone.
+
+\subsection{Experimental Setup}
+The same model, prompt, and orders were run, and only the knowledge-base input to S3 changed (Table~\ref{tab:evalsetup}). S3 used GPT-6.1 Terra. S1 read each cart image once with Claude Sonnet 5.5, and its output was frozen so that every condition received the same item list. Retrieval used the tuned values: similarity floor 0.70, at least five neighbours, 200 candidates, and 50 kept. Grading used Claude Sonnet 5.5, a model from a different company than the one judged, with condition names hidden and order shuffled. All results use \texttt{kb-v4} (24,779 cases, 2026-12-03).
+
+\begin{table}[H]
+\caption{Conditions}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{2.5pt}
+\begin{tabularx}{\columnwidth}{@{}L{0.17\columnwidth}L{0.40\columnwidth}X@{}}
+\toprule
+\textbf{Condition} & \textbf{S3 input} & \textbf{Purpose} \\
+\midrule
+C0 & Items and order time & Baseline \\
+C1 & C0 + intent shares (this retrieval and usual) and up to three representative cases & Effect of the knowledge base \\
+C1-shuffled & C1's text with the case block of another order whose answer and top intent differ & Whether the effect comes from the cases rather than the added text \\
+\bottomrule
+\end{tabularx}
+\label{tab:evalsetup}
+\end{table}
+
+\subsection{Test Set}
+One hundred new orders were made in four types (Table~\ref{tab:testset}). A draft of each order's type and answer was written with Claude and reviewed by the Server owner; product names were then copied unchanged from search results of two Korean shopping malls (Kurly 31 orders, 11st 69 orders) and rendered as cart images. Answers were fixed before the run and not changed after the results. Orders whose answer depends only on calendar or household type were excluded, because C0 and C1 do not see household context. Overlap with the knowledge base was recorded but not used to drop or change orders. The two mixed types (60 orders) are called \emph{intent-ambiguous}.
+
+\begin{table}[H]
+\caption{Test Orders}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{2.5pt}
+\begin{tabularx}{\columnwidth}{@{}L{0.20\columnwidth}XL{0.10\columnwidth}r@{}}
+\toprule
+\textbf{Type} & \textbf{Content} & \textbf{Items} & \textbf{n} \\
+\midrule
+Clear intent & All items serve one intent & 3--6 & 15 \\
+Intent-dominant & More than half intent items, rest groceries & 6--9 & 30 \\
+Grocery-dominant & One to three intent items among groceries & 6--10 & 30 \\
+No intent & Ordinary groceries, about eight decoys that look like an occasion & 4--10 & 25 \\
+\bottomrule
+\end{tabularx}
+\label{tab:testset}
+\end{table}
+
+\subsection{Metrics}
+\textbf{Intent accuracy} (by code): the answer intent is returned, or no intent for a no-intent order. \textbf{False positives} (by code): no-intent orders given an intent. \textbf{Detail score} (by the grader): core, event, guests, activity, and theme each scored 2 (correct, or correctly empty), 1 (right direction but vague), 0 (wrong or missing), or $-1$ (an invented value where the answer is empty), for 10 points. Accuracy was tested with McNemar's test and detail scores with the Wilcoxon signed-rank test. Orders on which C0 and C1 disagreed were run three times and decided by majority. The effect criterion, set in advance, was significance, plus either $+10$ percentage points of accuracy or $+1$ point per order, with no increase in false positives.
+
+\subsection{Results}
+\begin{table}[H]
+\caption{Main Results (\texttt{kb-v4}, 100 Orders)}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabularx}{\columnwidth}{@{}Xrrr@{}}
+\toprule
+\textbf{Metric} & \textbf{C0} & \textbf{C1} & \textbf{C1-shuffled} \\
+\midrule
+Intent accuracy & 78\% & \textbf{83\%} & 79\% \\
+\quad Clear intent (15) & 14 & 14 & 14 \\
+\quad Intent-dominant (30) & 26 & 27 & 27 \\
+\quad Grocery-dominant (30) & 15 & \textbf{20} & 15 \\
+\quad Intent-ambiguous (60) & 41 (68\%) & \textbf{47 (78\%)} & 42 (70\%) \\
+\quad No intent, correct (25) & 23 & 22 & 23 \\
+False positives (of 25) & 2 & 3 & 2 \\
+Detail score, intent orders (75) & 7.28 & 7.25 & --- \\
+\bottomrule
+\end{tabularx}
+\label{tab:evalresults}
+\end{table}
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\columnwidth]{eval-accuracy.pdf}
+\caption{Intent accuracy by order type. The knowledge base helps mainly on grocery-dominant orders (50\% $\rightarrow$ 67\%), and the gain disappears when the retrieved cases are shuffled.}
+\label{fig:evalacc}
+\end{figure}
+
+Fig.~\ref{fig:evalacc} shows the same results by order type. With the knowledge base, seven orders became correct and two became wrong (McNemar $p=0.18$); detail scores did not differ (Wilcoxon $p=0.84$). With the shuffled case block, six of the seven newly correct orders were missed again, so the gain comes from the content of the retrieved cases rather than from the added text. For example, an order of number candles 4 and 0, a cream cake, and five groceries was left \texttt{unclassified} by C0 and judged an adult's birthday by C1 in all three runs. The two new errors were a moving order and a repeat purchase of adult-dog food judged as welcoming a new puppy, a false positive. The predefined criterion was not met: the direction favours the knowledge base ($+5$ points overall, $+10$ on intent-ambiguous orders, and $+17$ on grocery-dominant orders), but 100 orders are not enough for significance. The same 100 orders will be rerun with the same commands on a knowledge base of about 40,000 cases before the presentation, without enlarging the sample.
+
+\subsection{Limitations}
+With 100 orders the overall difference is not significant. Baskets with a single intent item were missed by both conditions in nine of ten cases. The knowledge base lacks routine repeat purchases (pet, cleaning, and bath goods), which caused the dog-food false positive. Prompts were tuned with Sonnet but the effect was measured with Terra. The knowledge base was generated by Claude, GPT, and Gemini in about equal parts, and the test orders were drafted with Claude; four test orders almost fully overlap a knowledge-base case and were kept. The detail score favours a no-intent answer, whose empty fields all score 2, and most of the ten invented values ($-1$) lie on answer-notation boundaries such as colour themes. S1 sometimes turns search words that open-market sellers add to product names (birthday, camping) into item types, which also affects the service.
+
+\subsection{Reproducibility: Tuning, Trial Run, and Cost}
+\textbf{Tuning.} A separate set of 20 orders, never mixed with the test set, was used. Retrieval numbers were swept without a model: the similarity floor from 0.60 to 0.80 in steps of 0.02 gave the answer intent first in 10 of 15 orders from 0.60 to 0.70 and fewer from 0.72 (8 at 0.74, 3 at 0.80), so 0.70 was kept; at least five neighbours was kept; and all 16 combinations of calendar and household bonuses gave the same result as no bonus, so both were set to 0. The S3 and S4 prompts were then tuned together, changing one sentence per round on 15 development orders and checking on 5 held-out orders (rounds r0--r3b, revisions R67--R71). The rounds fixed the end date of multi-day events, a recheck of the intent's household requirement, the rule that flavour is not a theme, and the timing of mood tasks at guest arrival. The held-out check gave 5 of 5 intents and no false positives.
+
+\textbf{Trial run.} Before the main run, Terra ran 17 distinct tuning orders under the three conditions. Intent accuracy was 12 (C0) and 14 (C1) of 17, with no false positives and no format failures, which passed the predefined checks on format, model level, false positives, instability, and effect signal. Because Terra left a birthday order without an adult or child cue as \texttt{unclassified}, every birthday order in the test set includes such a cue.
+
+\textbf{Fixed inputs.} The knowledge-base version, retrieval numbers, prompt version, test set, answers, and grading prompt were fixed; a change to any of them restarts the run from the beginning. Test orders, answers, frozen S1 outputs, review pages, and result files are kept in \texttt{server/eval/}.
+
+\begin{table}[H]
+\caption{Model Calls and Cost (API, Approximate)}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabularx}{\columnwidth}{@{}Xrr@{}}
+\toprule
+\textbf{Step} & \textbf{Calls} & \textbf{USD} \\
+\midrule
+Retrieval tuning (no model) & 0 & 0 \\
+Prompt tuning (Sonnet) & $\approx$200 & $\approx$3.0 \\
+Trial run (Terra) & 55 & $\approx$0.6 \\
+S1 on 100 cart images (Sonnet) & 100 & $\approx$1.5 \\
+Main run with majority reruns (Terra) & $\approx$360 & $\approx$3.5 \\
+Grading (Sonnet) & 200 & $\approx$1.0 \\
+\midrule
+Total so far & & $\approx$9.6 \\
+\bottomrule
+\end{tabularx}
+\label{tab:evalcost}
+\end{table}
+
+Drafting test orders and reading results used the team's existing subscriptions; only steps whose numbers enter a conclusion used the API. The final rerun on about 40,000 cases adds about USD 5.
+
+\section{Discussion}
+The hardest technical lesson came from the first end-to-end dry run with real screenshots and \texttt{kb-v1}, which exposed problems the design documents had not shown. The model read a clothing colour option such as ``white'' as a party theme, so themes are now recorded only for decorating goods. At a similarity floor of 0.60 all 200 retrieved cases passed for a birthday order, so the floor was raised to 0.70 and the knowledge base's usual intent shares are passed with the retrieved shares. Reading the same screenshot twice produced ``birthday balloon'' once and ``balloon set'' once, and the number of cases above the floor fell from 31 to 2; item types now keep occasion words such as birthday, party, or camping and drop flavour, colour, and character. Our main conclusion is that retrieval quality depended more on what is embedded, which the extraction stage decides, than on the retrieval algorithm itself.
+
+The knowledge base taught a second lesson. Labelers most often confused intents whose items resemble ordinary groceries, such as a family gathering, a home party, or a child's play, with \texttt{none}; deciding whether an order has an intent was harder than choosing among intents, which supports keeping \texttt{none} as the default. Our quality gate was also stricter than the data we could produce at first: only one of eighteen batches passed every automatic check, so we recorded each shortfall and loaded the batches with a written reason instead of discarding weeks of generation. In hindsight, the starting thresholds should have been calibrated on a pilot batch before the first cycle.
+
+On the team side, four members built the Server, the knowledge base, the App, and the Home Hub in parallel, and integration only worked once the shared values were fixed in written contracts and fixtures that every part tested against. Synthetic data generation ran on the members' existing language-model subscriptions and GitHub Actions, which kept the added cost at zero but made the schedule depend on each member's available agent time. Finally, the evaluation showed the right direction but not significance with 100 orders; a larger test set, not only a larger knowledge base, is the main thing we would improve next.
 
 \balance
 \begin{thebibliography}{99}
