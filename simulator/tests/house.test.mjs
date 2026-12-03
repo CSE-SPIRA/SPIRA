@@ -452,6 +452,48 @@ test("unmatched TV art and music show the received text", t => {
   assert.equal(tag.children[0].hidden, true);
 });
 
+test("the speaker tag and inset prefer the current track over the Spotify search pick", t => {
+  const view = houseHarness(t, { width: 1038, height: 550 });
+  const id = "speaker_01";
+  const request = "신나는 동요를 틀어 주세요.";
+  const pick = { name: "신나는 동요 모음", cover_url: "https://example.test/playlist" };
+  const track = { name: "첫 곡", artists: "지아, 친구들", cover_url: "https://i.scdn.co/image/album" };
+  const world = revision => ({ worldEpoch: "world", worldRevision: String(revision) });
+  view.markers({ [id]: { power: false } }, { dataset: world(1) });
+  const update = (metadata, power = true) => view.markers({ [id]: { play_music: request, power } }, {
+    dataset: world(power ? 2 : 3), captions: { [id]: request }, inventory: { [id]: metadata },
+  });
+  update({ speakerTrack: JSON.stringify(pick), nowPlaying: JSON.stringify(track) });
+  view.draw(100);
+  const tag = view.stage.children.find(({ className }) => className?.includes("house-speaker-tag"));
+  const [inset] = view.stage.children.find(({ className }) => className === "house-insets").children;
+  const insetTrack = inset.children.find(({ className }) => className?.includes("house-inset-track"));
+  for (const node of [tag, insetTrack]) {
+    assert.equal(node.hidden, false);
+    assert.equal(node.children[0].hidden, false);
+    assert.equal(node.children[1].src, track.cover_url);
+    assert.equal(node.children[2].textContent, "첫 곡 · 지아, 친구들");
+  }
+
+  update({ speakerTrack: JSON.stringify(pick) });
+  view.draw(200);
+  for (const node of [tag, insetTrack]) {
+    assert.equal(node.children[1].src, pick.cover_url);
+    assert.equal(node.children[2].textContent, pick.name);
+  }
+  update({});
+  view.draw(300);
+  for (const node of [tag, insetTrack]) {
+    assert.equal(node.children[0].hidden, true);
+    assert.equal(node.children[1].hidden, true);
+    assert.equal(node.children[2].textContent, request);
+  }
+  update({}, false);
+  view.draw(400);
+  assert.equal(tag.hidden, true);
+  assert.equal(insetTrack.hidden, true);
+});
+
 test("the TV and fridge door display bypass the active room wash and keep their canvas colors", (t) => {
   const view = houseHarness(t);
   view.markers({

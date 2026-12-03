@@ -85,8 +85,10 @@ audio in the SDK, which registers **SPIRA 스피커** in the viewer tab after
 authorization. Later visits use the stored authorization and need one
 click on the icon to activate audio in the new tab. Keep that tab open for
 playback. The glyph is grey when idle and Spotify green when connected.
-An error dot indicates that the tooltip has more information. The viewer
-displays the World reading while Spotify is unavailable.
+An error dot indicates that the tooltip has more information. The house
+shows the current track as `track name · artist` with its album cover when
+available. Without a current track report, it shows the search result's name
+and cover or falls back to the World reading.
 
 For `WORLD_DB=state/house.db`, the refresh token is stored in
 `state/house.db.media/spotify-refresh-token` with permissions `0600`.

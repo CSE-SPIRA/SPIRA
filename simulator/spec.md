@@ -213,6 +213,8 @@ to the next query. The speaker playback state records the chosen query, name
 and cover URL. The search log records the query and name. The standalone
 viewer's connected Spotify player starts playback for the observed command,
 updates volume from 0 to 100, and pauses on off.
+It reports the current track for the active playback revision and clears the
+report on pause, speaker off, or a revision change.
 The inset caption retains the Server text. The speaker MUST show a lit LED and
 visible notes in the overview while it is playing. Notes scale with observed volume, rise with motion enabled, and stay
 static with reduced motion. Off leaves the LED dark and clears the notes.
@@ -280,10 +282,12 @@ a green icon indicates a connected speaker, and an error dot indicates
 attention. Error text MUST be available from the icon's tooltip and accessible
 description.
 While World reports that the speaker is playing, its house tag and inset MUST
-show the Spotify glyph, the selected item's name and its cover, with a larger
-cover in the inset. The cover comes from the smallest search image at least
-64 pixels across both dimensions. When there is no cover, the glyph is paired
-with the observed music text. Names and music text fit one line with ellipsis.
+show the Spotify glyph with `track name · artist` and the current track's
+album cover when available, using the smallest HTTPS Spotify image at least
+64 pixels across both dimensions and a larger display in the inset.
+Without a current track report, the display falls back to the search result's
+name and cover, then to the observed music text. The text fits one line with
+ellipsis.
 
 <a id="e6"></a>
 
