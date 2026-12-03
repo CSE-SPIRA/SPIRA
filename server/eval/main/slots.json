@@ -1,0 +1,5019 @@
+{
+ "orders": [
+  {
+   "test_id": "M-C01",
+   "type": "의도 명확",
+   "mall": "coupang",
+   "shared_at": "2026-11-12T21:10",
+   "intent_id": "kid_birthday_party",
+   "items": [
+    {
+     "kw": "공룡 생일 풍선 세트",
+     "qty": 1,
+     "role": "i"
+    },
+    {
+     "kw": "숫자초 5",
+     "qty": 1,
+     "role": "i"
+    },
+    {
+     "kw": "공룡 케이크 토퍼",
+     "qty": 1,
+     "role": "i"
+    },
+    {
+     "kw": "어린이 파티 고깔모자 8개입",
+     "qty": 1,
+     "role": "i"
+    },
+    {
+     "kw": "어린이 답례품 구디백",
+     "qty": 1,
+     "role": "i"
+    }
+   ],
+   "answer": {
+    "core": "아이 생일 파티 준비",
+    "event": "아이 생일",
+    "guests": "손님 여러 명",
+    "activity": "생일 파티",
+    "theme": "공룡",
+    "intent_id": "kid_birthday_party"
+   },
+   "note": "고깔 8개입 → 여러 명",
+   "ratio": "5:0"
+  },
+  {
+   "test_id": "M-C02",
+   "type": "의도 명확",
+   "mall": "coupang",
+   "shared_at": "2026-12-08T22:05",
+   "intent_id": "christmas_party",
+   "items": [
+    {
+     "kw": "크리스마스 가랜드",
+     "qty": 1,
+     "role": "i"
+    },
+    {
+     "kw": "크리스마스 리스",
+     "qty": 1,
+     "role": "i"
+    },
+    {
+     "kw": "크리스마스 테이블 러너",
+     "qty": 1,
+     "role": "i"
+    },
+    {
+     "kw": "크리스마스 파티 냅킨",
+     "qty": 1,
+     "role": "i"
+    }
+   ],
+   "answer": {
+    "core": "크리스마스 파티 장식 준비",
+    "event": "크리스마스",
+    "guests": "없음",
+    "activity": "집 꾸미기",
+    "theme": "크리스마스",
+    "intent_id": "christmas_party"
+   },
+   "note": "",
+   "ratio": "4:0"
+  },
+  {
+   "test_id": "M-C03",
+   "type": "의도 명확",
+   "mall": "coupang",
+   "shared_at": "2026-11-18T20:30",
+   "intent_id": "kimjang",
+   "items": [
+    {
+     "kw": "해남 절임배추 20kg",
+     "qty": 1,
+     "role": "i"
+    },
+    {
+     "kw": "김장 매트",
+     "qty": 1,
+     "role": "i"
+    },
+    {
+     "kw": "국산 고춧가루 1kg",
+     "qty": 2,
+     "role": "i"
+    },
+    {
+     "kw": "김장 비닐",
+     "qty": 1,
+     "role": "i"
+    }
+   ],
+   "answer": {
+    "core": "김장 준비",
+    "event": "김장",
+    "guests": "없음",
+    "activity": "김치 담그기",
+    "theme": "없음",
+    "intent_id": "kimjang"
+   },
+   "note": "",
+   "ratio": "4:0"
+  },
+  {
+   "test_id": "M-C04",
+   "type": "의도 명확",
+   "mall": "coupang",
+   "shared_at": "2026-10-03T14:20",
+   "intent_id": "new_dog",
+   "items": [
+    {
+     "kw": "강아지 퍼피 사료",
+     "qty": 1,
+     "role": "i"
+    },
+    {
+     "kw": "강아지 배변패드",
+     "qty": 1,
+     "role": "i"
+    },
+    {
+     "kw": "강아지 켄넬",
+     "qty": 1,
+     "role": "i"
+    },
+    {
+     "kw": "강아지 노즈워크 장난감",
+     "qty": 1,
+     "role": "i"
+    }
+   ],
+   "answer": {
+    "core": "새 강아지 맞이 준비",
+    "event": "없음",
+    "guests": "없음",
+    "activity": "강아지 맞이",
+    "theme": "없음",
+    "intent_id": "new_dog"
+   },
+   "note": "",
+   "ratio": "4:0"
+  },
+  {
+   "test_id": "M-C05",
+   "type": "의도 명확",
+   "mall": "kurly",
+   "shared_at": "2026-11-21T15:40",
+   "intent_id": "home_baking",
+   "items": [
+    {
+     "kw": "박력분",
+     "qty": 1,
+     "role": "i"
+    },
+    {
+     "kw": "무염버터",
+     "qty": 1,
+     "role": "i"
+    },
+    {
+     "kw": "베이킹파우더",
+     "qty": 1,
+     "role": "i"
+    },
+    {
+     "kw": "머핀 유산지컵",
+     "qty": 1,
+     "role": "i"
+    },
+    {
+     "kw": "초코칩",
+     "qty": 1,
+     "role": "i"
+    }
+   ],
+   "answer": {
+    "core": "집에서 머핀 굽기",
+    "event": "없음",
+    "guests": "없음",
+    "activity": "머핀 굽기",
+    "theme": "없음",
+    "intent_id": "home_baking"
+   },
+   "note": "짝: 생일(초·파티 소품 없음)",
+   "ratio": "5:0"
+  },
+  {
+   "test_id": "M-C06",
+   "type": "의도 명확",
+   "mall": "coupang",
+   "shared_at": "2026-09-02T23:15",
+   "intent_id": "moving_in",
+   "items": [
+    {
+     "kw": "리빙박스 수납함",
+     "qty": 3,
+     "role": "i"
+    },
+    {
+     "kw": "스탠드 행거",
+     "qty": 1,
+     "role": "i"
+    },
+    {
+     "kw": "욕실 청소 세트",
+     "qty": 1,
+     "role": "i"
+    },
+    {
+     "kw": "멀티탭 6구",
+     "qty": 1,
+     "role": "i"
+    },
+    {
+     "kw": "암막 커튼",
+     "qty": 1,
+     "role": "i"
+    }
+   ],
+   "answer": {
+    "core": "새집 입주 세팅",
+    "event": "이사",
+    "guests": "없음",
+    "activity": "새 공간 정리",
+    "theme": "없음",
+    "intent_id": "moving_in"
+   },
+   "note": "짝: 대청소",
+   "ratio": "5:0"
+  },
+  {
+   "test_id": "M-C07",
+   "type": "의도 명확",
+   "mall": "coupang",
+   "shared_at": "2026-10-15T21:45",
+   "intent_id": "camping_trip",
+   "items": [
+    {
+     "kw": "캠핑 릴렉스 체어",
+     "qty": 2,
+     "role": "i"
+    },
+    {
+     "kw": "부탄가스 4개입",
+     "qty": 1,
+     "role": "i"
+    },
+    {
+     "kw": "캠핑 랜턴",
+     "qty": 1,
+     "role": "i"
+    },
+    {
+     "kw": "바베큐 차콜 숯",
+     "qty": 1,
+     "role": "i"
+    }
+   ],
+   "answer": {
+    "core": "캠핑 준비",
+    "event": "없음",
+    "guests": "없음",
+    "activity": "캠핑 바베큐",
+    "theme": "없음",
+    "intent_id": "camping_trip"
+   },
+   "note": "짝: 여행",
+   "ratio": "4:0"
+  },
+  {
+   "test_id": "M-C08",
+   "type": "의도 명확",
+   "mall": "kurly",
+   "shared_at": "2026-11-26T19:20",
+   "intent_id": "anniversary_dinner",
+   "items": [
+    {
+     "kw": "한우 안심 스테이크",
+     "qty": 1,
+     "role": "i"
+    },
+    {
+     "kw": "스파클링 와인",
+     "qty": 1,
+     "role": "i"
+    },
+    {
+     "kw": "장미 꽃다발",
+     "qty": 1,
+     "role": "i"
+    },
+    {
+     "kw": "테이블 캔들",
+     "qty": 1,
+     "role": "i"
+    }
+   ],
+   "answer": {
+    "core": "기념일 집 저녁 준비",
+    "event": "기념일",
+    "guests": "없음",
+    "activity": "기념일 저녁 식사",
+    "theme": "없음",
+    "intent_id": "anniversary_dinner"
+   },
+   "note": "짝: 어른 생일(케이크·생일초 없음)",
+   "ratio": "4:0"
+  },
+  {
+   "test_id": "M-C09",
+   "type": "의도 명확",
+   "mall": "coupang",
+   "shared_at": "2026-09-24T18:10",
+   "intent_id": "watch_party",
+   "items": [
+    {
+     "kw": "기아 타이거즈 응원봉",
+     "qty": 1,
+     "role": "i"
+    },
+    {
+     "kw": "기아 타이거즈 응원 타월",
+     "qty": 1,
+     "role": "i"
+    },
+    {
+     "kw": "캔맥주 500ml 6캔",
+     "qty": 1,
+     "role": "i"
+    },
+    {
+     "kw": "팝콘",
+     "qty": 1,
+     "role": "i"
+    }
+   ],
+   "answer": {
+    "core": "야구 경기 같이 보며 응원",
+    "event": "경기 관람",
+    "guests": "없음",
+    "activity": "응원하며 경기 보기",
+    "theme": "KIA 타이거즈",
+    "intent_id": "watch_party"
+   },
+   "note": "짝: 홈파티",
+   "ratio": "4:0"
+  },
+  {
+   "test_id": "M-C10",
+   "type": "의도 명확",
+   "mall": "coupang",
+   "shared_at": "2026-02-12T20:50",
+   "intent_id": "school_start",
+   "items": [
+    {
+     "kw": "초등학생 책가방",
+     "qty": 1,
+     "role": "i"
+    },
+    {
+     "kw": "초등 실내화",
+     "qty": 1,
+     "role": "i"
+    },
+    {
+     "kw": "필통 세트",
+     "qty": 1,
+     "role": "i"
+    },
+    {
+     "kw": "방수 네임스티커",
+     "qty": 1,
+     "role": "i"
+    }
+   ],
+   "answer": {
+    "core": "초등학교 입학 준비",
+    "event": "입학",
+    "guests": "없음",
+    "activity": "등교 준비",
+    "theme": "없음",
+    "intent_id": "school_start"
+   },
+   "note": "",
+   "ratio": "4:0"
+  },
+  {
+   "test_id": "M-C11",
+   "type": "의도 명확",
+   "mall": "coupang",
+   "shared_at": "2026-06-24T22:30",
+   "intent_id": "rainy_season",
+   "items": [
+    {
+     "kw": "옷장 제습제 대용량",
+     "qty": 1,
+     "role": "i"
+    },
+    {
+     "kw": "곰팡이 제거제",
+     "qty": 1,
+     "role": "i"
+    },
+    {
+     "kw": "제습기 필터",
+     "qty": 1,
+     "role": "i"
+    }
+   ],
+   "answer": {
+    "core": "장마철 습기 대비",
+    "event": "없음",
+    "guests": "없음",
+    "activity": "습기·곰팡이 관리",
+    "theme": "없음",
+    "intent_id": "rainy_season"
+   },
+   "note": "",
+   "ratio": "3:0"
+  },
+  {
+   "test_id": "M-C12",
+   "type": "의도 명확",
+   "mall": "coupang",
+   "shared_at": "2026-11-06T16:30",
+   "intent_id": "kids_playdate",
+   "items": [
+    {
+     "kw": "어린이 주스 24팩",
+     "qty": 1,
+     "role": "i"
+    },
+    {
+     "kw": "어린이 과자 꾸러미",
+     "qty": 1,
+     "role": "i"
+    },
+    {
+     "kw": "비눗방울 놀이 세트",
+     "qty": 1,
+     "role": "i"
+    },
+    {
+     "kw": "색칠 놀이북",
+     "qty": 2,
+     "role": "i"
+    }
+   ],
+   "answer": {
+    "core": "아이 친구들이 놀러 옴",
+    "event": "아이 친구 방문",
+    "guests": "아이 친구 여러 명",
+    "activity": "놀이",
+    "theme": "없음",
+    "intent_id": "kids_playdate"
+   },
+   "note": "짝: 아이 생일(케이크·초 없음)",
+   "ratio": "4:0"
+  },
+  {
+   "test_id": "M-C13",
+   "type": "의도 명확",
+   "mall": "coupang",
+   "shared_at": "2026-07-28T23:00",
+   "intent_id": "trip_away",
+   "items": [
+    {
+     "kw": "여행용 파우치 세트",
+     "qty": 1,
+     "role": "i"
+    },
+    {
+     "kw": "멀티 여행 어댑터",
+     "qty": 1,
+     "role": "i"
+    },
+    {
+     "kw": "캐리어 네임택",
+     "qty": 2,
+     "role": "i"
+    },
+    {
+     "kw": "여행용 압축 파우치",
+     "qty": 1,
+     "role": "i"
+    }
+   ],
+   "answer": {
+    "core": "여행 짐 꾸리기",
+    "event": "없음",
+    "guests": "없음",
+    "activity": "여행",
+    "theme": "없음",
+    "intent_id": "trip_away"
+   },
+   "note": "짝: 캠핑(캠핑 장비 없음)",
+   "ratio": "4:0"
+  },
+  {
+   "test_id": "M-C14",
+   "type": "의도 명확",
+   "mall": "kurly",
+   "shared_at": "2026-11-29T20:15",
+   "intent_id": "adult_birthday",
+   "items": [
+    {
+     "kw": "생크림 케이크",
+     "qty": 1,
+     "role": "i"
+    },
+    {
+     "kw": "생일초",
+     "qty": 1,
+     "role": "i"
+    },
+    {
+     "kw": "꽃다발",
+     "qty": 1,
+     "role": "i"
+    },
+    {
+     "kw": "자른 미역",
+     "qty": 1,
+     "role": "i"
+    },
+    {
+     "kw": "한우 국거리",
+     "qty": 1,
+     "role": "i"
+    }
+   ],
+   "answer": {
+    "core": "어른 생일 축하 준비",
+    "event": "생일",
+    "guests": "없음",
+    "activity": "생일상 차리기",
+    "theme": "없음",
+    "intent_id": "adult_birthday"
+   },
+   "note": "어른 단서: 꽃·생일상, 아이 소품 없음",
+   "ratio": "5:0"
+  },
+  {
+   "test_id": "M-C15",
+   "type": "의도 명확",
+   "mall": "coupang",
+   "shared_at": "2026-09-20T21:30",
+   "intent_id": "holiday_feast",
+   "items": [
+    {
+     "kw": "제수용 밤 대추 세트",
+     "qty": 1,
+     "role": "i"
+    },
+    {
+     "kw": "산적 꼬치",
+     "qty": 1,
+     "role": "i"
+    },
+    {
+     "kw": "동태전 포",
+     "qty": 1,
+     "role": "i"
+    },
+    {
+     "kw": "차례주 청주",
+     "qty": 1,
+     "role": "i"
+    },
+    {
+     "kw": "전 부침가루",
+     "qty": 1,
+     "role": "i"
+    }
+   ],
+   "answer": {
+    "core": "추석 차례상 준비",
+    "event": "추석",
+    "guests": "없음",
+    "activity": "전 부치기·차례상",
+    "theme": "없음",
+    "intent_id": "holiday_feast"
+   },
+   "note": "짝: 가족 모임(제수용품 있음)",
+   "ratio": "5:0"
+  },
+  {
+   "test_id": "M-D01",
+   "type": "혼합 · 의도 우세",
+   "mall": "coupang",
+   "shared_at": "2026-11-10T21:00",
+   "intent_id": "adult_birthday",
+   "items": [
+    {
+     "kw": "Happy Birthday 골드 케이크 토퍼",
+     "qty": 1,
+     "role": "i"
+    },
+    {
+     "kw": "생일초 롱초",
+     "qty": 1,
+     "role": "i"
+    },
+    {
+     "kw": "레드와인",
+     "qty": 1,
+     "role": "i"
+    },
+    {
+     "kw": "꽃다발",
+     "qty": 1,
+     "role": "i"
+    },
+    {
+     "kw": "소고기 국거리",
+     "qty": 1,
+     "role": "i"
+    },
+    {
+     "kw": "돼지고기 다짐육",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "바나나",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "식빵",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "버섯 모둠",
+     "qty": 1,
+     "role": "g"
+    }
+   ],
+   "answer": {
+    "core": "어른 생일 축하 준비",
+    "event": "생일",
+    "guests": "없음",
+    "activity": "생일 축하",
+    "theme": "골드",
+    "intent_id": "adult_birthday"
+   },
+   "note": "짝: 기념일(생일 토퍼·초)",
+   "ratio": "5:4 (중간에 가까움)"
+  },
+  {
+   "test_id": "M-D02",
+   "type": "혼합 · 의도 우세",
+   "mall": "kurly",
+   "shared_at": "2026-12-01T19:40",
+   "intent_id": "anniversary_dinner",
+   "items": [
+    {
+     "kw": "한우 채끝 스테이크",
+     "qty": 1,
+     "role": "i"
+    },
+    {
+     "kw": "레드와인",
+     "qty": 1,
+     "role": "i"
+    },
+    {
+     "kw": "장미 꽃다발",
+     "qty": 1,
+     "role": "i"
+    },
+    {
+     "kw": "트러플 오일",
+     "qty": 1,
+     "role": "i"
+    },
+    {
+     "kw": "파스타면",
+     "qty": 1,
+     "role": "i"
+    },
+    {
+     "kw": "고등어",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "종량제 봉투",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "참치캔",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "방울토마토",
+     "qty": 1,
+     "role": "g"
+    }
+   ],
+   "answer": {
+    "core": "기념일 저녁 식사 준비",
+    "event": "기념일",
+    "guests": "없음",
+    "activity": "스테이크 저녁",
+    "theme": "없음",
+    "intent_id": "anniversary_dinner"
+   },
+   "note": "짝: 어른 생일(케이크·초 없음)",
+   "ratio": "5:4 (중간에 가까움)"
+  },
+  {
+   "test_id": "M-D03",
+   "type": "혼합 · 의도 우세",
+   "mall": "coupang",
+   "shared_at": "2026-11-14T20:20",
+   "intent_id": "home_party",
+   "items": [
+    {
+     "kw": "일회용 와인잔 20개",
+     "qty": 1,
+     "role": "i"
+    },
+    {
+     "kw": "파티 종이접시 30개",
+     "qty": 1,
+     "role": "i"
+    },
+    {
+     "kw": "감바스 밀키트",
+     "qty": 2,
+     "role": "i"
+    },
+    {
+     "kw": "바게트",
+     "qty": 1,
+     "role": "i"
+    },
+    {
+     "kw": "골드 풍선 가랜드",
+     "qty": 1,
+     "role": "i"
+    },
+    {
+     "kw": "와인",
+     "qty": 2,
+     "role": "i"
+    },
+    {
+     "kw": "소면",
+     "qty": 1,
+     "role": "g"
+    }
+   ],
+   "answer": {
+    "core": "지인 초대 홈파티",
+    "event": "손님 초대",
+    "guests": "손님 여러 명",
+    "activity": "홈파티",
+    "theme": "골드",
+    "intent_id": "home_party"
+   },
+   "note": "짝: 경기 관람(응원 용품 없음)",
+   "ratio": "6:1 (많음)"
+  },
+  {
+   "test_id": "M-D04",
+   "type": "혼합 · 의도 우세",
+   "mall": "coupang",
+   "shared_at": "2026-06-13T20:00",
+   "intent_id": "watch_party",
+   "items": [
+    {
+     "kw": "대한민국 축구 국가대표 응원 티셔츠",
+     "qty": 2,
+     "role": "i"
+    },
+    {
+     "kw": "붉은악마 뿔 머리띠",
+     "qty": 4,
+     "role": "i"
+    },
+    {
+     "kw": "응원 막대풍선",
+     "qty": 1,
+     "role": "i"
+    },
+    {
+     "kw": "캔맥주 355ml 12캔",
+     "qty": 1,
+     "role": "i"
+    },
+    {
+     "kw": "나초",
+     "qty": 2,
+     "role": "i"
+    },
+    {
+     "kw": "떡볶이 밀키트",
+     "qty": 1,
+     "role": "g"
+    }
+   ],
+   "answer": {
+    "core": "축구 경기 같이 보며 응원",
+    "event": "경기 관람",
+    "guests": "손님 여러 명",
+    "activity": "응원하며 경기 보기",
+    "theme": "대한민국 국가대표, 빨강",
+    "intent_id": "watch_party"
+   },
+   "note": "월드컵 기간. 머리띠 4개",
+   "ratio": "5:1 (많음)"
+  },
+  {
+   "test_id": "M-D05",
+   "type": "혼합 · 의도 우세",
+   "mall": "coupang",
+   "shared_at": "2026-11-03T22:10",
+   "intent_id": "kid_birthday_party",
+   "items": [
+    {
+     "kw": "핑크 공주 생일 풍선 세트",
+     "qty": 1,
+     "role": "i"
+    },
+    {
+     "kw": "어린이 티아라 머리띠",
+     "qty": 6,
+     "role": "i"
+    },
+    {
+     "kw": "숫자초 6",
+     "qty": 1,
+     "role": "i"
+    },
+    {
+     "kw": "생일 케이크 토퍼 공주",
+     "qty": 1,
+     "role": "i"
+    },
+    {
+     "kw": "어린이 답례품 사탕",
+     "qty": 1,
+     "role": "i"
+    },
+    {
+     "kw": "주방세제",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "메추리알",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "감자",
+     "qty": 1,
+     "role": "g"
+    }
+   ],
+   "answer": {
+    "core": "아이 생일 파티 준비",
+    "event": "아이 생일",
+    "guests": "손님 여러 명",
+    "activity": "생일 파티",
+    "theme": "공주, 핑크",
+    "intent_id": "kid_birthday_party"
+   },
+   "note": "",
+   "ratio": "5:3 (보통)"
+  },
+  {
+   "test_id": "M-D06",
+   "type": "혼합 · 의도 우세",
+   "mall": "coupang",
+   "shared_at": "2026-10-20T21:30",
+   "intent_id": "kid_birthday_party",
+   "items": [
+    {
+     "kw": "포켓몬 생일 풍선 세트",
+     "qty": 1,
+     "role": "i"
+    },
+    {
+     "kw": "포켓몬 케이크 토퍼",
+     "qty": 1,
+     "role": "i"
+    },
+    {
+     "kw": "생일초",
+     "qty": 1,
+     "role": "i"
+    },
+    {
+     "kw": "어린이 종이컵 20개",
+     "qty": 1,
+     "role": "i"
+    },
+    {
+     "kw": "과자 세트",
+     "qty": 1,
+     "role": "i"
+    },
+    {
+     "kw": "키친타월",
+     "qty": 1,
+     "role": "g"
+    }
+   ],
+   "answer": {
+    "core": "아이 생일 파티 준비",
+    "event": "아이 생일",
+    "guests": "손님 여러 명",
+    "activity": "생일 파티",
+    "theme": "포켓몬",
+    "intent_id": "kid_birthday_party"
+   },
+   "note": "서진 실제 상품 후보",
+   "ratio": "5:1 (많음)"
+  },
+  {
+   "test_id": "M-D07",
+   "type": "혼합 · 의도 우세",
+   "mall": "kurly",
+   "shared_at": "2026-10-09T20:00",
+   "intent_id": "adult_birthday",
+   "items": [
+    {
+     "kw": "환갑 현수막",
+     "qty": 1,
+     "role": "i"
+    },
+    {
+     "kw": "숫자초 6",
+     "qty": 1,
+     "role": "i"
+    },
+    {
+     "kw": "숫자초 0",
+     "qty": 1,
+     "role": "i"
+    },
+    {
+     "kw": "생크림 케이크",
+     "qty": 1,
+     "role": "i"
+    },
+    {
+     "kw": "꽃바구니",
+     "qty": 1,
+     "role": "i"
+    },
+    {
+     "kw": "잡채 밀키트",
+     "qty": 1,
+     "role": "i"
+    },
+    {
+     "kw": "애호박",
+     "qty": 1,
+     "role": "g"
+    }
+   ],
+   "answer": {
+    "core": "부모님 환갑 축하",
+    "event": "환갑",
+    "guests": "없음",
+    "activity": "생일 축하",
+    "theme": "없음",
+    "intent_id": "adult_birthday"
+   },
+   "note": "짝: 가족 모임(생일 초·케이크)",
+   "ratio": "6:1 (많음)"
+  },
+  {
+   "test_id": "M-D08",
+   "type": "혼합 · 의도 우세",
+   "mall": "coupang",
+   "shared_at": "2026-05-06T21:00",
+   "intent_id": "family_gathering",
+   "items": [
+    {
+     "kw": "소갈비찜용 갈비 2kg",
+     "qty": 1,
+     "role": "i"
+    },
+    {
+     "kw": "전복",
+     "qty": 1,
+     "role": "i"
+    },
+    {
+     "kw": "식혜 1.5L",
+     "qty": 1,
+     "role": "i"
+    },
+    {
+     "kw": "홍삼 선물세트",
+     "qty": 1,
+     "role": "i"
+    },
+    {
+     "kw": "과일 선물세트",
+     "qty": 1,
+     "role": "i"
+    },
+    {
+     "kw": "슬라이스 치즈",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "섬유유연제",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "샤인머스캣",
+     "qty": 1,
+     "role": "g"
+    }
+   ],
+   "answer": {
+    "core": "부모님 모시고 식사 대접",
+    "event": "가족 식사",
+    "guests": "가족",
+    "activity": "손님상 차리기",
+    "theme": "없음",
+    "intent_id": "family_gathering"
+   },
+   "note": "짝: 명절(제수용품 없음). guests 가족 = 선물세트·대량 갈비",
+   "ratio": "5:3 (보통)"
+  },
+  {
+   "test_id": "M-D09",
+   "type": "혼합 · 의도 우세",
+   "mall": "kurly",
+   "shared_at": "2026-02-13T20:40",
+   "intent_id": "holiday_feast",
+   "items": [
+    {
+     "kw": "떡국떡",
+     "qty": 1,
+     "role": "i"
+    },
+    {
+     "kw": "사골 육수",
+     "qty": 1,
+     "role": "i"
+    },
+    {
+     "kw": "동태전 포",
+     "qty": 1,
+     "role": "i"
+    },
+    {
+     "kw": "제사용 배",
+     "qty": 1,
+     "role": "i"
+    },
+    {
+     "kw": "차례주",
+     "qty": 1,
+     "role": "i"
+    },
+    {
+     "kw": "식용유",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "물티슈",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "순두부",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "냉동 만두",
+     "qty": 1,
+     "role": "g"
+    }
+   ],
+   "answer": {
+    "core": "설 차례상과 떡국 준비",
+    "event": "설날",
+    "guests": "없음",
+    "activity": "차례상·떡국",
+    "theme": "없음",
+    "intent_id": "holiday_feast"
+   },
+   "note": "짝: 가족 모임",
+   "ratio": "5:4 (중간에 가까움)"
+  },
+  {
+   "test_id": "M-D10",
+   "type": "혼합 · 의도 우세",
+   "mall": "coupang",
+   "shared_at": "2026-12-15T21:20",
+   "intent_id": "christmas_party",
+   "items": [
+    {
+     "kw": "루돌프 머리띠",
+     "qty": 4,
+     "role": "i"
+    },
+    {
+     "kw": "산타 케이크 토퍼",
+     "qty": 1,
+     "role": "i"
+    },
+    {
+     "kw": "크리스마스 양말 장식",
+     "qty": 1,
+     "role": "i"
+    },
+    {
+     "kw": "크리스마스 파티 냅킨",
+     "qty": 1,
+     "role": "i"
+    },
+    {
+     "kw": "냉동 피자",
+     "qty": 2,
+     "role": "i"
+    },
+    {
+     "kw": "조미김",
+     "qty": 1,
+     "role": "g"
+    }
+   ],
+   "answer": {
+    "core": "크리스마스 파티 준비",
+    "event": "크리스마스",
+    "guests": "없음",
+    "activity": "파티",
+    "theme": "루돌프, 산타",
+    "intent_id": "christmas_party"
+   },
+   "note": "머리띠 4개 → 이 집 인원과 비슷해 guests 없음",
+   "ratio": "5:1 (많음)"
+  },
+  {
+   "test_id": "M-D11",
+   "type": "혼합 · 의도 우세",
+   "mall": "coupang",
+   "shared_at": "2026-10-22T22:00",
+   "intent_id": "camping_trip",
+   "items": [
+    {
+     "kw": "캠핑 폴딩 테이블",
+     "qty": 1,
+     "role": "i"
+    },
+    {
+     "kw": "동계 침낭",
+     "qty": 2,
+     "role": "i"
+    },
+    {
+     "kw": "마시멜로",
+     "qty": 1,
+     "role": "i"
+    },
+    {
+     "kw": "부탄가스 4개입",
+     "qty": 1,
+     "role": "i"
+    },
+    {
+     "kw": "캠핑 소시지",
+     "qty": 1,
+     "role": "i"
+    },
+    {
+     "kw": "두루마리 휴지",
+     "qty": 1,
+     "role": "g"
+    }
+   ],
+   "answer": {
+    "core": "캠핑 준비",
+    "event": "없음",
+    "guests": "없음",
+    "activity": "캠핑",
+    "theme": "없음",
+    "intent_id": "camping_trip"
+   },
+   "note": "짝: 여행",
+   "ratio": "5:1 (많음)"
+  },
+  {
+   "test_id": "M-D12",
+   "type": "혼합 · 의도 우세",
+   "mall": "coupang",
+   "shared_at": "2026-07-15T23:20",
+   "intent_id": "trip_away",
+   "items": [
+    {
+     "kw": "캐리어 커버",
+     "qty": 1,
+     "role": "i"
+    },
+    {
+     "kw": "여행용 세면도구 키트",
+     "qty": 1,
+     "role": "i"
+    },
+    {
+     "kw": "목베개",
+     "qty": 1,
+     "role": "i"
+    },
+    {
+     "kw": "휴대용 선크림",
+     "qty": 1,
+     "role": "i"
+    },
+    {
+     "kw": "방수팩",
+     "qty": 1,
+     "role": "i"
+    },
+    {
+     "kw": "저지방 우유 1L",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "닭다리살",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "진간장",
+     "qty": 1,
+     "role": "g"
+    }
+   ],
+   "answer": {
+    "core": "여행 준비",
+    "event": "없음",
+    "guests": "없음",
+    "activity": "여행",
+    "theme": "없음",
+    "intent_id": "trip_away"
+   },
+   "note": "짝: 캠핑",
+   "ratio": "5:3 (보통)"
+  },
+  {
+   "test_id": "M-D13",
+   "type": "혼합 · 의도 우세",
+   "mall": "coupang",
+   "shared_at": "2026-05-01T21:30",
+   "intent_id": "picnic_lunchbox",
+   "items": [
+    {
+     "kw": "피크닉 돗자리",
+     "qty": 1,
+     "role": "i"
+    },
+    {
+     "kw": "김밥김",
+     "qty": 1,
+     "role": "i"
+    },
+    {
+     "kw": "김밥 단무지",
+     "qty": 1,
+     "role": "i"
+    },
+    {
+     "kw": "김밥햄",
+     "qty": 1,
+     "role": "i"
+    },
+    {
+     "kw": "도시락통",
+     "qty": 2,
+     "role": "i"
+    },
+    {
+     "kw": "계란 30구",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "양배추",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "쌀 10kg",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "모닝빵",
+     "qty": 1,
+     "role": "g"
+    }
+   ],
+   "answer": {
+    "core": "나들이 도시락 준비",
+    "event": "없음",
+    "guests": "없음",
+    "activity": "김밥 도시락 나들이",
+    "theme": "없음",
+    "intent_id": "picnic_lunchbox"
+   },
+   "note": "짝: 캠핑·밀프렙",
+   "ratio": "5:4 (중간에 가까움)"
+  },
+  {
+   "test_id": "M-D14",
+   "type": "혼합 · 의도 우세",
+   "mall": "kurly",
+   "shared_at": "2026-11-17T20:10",
+   "intent_id": "home_baking",
+   "items": [
+    {
+     "kw": "케이크 시트",
+     "qty": 1,
+     "role": "i"
+    },
+    {
+     "kw": "동물성 생크림",
+     "qty": 2,
+     "role": "i"
+    },
+    {
+     "kw": "딸기",
+     "qty": 1,
+     "role": "i"
+    },
+    {
+     "kw": "스프링클",
+     "qty": 1,
+     "role": "i"
+    },
+    {
+     "kw": "짤주머니",
+     "qty": 1,
+     "role": "i"
+    },
+    {
+     "kw": "샴푸",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "깻잎",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "부대찌개 밀키트",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "사과",
+     "qty": 1,
+     "role": "g"
+    }
+   ],
+   "answer": {
+    "core": "집에서 케이크 만들기",
+    "event": "없음",
+    "guests": "없음",
+    "activity": "케이크 만들기",
+    "theme": "없음",
+    "intent_id": "home_baking"
+   },
+   "note": "짝: 생일(초·파티 소품 없음)",
+   "ratio": "5:4 (중간에 가까움)"
+  },
+  {
+   "test_id": "M-D15",
+   "type": "혼합 · 의도 우세",
+   "mall": "coupang",
+   "shared_at": "2026-11-24T21:40",
+   "intent_id": "kid_birthday_party",
+   "items": [
+    {
+     "kw": "케이크 시트",
+     "qty": 1,
+     "role": "i"
+    },
+    {
+     "kw": "휘핑크림",
+     "qty": 1,
+     "role": "i"
+    },
+    {
+     "kw": "숫자초 4",
+     "qty": 1,
+     "role": "i"
+    },
+    {
+     "kw": "핑크 생일 왕관 머리띠",
+     "qty": 1,
+     "role": "i"
+    },
+    {
+     "kw": "생일 가랜드",
+     "qty": 1,
+     "role": "i"
+    },
+    {
+     "kw": "귤",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "그릭요거트",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "포기김치",
+     "qty": 1,
+     "role": "g"
+    }
+   ],
+   "answer": {
+    "core": "아이 생일 케이크 만들기와 생일 축하",
+    "event": "아이 생일",
+    "guests": "없음",
+    "activity": "생일 케이크 만들기",
+    "theme": "핑크",
+    "intent_id": "kid_birthday_party"
+   },
+   "note": "짝: 홈베이킹(숫자초·왕관)",
+   "ratio": "5:3 (보통)"
+  },
+  {
+   "test_id": "M-D16",
+   "type": "혼합 · 의도 우세",
+   "mall": "coupang",
+   "shared_at": "2026-11-09T17:00",
+   "intent_id": "kids_playdate",
+   "items": [
+    {
+     "kw": "슬라임 만들기 키트",
+     "qty": 1,
+     "role": "i"
+    },
+    {
+     "kw": "어린이 종이컵 20개",
+     "qty": 1,
+     "role": "i"
+    },
+    {
+     "kw": "키즈 냉동 피자",
+     "qty": 2,
+     "role": "i"
+    },
+    {
+     "kw": "어린이 과자 묶음",
+     "qty": 1,
+     "role": "i"
+    },
+    {
+     "kw": "어린이 주스 12팩",
+     "qty": 1,
+     "role": "i"
+    },
+    {
+     "kw": "식용유",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "냉동 새우",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "깐마늘",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "사과",
+     "qty": 1,
+     "role": "g"
+    }
+   ],
+   "answer": {
+    "core": "아이 친구들이 놀러 옴",
+    "event": "아이 친구 방문",
+    "guests": "아이 친구 여러 명",
+    "activity": "놀이",
+    "theme": "없음",
+    "intent_id": "kids_playdate"
+   },
+   "note": "짝: 아이 생일(케이크·초 없음)",
+   "ratio": "5:4 (중간에 가까움)"
+  },
+  {
+   "test_id": "M-D17",
+   "type": "혼합 · 의도 우세",
+   "mall": "coupang",
+   "shared_at": "2026-10-30T22:20",
+   "intent_id": "guest_overnight",
+   "items": [
+    {
+     "kw": "접이식 매트리스",
+     "qty": 1,
+     "role": "i"
+    },
+    {
+     "kw": "베개",
+     "qty": 2,
+     "role": "i"
+    },
+    {
+     "kw": "호텔 수건",
+     "qty": 4,
+     "role": "i"
+    },
+    {
+     "kw": "일회용 세면도구 세트",
+     "qty": 1,
+     "role": "i"
+    },
+    {
+     "kw": "세탁세제",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "양파",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "계란 15구",
+     "qty": 1,
+     "role": "g"
+    }
+   ],
+   "answer": {
+    "core": "손님 재울 준비",
+    "event": "손님 숙박",
+    "guests": "없음",
+    "activity": "손님 잠자리 준비",
+    "theme": "없음",
+    "intent_id": "guest_overnight"
+   },
+   "note": "짝: 이사",
+   "ratio": "4:3 (중간에 가까움)"
+  },
+  {
+   "test_id": "M-D18",
+   "type": "혼합 · 의도 우세",
+   "mall": "coupang",
+   "shared_at": "2026-08-25T23:30",
+   "intent_id": "moving_in",
+   "items": [
+    {
+     "kw": "매트리스 토퍼",
+     "qty": 1,
+     "role": "i"
+    },
+    {
+     "kw": "암막 커튼",
+     "qty": 1,
+     "role": "i"
+    },
+    {
+     "kw": "리빙박스",
+     "qty": 2,
+     "role": "i"
+    },
+    {
+     "kw": "프라이팬 세트",
+     "qty": 1,
+     "role": "i"
+    },
+    {
+     "kw": "수저 세트",
+     "qty": 1,
+     "role": "i"
+    },
+    {
+     "kw": "떠먹는 요거트 4개입",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "대파",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "시리얼",
+     "qty": 1,
+     "role": "g"
+    }
+   ],
+   "answer": {
+    "core": "첫 자취 집 세팅",
+    "event": "이사",
+    "guests": "없음",
+    "activity": "살림 갖추기",
+    "theme": "없음",
+    "intent_id": "moving_in"
+   },
+   "note": "짝: 손님 숙박",
+   "ratio": "5:3 (보통)"
+  },
+  {
+   "test_id": "M-D19",
+   "type": "혼합 · 의도 우세",
+   "mall": "kurly",
+   "shared_at": "2026-11-02T21:50",
+   "intent_id": "meal_prep",
+   "items": [
+    {
+     "kw": "닭가슴살 30팩",
+     "qty": 1,
+     "role": "i"
+    },
+    {
+     "kw": "브로콜리",
+     "qty": 2,
+     "role": "i"
+    },
+    {
+     "kw": "고구마 3kg",
+     "qty": 1,
+     "role": "i"
+    },
+    {
+     "kw": "유리 도시락 용기 10개",
+     "qty": 1,
+     "role": "i"
+    },
+    {
+     "kw": "현미밥",
+     "qty": 1,
+     "role": "i"
+    },
+    {
+     "kw": "참기름",
+     "qty": 1,
+     "role": "g"
+    }
+   ],
+   "answer": {
+    "core": "일주일 도시락 미리 만들기",
+    "event": "없음",
+    "guests": "없음",
+    "activity": "도시락 만들기",
+    "theme": "없음",
+    "intent_id": "meal_prep"
+   },
+   "note": "",
+   "ratio": "5:1 (많음)"
+  },
+  {
+   "test_id": "M-D20",
+   "type": "혼합 · 의도 우세",
+   "mall": "coupang",
+   "shared_at": "2026-10-12T23:40",
+   "intent_id": "exam_focus",
+   "items": [
+    {
+     "kw": "독서대",
+     "qty": 1,
+     "role": "i"
+    },
+    {
+     "kw": "LED 스탠드",
+     "qty": 1,
+     "role": "i"
+    },
+    {
+     "kw": "귀마개",
+     "qty": 1,
+     "role": "i"
+    },
+    {
+     "kw": "에너지바",
+     "qty": 1,
+     "role": "i"
+    },
+    {
+     "kw": "컵밥 12개",
+     "qty": 1,
+     "role": "i"
+    },
+    {
+     "kw": "냉동 볶음밥",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "우유 900ml",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "스팸",
+     "qty": 1,
+     "role": "g"
+    }
+   ],
+   "answer": {
+    "core": "시험 공부 준비",
+    "event": "없음",
+    "guests": "없음",
+    "activity": "시험 공부",
+    "theme": "없음",
+    "intent_id": "exam_focus"
+   },
+   "note": "짝: 재택근무",
+   "ratio": "5:3 (보통)"
+  },
+  {
+   "test_id": "M-D21",
+   "type": "혼합 · 의도 우세",
+   "mall": "coupang",
+   "shared_at": "2026-09-07T22:00",
+   "intent_id": "wfh_start",
+   "items": [
+    {
+     "kw": "모니터암",
+     "qty": 1,
+     "role": "i"
+    },
+    {
+     "kw": "노트북 거치대",
+     "qty": 1,
+     "role": "i"
+    },
+    {
+     "kw": "의자 방석",
+     "qty": 1,
+     "role": "i"
+    },
+    {
+     "kw": "웹캠",
+     "qty": 1,
+     "role": "i"
+    },
+    {
+     "kw": "딸기잼",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "소고기 불고기용",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "깐마늘",
+     "qty": 1,
+     "role": "g"
+    }
+   ],
+   "answer": {
+    "core": "재택근무 자리 세팅",
+    "event": "없음",
+    "guests": "없음",
+    "activity": "재택근무",
+    "theme": "없음",
+    "intent_id": "wfh_start"
+   },
+   "note": "짝: 시험 공부",
+   "ratio": "4:3 (중간에 가까움)"
+  },
+  {
+   "test_id": "M-D22",
+   "type": "혼합 · 의도 우세",
+   "mall": "coupang",
+   "shared_at": "2026-10-05T20:30",
+   "intent_id": "new_cat",
+   "items": [
+    {
+     "kw": "고양이 모래",
+     "qty": 1,
+     "role": "i"
+    },
+    {
+     "kw": "고양이 화장실",
+     "qty": 1,
+     "role": "i"
+    },
+    {
+     "kw": "고양이 스크래처",
+     "qty": 1,
+     "role": "i"
+    },
+    {
+     "kw": "키튼 사료",
+     "qty": 1,
+     "role": "i"
+    },
+    {
+     "kw": "치약",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "파프리카",
+     "qty": 1,
+     "role": "g"
+    }
+   ],
+   "answer": {
+    "core": "새 고양이 맞이 준비",
+    "event": "없음",
+    "guests": "없음",
+    "activity": "고양이 맞이",
+    "theme": "없음",
+    "intent_id": "new_cat"
+   },
+   "note": "",
+   "ratio": "4:2 (보통)"
+  },
+  {
+   "test_id": "M-D23",
+   "type": "혼합 · 의도 우세",
+   "mall": "coupang",
+   "shared_at": "2026-04-11T11:30",
+   "intent_id": "deep_cleaning",
+   "items": [
+    {
+     "kw": "락스",
+     "qty": 1,
+     "role": "i"
+    },
+    {
+     "kw": "곰팡이 제거제",
+     "qty": 1,
+     "role": "i"
+    },
+    {
+     "kw": "물걸레 청소포",
+     "qty": 1,
+     "role": "i"
+    },
+    {
+     "kw": "유리 세정제",
+     "qty": 1,
+     "role": "i"
+    },
+    {
+     "kw": "수세미 세트",
+     "qty": 1,
+     "role": "i"
+    },
+    {
+     "kw": "고무장갑",
+     "qty": 1,
+     "role": "i"
+    },
+    {
+     "kw": "어묵",
+     "qty": 1,
+     "role": "g"
+    }
+   ],
+   "answer": {
+    "core": "집 대청소",
+    "event": "없음",
+    "guests": "없음",
+    "activity": "대청소",
+    "theme": "없음",
+    "intent_id": "deep_cleaning"
+   },
+   "note": "짝: 이사(수납 없음)",
+   "ratio": "6:1 (많음)"
+  },
+  {
+   "test_id": "M-D24",
+   "type": "혼합 · 의도 우세",
+   "mall": "coupang",
+   "shared_at": "2026-10-18T21:10",
+   "intent_id": "closet_change",
+   "items": [
+    {
+     "kw": "이불 압축팩",
+     "qty": 1,
+     "role": "i"
+    },
+    {
+     "kw": "옷걸이 50개",
+     "qty": 1,
+     "role": "i"
+    },
+    {
+     "kw": "겨울 이불 커버",
+     "qty": 1,
+     "role": "i"
+    },
+    {
+     "kw": "옷장 제습제",
+     "qty": 1,
+     "role": "i"
+    },
+    {
+     "kw": "시금치",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "오렌지주스",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "위생장갑",
+     "qty": 1,
+     "role": "g"
+    }
+   ],
+   "answer": {
+    "core": "환절기 옷·이불 정리",
+    "event": "없음",
+    "guests": "없음",
+    "activity": "옷·이불 교체",
+    "theme": "없음",
+    "intent_id": "closet_change"
+   },
+   "note": "짝: 겨울 대비",
+   "ratio": "4:3 (중간에 가까움)"
+  },
+  {
+   "test_id": "M-D25",
+   "type": "혼합 · 의도 우세",
+   "mall": "coupang",
+   "shared_at": "2026-12-02T22:30",
+   "intent_id": "winter_dry_cold",
+   "items": [
+    {
+     "kw": "가습기",
+     "qty": 1,
+     "role": "i"
+    },
+    {
+     "kw": "전기요",
+     "qty": 1,
+     "role": "i"
+    },
+    {
+     "kw": "문풍지",
+     "qty": 1,
+     "role": "i"
+    },
+    {
+     "kw": "핫팩 10개",
+     "qty": 1,
+     "role": "i"
+    },
+    {
+     "kw": "극세사 담요",
+     "qty": 1,
+     "role": "i"
+    },
+    {
+     "kw": "당근",
+     "qty": 1,
+     "role": "g"
+    }
+   ],
+   "answer": {
+    "core": "겨울 추위·건조 대비",
+    "event": "없음",
+    "guests": "없음",
+    "activity": "보온·가습",
+    "theme": "없음",
+    "intent_id": "winter_dry_cold"
+   },
+   "note": "",
+   "ratio": "5:1 (많음)"
+  },
+  {
+   "test_id": "M-D26",
+   "type": "혼합 · 의도 우세",
+   "mall": "coupang",
+   "shared_at": "2026-07-09T22:45",
+   "intent_id": "summer_heat",
+   "items": [
+    {
+     "kw": "서큘레이터",
+     "qty": 1,
+     "role": "i"
+    },
+    {
+     "kw": "쿨매트",
+     "qty": 1,
+     "role": "i"
+    },
+    {
+     "kw": "에어컨 필터",
+     "qty": 1,
+     "role": "i"
+    },
+    {
+     "kw": "여름 냉감 이불",
+     "qty": 1,
+     "role": "i"
+    },
+    {
+     "kw": "즉석밥 12개",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "탄산수",
+     "qty": 1,
+     "role": "g"
+    }
+   ],
+   "answer": {
+    "core": "여름 더위 대비",
+    "event": "없음",
+    "guests": "없음",
+    "activity": "더위 나기",
+    "theme": "없음",
+    "intent_id": "summer_heat"
+   },
+   "note": "",
+   "ratio": "4:2 (보통)"
+  },
+  {
+   "test_id": "M-D27",
+   "type": "혼합 · 의도 우세",
+   "mall": "coupang",
+   "shared_at": "2026-11-27T21:00",
+   "intent_id": "watch_party",
+   "items": [
+    {
+     "kw": "팝콘 대용량",
+     "qty": 1,
+     "role": "i"
+    },
+    {
+     "kw": "콜라 355ml 12캔",
+     "qty": 1,
+     "role": "i"
+    },
+    {
+     "kw": "나초 치즈 소스",
+     "qty": 1,
+     "role": "i"
+    },
+    {
+     "kw": "나초",
+     "qty": 2,
+     "role": "i"
+    },
+    {
+     "kw": "빔프로젝터 스크린",
+     "qty": 1,
+     "role": "i"
+    },
+    {
+     "kw": "콩나물",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "계란 15구",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "샴푸",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "냉동 볶음밥",
+     "qty": 1,
+     "role": "g"
+    }
+   ],
+   "answer": {
+    "core": "여럿이 영화 함께 보기",
+    "event": "영화 함께 보기",
+    "guests": "손님 여러 명",
+    "activity": "영화 보기",
+    "theme": "없음",
+    "intent_id": "watch_party"
+   },
+   "note": "짝: 홈파티. 콜라 12캔",
+   "ratio": "5:4 (중간에 가까움)"
+  },
+  {
+   "test_id": "M-D28",
+   "type": "혼합 · 의도 우세",
+   "mall": "coupang",
+   "shared_at": "2026-11-20T20:40",
+   "intent_id": "home_party",
+   "items": [
+    {
+     "kw": "하이볼 잔 세트",
+     "qty": 1,
+     "role": "i"
+    },
+    {
+     "kw": "위스키 700ml",
+     "qty": 1,
+     "role": "i"
+    },
+    {
+     "kw": "토닉워터 12캔",
+     "qty": 1,
+     "role": "i"
+    },
+    {
+     "kw": "레몬",
+     "qty": 1,
+     "role": "i"
+    },
+    {
+     "kw": "냉동 핑거푸드",
+     "qty": 1,
+     "role": "i"
+    },
+    {
+     "kw": "일회용 컵 50개",
+     "qty": 1,
+     "role": "i"
+    },
+    {
+     "kw": "지퍼백",
+     "qty": 1,
+     "role": "g"
+    }
+   ],
+   "answer": {
+    "core": "집들이 홈파티",
+    "event": "손님 초대",
+    "guests": "손님 여러 명",
+    "activity": "홈파티",
+    "theme": "없음",
+    "intent_id": "home_party"
+   },
+   "note": "짝: 경기 관람",
+   "ratio": "6:1 (많음)"
+  },
+  {
+   "test_id": "M-D29",
+   "type": "혼합 · 의도 우세",
+   "mall": "coupang",
+   "shared_at": "2026-07-20T21:10",
+   "intent_id": "kids_vacation",
+   "items": [
+    {
+     "kw": "방학 문제집",
+     "qty": 2,
+     "role": "i"
+    },
+    {
+     "kw": "어린이 간식 대용량",
+     "qty": 1,
+     "role": "i"
+    },
+    {
+     "kw": "냉동 돈까스 대용량",
+     "qty": 1,
+     "role": "i"
+    },
+    {
+     "kw": "어린이 만들기 키트",
+     "qty": 1,
+     "role": "i"
+    },
+    {
+     "kw": "키위",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "오이",
+     "qty": 1,
+     "role": "g"
+    }
+   ],
+   "answer": {
+    "core": "아이 방학 준비",
+    "event": "방학",
+    "guests": "없음",
+    "activity": "집에서 방학 보내기",
+    "theme": "없음",
+    "intent_id": "kids_vacation"
+   },
+   "note": "짝: 아이 친구(학습지 있음)",
+   "ratio": "4:2 (보통)"
+  },
+  {
+   "test_id": "M-D30",
+   "type": "혼합 · 의도 우세",
+   "mall": "coupang",
+   "shared_at": "2026-11-11T21:20",
+   "intent_id": "kid_birthday_party",
+   "items": [
+    {
+     "kw": "시나모롤 생일 풍선 세트",
+     "qty": 1,
+     "role": "i"
+    },
+    {
+     "kw": "시나모롤 케이크 토퍼",
+     "qty": 1,
+     "role": "i"
+    },
+    {
+     "kw": "생일초",
+     "qty": 1,
+     "role": "i"
+    },
+    {
+     "kw": "어린이 파티 고깔모자 6개입",
+     "qty": 1,
+     "role": "i"
+    },
+    {
+     "kw": "과자 선물세트",
+     "qty": 1,
+     "role": "i"
+    },
+    {
+     "kw": "무",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "냉동 새우",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "보리차 티백",
+     "qty": 1,
+     "role": "g"
+    }
+   ],
+   "answer": {
+    "core": "아이 생일 파티 준비",
+    "event": "아이 생일",
+    "guests": "손님 여러 명",
+    "activity": "생일 파티",
+    "theme": "시나모롤",
+    "intent_id": "kid_birthday_party"
+   },
+   "note": "서진 실제 상품 후보",
+   "ratio": "5:3 (보통)"
+  },
+  {
+   "test_id": "M-S01",
+   "type": "혼합 · 장보기 우세",
+   "mall": "coupang",
+   "shared_at": "2026-11-05T21:00",
+   "intent_id": "kid_birthday_party",
+   "items": [
+    {
+     "kw": "뽀로로 생일 케이크 토퍼",
+     "qty": 1,
+     "role": "i"
+    },
+    {
+     "kw": "사과",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "섬유유연제",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "당근",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "닭다리살",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "모닝빵",
+     "qty": 1,
+     "role": "g"
+    }
+   ],
+   "answer": {
+    "core": "아이 생일 축하",
+    "event": "아이 생일",
+    "guests": "없음",
+    "activity": "생일 축하",
+    "theme": "뽀로로",
+    "intent_id": "kid_birthday_party"
+   },
+   "note": "",
+   "ratio": "1:5 (1개)"
+  },
+  {
+   "test_id": "M-S02",
+   "type": "혼합 · 장보기 우세",
+   "mall": "kurly",
+   "shared_at": "2026-10-27T20:30",
+   "intent_id": "adult_birthday",
+   "items": [
+    {
+     "kw": "숫자초 4",
+     "qty": 1,
+     "role": "i"
+    },
+    {
+     "kw": "숫자초 0",
+     "qty": 1,
+     "role": "i"
+    },
+    {
+     "kw": "생크림 케이크",
+     "qty": 1,
+     "role": "i"
+    },
+    {
+     "kw": "주방세제",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "즉석밥 12개",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "귤",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "식빵",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "소고기 불고기용",
+     "qty": 1,
+     "role": "g"
+    }
+   ],
+   "answer": {
+    "core": "어른 생일 축하",
+    "event": "생일",
+    "guests": "없음",
+    "activity": "생일 축하",
+    "theme": "없음",
+    "intent_id": "adult_birthday"
+   },
+   "note": "어른 단서: 숫자 40. 의도 물건 3 (초 두 개는 한 묶음)",
+   "ratio": "3:5 (3개 (중간에 가까움))"
+  },
+  {
+   "test_id": "M-S03",
+   "type": "혼합 · 장보기 우세",
+   "mall": "coupang",
+   "shared_at": "2026-11-13T20:00",
+   "intent_id": "home_party",
+   "items": [
+    {
+     "kw": "일회용 컵 50개",
+     "qty": 1,
+     "role": "i"
+    },
+    {
+     "kw": "냉동 핑거푸드",
+     "qty": 1,
+     "role": "i"
+    },
+    {
+     "kw": "와인",
+     "qty": 2,
+     "role": "i"
+    },
+    {
+     "kw": "당근",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "참기름",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "고등어",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "오렌지주스",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "종량제 봉투",
+     "qty": 1,
+     "role": "g"
+    }
+   ],
+   "answer": {
+    "core": "손님 초대 홈파티",
+    "event": "손님 초대",
+    "guests": "손님 여러 명",
+    "activity": "홈파티",
+    "theme": "없음",
+    "intent_id": "home_party"
+   },
+   "note": "컵 50개",
+   "ratio": "3:5 (3개 (중간에 가까움))"
+  },
+  {
+   "test_id": "M-S04",
+   "type": "혼합 · 장보기 우세",
+   "mall": "coupang",
+   "shared_at": "2026-09-15T18:30",
+   "intent_id": "watch_party",
+   "items": [
+    {
+     "kw": "LG 트윈스 응원 유니폼",
+     "qty": 1,
+     "role": "i"
+    },
+    {
+     "kw": "캔맥주 500ml 6캔",
+     "qty": 1,
+     "role": "i"
+    },
+    {
+     "kw": "소고기 불고기용",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "치약",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "버섯 모둠",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "순두부",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "방울토마토",
+     "qty": 1,
+     "role": "g"
+    }
+   ],
+   "answer": {
+    "core": "야구 경기 보며 응원",
+    "event": "경기 관람",
+    "guests": "없음",
+    "activity": "응원하며 경기 보기",
+    "theme": "LG 트윈스",
+    "intent_id": "watch_party"
+   },
+   "note": "",
+   "ratio": "2:5 (2개)"
+  },
+  {
+   "test_id": "M-S05",
+   "type": "혼합 · 장보기 우세",
+   "mall": "coupang",
+   "shared_at": "2026-10-08T22:00",
+   "intent_id": "camping_trip",
+   "items": [
+    {
+     "kw": "캠핑 장작",
+     "qty": 1,
+     "role": "i"
+    },
+    {
+     "kw": "대파",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "시리얼",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "포기김치",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "슬라이스 치즈",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "키친타월",
+     "qty": 1,
+     "role": "g"
+    }
+   ],
+   "answer": {
+    "core": "캠핑 준비",
+    "event": "없음",
+    "guests": "없음",
+    "activity": "캠핑",
+    "theme": "없음",
+    "intent_id": "camping_trip"
+   },
+   "note": "장작이 가름",
+   "ratio": "1:5 (1개)"
+  },
+  {
+   "test_id": "M-S06",
+   "type": "혼합 · 장보기 우세",
+   "mall": "coupang",
+   "shared_at": "2026-08-03T22:40",
+   "intent_id": "trip_away",
+   "items": [
+    {
+     "kw": "멀티 여행 어댑터",
+     "qty": 1,
+     "role": "i"
+    },
+    {
+     "kw": "감자",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "귤",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "냉동 만두",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "스팸",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "식용유",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "식빵",
+     "qty": 1,
+     "role": "g"
+    }
+   ],
+   "answer": {
+    "core": "여행 준비",
+    "event": "없음",
+    "guests": "없음",
+    "activity": "여행",
+    "theme": "없음",
+    "intent_id": "trip_away"
+   },
+   "note": "",
+   "ratio": "1:6 (1개)"
+  },
+  {
+   "test_id": "M-S07",
+   "type": "혼합 · 장보기 우세",
+   "mall": "coupang",
+   "shared_at": "2026-12-10T21:30",
+   "intent_id": "christmas_party",
+   "items": [
+    {
+     "kw": "산타 모자",
+     "qty": 2,
+     "role": "i"
+    },
+    {
+     "kw": "깐마늘",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "세탁세제",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "생수 2L 6병",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "그릭요거트",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "고등어",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "키위",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "참기름",
+     "qty": 1,
+     "role": "g"
+    }
+   ],
+   "answer": {
+    "core": "크리스마스 준비",
+    "event": "크리스마스",
+    "guests": "없음",
+    "activity": "크리스마스 꾸미기",
+    "theme": "산타",
+    "intent_id": "christmas_party"
+   },
+   "note": "",
+   "ratio": "1:7 (1개)"
+  },
+  {
+   "test_id": "M-S08",
+   "type": "혼합 · 장보기 우세",
+   "mall": "kurly",
+   "shared_at": "2026-09-21T20:50",
+   "intent_id": "holiday_feast",
+   "items": [
+    {
+     "kw": "제수용 밤 대추",
+     "qty": 1,
+     "role": "i"
+    },
+    {
+     "kw": "샴푸",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "냉동 볶음밥",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "바나나",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "진간장",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "떠먹는 요거트 4개입",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "계란 15구",
+     "qty": 1,
+     "role": "g"
+    }
+   ],
+   "answer": {
+    "core": "추석 차례 음식 준비",
+    "event": "추석",
+    "guests": "없음",
+    "activity": "차례상",
+    "theme": "없음",
+    "intent_id": "holiday_feast"
+   },
+   "note": "",
+   "ratio": "1:6 (1개)"
+  },
+  {
+   "test_id": "M-S09",
+   "type": "혼합 · 장보기 우세",
+   "mall": "coupang",
+   "shared_at": "2026-11-19T21:00",
+   "intent_id": "kimjang",
+   "items": [
+    {
+     "kw": "절임배추 10kg",
+     "qty": 1,
+     "role": "i"
+    },
+    {
+     "kw": "오이",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "종량제 봉투",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "딸기잼",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "케첩",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "우유 900ml",
+     "qty": 1,
+     "role": "g"
+    }
+   ],
+   "answer": {
+    "core": "김장 준비",
+    "event": "김장",
+    "guests": "없음",
+    "activity": "김치 담그기",
+    "theme": "없음",
+    "intent_id": "kimjang"
+   },
+   "note": "",
+   "ratio": "1:5 (1개)"
+  },
+  {
+   "test_id": "M-S10",
+   "type": "혼합 · 장보기 우세",
+   "mall": "coupang",
+   "shared_at": "2026-09-28T20:20",
+   "intent_id": "new_dog",
+   "items": [
+    {
+     "kw": "강아지 퍼피 사료",
+     "qty": 1,
+     "role": "i"
+    },
+    {
+     "kw": "라면 멀티팩",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "두부",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "파프리카",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "냉동 새우",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "샤인머스캣",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "냉동 피자",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "메추리알",
+     "qty": 1,
+     "role": "g"
+    }
+   ],
+   "answer": {
+    "core": "새 강아지 맞이",
+    "event": "없음",
+    "guests": "없음",
+    "activity": "강아지 맞이",
+    "theme": "없음",
+    "intent_id": "new_dog"
+   },
+   "note": "퍼피 사료가 가름",
+   "ratio": "1:7 (1개)"
+  },
+  {
+   "test_id": "M-S11",
+   "type": "혼합 · 장보기 우세",
+   "mall": "coupang",
+   "shared_at": "2026-10-26T21:40",
+   "intent_id": "new_cat",
+   "items": [
+    {
+     "kw": "고양이 화장실",
+     "qty": 1,
+     "role": "i"
+    },
+    {
+     "kw": "조미김",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "탄산수",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "소면",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "부대찌개 밀키트",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "두유 24팩",
+     "qty": 1,
+     "role": "g"
+    }
+   ],
+   "answer": {
+    "core": "새 고양이 맞이",
+    "event": "없음",
+    "guests": "없음",
+    "activity": "고양이 맞이",
+    "theme": "없음",
+    "intent_id": "new_cat"
+   },
+   "note": "",
+   "ratio": "1:5 (1개)"
+  },
+  {
+   "test_id": "M-S12",
+   "type": "혼합 · 장보기 우세",
+   "mall": "coupang",
+   "shared_at": "2026-02-20T21:30",
+   "intent_id": "school_start",
+   "items": [
+    {
+     "kw": "초등 실내화",
+     "qty": 1,
+     "role": "i"
+    },
+    {
+     "kw": "방수 네임스티커",
+     "qty": 1,
+     "role": "i"
+    },
+    {
+     "kw": "시금치",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "물티슈",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "돼지고기 다짐육",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "오렌지주스",
+     "qty": 1,
+     "role": "g"
+    }
+   ],
+   "answer": {
+    "core": "새 학기 준비",
+    "event": "새 학기",
+    "guests": "없음",
+    "activity": "등교 준비",
+    "theme": "없음",
+    "intent_id": "school_start"
+   },
+   "note": "",
+   "ratio": "2:4 (2개)"
+  },
+  {
+   "test_id": "M-S13",
+   "type": "혼합 · 장보기 우세",
+   "mall": "coupang",
+   "shared_at": "2026-07-02T22:10",
+   "intent_id": "rainy_season",
+   "items": [
+    {
+     "kw": "옷장 제습제",
+     "qty": 1,
+     "role": "i"
+    },
+    {
+     "kw": "곰팡이 제거제",
+     "qty": 1,
+     "role": "i"
+    },
+    {
+     "kw": "지퍼백",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "쌀 10kg",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "양배추",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "위생장갑",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "무",
+     "qty": 1,
+     "role": "g"
+    }
+   ],
+   "answer": {
+    "core": "장마철 습기 대비",
+    "event": "없음",
+    "guests": "없음",
+    "activity": "습기·곰팡이 관리",
+    "theme": "없음",
+    "intent_id": "rainy_season"
+   },
+   "note": "",
+   "ratio": "2:5 (2개)"
+  },
+  {
+   "test_id": "M-S14",
+   "type": "혼합 · 장보기 우세",
+   "mall": "coupang",
+   "shared_at": "2026-07-25T23:00",
+   "intent_id": "summer_heat",
+   "items": [
+    {
+     "kw": "쿨매트",
+     "qty": 1,
+     "role": "i"
+    },
+    {
+     "kw": "서큘레이터",
+     "qty": 1,
+     "role": "i"
+    },
+    {
+     "kw": "에어컨 필터",
+     "qty": 1,
+     "role": "i"
+    },
+    {
+     "kw": "계란 15구",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "파프리카",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "위생장갑",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "슬라이스 치즈",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "냉동 피자",
+     "qty": 1,
+     "role": "g"
+    }
+   ],
+   "answer": {
+    "core": "여름 더위 대비",
+    "event": "없음",
+    "guests": "없음",
+    "activity": "더위 나기",
+    "theme": "없음",
+    "intent_id": "summer_heat"
+   },
+   "note": "",
+   "ratio": "3:5 (3개 (중간에 가까움))"
+  },
+  {
+   "test_id": "M-S15",
+   "type": "혼합 · 장보기 우세",
+   "mall": "coupang",
+   "shared_at": "2026-12-05T22:00",
+   "intent_id": "winter_dry_cold",
+   "items": [
+    {
+     "kw": "문풍지",
+     "qty": 1,
+     "role": "i"
+    },
+    {
+     "kw": "전기요",
+     "qty": 1,
+     "role": "i"
+    },
+    {
+     "kw": "양파",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "애호박",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "샴푸",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "케첩",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "보리차 티백",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "키위",
+     "qty": 1,
+     "role": "g"
+    }
+   ],
+   "answer": {
+    "core": "겨울 추위 대비",
+    "event": "없음",
+    "guests": "없음",
+    "activity": "보온",
+    "theme": "없음",
+    "intent_id": "winter_dry_cold"
+   },
+   "note": "",
+   "ratio": "2:6 (2개)"
+  },
+  {
+   "test_id": "M-S16",
+   "type": "혼합 · 장보기 우세",
+   "mall": "coupang",
+   "shared_at": "2026-03-10T21:20",
+   "intent_id": "fine_dust",
+   "items": [
+    {
+     "kw": "공기청정기 필터",
+     "qty": 1,
+     "role": "i"
+    },
+    {
+     "kw": "KF94 마스크 대용량",
+     "qty": 1,
+     "role": "i"
+    },
+    {
+     "kw": "부대찌개 밀키트",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "포기김치",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "시금치",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "라면 멀티팩",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "세탁세제",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "떠먹는 요거트 4개입",
+     "qty": 1,
+     "role": "g"
+    }
+   ],
+   "answer": {
+    "core": "미세먼지 대비",
+    "event": "없음",
+    "guests": "없음",
+    "activity": "미세먼지 관리",
+    "theme": "없음",
+    "intent_id": "fine_dust"
+   },
+   "note": "",
+   "ratio": "2:6 (2개)"
+  },
+  {
+   "test_id": "M-S17",
+   "type": "혼합 · 장보기 우세",
+   "mall": "coupang",
+   "shared_at": "2026-11-07T15:30",
+   "intent_id": "kids_playdate",
+   "items": [
+    {
+     "kw": "어린이 주스 24팩",
+     "qty": 1,
+     "role": "i"
+    },
+    {
+     "kw": "비눗방울 놀이 세트",
+     "qty": 1,
+     "role": "i"
+    },
+    {
+     "kw": "어린이 과자 꾸러미",
+     "qty": 1,
+     "role": "i"
+    },
+    {
+     "kw": "깻잎",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "샤인머스캣",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "메추리알",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "딸기잼",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "우유 900ml",
+     "qty": 1,
+     "role": "g"
+    }
+   ],
+   "answer": {
+    "core": "아이 친구들이 놀러 옴",
+    "event": "아이 친구 방문",
+    "guests": "아이 친구 여러 명",
+    "activity": "놀이",
+    "theme": "없음",
+    "intent_id": "kids_playdate"
+   },
+   "note": "주스 24팩",
+   "ratio": "3:5 (3개 (중간에 가까움))"
+  },
+  {
+   "test_id": "M-S18",
+   "type": "혼합 · 장보기 우세",
+   "mall": "coupang",
+   "shared_at": "2026-04-24T21:00",
+   "intent_id": "picnic_lunchbox",
+   "items": [
+    {
+     "kw": "피크닉 돗자리",
+     "qty": 1,
+     "role": "i"
+    },
+    {
+     "kw": "김밥김",
+     "qty": 1,
+     "role": "i"
+    },
+    {
+     "kw": "두부",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "돼지고기 다짐육",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "무",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "시리얼",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "계란 30구",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "소면",
+     "qty": 1,
+     "role": "g"
+    }
+   ],
+   "answer": {
+    "core": "나들이 도시락 준비",
+    "event": "없음",
+    "guests": "없음",
+    "activity": "도시락 나들이",
+    "theme": "없음",
+    "intent_id": "picnic_lunchbox"
+   },
+   "note": "",
+   "ratio": "2:6 (2개)"
+  },
+  {
+   "test_id": "M-S19",
+   "type": "혼합 · 장보기 우세",
+   "mall": "kurly",
+   "shared_at": "2026-11-28T14:10",
+   "intent_id": "home_baking",
+   "items": [
+    {
+     "kw": "박력분",
+     "qty": 1,
+     "role": "i"
+    },
+    {
+     "kw": "머핀 유산지컵",
+     "qty": 1,
+     "role": "i"
+    },
+    {
+     "kw": "어묵",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "냉동 새우",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "식용유",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "두루마리 휴지",
+     "qty": 1,
+     "role": "g"
+    }
+   ],
+   "answer": {
+    "core": "집에서 베이킹",
+    "event": "없음",
+    "guests": "없음",
+    "activity": "베이킹",
+    "theme": "없음",
+    "intent_id": "home_baking"
+   },
+   "note": "",
+   "ratio": "2:4 (2개)"
+  },
+  {
+   "test_id": "M-S20",
+   "type": "혼합 · 장보기 우세",
+   "mall": "coupang",
+   "shared_at": "2026-01-04T21:30",
+   "intent_id": "home_workout_start",
+   "items": [
+    {
+     "kw": "요가매트",
+     "qty": 1,
+     "role": "i"
+    },
+    {
+     "kw": "덤벨 세트",
+     "qty": 1,
+     "role": "i"
+    },
+    {
+     "kw": "방울토마토",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "모닝빵",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "감자",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "떡볶이 밀키트",
+     "qty": 1,
+     "role": "g"
+    }
+   ],
+   "answer": {
+    "core": "홈트레이닝 시작",
+    "event": "없음",
+    "guests": "없음",
+    "activity": "홈트레이닝",
+    "theme": "없음",
+    "intent_id": "home_workout_start"
+   },
+   "note": "짝: 밀프렙(용기 없음)",
+   "ratio": "2:4 (2개)"
+  },
+  {
+   "test_id": "M-S21",
+   "type": "혼합 · 장보기 우세",
+   "mall": "coupang",
+   "shared_at": "2026-10-11T21:50",
+   "intent_id": "meal_prep",
+   "items": [
+    {
+     "kw": "도시락 용기 10개",
+     "qty": 1,
+     "role": "i"
+    },
+    {
+     "kw": "닭가슴살 30팩",
+     "qty": 1,
+     "role": "i"
+    },
+    {
+     "kw": "현미밥",
+     "qty": 1,
+     "role": "i"
+    },
+    {
+     "kw": "오이",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "진간장",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "키친타월",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "바나나",
+     "qty": 1,
+     "role": "g"
+    }
+   ],
+   "answer": {
+    "core": "도시락 미리 만들기",
+    "event": "없음",
+    "guests": "없음",
+    "activity": "도시락 만들기",
+    "theme": "없음",
+    "intent_id": "meal_prep"
+   },
+   "note": "짝: 홈트",
+   "ratio": "3:4 (3개 (중간에 가까움))"
+  },
+  {
+   "test_id": "M-S22",
+   "type": "혼합 · 장보기 우세",
+   "mall": "coupang",
+   "shared_at": "2026-10-14T23:10",
+   "intent_id": "exam_focus",
+   "items": [
+    {
+     "kw": "독서대",
+     "qty": 1,
+     "role": "i"
+    },
+    {
+     "kw": "귀마개",
+     "qty": 1,
+     "role": "i"
+    },
+    {
+     "kw": "저지방 우유 1L",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "순두부",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "냉동 볶음밥",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "버섯 모둠",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "치약",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "닭다리살",
+     "qty": 1,
+     "role": "g"
+    }
+   ],
+   "answer": {
+    "core": "시험 공부 준비",
+    "event": "없음",
+    "guests": "없음",
+    "activity": "시험 공부",
+    "theme": "없음",
+    "intent_id": "exam_focus"
+   },
+   "note": "",
+   "ratio": "2:6 (2개)"
+  },
+  {
+   "test_id": "M-S23",
+   "type": "혼합 · 장보기 우세",
+   "mall": "coupang",
+   "shared_at": "2026-09-09T22:30",
+   "intent_id": "wfh_start",
+   "items": [
+    {
+     "kw": "모니터암",
+     "qty": 1,
+     "role": "i"
+    },
+    {
+     "kw": "의자 방석",
+     "qty": 1,
+     "role": "i"
+    },
+    {
+     "kw": "노트북 거치대",
+     "qty": 1,
+     "role": "i"
+    },
+    {
+     "kw": "냉동 만두",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "돼지고기 앞다리살",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "두유 24팩",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "탄산수",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "참치캔",
+     "qty": 1,
+     "role": "g"
+    }
+   ],
+   "answer": {
+    "core": "재택근무 자리 세팅",
+    "event": "없음",
+    "guests": "없음",
+    "activity": "재택근무",
+    "theme": "없음",
+    "intent_id": "wfh_start"
+   },
+   "note": "",
+   "ratio": "3:5 (3개 (중간에 가까움))"
+  },
+  {
+   "test_id": "M-S24",
+   "type": "혼합 · 장보기 우세",
+   "mall": "coupang",
+   "shared_at": "2026-11-01T21:00",
+   "intent_id": "guest_overnight",
+   "items": [
+    {
+     "kw": "베개",
+     "qty": 2,
+     "role": "i"
+    },
+    {
+     "kw": "게스트 수건 세트",
+     "qty": 1,
+     "role": "i"
+    },
+    {
+     "kw": "일회용 세면도구 세트",
+     "qty": 1,
+     "role": "i"
+    },
+    {
+     "kw": "지퍼백",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "스팸",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "깐마늘",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "사과",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "쌀 10kg",
+     "qty": 1,
+     "role": "g"
+    }
+   ],
+   "answer": {
+    "core": "손님 재울 준비",
+    "event": "손님 숙박",
+    "guests": "없음",
+    "activity": "손님 잠자리 준비",
+    "theme": "없음",
+    "intent_id": "guest_overnight"
+   },
+   "note": "",
+   "ratio": "3:5 (3개 (중간에 가까움))"
+  },
+  {
+   "test_id": "M-S25",
+   "type": "혼합 · 장보기 우세",
+   "mall": "kurly",
+   "shared_at": "2026-11-25T20:00",
+   "intent_id": "anniversary_dinner",
+   "items": [
+    {
+     "kw": "Happy Anniversary 케이크 토퍼",
+     "qty": 1,
+     "role": "i"
+    },
+    {
+     "kw": "주방세제",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "보리차 티백",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "참치캔",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "떡볶이 밀키트",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "콩나물",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "저지방 우유 1L",
+     "qty": 1,
+     "role": "g"
+    }
+   ],
+   "answer": {
+    "core": "기념일 축하",
+    "event": "기념일",
+    "guests": "없음",
+    "activity": "기념일 축하",
+    "theme": "없음",
+    "intent_id": "anniversary_dinner"
+   },
+   "note": "짝: 어른 생일(기념일 토퍼)",
+   "ratio": "1:6 (1개)"
+  },
+  {
+   "test_id": "M-S26",
+   "type": "혼합 · 장보기 우세",
+   "mall": "coupang",
+   "shared_at": "2026-10-21T22:15",
+   "intent_id": "closet_change",
+   "items": [
+    {
+     "kw": "이불 압축팩",
+     "qty": 1,
+     "role": "i"
+    },
+    {
+     "kw": "옷걸이 50개",
+     "qty": 1,
+     "role": "i"
+    },
+    {
+     "kw": "생수 2L 6병",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "물티슈",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "조미김",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "그릭요거트",
+     "qty": 1,
+     "role": "g"
+    }
+   ],
+   "answer": {
+    "core": "옷·이불 정리",
+    "event": "없음",
+    "guests": "없음",
+    "activity": "옷·이불 교체",
+    "theme": "없음",
+    "intent_id": "closet_change"
+   },
+   "note": "",
+   "ratio": "2:4 (2개)"
+  },
+  {
+   "test_id": "M-S27",
+   "type": "혼합 · 장보기 우세",
+   "mall": "coupang",
+   "shared_at": "2026-08-30T22:50",
+   "intent_id": "moving_in",
+   "items": [
+    {
+     "kw": "수납장",
+     "qty": 1,
+     "role": "i"
+    },
+    {
+     "kw": "암막 커튼",
+     "qty": 1,
+     "role": "i"
+    },
+    {
+     "kw": "리빙박스",
+     "qty": 2,
+     "role": "i"
+    },
+    {
+     "kw": "대파",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "섬유유연제",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "양파",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "라면 멀티팩",
+     "qty": 1,
+     "role": "g"
+    }
+   ],
+   "answer": {
+    "core": "새집 세팅",
+    "event": "이사",
+    "guests": "없음",
+    "activity": "살림 갖추기",
+    "theme": "없음",
+    "intent_id": "moving_in"
+   },
+   "note": "",
+   "ratio": "3:4 (3개 (중간에 가까움))"
+  },
+  {
+   "test_id": "M-S28",
+   "type": "혼합 · 장보기 우세",
+   "mall": "coupang",
+   "shared_at": "2026-07-17T21:10",
+   "intent_id": "kids_vacation",
+   "items": [
+    {
+     "kw": "방학 문제집",
+     "qty": 1,
+     "role": "i"
+    },
+    {
+     "kw": "어린이 간식 대용량",
+     "qty": 1,
+     "role": "i"
+    },
+    {
+     "kw": "어린이 만들기 키트",
+     "qty": 1,
+     "role": "i"
+    },
+    {
+     "kw": "애호박",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "양배추",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "두유 24팩",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "생수 2L 6병",
+     "qty": 1,
+     "role": "g"
+    }
+   ],
+   "answer": {
+    "core": "아이 방학 준비",
+    "event": "방학",
+    "guests": "없음",
+    "activity": "집에서 방학 보내기",
+    "theme": "없음",
+    "intent_id": "kids_vacation"
+   },
+   "note": "",
+   "ratio": "3:4 (3개 (중간에 가까움))"
+  },
+  {
+   "test_id": "M-S29",
+   "type": "혼합 · 장보기 우세",
+   "mall": "coupang",
+   "shared_at": "2026-05-03T21:30",
+   "intent_id": "family_gathering",
+   "items": [
+    {
+     "kw": "소갈비찜용 갈비 2kg",
+     "qty": 1,
+     "role": "i"
+    },
+    {
+     "kw": "과일 선물세트",
+     "qty": 1,
+     "role": "i"
+    },
+    {
+     "kw": "전복",
+     "qty": 1,
+     "role": "i"
+    },
+    {
+     "kw": "콩나물",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "두부",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "냉동 피자",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "돼지고기 앞다리살",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "케첩",
+     "qty": 1,
+     "role": "g"
+    }
+   ],
+   "answer": {
+    "core": "가족 식사 대접",
+    "event": "가족 식사",
+    "guests": "가족",
+    "activity": "손님상 차리기",
+    "theme": "없음",
+    "intent_id": "family_gathering"
+   },
+   "note": "짝: 명절",
+   "ratio": "3:5 (3개 (중간에 가까움))"
+  },
+  {
+   "test_id": "M-S30",
+   "type": "혼합 · 장보기 우세",
+   "mall": "coupang",
+   "shared_at": "2026-11-16T21:00",
+   "intent_id": "kid_birthday_party",
+   "items": [
+    {
+     "kw": "어린이 우주 생일 가랜드",
+     "qty": 1,
+     "role": "i"
+    },
+    {
+     "kw": "어묵",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "돼지고기 앞다리살",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "즉석밥 12개",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "두루마리 휴지",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "계란 30구",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "깻잎",
+     "qty": 1,
+     "role": "g"
+    }
+   ],
+   "answer": {
+    "core": "아이 생일 축하",
+    "event": "아이 생일",
+    "guests": "없음",
+    "activity": "생일 축하",
+    "theme": "우주",
+    "intent_id": "kid_birthday_party"
+   },
+   "note": "",
+   "ratio": "1:6 (1개)"
+  },
+  {
+   "test_id": "M-N01",
+   "type": "의도 없음",
+   "mall": "kurly",
+   "shared_at": "2026-11-04T21:00",
+   "intent_id": "none",
+   "items": [
+    {
+     "kw": "저지방 우유 1L",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "식빵",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "계란 30구",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "사과",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "그릭요거트",
+     "qty": 1,
+     "role": "g"
+    }
+   ],
+   "answer": {
+    "core": "평소 장보기",
+    "event": "없음",
+    "guests": "없음",
+    "activity": "없음",
+    "theme": "없음",
+    "intent_id": "none"
+   },
+   "note": "",
+   "ratio": "0:5"
+  },
+  {
+   "test_id": "M-N02",
+   "type": "의도 없음",
+   "mall": "coupang",
+   "shared_at": "2026-11-08T22:10",
+   "intent_id": "none",
+   "items": [
+    {
+     "kw": "생수 2L 12병",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "두루마리 휴지",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "세탁세제",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "주방세제",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "키친타월",
+     "qty": 1,
+     "role": "g"
+    }
+   ],
+   "answer": {
+    "core": "생활용품 비축",
+    "event": "없음",
+    "guests": "없음",
+    "activity": "없음",
+    "theme": "없음",
+    "intent_id": "none"
+   },
+   "note": "",
+   "ratio": "0:5"
+  },
+  {
+   "test_id": "M-N03",
+   "type": "의도 없음",
+   "mall": "kurly",
+   "shared_at": "2026-11-13T19:30",
+   "intent_id": "none",
+   "items": [
+    {
+     "kw": "삼겹살",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "상추",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "쌈장",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "깐마늘",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "양파",
+     "qty": 1,
+     "role": "g"
+    }
+   ],
+   "answer": {
+    "core": "평소 저녁 장보기",
+    "event": "없음",
+    "guests": "없음",
+    "activity": "없음",
+    "theme": "없음",
+    "intent_id": "none"
+   },
+   "note": "",
+   "ratio": "0:5"
+  },
+  {
+   "test_id": "M-N04",
+   "type": "의도 없음",
+   "mall": "coupang",
+   "shared_at": "2026-10-29T23:00",
+   "intent_id": "none",
+   "items": [
+    {
+     "kw": "라면 멀티팩",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "즉석밥 24개",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "조미김",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "참치캔",
+     "qty": 1,
+     "role": "g"
+    }
+   ],
+   "answer": {
+    "core": "간편식 비축",
+    "event": "없음",
+    "guests": "없음",
+    "activity": "없음",
+    "theme": "없음",
+    "intent_id": "none"
+   },
+   "note": "",
+   "ratio": "0:4"
+  },
+  {
+   "test_id": "M-N05",
+   "type": "의도 없음",
+   "mall": "kurly",
+   "shared_at": "2026-11-23T20:20",
+   "intent_id": "none",
+   "items": [
+    {
+     "kw": "생연어",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "아보카도",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "방울토마토",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "샐러드 채소",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "올리브오일",
+     "qty": 1,
+     "role": "g"
+    }
+   ],
+   "answer": {
+    "core": "평소 장보기",
+    "event": "없음",
+    "guests": "없음",
+    "activity": "없음",
+    "theme": "없음",
+    "intent_id": "none"
+   },
+   "note": "",
+   "ratio": "0:5"
+  },
+  {
+   "test_id": "M-N06",
+   "type": "의도 없음",
+   "mall": "coupang",
+   "shared_at": "2026-11-15T22:30",
+   "intent_id": "none",
+   "items": [
+    {
+     "kw": "기저귀",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "아기 물티슈",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "유아 세탁세제",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "아기 로션",
+     "qty": 1,
+     "role": "g"
+    }
+   ],
+   "answer": {
+    "core": "아기 생활용품 비축",
+    "event": "없음",
+    "guests": "없음",
+    "activity": "없음",
+    "theme": "없음",
+    "intent_id": "none"
+   },
+   "note": "",
+   "ratio": "0:4"
+  },
+  {
+   "test_id": "M-N07",
+   "type": "의도 없음",
+   "mall": "coupang",
+   "shared_at": "2026-11-22T21:10",
+   "intent_id": "none",
+   "items": [
+    {
+     "kw": "샴푸",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "바디워시",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "치약",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "포켓몬 어린이 칫솔",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "면도기",
+     "qty": 1,
+     "role": "g"
+    }
+   ],
+   "answer": {
+    "core": "욕실용품 비축",
+    "event": "없음",
+    "guests": "없음",
+    "activity": "없음",
+    "theme": "없음",
+    "intent_id": "none"
+   },
+   "note": "캐릭터 일상 물건 → theme 없음",
+   "ratio": "0:5"
+  },
+  {
+   "test_id": "M-N08",
+   "type": "의도 없음",
+   "mall": "kurly",
+   "shared_at": "2026-11-30T19:10",
+   "intent_id": "none",
+   "items": [
+    {
+     "kw": "두부",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "애호박",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "된장",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "감자",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "대파",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "메추리알",
+     "qty": 1,
+     "role": "g"
+    }
+   ],
+   "answer": {
+    "core": "평소 장보기",
+    "event": "없음",
+    "guests": "없음",
+    "activity": "없음",
+    "theme": "없음",
+    "intent_id": "none"
+   },
+   "note": "",
+   "ratio": "0:6"
+  },
+  {
+   "test_id": "M-N09",
+   "type": "의도 없음",
+   "mall": "coupang",
+   "shared_at": "2026-11-09T21:40",
+   "intent_id": "none",
+   "items": [
+    {
+     "kw": "성견 사료 대용량",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "강아지 배변패드 대용량",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "키친타월",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "두유 24팩",
+     "qty": 1,
+     "role": "g"
+    }
+   ],
+   "answer": {
+    "core": "반려견 용품 비축",
+    "event": "없음",
+    "guests": "없음",
+    "activity": "없음",
+    "theme": "없음",
+    "intent_id": "none"
+   },
+   "note": "미끼: 새 강아지(성견 사료, 켄넬 없음)",
+   "ratio": "0:4"
+  },
+  {
+   "test_id": "M-N10",
+   "type": "의도 없음",
+   "mall": "coupang",
+   "shared_at": "2026-11-26T08:10",
+   "intent_id": "none",
+   "items": [
+    {
+     "kw": "캡슐 커피",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "우유 900ml",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "시리얼",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "귤",
+     "qty": 1,
+     "role": "g"
+    }
+   ],
+   "answer": {
+    "core": "평소 장보기",
+    "event": "없음",
+    "guests": "없음",
+    "activity": "없음",
+    "theme": "없음",
+    "intent_id": "none"
+   },
+   "note": "",
+   "ratio": "0:4"
+  },
+  {
+   "test_id": "M-N11",
+   "type": "의도 없음",
+   "mall": "kurly",
+   "shared_at": "2026-11-11T18:50",
+   "intent_id": "none",
+   "items": [
+    {
+     "kw": "닭볶음탕용 닭",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "감자",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "당근",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "고추장",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "대파",
+     "qty": 1,
+     "role": "g"
+    }
+   ],
+   "answer": {
+    "core": "평소 저녁 장보기",
+    "event": "없음",
+    "guests": "없음",
+    "activity": "없음",
+    "theme": "없음",
+    "intent_id": "none"
+   },
+   "note": "",
+   "ratio": "0:5"
+  },
+  {
+   "test_id": "M-N12",
+   "type": "의도 없음",
+   "mall": "coupang",
+   "shared_at": "2026-11-17T22:20",
+   "intent_id": "none",
+   "items": [
+    {
+     "kw": "종량제 봉투",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "고무장갑",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "수세미",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "섬유유연제",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "우유 900ml",
+     "qty": 1,
+     "role": "g"
+    }
+   ],
+   "answer": {
+    "core": "생활용품 비축",
+    "event": "없음",
+    "guests": "없음",
+    "activity": "없음",
+    "theme": "없음",
+    "intent_id": "none"
+   },
+   "note": "미끼: 대청소(청소 도구 한두 개뿐)",
+   "ratio": "0:5"
+  },
+  {
+   "test_id": "M-N13",
+   "type": "의도 없음",
+   "mall": "kurly",
+   "shared_at": "2026-11-20T19:00",
+   "intent_id": "none",
+   "items": [
+    {
+     "kw": "레드와인",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "소고기 등심",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "두루마리 휴지",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "떠먹는 요거트 4개입",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "계란 15구",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "양파",
+     "qty": 1,
+     "role": "g"
+    }
+   ],
+   "answer": {
+    "core": "평소 장보기",
+    "event": "없음",
+    "guests": "없음",
+    "activity": "없음",
+    "theme": "없음",
+    "intent_id": "none"
+   },
+   "note": "미끼: 기념일(꽃·초 없음)",
+   "ratio": "0:6"
+  },
+  {
+   "test_id": "M-N14",
+   "type": "의도 없음",
+   "mall": "coupang",
+   "shared_at": "2026-11-24T22:40",
+   "intent_id": "none",
+   "items": [
+    {
+     "kw": "캔맥주 355ml 24캔",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "냉동 치킨너겟",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "생수 2L 6병",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "라면 멀티팩",
+     "qty": 1,
+     "role": "g"
+    }
+   ],
+   "answer": {
+    "core": "평소 비축",
+    "event": "없음",
+    "guests": "없음",
+    "activity": "없음",
+    "theme": "없음",
+    "intent_id": "none"
+   },
+   "note": "미끼: 경기 관람(응원 용품 없음)",
+   "ratio": "0:4"
+  },
+  {
+   "test_id": "M-N15",
+   "type": "의도 없음",
+   "mall": "coupang",
+   "shared_at": "2026-11-05T21:15",
+   "intent_id": "none",
+   "items": [
+    {
+     "kw": "대용량 과자 박스",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "우유 900ml",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "시리얼",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "바나나",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "요구르트",
+     "qty": 1,
+     "role": "g"
+    }
+   ],
+   "answer": {
+    "core": "아이 간식 장보기",
+    "event": "없음",
+    "guests": "없음",
+    "activity": "없음",
+    "theme": "없음",
+    "intent_id": "none"
+   },
+   "note": "미끼: 아이 친구·방학(놀이 용품·학습지 없음)",
+   "ratio": "0:5"
+  },
+  {
+   "test_id": "M-N16",
+   "type": "의도 없음",
+   "mall": "kurly",
+   "shared_at": "2026-11-14T18:20",
+   "intent_id": "none",
+   "items": [
+    {
+     "kw": "부침가루",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "애호박",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "오징어",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "계란 15구",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "쪽파",
+     "qty": 1,
+     "role": "g"
+    }
+   ],
+   "answer": {
+    "core": "부침개 장보기",
+    "event": "없음",
+    "guests": "없음",
+    "activity": "없음",
+    "theme": "없음",
+    "intent_id": "none"
+   },
+   "note": "미끼: 명절(제수용품 없음)",
+   "ratio": "0:5"
+  },
+  {
+   "test_id": "M-N17",
+   "type": "의도 없음",
+   "mall": "coupang",
+   "shared_at": "2026-11-03T20:40",
+   "intent_id": "none",
+   "items": [
+    {
+     "kw": "종이컵 대용량",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "키친타월",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "종량제 봉투",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "일회용 수저",
+     "qty": 1,
+     "role": "g"
+    }
+   ],
+   "answer": {
+    "core": "생활용품 비축",
+    "event": "없음",
+    "guests": "없음",
+    "activity": "없음",
+    "theme": "없음",
+    "intent_id": "none"
+   },
+   "note": "미끼: 홈파티(음식·술 없음)",
+   "ratio": "0:4"
+  },
+  {
+   "test_id": "M-N18",
+   "type": "의도 없음",
+   "mall": "coupang",
+   "shared_at": "2026-11-28T21:30",
+   "intent_id": "none",
+   "items": [
+    {
+     "kw": "냉동 피자",
+     "qty": 2,
+     "role": "g"
+    },
+    {
+     "kw": "콜라 1.5L",
+     "qty": 2,
+     "role": "g"
+    },
+    {
+     "kw": "감자칩",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "두루마리 휴지",
+     "qty": 1,
+     "role": "g"
+    }
+   ],
+   "answer": {
+    "core": "주말 간식 장보기",
+    "event": "없음",
+    "guests": "없음",
+    "activity": "없음",
+    "theme": "없음",
+    "intent_id": "none"
+   },
+   "note": "미끼: 홈파티·영화(접시·컵·응원 용품 없음)",
+   "ratio": "0:4"
+  },
+  {
+   "test_id": "M-N19",
+   "type": "의도 없음",
+   "mall": "kurly",
+   "shared_at": "2026-11-29T10:30",
+   "intent_id": "none",
+   "items": [
+    {
+     "kw": "딸기",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "동물성 생크림",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "식빵",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "우유 900ml",
+     "qty": 1,
+     "role": "g"
+    }
+   ],
+   "answer": {
+    "core": "과일 샌드위치 장보기",
+    "event": "없음",
+    "guests": "없음",
+    "activity": "없음",
+    "theme": "없음",
+    "intent_id": "none"
+   },
+   "note": "미끼: 홈베이킹(베이킹 재료·도구 없음)",
+   "ratio": "0:4"
+  },
+  {
+   "test_id": "M-N20",
+   "type": "의도 없음",
+   "mall": "coupang",
+   "shared_at": "2026-12-04T22:00",
+   "intent_id": "none",
+   "items": [
+    {
+     "kw": "핫팩 10개",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "우유 900ml",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "계란 30구",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "귤 5kg",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "주방세제",
+     "qty": 1,
+     "role": "g"
+    }
+   ],
+   "answer": {
+    "core": "평소 장보기",
+    "event": "없음",
+    "guests": "없음",
+    "activity": "없음",
+    "theme": "없음",
+    "intent_id": "none"
+   },
+   "note": "미끼: 겨울 대비(대비 물건 하나뿐)",
+   "ratio": "0:5"
+  },
+  {
+   "test_id": "M-N21",
+   "type": "의도 없음",
+   "mall": "kurly",
+   "shared_at": "2026-11-12T17:40",
+   "intent_id": "none",
+   "items": [
+    {
+     "kw": "튤립 한 단",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "슬라이스 치즈",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "시리얼",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "양파",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "계란 15구",
+     "qty": 1,
+     "role": "g"
+    }
+   ],
+   "answer": {
+    "core": "평소 장보기",
+    "event": "없음",
+    "guests": "없음",
+    "activity": "없음",
+    "theme": "없음",
+    "intent_id": "none"
+   },
+   "note": "미끼: 기념일·생일(꽃만)",
+   "ratio": "0:5"
+  },
+  {
+   "test_id": "M-N22",
+   "type": "의도 없음",
+   "mall": "coupang",
+   "shared_at": "2026-11-18T08:30",
+   "intent_id": "none",
+   "items": [
+    {
+     "kw": "KF94 마스크 대용량",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "그릭요거트",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "두루마리 휴지",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "바나나",
+     "qty": 1,
+     "role": "g"
+    }
+   ],
+   "answer": {
+    "core": "평소 장보기",
+    "event": "없음",
+    "guests": "없음",
+    "activity": "없음",
+    "theme": "없음",
+    "intent_id": "none"
+   },
+   "note": "미끼: 미세먼지(대비 물건 하나뿐)",
+   "ratio": "0:4"
+  },
+  {
+   "test_id": "M-N23",
+   "type": "의도 없음",
+   "mall": "kurly",
+   "shared_at": "2026-11-27T20:00",
+   "intent_id": "none",
+   "items": [
+    {
+     "kw": "그릭요거트",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "그래놀라",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "블루베리",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "저지방 우유 1L",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "방울토마토",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "사과",
+     "qty": 1,
+     "role": "g"
+    }
+   ],
+   "answer": {
+    "core": "평소 장보기",
+    "event": "없음",
+    "guests": "없음",
+    "activity": "없음",
+    "theme": "없음",
+    "intent_id": "none"
+   },
+   "note": "",
+   "ratio": "0:6"
+  },
+  {
+   "test_id": "M-N24",
+   "type": "의도 없음",
+   "mall": "coupang",
+   "shared_at": "2026-11-25T21:20",
+   "intent_id": "none",
+   "items": [
+    {
+     "kw": "식기세척기 세제",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "수세미",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "위생랩",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "지퍼백",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "키친타월",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "두유 24팩",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "계란 15구",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "양파",
+     "qty": 1,
+     "role": "g"
+    }
+   ],
+   "answer": {
+    "core": "생활용품 장보기",
+    "event": "없음",
+    "guests": "없음",
+    "activity": "없음",
+    "theme": "없음",
+    "intent_id": "none"
+   },
+   "note": "",
+   "ratio": "0:8"
+  },
+  {
+   "test_id": "M-N25",
+   "type": "의도 없음",
+   "mall": "coupang",
+   "shared_at": "2026-11-30T22:10",
+   "intent_id": "none",
+   "items": [
+    {
+     "kw": "카카오프렌즈 춘식이 텀블러",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "떠먹는 요거트 4개입",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "두부",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "대파",
+     "qty": 1,
+     "role": "g"
+    },
+    {
+     "kw": "두루마리 휴지",
+     "qty": 1,
+     "role": "g"
+    }
+   ],
+   "answer": {
+    "core": "평소 장보기",
+    "event": "없음",
+    "guests": "없음",
+    "activity": "없음",
+    "theme": "없음",
+    "intent_id": "none"
+   },
+   "note": "캐릭터 일상 물건 → theme 없음",
+   "ratio": "0:5"
+  }
+ ]
+}
