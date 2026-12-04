@@ -798,7 +798,10 @@ Future<void> _renderCalendar(WidgetTester tester, String id) async {
     expect(find.text('일정 추가'), findsOneWidget);
     expect(find.text('예시 일정'), findsNothing);
   }
-  if (readsGoogle) expect(find.text('예시 일정'), findsNothing);
+  if (readsGoogle) {
+    expect(find.text('예시 일정'), findsNothing);
+    expect(find.byKey(const ValueKey('calendar-add-event')), findsOneWidget);
+  }
   if (peer.failCalendar) {
     expect(
       find.text(readsGoogle ? '캘린더를 동기화하지 못했어요.' : '예시 일정을 보내지 못했어요.'),
@@ -806,6 +809,14 @@ Future<void> _renderCalendar(WidgetTester tester, String id) async {
     );
   }
   await _capture(tester, captureKey, id);
+  if (id == 'calendar-08-google') {
+    final event = find.byKey(const ValueKey('calendar-event-party'));
+    await tester.ensureVisible(event);
+    await tester.tap(event);
+    await tester.pumpAndSettle();
+    expect(find.text('일정 수정'), findsOneWidget);
+    expect(find.text('삭제'), findsOneWidget);
+  }
   if (pendingMemory) reply.complete(Peer.response(peer.rationales['ep_9031']));
   if (failedMemory) {
     peer.readRationale = null;

@@ -90,9 +90,19 @@ fixture or preview samples are shown. Where the phone can read Google Calendar, 
 `예시 일정 · Google 연결 안 됨` or `Google 캘린더 연결됨` and ends with
 `Google 연결` or `Google 연결 해제`.
 
-The App MUST read the next 14 days of Google events on the phone. A connected
-Google calendar MUST replace any other events, including when it has no events.
-Fixture and preview show `예시 일정` with the bundled replay dates and send them
+The App MUST read the next 14 days from the connected account's primary Google
+calendar using read-only access. Calendar MUST offer `일정 추가` on the selected
+day and let the user edit or delete any event while connected. The App MUST
+keep additions, replacements by Google event ID and deletions on the phone
+across calendar reads and restarts. Additions MUST use IDs that cannot collide
+with Google event IDs. Calendar and cards MUST use the merged list.
+
+The App MUST send the merged events within the next 14 days with
+`PUT …/calendar`. At most once per 30 seconds of Server time, it MUST read
+`GET …/calendar` and resend the merged list if the stored IDs or times differ.
+Disconnecting MUST clear the edits and restore the disconnected calendar.
+Connecting again MUST open the Google account chooser. Fixture and preview
+show `예시 일정` with the bundled replay dates when disconnected and send them
 with `PUT …/calendar`.
 
 With `SPIRA_PEER=server` and Google disconnected, the App MUST own the

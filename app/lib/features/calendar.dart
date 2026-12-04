@@ -268,10 +268,10 @@ class _PreparationCalendarState extends State<PreparationCalendar> {
                 _memory = entry;
               }
             }),
-            onAdd: app.ownsCalendar
+            onAdd: app.canEditCalendar
                 ? () => showEventEditor(context, app, day: selected)
                 : null,
-            onEdit: app.ownsCalendar
+            onEdit: app.canEditCalendar
                 ? (event) =>
                       showEventEditor(context, app, day: selected, event: event)
                 : null,

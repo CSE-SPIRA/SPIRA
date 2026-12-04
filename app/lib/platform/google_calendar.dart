@@ -4,6 +4,7 @@ import 'package:google_sign_in/google_sign_in.dart';
 import 'package:http/http.dart' as http;
 
 import '../contracts.dart' as wire;
+import '../sample_calendar.dart' show calendarWindow;
 
 typedef CalendarReader = Future<wire.Calendar> Function({
   required bool interactive,
@@ -38,6 +39,7 @@ class GoogleCalendarReader {
 
   final String serverClientId;
   Future<void>? _initialization;
+  GoogleSignInAuthorizationClient? _accountAuthorization;
 
   Future<void> _initialize() => _initialization ??= GoogleSignIn.instance
       .initialize(serverClientId: serverClientId);
@@ -45,6 +47,7 @@ class GoogleCalendarReader {
   Future<void> disconnect() async {
     await _initialize();
     await GoogleSignIn.instance.disconnect();
+    _accountAuthorization = null;
   }
 
   Future<wire.Calendar> call({required bool interactive}) async {
@@ -53,22 +56,24 @@ class GoogleCalendarReader {
     final GoogleSignInClientAuthorization authorization;
     try {
       await _initialize();
-      // Android remembers the default account selected during setup.
+      // Keep reads in this session on the account selected in the chooser.
+      // After a restart Android remembers the default account.
       authClient = interactive
           ? (await signIn.authenticate()).authorizationClient
-          : signIn.authorizationClient;
+          : _accountAuthorization ?? signIn.authorizationClient;
       final grant = interactive
           ? await authClient.authorizeScopes(_calendarScopes)
           : await authClient.authorizationForScopes(_calendarScopes);
       if (grant == null) throw StateError('Calendar authorization unavailable');
       authorization = grant;
+      if (interactive) _accountAuthorization = authClient;
     } on GoogleSignInException {
       rethrow;
     } catch (error) {
       throw GoogleAuthorizationException(error);
     }
     final now = DateTime.now().toUtc();
-    final end = now.add(const Duration(days: 14));
+    final end = now.add(calendarWindow);
     final events = <wire.CalendarEvent>[];
     String? page;
     final client = http.Client();
