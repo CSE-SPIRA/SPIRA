@@ -781,11 +781,7 @@ class AppController extends ChangeNotifier {
         } else {
           // A restart with a failed Google read must not replace the Server list with an empty one.
           if (_googleCalendar == null || !_calendarCheckDue(serverTime)) return;
-          await _reconcileCalendar(
-            id,
-            _googleCalendarToSend(),
-            sendChanges: true,
-          );
+          await _reconcileCalendar(id, _googleCalendarToSend());
         }
         calendarError = null;
       } catch (error) {
@@ -824,11 +820,8 @@ class AppController extends ChangeNotifier {
     events: calendarToSend(displayCalendar.events, DateTime.now()),
   );
 
-  Future<void> _reconcileCalendar(
-    String id,
-    wire.Calendar send, {
-    bool sendChanges = false,
-  }) async {
+  // Resend only on a mismatch: every PUT bumps the Server's calendar revision and discards tagging in flight.
+  Future<void> _reconcileCalendar(String id, wire.Calendar send) async {
     wire.CalendarState? stored;
     try {
       stored = await api.calendarState(id);
@@ -837,7 +830,7 @@ class AppController extends ChangeNotifier {
     }
     if (stored != null && !sameCalendar(stored.events, send.events)) {
       await _sendCalendar(id, send, force: true);
-    } else if (stored == null || sendChanges) {
+    } else if (stored == null) {
       await _sendCalendar(id, send);
     }
   }
