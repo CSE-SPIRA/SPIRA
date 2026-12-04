@@ -71,6 +71,7 @@ class GoogleSignInButton extends StatelessWidget {
     super.key,
     required this.onPressed,
     this.primary = false,
+    this.singleLine = false,
   });
 
   // Google's Neutral Android button: https://developers.google.com/identity/branding-guidelines
@@ -86,6 +87,7 @@ class GoogleSignInButton extends StatelessWidget {
 
   final VoidCallback? onPressed;
   final bool primary;
+  final bool singleLine;
 
   @override
   Widget build(BuildContext context) {
@@ -125,7 +127,14 @@ class GoogleSignInButton extends StatelessWidget {
               height: _logoSize,
               excludeFromSemantics: true,
             ),
-            const Flexible(child: KoreanText(_label)),
+            Flexible(
+              child: singleLine
+                  ? const FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: KoreanText(_label, maxLines: 1),
+                    )
+                  : const KoreanText(_label),
+            ),
           ],
         ),
       ),

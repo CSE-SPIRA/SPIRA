@@ -85,10 +85,12 @@ masked count, and the card start when available. Main's memory sheet includes
 line timing, restoration outcomes and notes when received in a card. Calendar
 re-reads the line states and feedback from the rationale.
 
-Below the month row, Calendar MUST show `예시 일정` in muted type while the
-fixture or preview samples are shown. Where the phone can read Google Calendar, that line instead reads
-`예시 일정 · Google 연결 안 됨` or `Google 캘린더 연결됨` and ends with
-`Google 계정으로 계속` or `Google 연결 해제`.
+On phones without a Google client, Calendar MUST show `예시 일정` in muted type
+below the month row while fixture or preview samples are shown. Where the phone
+can read Google Calendar, Calendar MUST show only the full-width
+`Google 계정으로 계속` button with a single-line label when disconnected. When
+connected, Calendar MUST show `Google 캘린더 연결됨` and `Google 연결 해제` on
+the same row.
 
 The connect button in Calendar and Setup MUST use the Neutral theme from [Google's branding guidelines](https://developers.google.com/identity/branding-guidelines).
 
@@ -103,9 +105,8 @@ The App MUST send the merged events within the next 14 days with
 `PUT …/calendar`. At most once per 30 seconds of Server time, it MUST read
 `GET …/calendar` and resend the merged list if the stored IDs or times differ.
 Disconnecting MUST clear the edits and restore the disconnected calendar.
-Connecting again MUST open the Google account chooser. Fixture and preview
-show `예시 일정` with the bundled replay dates when disconnected and send them
-with `PUT …/calendar`.
+Connecting again MUST open the Google account chooser. Fixture and preview use
+the bundled replay dates when disconnected and send them with `PUT …/calendar`.
 
 With `SPIRA_PEER=server` and Google disconnected, the App MUST own the
 household's calendar and keep its titles on the phone. It MUST start from the

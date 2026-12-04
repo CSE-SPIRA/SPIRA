@@ -185,7 +185,7 @@ Source: [calendar.dart](lib/features/calendar.dart), [sample_calendar.dart](lib/
 | Region | What shows | Data |
 | --- | --- | --- |
 | Month row | `{YYYY}년 {M}월`; `이전 달`, `다음 달`, `오늘` | Local. |
-| Source line | `예시 일정` while samples are shown. On Android with a Google client: `예시 일정 · Google 연결 안 됨` or `Google 캘린더 연결됨`, with `Google 연결` / `Google 연결 해제` at the end. | Sample calendar; Google sign-in on the phone. |
+| Source line | `예시 일정` while samples are shown on a phone without a Google client. With a client, disconnected shows only the full-width `Google 계정으로 계속` button with a single-line label. Connected shows `Google 캘린더 연결됨` and `Google 연결 해제` on the same row. | Sample calendar; Google sign-in on the phone. |
 | Grid | Weekdays `일 … 토`; today marked. Each day shows up to two events as small labels with the title cut to the cell (title and time in the tooltip), then `+N`; the accessible label counts additional events. A memory of this home is a small now-colour bookmark beside the date. | Events from Google or the samples; memories from closed episodes (date = the card's `starts_at` the App saw, else `shared_at`). |
 | Day agenda | `M월 D일`; every event's full title with `종일` or times; a row per memory, newest first (bookmark, `{event title} · {verdict}`, the order's item types in one line, a chevron); `이날의 일정과 기억이 없어요.` when empty. | Same. |
 | Memory open | Memory sheet below the agenda. A day with one memory opens it at once; tapping its row closes it, and with several the tapped one opens. `기억을 불러오는 중이에요`; failure `기억을 불러오지 못했어요.` with `다시 시도` | `GET /v1/episodes/{id}`, `…/rationale`. |

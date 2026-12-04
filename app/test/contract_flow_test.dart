@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:flutter/foundation.dart' show SynchronousFuture;
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_sign_in/google_sign_in.dart';
@@ -1013,7 +1014,42 @@ void main() {
     expect(peer.calendars.first.toJson(), peer.calendars.last.toJson());
     expect(peer.calendars.last.events.first.title, '생일 파티');
     expect(find.text('예시 일정'), findsNothing);
-    expect(find.text('Google 연결 안 됨'), findsOneWidget);
+    expect(
+      find.widgetWithText(TextButton, 'Google 계정으로 계속'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('Calendar Google sign-in fills the row on one line at 200% text', (
+    tester,
+  ) async {
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await openApp(
+      tester,
+      controller(
+        Peer(),
+        calendar: ({required interactive}) async => wire.Calendar(events: []),
+      ),
+      size: const Size(360, 844),
+    );
+    await tapTab(tester, '캘린더');
+
+    final row = find.byKey(const ValueKey('calendar-google'));
+    const label = 'Google 계정으로 계속';
+    final button = find.widgetWithText(TextButton, label);
+    expect(tester.widget<Row>(row).children, hasLength(1));
+    expect(tester.getSize(button).width, tester.getSize(row).width);
+    final paragraph = tester.renderObject<RenderParagraph>(
+      find.descendant(of: button, matching: find.byType(RichText)),
+    );
+    final first = paragraph.getBoxesForSelection(
+      const TextSelection(baseOffset: 0, extentOffset: 1),
+    );
+    final last = paragraph.getBoxesForSelection(
+      TextSelection(baseOffset: label.length - 1, extentOffset: label.length),
+    );
+    expect(last.single.top, first.single.top);
   });
 
   test('APP-AT-02 Dart boundary sends one and three in order and retries the same source after lost response', () async {
@@ -2820,6 +2856,14 @@ void main() {
       expect(samples.events.first.title, '생일 파티');
       await tapTab(tester, '캘린더');
       await tapText(tester, 'Google 계정으로 계속');
+      final googleRow = find.byKey(const ValueKey('calendar-google'));
+      expect(
+        find.descendant(
+          of: googleRow,
+          matching: find.text('Google 캘린더 연결됨'),
+        ),
+        findsOneWidget,
+      );
       expect(peer.calendars, hasLength(2));
       expect(peer.calendars.last.events.single.title, event.title);
       final bar = find.byKey(const ValueKey('event-upcoming'));
@@ -2834,6 +2878,13 @@ void main() {
       expect(find.text(peer.cards.single['text'] as String), findsNothing);
       expect(find.byKey(const ValueKey('memory-dot-ep_9031')), findsNothing);
 
+      expect(
+        find.descendant(
+          of: googleRow,
+          matching: find.widgetWithText(TextButton, 'Google 연결 해제'),
+        ),
+        findsOneWidget,
+      );
       await tapText(tester, 'Google 연결 해제');
       expect(disconnected, isTrue);
       expect(peer.calendars, hasLength(3));
