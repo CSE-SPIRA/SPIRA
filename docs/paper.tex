@@ -44,7 +44,7 @@
 \maketitle
 \raggedbottom
 \begin{abstract}
-Online delivery brings products to the door, but users must still prepare the home for the situation those products indicate. \textbf{SPIRA} connects a shared order to household preparation through retrieval-augmented purchase-intent inference. Before launch there are no real purchase-intent records, so language-model agents from three companies generate synthetic order cases over 30 intents; two models from different companies label each case blindly, and batches pass a quality gate before they are embedded and loaded. For each shared order, the Server reads the screenshot, retrieves similar cases, and makes one intent judgment with a language model. Code then finds the time, limits tasks to the household's delegated devices, and publishes a versioned plan that the Home Hub pulls, executes, reads back, and restores. The home acts at only two moments: the time of the intended occasion and the moment a package is brought in. The user receives one card per preparation and can stop it or switch off a single line. Stops, switched-off lines, and person-made changes become household memory. The knowledge base holds 24,779 synthetic cases in four versions, the Server runs on Amazon Web Services, and the Home Hub, test home, and App run against it on a demonstration home of 13 devices. On 100 new orders built from real shopping-mall product names, adding the synthetic knowledge base raised intent accuracy from 78\% to 83\% and, on orders where intent items are mixed with ordinary groceries, from 68\% to 78\%; with 100 orders the difference is not yet significant (McNemar $p=0.18$). This paper updates the requirements and specifications of Submission B to the current design and adds the architecture, implementation, use cases, and evaluation.
+Online delivery brings products to the door, but users must still prepare the home for the situation those products indicate. \textbf{SPIRA} connects a shared order to household preparation through retrieval-augmented purchase-intent inference. Before launch there are no real purchase-intent records, so language-model agents from three companies generate synthetic order cases over 30 intents; two models from different companies label each case blindly, and batches pass a quality gate before they are embedded and loaded. For each shared order, the Server reads the screenshot, retrieves similar cases, and makes one intent judgment with a language model. Code then finds the time, limits tasks to the household's delegated devices, and publishes a versioned plan that the Home Hub pulls, executes, reads back, and restores. The home acts at only two moments: the time of the intended occasion and the moment a package is brought in. The user receives one card per preparation and can stop it or switch off a single line. Stops, switched-off lines, and person-made changes become household memory. The knowledge base holds 24,779 synthetic cases in four versions, the Server runs on Amazon Web Services, and the Home Hub, test home, and App run against it on a demonstration home of 14 devices. On 100 new orders built from real shopping-mall product names, adding the synthetic knowledge base raised intent accuracy from 78\% to 83\% and, on orders where intent items are mixed with ordinary groceries, from 68\% to 78\%; with 100 orders the difference is not yet significant (McNemar $p=0.18$). This paper updates the requirements and specifications of Submission B to the current design and adds the architecture, implementation, use cases, and evaluation.
 \end{abstract}
 \begin{IEEEkeywords}smart home, purchase intent, synthetic knowledge, retrieval-augmented generation, household preparation\end{IEEEkeywords}
 
@@ -79,7 +79,7 @@ The language model is called only in S1 (reading), S3 (intent), and S4 (tasks), 
 \subsection{Representative Scenario and Prototype Scope}
 The first end-to-end scenario is a child's birthday party. On Thursday evening the user shares an order with pink and purple balloons, a princess cake topper, party hats, cupcake mix, icing pens, strawberries, cream, juice, disposable tableware, detergent, and lotion. The calendar says only ``Saturday 14:00 birthday.'' The order suggests a princess theme, visiting children, and a cupcake activity; detergent and lotion stay outside the bundle. SPIRA shows one card, displays strawberry guidance on the fridge screen when the package is brought in, cleans and enables a child-safety mode 30 minutes before guests, sets mood light and screen when the first guest arrives, prepares an oven standby (a person starts cooking), and restores only what it changed when the party ends.
 
-The prototype uses an Android phone for the App, a Mac process for the Home Hub, and a test home that simulates appliances over MQTT. The demonstration home has 13 devices whose commands follow the LG ThinQ Connect device profiles, webOS for the TV, and Matter devices on an LG ThinQ ON hub; Fig.~\ref{fig:arch} draws the Home Hub in the place of this ThinQ ON hub. A physical Tapo light is planned. Every surface distinguishes physical integration from simulation.
+The prototype uses an Android phone for the App, a Mac process for the Home Hub, and a test home that simulates appliances over MQTT. The demonstration home has 14 devices whose commands follow the LG ThinQ Connect device profiles, webOS for the TV, and Matter devices on an LG ThinQ ON hub; Fig.~\ref{fig:arch} draws the Home Hub in the place of this ThinQ ON hub. All 14 devices are simulated in the test home, and every surface labels them as simulated.
 
 \subsection{Related Software and Research}
 Shopping-mission research shows that baskets can represent a purpose rather than a set of categories \cite{ref1}. Bundle-recommendation work separates intent-related products from unrelated products in a session \cite{ref2}, and adaptive in-context learning uses similar sessions as examples for bundle generation \cite{ref3}. COSMO generates purchase-intent knowledge with large language models at commerce scale and verifies part of it with human annotation \cite{ref4}. SAGE shows that purely synthetic data can replace private data as the retrieval corpus of retrieval-augmented generation \cite{ref5}; SPIRA uses synthetic cases for a different reason, because real household records do not yet exist. Because language-model evaluators favor their own generations \cite{ref16}, SPIRA labels each case blindly with two models from different companies. LaMP retrieves user records for personalization \cite{ref6}. Sasha studies goal-oriented smart-home planning \cite{ref7}, and HomeBench documents failures on invalid device instructions that motivate deterministic capability and safety validation \cite{ref8}.
@@ -137,7 +137,7 @@ Development uses a MacBook Air (\texttt{Mac16,12}) with an Apple M4 processor, 1
 
 Python 3.12 is used for the Server, Home Hub, and test home because these parts share HTTP handling, validation, and test utilities, and because the knowledge-base embedding package is a Python library. The App uses Flutter with Dart 3.14 so that sharing, cards, rationale, and settings live in one codebase. PostgreSQL 16 with pgvector stores episodes, plans, memory, and the synthetic-case index.
 
-\textbf{Cost.} The prototype reuses the MacBook Air and existing Android phones, so its hardware cost is KRW 0; a Tapo light is the only planned new device. Synthetic cases are generated with team members' existing language-model subscriptions, so the knowledge base adds no cost. Runtime model calls are logged per call; the evaluation's model calls cost about USD 10 in total (Section~\ref{sec:eval}). Since 2026-12-02 the Server runs on Amazon Web Services: an EC2 \texttt{t4g.large} instance (arm64, 8 GB, enough for BGE-M3) runs the Server in Docker Compose behind Caddy with TLS, and one RDS for PostgreSQL 16 \texttt{db.t4g.micro} instance with pgvector holds the server tables and a knowledge-base snapshot copied from Neon (\texttt{kb-v4}, 24,779 rows). Settings and secrets come from Systems Manager Parameter Store, and shell access uses Session Manager without SSH. Running costs about USD 3 per day, or under USD 1 per day with the EC2 instance stopped between demonstrations.
+\textbf{Cost.} The prototype reuses the MacBook Air and existing Android phones, so its hardware cost is KRW 0; no new device was bought. Synthetic cases are generated with team members' existing language-model subscriptions, so the knowledge base adds no cost. Runtime model calls are logged per call; the evaluation's model calls cost about USD 10 in total (Section~\ref{sec:eval}). Since 2026-12-02 the Server runs on Amazon Web Services: an EC2 \texttt{t4g.large} instance (arm64, 8 GB, enough for BGE-M3) runs the Server in Docker Compose behind Caddy with TLS, and one RDS for PostgreSQL 16 \texttt{db.t4g.micro} instance with pgvector holds the server tables and a knowledge-base snapshot copied from Neon (\texttt{kb-v4}, 24,779 rows). Settings and secrets come from Systems Manager Parameter Store, and shell access uses Session Manager without SSH. Running costs about USD 3 per day, or under USD 1 per day with the EC2 instance stopped between demonstrations.
 
 \subsection{Software in Use}
 The Server uses FastAPI, Uvicorn, Pydantic, SQLAlchemy 2, Alembic, psycopg 3, pgvector, APScheduler, and the Anthropic SDK; the Hub and test home use FastAPI, httpx, SQLite, and Paho MQTT with a Mosquitto broker. Exact versions are pinned in each folder's project file. The knowledge base is built in a separate repository whose GitHub Actions workflow assembles, compares, gates, deduplicates, embeds with BGE-M3 \cite{ref15}, and loads cases. During development the knowledge base is served from a Neon PostgreSQL database through a read-only role; for deployment a script copies cases up to one version into RDS in one transaction. Official policies for Python, PostgreSQL, pgvector, and Flutter are cited in \cite{ref9}--\cite{ref14}.
@@ -349,31 +349,45 @@ Load & Code & \texttt{\{"case\_id": "syn\_A4-1\_0390", "basket\_emb": [0.0213, -
 \textbf{Contracts.} The \texttt{contracts/} folder fixes every value exchanged between parts: OpenAPI files for the App and Hub routes, JSON schemas for plans, cards, rationale, events, and memory rows, enums in English codes, the knowledge-base lists, and fixtures for the example episodes. Python and Dart models are generated from it, so a change is made once and checked in every part.
 
 \section{Use Cases}
-The use cases follow the contract fixtures in \texttt{contracts/fixtures/} (\texttt{ep\_9031}, \texttt{ep\_9120}), which the App, Hub, and test home already pass against the fixture Server. The demonstration video on the project blog shows these flows on the App and the test home.
+Use Case 1 is a run on the deployed Server on Amazon Web Services, with the App on an Android phone and the Home Hub and test home on the laptop, all on the demonstration home of 14 devices (Figs.~\ref{fig:uc1app} and \ref{fig:uc1home}). Use Cases 2--4 continue the same birthday preparation and an ordinary grocery order; their steps are checked by the automated tests of the App, Hub, and test home (contract fixtures \texttt{ep\_9031} and \texttt{ep\_9150} in \texttt{contracts/fixtures/}).
 
 \subsection{Use Case 1: Birthday Order (S1--S5, Hub)}
 Satisfies order sharing, extraction, retrieval, intent judgment, time by code, task generation, plan validation, and execution.
 \begin{enumerate}
-\item On Thursday at 21:00 the user shares two cart screenshots to SPIRA through the Android share sheet.
-\item Ten quiet minutes later the Server reads nine items (strawberries, cupcake mix, whipping cream, detergent, lotion, balloons, cake topper, party hats, icing pens), judges a child's birthday party, takes the time (Saturday 14:00--17:00) from the calendar, and publishes plan version 1 with one card of four lines: cleaning, child-safety mode, mood screen and light, and oven standby. Detergent and lotion stay outside the bundle.
-\item The Hub pulls version 1 within 15 seconds and acknowledges it.
-\item On Friday at 18:05 the test home reports the package brought in; the fridge screen shows the strawberry and whipping-cream notices.
-\item On Saturday at 13:30 the cooktop child lock and the kettle plug-off run as protective tasks. At 13:52 the first guest arrives, and the display and light change. At 14:00 the oven is set to 170\,\textdegree{}C for 20 minutes in standby; at 14:20 a person starts it.
+\item The calendar holds ``Jia's birthday party'' on Friday, December 4, 14:00--17:00. The user shares two screenshots of a Coupang order to SPIRA through the Android share sheet, and the App shows that the order is being read (Fig.~\ref{fig:uc1app}, left).
+\item The Server reads eight items, among them party crowns, a number-balloon set, a princess cake topper with candles, a snack set, a muffin mix, and dish soap. It judges a child's birthday party, takes the time from the calendar, and publishes a plan with one card: ``I will prepare the home for the birthday on Friday, 12/4 (theme: Hachuping, princess, pink)'' (Fig.~\ref{fig:uc1app}, right).
+\item The card has four lines in schedule order: cleaning the living room at 13:00 before guests arrive, an oven baking standby at 13:45 for making muffins, the cooktop child lock at 13:50 before the party, and, when guests arrive, a pink party screen, the light, and cheerful children's songs. Each line shows its time or trigger and can be switched off before it starts.
+\item The Hub pulls the plan within 15 seconds, acknowledges it, and waits for each trigger.
+\item When the first guest arrives in the test home, the Hub sends the mood line: the living-room light changes from warm white at 70\% to pink at 80\%, the TV changes from off to a generated wallpaper of pink balloons and princess decorations, and the speaker plays cheerful children's songs (Fig.~\ref{fig:uc1home}).
 \end{enumerate}
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\columnwidth]{uc1-app.png}
+\caption{Use Case 1 in the App: reading the shared order (left) and the preparation card with four lines (right).}
+\label{fig:uc1app}
+\end{figure}
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\columnwidth]{uc1-home.png}
+\caption{Use Case 1 in the test home after the first guest arrives. The cards on the right show each change the Hub made as before $\rightarrow$ after: light, TV, and speaker in the living room.}
+\label{fig:uc1home}
+\end{figure}
 
 \subsection{Use Case 2: Switching Off a Line and a Person's Change (S5, Hub, S7)}
 Satisfies line control, plan versioning, ownership, restoration, and household memory.
 \begin{enumerate}
-\item On Friday morning the user switches off the cleaning line (``I'll clean myself''). The Server publishes version 2 with the cleaning task cancelled before it started.
+\item Before 13:00 the user switches off the cleaning line (``I'll clean myself''). The Server publishes a new plan version with the cleaning task cancelled before it started.
 \item During the party a person changes the light to 2700\,K.
-\item At 17:50 the test home reports the event end. The Hub restores the display, keeps the light because a person changed it, and releases the child lock and kettle because the end was observed.
+\item When the test home reports the event end, the Hub restores the display, keeps the light because a person changed it, and releases the child lock because the end was observed.
 \item S7 closes the window with verdict \texttt{match} (the person started the oven left in standby) and feedback: cleaning \texttt{off}, safety \texttt{kept}, mood \texttt{changed}, oven \texttt{kept}. The next birthday order of this household leaves out cleaning for 180 days.
 \end{enumerate}
 
 \subsection{Use Case 3: Ordinary Grocery Order (S1--S4)}
 Satisfies no-intent handling and per-item tasks.
 \begin{enumerate}
-\item The user shares an ordinary grocery cart (\texttt{ep\_9120}).
+\item The user shares an ordinary grocery cart (\texttt{ep\_9150}).
 \item S3 returns no intent, so no preparation card is shown.
 \item Per-item tasks still apply at package bring-in, for items that need care.
 \end{enumerate}
