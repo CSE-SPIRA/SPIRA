@@ -1,0 +1,665 @@
+       SPIRA: Preparing Smart Homes from Online
+      Orders via Retrieval-Augmented Inference over
+          Synthetic Purchase-Intent Knowledge
+           Jeewon Lee                         Uijin Lee                       Seojin Lee                       Yejoon Kim
+    Dept. of Information Systems     Dept. of Information Systems     Dept. of Information Systems      Dept. of Information Systems
+        Hanyang University            Dept. of Food & Nutrition            Hanyang University               Hanyang University
+     Seoul, Republic of Korea            Hanyang University             Seoul, Republic of Korea         Seoul, Republic of Korea
+     leejeewon916@gmail.com           Seoul, Republic of Korea         leeseojini0303@gmail.com         yejoonkim1340@gmail.com
+                                        smilelejn@gmail.com
+
+
+                        CSE 406 Software Engineering — Team SPIRA — Submissions C, D, and E (draft of 2026-12-03)
+
+   Abstract—Online delivery brings products to the door, but             A second burden appears when several purchased items
+users must still prepare the home for the situation those products    indicate a future occasion. Party decorations, children’s table-
+indicate. SPIRA connects a shared order to household prepa-           ware, cupcake ingredients, and drinks together suggest a
+ration through retrieval-augmented purchase-intent inference.
+Before launch there are no real purchase-intent records, so           household situation. Users must translate that situation into
+language-model agents from three companies generate synthetic         separate actions such as cleaning before guests arrive, prepar-
+order cases over 30 intents; two models from different companies      ing child-safety settings, changing lighting and media, and
+label each case blindly, and batches pass a quality gate before       placing an oven in a ready state. Existing smart-home routines
+they are embedded and loaded. For each shared order, the Server       automate these actions only after the user has recognized the
+reads the screenshot, retrieves similar cases, and makes one intent
+judgment with a language model. Code then finds the time,             situation and configured the rules. SPIRA connects purchase-
+limits tasks to the household’s delegated devices, and publishes      intent evidence to situation-driven home preparation, with
+a versioned plan that the Home Hub pulls, executes, reads back,       bounded item-handling guidance as a supporting responsibil-
+and restores. The home acts at only two moments: the time of          ity.
+the intended occasion and the moment a package is brought in.
+The user receives one card per preparation and can stop it or         B. Problem Statement
+switch off a single line. Stops, switched-off lines, and person-
+made changes become household memory. The knowledge base                  Current services stop at separate boundaries. Commerce
+holds 24,779 synthetic cases in four versions, the Server runs on     systems know what was ordered but do not observe how
+Amazon Web Services, and the Home Hub, test home, and App             the order is used inside the home. Delivery tracking stops at
+run against it on a demonstration home of 13 devices. On 100          the door. Appliance applications know device state, but not
+new orders built from real shopping-mall product names, adding        why a set of incoming products matters. Rule-based platforms
+the synthetic knowledge base raised intent accuracy from 78% to
+83% and, on orders where intent items are mixed with ordinary         execute a trigger-action pair only after the user has authored
+groceries, from 68% to 78%; with 100 orders the difference is         it.
+not yet significant (McNemar p = 0.18). This paper updates the            The missing responsibility is a bounded decision process
+requirements and specifications of Submission B to the current        that connects an order to a household situation and appropri-
+design and adds the architecture, implementation, use cases, and      ate preparation. Before deployment, real household purchase-
+evaluation.
+   Index Terms—smart home, purchase intent, synthetic knowl-          intent records do not exist. Synthetic purchase-intent knowl-
+edge, retrieval-augmented generation, household preparation           edge supplies retrievable cases for this cold-start problem,
+                                                                      while its utility and bias require evaluation. Three risks must
+                       I. I NTRODUCTION                               be controlled: over-interpreting ordinary orders, proposing
+A. Motivation                                                         impossible or unsafe commands, and turning convenience into
+                                                                      intrusive automation.
+   A delivery service brings products to the door. Household
+preparation still requires the user’s effort. After an order          C. Proposed Solution
+arrives, the user must decide how each item should be stored,            SPIRA treats one shared order as one episode and processes
+treated, or used. The same strawberry should be handled               it in seven Server stages, S1–S7:
+differently when it is an ordinary grocery item and when it           S1 read screenshots -> items (label, mask sensitive)
+is intended for decorating cupcakes at a birthday party. These        S2 context + retrieve similar synthetic cases (RAG)
+decisions are small individually, but they accumulate at the          S3 one intent judgment (30 intents, none, unclassified)
+                                                                      S4 time by code (find_time) + need-first tasks
+exact time when online shopping is supposed to reduce effort.         S5 safety checks, merge, versioned plan, cards
+                                                                      S6 App and Hub APIs (the Hub pulls the plan)
+                                                                      -- Home Hub: trigger, execute, read back, restore --
+S7 per-card verdict and per-line feedback -> memory                   personalization [6]. Sasha studies goal-oriented smart-home
+                                                                      planning [7], and HomeBench documents failures on invalid
+The language model is called only in S1 (reading), S3 (intent),
+                                                                      device instructions that motivate deterministic capability and
+and S4 (tasks), plus a separate tagging call when a calendar
+                                                                      safety validation [8].
+arrives. Code owns retrieval, time, validation, plan state, and
+execution. A question, confirmation request, refusal, or empty                            II. R EQUIREMENTS
+answer from the model is treated as a format error: the stage           The requirements of Submissions A and B remain the basis.
+retries once and then uses its default, such as “no intent.” The      This section restates them where the design changed after
+service therefore never asks the user back. Most orders end           Submission B. The Server stage that satisfies each group is
+with no intent and zero tasks, which is a normal result.              shown in brackets.
+   Scope rule. The home moves at two moments only: (1)
+at the time of the intent, for situation preparation such as          A. Household Setup and Order Intake
+cleaning, child-safety mode, mood screen, light, and music,              Household Capability Registration [S6, Hub]. The system
+or an oven standby; and (2) when a package is brought in,             shall let a household register its devices, rooms, display names,
+for per-item tasks that are harmless whenever the item is             and the commands it delegates to SPIRA. Actions marked
+used, such as a fridge care notice. Trigger kinds are limited         never shall be shown as not delegated and shall not be
+to time, package.brought_in, guest_arrived, and                       selectable. The user shall be able to pause and resume SPIRA
+event_end.                                                            at any time.
+                                                                         User-Controlled Order Sharing [S1]. The system shall
+D. Representative Scenario and Prototype Scope                        accept screenshots of an order screen, a cart, or a product
+   The first end-to-end scenario is a child’s birthday party.         page through the Android share sheet. Captures within 8 hours
+On Thursday evening the user shares an order with pink and            form one order, and the order is read once after 10 quiet
+purple balloons, a princess cake topper, party hats, cupcake          minutes. Unchecked, sold-out, and recommended items shall
+mix, icing pens, strawberries, cream, juice, disposable table-        be skipped. Duplicate items and repeated captures shall not
+ware, detergent, and lotion. The calendar says only “Saturday         create duplicate episodes.
+14:00 birthday.” The order suggests a princess theme, visiting           Structured Order Extraction [S1]. For each order, the
+children, and a cupcake activity; detergent and lotion stay           system shall extract item names, a short item type, quantity,
+outside the bundle. SPIRA shows one card, displays strawberry         product group, and attributes copied from the product name
+guidance on the fridge screen when the package is brought             or options. The item type shall keep an occasion or use word
+in, cleans and enables a child-safety mode 30 minutes before          (e.g., “birthday balloon”) and drop brand, flavour, colour,
+guests, sets mood light and screen when the first guest arrives,      and character. A theme attribute shall be recorded only for
+prepares an oven standby (a person starts cooking), and               decorating goods. Items in five sensitive categories shall be
+restores only what it changed when the party ends.                    masked, and images shall be deleted after extraction.
+   The prototype uses an Android phone for the App, a Mac
+                                                                      B. Context and Intent
+process for the Home Hub, and a test home that simulates
+appliances over MQTT. The demonstration home has 13 de-                  Bounded Context Assembly [S2]. The system shall as-
+vices whose commands follow the LG ThinQ Connect device               semble the order time, the household’s types, unusual items
+profiles, webOS for the TV, and Matter devices on an LG               relative to its last 90 days, calendar tags, and retrieved syn-
+ThinQ ON hub; Fig. 1 draws the Home Hub in the place of               thetic cases. Calendar titles shall never be stored; only tags
+this ThinQ ON hub. A physical Tapo light is planned. Every            and a change fingerprint are kept. Device lists and household
+surface distinguishes physical integration from simulation.           memory shall not enter intent judgment.
+                                                                         Retrieval of Synthetic Cases [S2]. The system shall embed
+E. Related Software and Research                                      the item types with BGE-M3 [15] and retrieve cases above a
+   Shopping-mission research shows that baskets can repre-            similarity floor of 0.70, with optional bonuses for a matching
+sent a purpose rather than a set of categories [1]. Bundle-           calendar tag and for a household that meets the intent’s
+recommendation work separates intent-related products from            household requirement; tuning set both bonuses to 0. It shall
+unrelated products in a session [2], and adaptive in-context          pass at most 50 neighbours and three representative cases,
+learning uses similar sessions as examples for bundle gener-          and pass no knowledge-base block when fewer than five
+ation [3]. COSMO generates purchase-intent knowledge with             neighbours remain. Intent counts shall be shown together with
+large language models at commerce scale and verifies part of it       the knowledge base’s base rate.
+with human annotation [4]. SAGE shows that purely synthetic              One-Shot Intent Judgment [S3]. The system shall make
+data can replace private data as the retrieval corpus of retrieval-   one judgment that returns at most two bundles, each with one
+augmented generation [5]; SPIRA uses synthetic cases for a            of 30 intents, none, or unclassified, a situation (event,
+different reason, because real household records do not yet           theme, guests, activity), and the excluded items. Unknown
+exist. Because language-model evaluators favor their own gen-         details shall stay empty. A calendar event shall be linked
+erations [16], SPIRA labels each case blindly with two models         only when its tags match the intent’s related tags. Retrieval
+from different companies. LaMP retrieves user records for             similarity and model confidence shall not authorize execution.
+C. Tasks and Plan                                                    a match. Comparison with a household usage baseline is
+   Need-First Task Generation [S4]. For each bundle, the             removed from the prototype.
+system shall describe the household need first and map it to the        Household Memory [S7]. Each closed card with situation
+household’s delegated commands. Each task shall have a way:          lines shall write one memory row: the items, intent, situation,
+run, standby (a person starts the appliance), or notice.             what the home did, the verdict, and per-line feedback (off,
+Tasks shall be ordered by safety first, then what the schedule       changed, kept). S4 uses this memory; S3 does not. Lines
+needs, then what improves it, with one purpose per task. A           switched off are left out of the same intent for 180 days. A
+bundle shall produce at most four lines; a fifth line is a format    household shall be able to list and delete each row.
+error that the model must re-choose. Zero tasks is valid.            F. Interaction, Privacy, and Evaluation
+   Time by Code [S4]. The language model shall never
+                                                                        Quiet and Explainable Interaction [S5, App]. One prepa-
+produce a clock time; it may choose a relative moment inside
+                                                                     ration shall be shown as one card, at most two per order and
+the schedule (before or after the start, before the end, guest
+                                                                     four lines per card, with no approval button. The App shall
+arrival, or event end), which code converts to a time and checks
+                                                                     expose exactly three interventions: Stop on each card (end this
+against the schedule. Code shall look for the intent’s time in
+                                                                     preparation now, without asking for a reason), line off before
+the calendar, then a holiday calendar, then this household’s
+                                                                     the line starts, and household pause. There is no house-wide
+habit; otherwise the tasks shall be held for up to 14 days.
+                                                                     stop. A rationale view shall be assembled from stored values
+   Per-Item Tasks [S4]. Per-item tasks shall come from a
+                                                                     without calling the model again. Shared screens shall never
+fixed table (fridge care notice, styler or shoe-care standby,
+                                                                     name the occasion, guests, or theme.
+super-freeze, mattress deodorising), shall be triggered by
+                                                                        Privacy and Data Minimization. Masked items store only
+package.brought_in, and shall be made only when ex-
+                                                                     group and quantity and never reach embedding, intent, tasks,
+actly one matching device exists. Fridge notices shall be shown
+                                                                     notices, or rationale. Temporary images are deleted within
+only for little-known preparation or storage whose omission
+                                                                     one day, and device-state events after 14 days. Synthetic-case
+costs something, or for handling that the intent changes, at
+                                                                     generation and labeling never receive real orders or household
+most three per screen, and the same notice at most twice.
+                                                                     records.
+   Deterministic Plan Validation [S5]. Every action shall pass
+                                                                        Evaluability. The retrieval contribution shall be evaluated
+a server-side allow list per way. Commands containing deny
+                                                                     on new orders that are not in the knowledge base, with the
+words (start, ignite, heat, unlock, open, buy, order, pay, delete,
+                                                                     same model, prompt, and orders, changing only whether the
+reset) shall be dropped even if listed. Value ranges, rooms per
+                                                                     synthetic knowledge base is attached: no knowledge base (C0),
+action, and quiet hours for noisy devices shall be checked.
+                                                                     knowledge base (C1), and a control that gives C1’s text with
+Safety actions such as child lock or plug off shall be marked
+                                                                     another order’s case block (C1-shuffled). Household context
+protective.
+                                                                     (C2) is used only in tuning. Answers, retrieval numbers,
+   Plan Versioning [S5]. Calendar changes, line changes, and
+                                                                     prompts, and the knowledge-base version shall be fixed before
+stops shall publish a new plan version. Started work keeps its
+                                                                     the main run (Section VII). Synthetic results shall not be
+identifier and result; a stopped card is never revived.
+                                                                     presented as evidence of real adoption.
+D. Execution and Recovery                                               Demonstration Boundary. The demonstration shall pri-
+   Event-Driven, State-Aware Execution [Hub]. The Hub                oritize the birthday episode and an ordinary grocery order.
+shall pull the current plan, wait for its triggers, recheck          Simulated and physical devices shall be labeled on every
+delegation and device state immediately before dispatch, and         interface.
+execute only delegated commands of the current version.                          III. D EVELOPMENT E NVIRONMENT
+   Verification, Ownership, and Restoration [Hub]. After a
+                                                                     A. Choice of Software Development Platform
+command, the Hub shall read back the state and distinguish
+acceptance from observed effect. Ownership is tracked per              Development uses a MacBook Air (Mac16,12) with an
+changed property; any later change not made by SPIRA                 Apple M4 processor, 10 CPU cores, 16 GB of memory,
+releases it, and released properties are never overwritten. A        and macOS 26.5. The Server, database, Home Hub, and test
+protective task is released only after an observed event_end;        home run on this machine with Docker for the Server and
+a time fallback ends it without release and reports the item as      PostgreSQL. The Home Hub runs as a Mac process; the
+withheld.                                                            Galaxy S10 placement of Submission B was dropped on 2026-
+                                                                     11-19 to simplify the demonstration. The App targets Android,
+E. Observation and Household Memory                                  because receiving shared screenshots requires the platform
+   Signal-Based Observation [S7]. Each card has one obser-           share intent, which is implemented in Kotlin.
+vation window. Confirmation signals come from the plan: a              Python 3.12 is used for the Server, Home Hub, and test
+person starting an appliance left in standby, or an event trigger    home because these parts share HTTP handling, validation,
+such as guest_arrived actually occurring. Running as                 and test utilities, and because the knowledge-base embedding
+planned is not evidence. The verdict shall be stopped,               package is a Python library. The App uses Flutter with Dart
+match, or unconfirmed; silence shall never count as                  3.14 so that sharing, cards, rationale, and settings live in one
+codebase. PostgreSQL 16 with pgvector stores episodes, plans,              A. Order Intake and Intent Interpretation
+memory, and the synthetic-case index.                                         The App sends each shared screenshot with a stable source
+   Cost. The prototype reuses the MacBook Air and existing                 identifier; a repeated identifier returns the existing episode.
+Android phones, so its hardware cost is KRW 0; a Tapo light                Captures within 8 hours join one episode, and a quiet timer
+is the only planned new device. Synthetic cases are generated              starts S1 ten minutes after the last capture. S1 calls the model
+with team members’ existing language-model subscriptions,                  once per quiet period with a strict JSON schema. Code then
+so the knowledge base adds no cost. Runtime model calls                    labels each item as care (may create a per-item task) or clue
+are logged per call; the evaluation’s model calls cost about               (used only inside an intent) from a product-group table, masks
+USD 10 in total (Section VII). Since 2026-12-02 the Server                 sensitive items, and merges duplicates.
+runs on Amazon Web Services: an EC2 t4g.large instance                        S2 embeds the unmasked item types with the same function
+(arm64, 8 GB, enough for BGE-M3) runs the Server in                        the knowledge base used (embed_basket) and searches
+Docker Compose behind Caddy with TLS, and one RDS                          cases whose version is at most KB_VERSION. Neighbours
+for PostgreSQL 16 db.t4g.micro instance with pgvector                      are ranked by similarity; context bonuses for a calendar tag
+holds the server tables and a knowledge-base snapshot copied               and a household requirement remain in code but are set to 0,
+from Neon (kb-v4, 24,779 rows). Settings and secrets come                  because no bonus value changed the tuning results. The block
+from Systems Manager Parameter Store, and shell access uses                given to S3 lists intent counts beside the knowledge base’s
+Session Manager without SSH. Running costs about USD 3                     base share, so S3 can prefer intents that appear more often
+per day, or under USD 1 per day with the EC2 instance stopped              than usual.
+between demonstrations.                                                       S3’s format check verifies the schema, intent identifiers,
+B. Software in Use                                                         item references, and that situation values repeat the intent
+                                                                           sentence. A calendar link is removed when its tags do not
+   The Server uses FastAPI, Uvicorn, Pydantic, SQLAlchemy
+                                                                           overlap the intent’s related tags.
+2, Alembic, psycopg 3, pgvector, APScheduler, and the An-
+thropic SDK; the Hub and test home use FastAPI, httpx,                     B. Tasks and Plan Formation
+SQLite, and Paho MQTT with a Mosquitto broker. Exact ver-                     For each bundle, S4 first checks this household’s memory: a
+sions are pinned in each folder’s project file. The knowledge              stopped card for the same intent and tag set removes situation
+base is built in a separate repository whose GitHub Actions                tasks, and lines switched off within 180 days are excluded.
+workflow assembles, compares, gates, deduplicates, embeds                  The time is found by code; the model receives the household’s
+with BGE-M3 [15], and loads cases. During development the                  delegated device list and writes needs, then tasks.
+knowledge base is served from a Neon PostgreSQL database                   find_time(bundle):
+through a read-only role; for deployment a script copies cases                 for source in (calendar, holiday_calendar, habit):
+                                                                                   t = source.match(bundle)
+up to one version into RDS in one transaction. Official policies                   if t: return t
+for Python, PostgreSQL, pgvector, and Flutter are cited in [9]–                return HOLD(days=14)   # card says time not found
+
+[14].                                                                      plan(episode):
+                                                                               for task in s4_tasks(episode) + item_tasks(episode):
+C. Task Distribution                                                               drop if cmd not in allow_list[task.way]
+                                                                                   drop if any(deny_word in cmd)
+                                                                                   drop actions in another room
+                               TABLE I                                             drop noisy time triggers in quiet hours
+                                                                               merge(tasks); cards = one_per_bundle(max=2)
+                          TASK D ISTRIBUTION
+                                                                               publish_plan_version(tasks) # Hub pulls it
+
+Course role Member         Work in the project                             Fridge notices are filtered by count and kept to three
+User         Uijin Lee  Synthetic purchase-intent knowledge base: case     per screen. Card text comes from templates with verified
+                        generation, blind labels, quality gate, loading,   slots instead of free model text. A version made only of
+                        embedding package, shared lists                    cancellations stays in the pull until acknowledged.
+Customer     Seojin Lee SPIRA Server (S1–S7), team contracts, retrieval
+                        tuning and evaluation                              C. Local Execution and Recovery
+Software     Yejoon Kim App (Flutter), Home Hub, test home (simulator)
+developer                                                                     The Hub pulls GET /v1/hub/plans every 15 seconds
+Development Jeewon Lee Paper integration, README, architecture figure,     and acknowledges each version; the Server never calls the Hub
+manager                deployment, knowledge-base automation node
+                                                                           or the App. Triggers are evaluated locally from the test home’s
+                                                                           events and the clock. Immediately before dispatch the Hub
+                         IV. S PECIFICATIONS                               rechecks that the plan version is current, the command is still
+   One episode proceeds through intake and intent (S1–S3),                 delegated, and the device is available.
+tasks and plan (S4–S5), local execution (Hub), and observation                A card Stop reaches the Hub only as a newer plan version:
+and memory (S7).                                                           unstarted work is cancelled, effects SPIRA still owns are
+                                                                           restored, and person changes and person-started jobs are
+                                                                           preserved.
+judge(episode):                                                       V. A RCHITECTURE D ESIGN AND I MPLEMENTATION
+    items = unmasked(episode.items)
+    if not items: return no_intent("all_masked")                  A. Overall Architecture
+    ctx = this_home(episode)        # types, unusual, tags
+    kb = search(embed_basket(types(items)),                          Fig. 1 shows the components and the data that flows
+                 floor=0.70, k=200, keep=50)                      between them. On the phone, the user takes a screenshot of
+    if len(kb) < 5: kb = None
+    out = llm_once("s3", items, ctx, kb, schema=S3)               an order in a shopping app such as Coupang and shares it to
+    if not format_ok(out): out = llm_retry_once(...)              the SPIRA App (Flutter), which sends the order screenshots to
+    if not format_ok(out): return no_intent("format")
+    return out.bundles[:2]          # intent, situation           the Server and receives suggested home actions as preparation
+                                                                  cards. The Server is a FastAPI application in Docker on
+                                                                  Amazon EC2; it contains S1–S7, sends the order and similar
+on_trigger(task):                                                 cases to the Claude API and receives the intent and tasks,
+    if not current(task) or not delegated(task.cmd):
+        return report(task, "not_started")                        and searches similar cases in Amazon RDS for PostgreSQL
+    prior = read_state(task.devices)                              with pgvector, which also stores episodes and memory. The
+    send(task.actions)
+    effect = read_back(task.devices)                              Home Hub, drawn as an LG ThinQ ON hub, receives the
+    own(task, changed_properties(prior, effect))                  device schedule and returns events and results; it sends
+    report(task, effect)
+                                                                  commands to home appliances and IoT devices and receives
+on_end(task, observed_event_end):                                 their state. The knowledge base holds synthetic purchase-
+    if task.protective and not observed_event_end:
+        return report(task, "withheld_end_not_observed")          intent cases from three language models: Claude, ChatGPT
+    restore(still_owned_properties(task))                         (Codex), and Gemini agents produce cases and cross-labels,
+                                                                  and a GitHub Actions pipeline collects cases, compares blind
+D. Observation, Memory, and Interaction                           cross-labels, validates batches (pass or reject), embeds item
+                                                                  lists with BGE-M3, and loads cases and embeddings into
+   S7 creates an observation window with each card. The
+                                                                  the database. Arrows show the direction of data; the App
+window opens at the first confirmed start or at the scheduled
+                                                                  and the Hub fetch cards and plans from the Server, which
+start and closes on a stop, an observed event_end, or the
+                                                                  never calls them. The Server has run on AWS since 2026-12-
+end time plus a fallback. Events are linked by device and time.
+close_window(card):
+                                                                  02 (https://api.spirademo.click); the Home Hub,
+    if card.stopped: verdict = "stopped"                          the test home with its MQTT broker, and the demonstration
+    elif any_signal(card):   # standby started by a
+        verdict = "match"     # person, or event seen
+                                                                  shell run on a laptop and pull from the deployed Server over
+    else: verdict = "unconfirmed"                                 HTTPS.
+    feedback = {line: off | changed | kept}
+    if card.has_situation_lines and intent != unclassified:       B. Directory Organization
+        write_memory_row(card, verdict, feedback)
+                                                                    Table II lists the source layout of the CSE-SPIRA/SPIRA
+The App polls cards every 30 seconds and shows at most            repository and the separate knowledge-base repository.
+one local notification per card update flagged notify. The
+rationale view reads stored evidence, intents, knowledge-base     C. SPIRA Server
+counts, tasks with devices and rooms, executions, and                Purpose. The Server turns screenshots into a validated, ver-
+observations.                                                     sioned plan and turns what happened into household memory.
+E. Evaluation and Demonstration                                   It does not execute device commands, wait for triggers, restore
+                                                                  devices, or create knowledge-base cases.
+   The evaluation varies only the input to S3 (C0, C1, C2)           Implementation. All stages S1–S7 and the App and Hub
+and the model, records intent or no-intent, bundle items,         routes of S6 are implemented in Python with FastAPI, together
+unsupported details, and output validity, and uses orders         with a dry-run tool. S6 serves plans, Hub events, and execution
+that are not in the knowledge base. Switches KB_MODE,             results with card-line states, package release, task ends, and
+HOME_CONTEXT, and KB_SAMPLE select the conditions,                restores; S7 opens observation windows, records verdicts and
+and every model call is logged. A tuning set of 20 orders         per-line feedback, and writes household memory rows that
+(four basket types, three calendar kinds, and three homes)        the App can list and delete. For the demonstration, a story
+stores rendered cart images and a frozen S1 output, so            clock on the Server (DEMO_MODE) gives the Server, Hub,
+retrieval numbers can be swept without calling S1 again           and test home one shared time, and read-only routes expose
+(server/scripts/tune.py). The main evaluation and                 each episode’s stage trace. Each stage commits its result so an
+its results are in Section VII. The demonstration combines        episode can resume after a restart, and a household lock orders
+the birthday order and an ordinary grocery order, with labeled    concurrent inputs. The model client wraps one interface with
+simulated and physical devices.                                   providers and a mock; S1, calendar tagging, and S3 enforce
+                                                                  JSON outputs, while S4 states its format in the prompt because
+                                                                  its schema grows with the device list.
+                                                                     Dry runs. Two dry runs with real screenshots and kb-v1
+                                                                  (2,080 cases at the time) produced eleven revisions (R40–
+                                                                  R50). For example, a 0.6 similarity floor admitted all 200
+Fig. 1. Overall architecture of SPIRA. Arrows show the direction of data. The AWS boundary (EC2, RDS) marks the deployment that has served the
+demonstration since 2026-12-02.
+
+
+neighbours of the birthday order, including cases sharing no            category clean-up, domain filtering, extraction of base events,
+item, so the floor was raised to 0.70; and reading the same cart        co-purchase analysis within a time window, and threshold
+photo twice produced “birthday balloon” once and “balloon               filtering; the surviving cue kinds and co-purchased item hints
+set” once, which moved neighbours above the floor from 31               feed the generation targets. Table III follows one case from
+to 2, so S1 now keeps occasion words in item types. Later               intent definition to database row.
+revisions (R51–R56) limit fridge notices to little-known care               Status. The tag kb-v1 contains the first-cycle batches A1
+and to handling that the intent changes, and align S6 and               and B1; five of six batches recorded 5,166 loaded cases,
+S7 with the Hub’s event format. Revisions R57–R66 add the               and one batch records zero loaded rows, which is under
+schedule-relative moments for run and standby tasks, the four-          review. All six first-cycle batches missed the automatic gate,
+line cap with safety first, text values for the TV wallpaper and        mostly by small margins: on the B-type re-read metric, three
+speaker music (one sentence of scene or mood, without names,            batches scored 84.0–84.8% against a starting threshold of
+ages, or song titles), the demonstration home on LG ThinQ               85%, and every batch had three to five underproduced intents.
+Connect profiles, and the tuning result that set both context           The knowledge-base owner passed each batch with a written
+bonuses to 0.                                                           reason, as the design treats the first thresholds as starting
+                                                                        values. Human review covered 30 cases per batch, with 0
+D. Synthetic Purchase-Intent Knowledge Base
+                                                                        to 3 of 30 labels judged wrong. The most frequent label
+   Purpose. The knowledge base provides retrievable                     disagreements were between an intent and none (e.g., home
+purchase-intent cases before real records exist.                        party versus none in 35 cases), which shows that deciding
+   Process. Lists are fixed first: 30 intents, 30 calendar tags,        whether an order has an intent is harder than choosing among
+and 20 household types. Agents built on Gemini, Codex, and              intents. Two more cycles followed: kb-v2 (2026-11-26) and
+Claude generate order bundles; two models from different                kb-v3 (2026-11-29). By 2026-11-29 eighteen batches were
+companies label each case without seeing each other’s label;            loaded with 17,998 cases (6,203, 6,236, and 6,184 rows per
+a GitHub Actions job (spira tick) assembles batches,                    version); only one batch passed the automatic gate, and the
+compares labels, applies a quality gate, removes near du-               others were loaded on the same written-reason basis. From
+plicates above 0.97 similarity, embeds item lists with BGE-             the fourth cycle, which was being labeled on 2026-11-29,
+M3, and loads cases. A team member starts a cycle with the              each generation target draws cue kinds and co-purchased item
+/spira-start command; each agent commits its generated                  hints from an analysis of Amazon purchase records; the raw
+cases or labels to the repository, and the commit, not a                data stay outside the repository, and only Korean names and
+running server, triggers the next workflow step, so the pipeline        shares are kept. Intent definitions version 4 add a scope with
+needs no always-on machine. Generation targets in the fourth            the boundary to similar intents, and labelers now see only
+cycle are seeded from Amazon purchase records in five steps:
+                                                                      TABLE II
+                                                              D IRECTORY O RGANIZATION
+
+Directory                       Main files                                            Module               Notes
+server/spira_server/            s1_extract.py, s2_context.py,                         Server S1–S7         One file per stage
+pipeline/                       s2_calendar.py, s3_intent.py,
+                                s4_time.py, s4_tasks.py, s5_plan.py,
+                                s5_cards.py, s5_reactions.py,
+                                s6_hub.py, s7_observe.py, runner.py
+server/spira_server/            api/, llm/, kb/, db/, scheduler.py,                   Server API, model    Korean prompt originals
+                                demo_clock.py, prompts/*.txt                          and KB access
+server/config/                  numbers.yaml, label_table.yaml,                       Server rules         Tables and numbers, not code
+                                item_tasks.yaml, command_policy.yaml,
+                                sensitive_words.yaml,
+                                card_templates.yaml,
+                                holiday_calendar.yaml
+server/migrations/              Alembic versions                                      Server DB            PostgreSQL 16 + pgvector
+hub/spira_hub/                  plans.py, runtime.py, device.py,                      Home Hub             SQLite store, MQTT device client
+                                observations.py, store.py,
+                                dashboard.py, story_clock.py
+app/lib/                        main.dart, app_controller.dart,                       App                  Flutter; share receiver     in   Kotlin   under
+                                api/app_api.dart, features/ (setup,                                        app/android
+                                preparations, calendar, our home, memory),
+                                platform/ (Android share, Google Calendar)
+simulator/                      world.py, mqtt.py, api.py, surfaces.py,               Test home            Device truth, operator, viewer, judge
+spira_simulator/                profiles/ep_9031.json,
+                                profiles/ep_9120.json, ui/
+contracts/                      openapi/app.yaml, openapi/hub.yaml,                   Shared contract      Generated Python and Dart models
+                                schemas/*.json, kb/intents.json,
+                                fixtures/, generated/
+demo-shell/                     demo.py, ui/, design/ (tokens, vocabulary)            Demonstration        Phone and Server judgment side by side
+server/scripts/,                dry_run.py, tune.py, demo_live.sh,                    Tools and tuning     Dry runs, retrieval sweep, demo launcher
+server/eval/                    demo_peers.py, eval/tuning/ (orders,
+                                images, frozen S1 output)
+deploy/aws/                     compose.yml, Caddyfile, make-env.sh,                  Deployment           EC2, RDS, Parameter Store
+                                migrate.sh, kb-cut.sh
+docs/                           architecture.md,                                      Documentation        This paper
+                                spira-architecture.png, paper.tex,
+                                paper.pdf
+SPIRA_KB (separate)             config/pipeline.yaml, data/*/batches/,                Knowledge base       GitHub Actions; tags kb-v1–kb-v4
+                                config/lists/seed_with.yaml, embedding
+                                package spira-kb
+
+
+                                                                TABLE III
+            O NE S YNTHETIC C ASE T HROUGH THE K NOWLEDGE -BASE P IPELINE ( K I D _ B I R T H D A Y _ P A R T Y ; KOREAN VALUES T RANSLATED )
+
+Step                Role         Data (abridged JSON)
+Intent definition   Human        {"id": "kid_birthday_party", "name": "child’s birthday party", "scope": "preparing
+                                 to celebrate a child’s birthday at home...", "definition": "children’s party
+                                 decorations and props + cake ingredients or a toy gift"}
+Generation target   Code         {"goal_id": "A4-1_g0212", "household_types": ["3--4 people", "couple",
+                                 "primary-school child", "office worker"], "cue_kinds": ["balloon", "toy gift"],
+                                 "with_hints": {"balloon": ["birthday candle", "photo backdrop", "disposable
+                                 tableware", "birthday card"]}}
+Intent bundle       LLM          {"items": ["silver number balloon", "LEGO bricks", "birthday candle", "balloon
+                                 pump", "gift wrap"]}
+Order assembly      Code         {"case_ref": "c51b8025", "items": [... + "toothbrush", "kitchen towel"],
+                                 "arrival_weekday": "Thu", "calendar": [{"tag": "birthday", "days_from_arrival": 2}]}
+Blind labels        LLM ×2       {"intent_id": "kid_birthday_party", "intent_text": "light the candles and inflate
+                                 the number balloon with the pump...", "situation": {"event": "birthday", "activity":
+                                 "number-balloon decoration and wrapping a LEGO gift"}}
+Label agreement     Code         {"final": ["kid_birthday_party"], "chosen": "label_1"} (fixed when the two labels agree)
+Sample review       Human        reviewer checks intent_id on a sample (correct / wrong + corrected value); batch passes
+Load                Code         {"case_id": "syn_A4-1_0390", "basket_emb": [0.0213, -0.0087, ...], "kb_version":
+                                 "kb-v4"} → cases table
+
+
+
+the scope. On 2026-12-01 the knowledge base reached 24,779                    cases up to kb-v4, which the deployed Server and the main
+evaluation use; tuning used kb-v3.                                A. Use Case 1: Birthday Order (S1–S5, Hub)
+E. Home Hub                                                          Satisfies order sharing, extraction, retrieval, intent judgment,
+                                                                  time by code, task generation, plan validation, and execution.
+   Purpose. The Hub turns plans into effects at the right home
+and time, observes what actually happened, and preserves             1) On Thursday at 21:00 the user shares two cart screen-
+person-made changes. It does not infer intent or choose targets          shots to SPIRA through the Android share sheet.
+or values.                                                           2) Ten quiet minutes later the Server reads nine items
+   Implementation. The Hub is a Python service with a                    (strawberries, cupcake mix, whipping cream, detergent,
+SQLite store and an MQTT device client. It pulls and acknowl-            lotion, balloons, cake topper, party hats, icing pens),
+edges plan versions, evaluates triggers, dispatches delegated            judges a child’s birthday party, takes the time (Saturday
+commands, reads back state, tracks ownership per property,               14:00–17:00) from the calendar, and publishes plan
+and restores owned properties at the end. A device already               version 1 with one card of four lines: cleaning, child-
+in the requested state completes without a command, and                  safety mode, mood screen and light, and oven standby.
+text values declared in the device list (TV wallpaper, music)            Detergent and lotion stay outside the bundle.
+are passed through. It also exposes a dashboard of plans,            3) The Hub pulls version 1 within 15 seconds and acknowl-
+executions, and evidence. Against a contract fixture Server,             edges it.
+the App, Hub, and test home pass automated tests for three           4) On Friday at 18:05 the test home reports the package
+example days: a birthday, ordinary grocery shopping, and                 brought in; the fridge screen shows the strawberry and
+a visit to parents. On 2026-11-27 the Hub and test home                  whipping-cream notices.
+were connected to the actual Server; the Hub installation            5) On Saturday at 13:30 the cooktop child lock and the
+and the test-home profile are generated from the Server’s                kettle plug-off run as protective tasks. At 13:52 the first
+demonstration home.                                                      guest arrives, and the display and light change. At 14:00
+                                                                         the oven is set to 170 °C for 20 minutes in standby; at
+F. App                                                                   14:20 a person starts it.
+   Purpose. The App shares orders, shows preparation cards
+                                                                  B. Use Case 2: Switching Off a Line and a Person’s Change
+and their rationale, and provides the three interventions.
+                                                                  (S5, Hub, S7)
+   Implementation. The App is written in Flutter for Android.
+It receives shared images through a Kotlin share intent, reads       Satisfies line control, plan versioning, ownership, restora-
+Google Calendar events and sends them to the Server, polls        tion, and household memory.
+cards every 30 seconds, shows card lines with their contract         1) On Friday morning the user switches off the cleaning
+states, and accepts the card reactions. It also includes first-          line (“I’ll clean myself”). The Server publishes version
+run onboarding (room and name confirmation of discovered                 2 with the cleaning task cancelled before it started.
+devices and delegation defaults), a month calendar, an episode       2) During the party a person changes the light to 2700 K.
+list, and household memory, and it runs against the actual           3) At 17:50 the test home reports the event end. The Hub
+Server in the demonstration phone.                                       restores the display, keeps the light because a person
+                                                                         changed it, and releases the child lock and kettle because
+G. Test Home (Simulator) and Contracts
+                                                                         the end was observed.
+   Test home. The simulator holds the truth of each virtual          4) S7 closes the window with verdict match (the person
+device, accepts commands over MQTT, emits events such as                 started the oven left in standby) and feedback: cleaning
+package bring-in, guest arrival, and event end, and judges               off, safety kept, mood changed, oven kept. The
+whether the Hub’s reports match what happened. Household                 next birthday order of this household leaves out cleaning
+profiles reproduce the demonstration homes, and a web viewer             for 180 days.
+shows the house.
+   Contracts. The contracts/ folder fixes every value             C. Use Case 3: Ordinary Grocery Order (S1–S4)
+exchanged between parts: OpenAPI files for the App and Hub          Satisfies no-intent handling and per-item tasks.
+routes, JSON schemas for plans, cards, rationale, events, and       1) The user shares an ordinary grocery cart (ep_9120).
+memory rows, enums in English codes, the knowledge-base             2) S3 returns no intent, so no preparation card is shown.
+lists, and fixtures for the example episodes. Python and Dart       3) Per-item tasks still apply at package bring-in, for items
+models are generated from it, so a change is made once and              that need care.
+checked in every part.
+                                                                  D. Use Case 4: Stop, Rationale, and Memory (App, S6)
+                      VI. U SE C ASES
+                                                                    Satisfies the stop control, explanation, and memory deletion.
+   The use cases follow the contract fixtures in                    1) The user presses Stop on a card. Unstarted lines are
+contracts/fixtures/ (ep_9031, ep_9120), which                           cancelled, effects SPIRA still owns are restored, and
+the App, Hub, and test home already pass against the fixture            person changes are kept; the App shows the request as
+Server. The demonstration video on the project blog shows               pending until the next card state confirms it.
+these flows on the App and the test home.
+     2) The user opens a card’s rationale and sees the items, the                                                    TABLE V
+        intent, knowledge-base counts by intent, and each task                                                     T EST O RDERS
+        with its device and room.
+                                                                                Type             Content                                           Items    n
+     3) In settings the user lists this home’s memory rows and
+                                                                                Clear intent     All items serve one intent                        3–6     15
+        deletes one; later preparation no longer uses it.                       Intent-          More than half intent items, rest groceries       6–9     30
+                                                                                dominant
+                         VII. E VALUATION                                       Grocery-         One to three intent items among groceries         6–10    30
+A. Research Question                                                            dominant
+                                                                                No intent        Ordinary groceries, about eight decoys that look 4–10     25
+   At first use a household has no context and no memory                                         like an occasion
+(cold start). The question is whether attaching the synthetic
+purchase-intent knowledge base through retrieval helps S3                       D. Metrics
+infer the intent of an order from its items alone.
+                                                                                   Intent accuracy (by code): the answer intent is returned,
+B. Experimental Setup                                                           or no intent for a no-intent order. False positives (by code):
+   The same model, prompt, and orders were run, and only                        no-intent orders given an intent. Detail score (by the grader):
+the knowledge-base input to S3 changed (Table IV). S3 used                      core, event, guests, activity, and theme each scored 2 (correct,
+GPT-6.1 Terra. S1 read each cart image once with Claude                         or correctly empty), 1 (right direction but vague), 0 (wrong
+Sonnet 5.5, and its output was frozen so that every condition                   or missing), or −1 (an invented value where the answer is
+received the same item list. Retrieval used the tuned values:                   empty), for 10 points. Accuracy was tested with McNemar’s
+similarity floor 0.70, at least five neighbours, 200 candidates,                test and detail scores with the Wilcoxon signed-rank test.
+and 50 kept. Grading used Claude Sonnet 5.5, a model from a                     Orders on which C0 and C1 disagreed were run three times and
+different company than the one judged, with condition names                     decided by majority. The effect criterion, set in advance, was
+hidden and order shuffled. All results use kb-v4 (24,779                        significance, plus either +10 percentage points of accuracy or
+cases, 2026-12-03).                                                             +1 point per order, with no increase in false positives.
+                                                                                E. Results
+                                TABLE IV
+                               C ONDITIONS
+                                                                                                               TABLE VI
+Condition     S3 input                         Purpose                                            M AIN R ESULTS ( K B - V 4, 100 O RDERS )
+
+C0            Items and order time             Baseline
+                                                                                Metric                                             C0          C1 C1-shuffled
+C1            C0 + intent shares (this         Effect of the knowledge base
+              retrieval and usual) and up to                                    Intent accuracy                                  78%      83%             79%
+              three representative cases                                           Clear intent (15)                               14        14             14
+C1-shuffled   C1’s text with the case block    Whether the effect comes            Intent-dominant (30)                            26        27             27
+              of another order whose           from the cases rather than the      Grocery-dominant (30)                           15        20             15
+              answer and top intent differ     added text                          Intent-ambiguous (60)                    41 (68%) 47 (78%)        42 (70%)
+                                                                                   No intent, correct (25)                         23        22             23
+                                                                                False positives (of 25)                             2         3              2
+C. Test Set                                                                     Detail score, intent orders (75)                 7.28      7.25             —
+  One hundred new orders were made in four types (Table V).
+A draft of each order’s type and answer was written with                           Fig. 2 shows the same results by order type. With the
+Claude and reviewed by the Server owner; product names                          knowledge base, seven orders became correct and two became
+were then copied unchanged from search results of two Korean                    wrong (McNemar p = 0.18); detail scores did not differ
+shopping malls (Kurly 31 orders, 11st 69 orders) and rendered                   (Wilcoxon p = 0.84). With the shuffled case block, six of the
+as cart images. Answers were fixed before the run and not                       seven newly correct orders were missed again, so the gain
+changed after the results. Orders whose answer depends only                     comes from the content of the retrieved cases rather than from
+on calendar or household type were excluded, because C0 and                     the added text. For example, an order of number candles 4 and
+C1 do not see household context. Overlap with the knowledge                     0, a cream cake, and five groceries was left unclassified
+base was recorded but not used to drop or change orders. The                    by C0 and judged an adult’s birthday by C1 in all three runs.
+two mixed types (60 orders) are called intent-ambiguous.                        The two new errors were a moving order and a repeat purchase
+                                                                                of adult-dog food judged as welcoming a new puppy, a false
+                                                                                positive. The predefined criterion was not met: the direction
+                                                                                favours the knowledge base (+5 points overall, +10 on intent-
+                                                                                ambiguous orders, and +17 on grocery-dominant orders), but
+                                                                                100 orders are not enough for significance. The same 100
+                                                                                orders will be rerun with the same commands on a knowledge
+                                                                                base of about 40,000 cases before the presentation, without
+                                                                                enlarging the sample.
+                                                                                           level, false positives, instability, and effect signal. Because
+                                C0 (no KB)             C1 (KB)              C1-shuffled    Terra left a birthday order without an adult or child cue as
+                      100   93 93 93                             92 88 92
+                                       87 90 90                                            unclassified, every birthday order in the test set includes
+Intent accuracy (%)
+
+                                                                                   83 79
+                       80                                                     78           such a cue.
+                                                       67                                     Fixed inputs. The knowledge-base version, retrieval num-
+                       60                         50        50                             bers, prompt version, test set, answers, and grading prompt
+                       40                                                                  were fixed; a change to any of them restarts the run from
+                                                                                           the beginning. Test orders, answers, frozen S1 outputs, review
+                       20                                                                  pages, and result files are kept in server/eval/.
+                        0                                                                                                 TABLE VII
+                             Clear      Intent- Grocery- No intent              All
+                             (15)      dominant dominant   (25)                (100)                      M ODEL C ALLS AND C OST (API, A PPROXIMATE )
+                                         (30)     (30)
+                                                                                           Step                                                          Calls USD
+                                                                                           Retrieval tuning (no model)                                      0      0
+                                                                                           Prompt tuning (Sonnet)                                        ≈200   ≈3.0
+Fig. 2. Intent accuracy by order type. The knowledge base helps mainly on                  Trial run (Terra)                                               55   ≈0.6
+grocery-dominant orders (50% → 67%), and the gain disappears when the                      S1 on 100 cart images (Sonnet)                                 100   ≈1.5
+retrieved cases are shuffled.                                                              Main run with majority reruns (Terra)                         ≈360   ≈3.5
+                                                                                           Grading (Sonnet)                                               200   ≈1.0
+F. Limitations
+                                                                                           Total so far                                                         ≈9.6
+   With 100 orders the overall difference is not significant.
+Baskets with a single intent item were missed by both condi-
+tions in nine of ten cases. The knowledge base lacks routine                                 Drafting test orders and reading results used the team’s
+repeat purchases (pet, cleaning, and bath goods), which caused                             existing subscriptions; only steps whose numbers enter a
+the dog-food false positive. Prompts were tuned with Sonnet                                conclusion used the API. The final rerun on about 40,000 cases
+but the effect was measured with Terra. The knowledge base                                 adds about USD 5.
+was generated by Claude, GPT, and Gemini in about equal                                                              VIII. D ISCUSSION
+parts, and the test orders were drafted with Claude; four test                                The hardest technical lesson came from the first end-to-
+orders almost fully overlap a knowledge-base case and were                                 end dry run with real screenshots and kb-v1, which exposed
+kept. The detail score favours a no-intent answer, whose empty                             problems the design documents had not shown. The model
+fields all score 2, and most of the ten invented values (−1)                               read a clothing colour option such as “white” as a party
+lie on answer-notation boundaries such as colour themes. S1                                theme, so themes are now recorded only for decorating goods.
+sometimes turns search words that open-market sellers add to                               At a similarity floor of 0.60 all 200 retrieved cases passed
+product names (birthday, camping) into item types, which also                              for a birthday order, so the floor was raised to 0.70 and
+affects the service.                                                                       the knowledge base’s usual intent shares are passed with the
+G. Reproducibility: Tuning, Trial Run, and Cost                                            retrieved shares. Reading the same screenshot twice produced
+   Tuning. A separate set of 20 orders, never mixed with the                               “birthday balloon” once and “balloon set” once, and the
+test set, was used. Retrieval numbers were swept without a                                 number of cases above the floor fell from 31 to 2; item
+model: the similarity floor from 0.60 to 0.80 in steps of 0.02                             types now keep occasion words such as birthday, party, or
+gave the answer intent first in 10 of 15 orders from 0.60 to 0.70                          camping and drop flavour, colour, and character. Our main
+and fewer from 0.72 (8 at 0.74, 3 at 0.80), so 0.70 was kept;                              conclusion is that retrieval quality depended more on what
+at least five neighbours was kept; and all 16 combinations                                 is embedded, which the extraction stage decides, than on the
+of calendar and household bonuses gave the same result as                                  retrieval algorithm itself.
+no bonus, so both were set to 0. The S3 and S4 prompts                                        The knowledge base taught a second lesson. Labelers most
+were then tuned together, changing one sentence per round                                  often confused intents whose items resemble ordinary gro-
+on 15 development orders and checking on 5 held-out orders                                 ceries, such as a family gathering, a home party, or a child’s
+(rounds r0–r3b, revisions R67–R71). The rounds fixed the end                               play, with none; deciding whether an order has an intent was
+date of multi-day events, a recheck of the intent’s household                              harder than choosing among intents, which supports keeping
+requirement, the rule that flavour is not a theme, and the timing                          none as the default. Our quality gate was also stricter than
+of mood tasks at guest arrival. The held-out check gave 5 of                               the data we could produce at first: only one of eighteen
+5 intents and no false positives.                                                          batches passed every automatic check, so we recorded each
+   Trial run. Before the main run, Terra ran 17 distinct tuning                            shortfall and loaded the batches with a written reason instead
+orders under the three conditions. Intent accuracy was 12 (C0)                             of discarding weeks of generation. In hindsight, the starting
+and 14 (C1) of 17, with no false positives and no format                                   thresholds should have been calibrated on a pilot batch before
+failures, which passed the predefined checks on format, model                              the first cycle.
+   On the team side, four members built the Server, the                                    [5] S. Zeng, J. Zhang, P. He, J. Ren, T. Zheng, H. Lu, H. Xu, H. Liu, Y. Xing,
+                                                                                               and J. Tang, “Mitigating the privacy issues in retrieval-augmented generation
+knowledge base, the App, and the Home Hub in parallel,                                         via pure synthetic data,” in Proceedings of the 2025 Conference on Empir-
+and integration only worked once the shared values were                                        ical Methods in Natural Language Processing, 2025, pp. 24527–24558, doi:
+                                                                                               10.18653/v1/2025.emnlp-main.1247.
+fixed in written contracts and fixtures that every part tested                             [6] A. Salemi, S. Mysore, M. Bendersky, and H. Zamani, “LaMP: When large language
+against. Synthetic data generation ran on the members’ exist-                                  models meet personalization,” in Proceedings of the 62nd Annual Meeting of the
+                                                                                               Association for Computational Linguistics, Volume 1: Long Papers, 2024, pp.
+ing language-model subscriptions and GitHub Actions, which                                     7370–7392, doi: 10.18653/v1/2024.acl-long.399.
+kept the added cost at zero but made the schedule depend on                                [7] E. King, H. Yu, S. Lee, and C. Julien, “Sasha: Creative goal-oriented reasoning in
+                                                                                               smart homes with large language models,” Proceedings of the ACM on Interactive,
+each member’s available agent time. Finally, the evaluation                                    Mobile, Wearable and Ubiquitous Technologies, vol. 8, no. 1, article 12, pp. 1–38,
+showed the right direction but not significance with 100 orders;                               2024, doi: 10.1145/3643505.
+                                                                                           [8] S. Li, Y. Guo, J. Yao, Z. Liu, and H. Wang, “HomeBench: Evaluating LLMs
+a larger test set, not only a larger knowledge base, is the main                               in smart homes with valid and invalid instructions across single and multiple
+thing we would improve next.                                                                   devices,” in Proceedings of the 63rd Annual Meeting of the Association for
+                                                                                               Computational Linguistics, Volume 1: Long Papers, 2025, pp. 12230–12250, doi:
+                                 R EFERENCES                                                   10.18653/v1/2025.acl-long.597.
+                                                                                           [9] Python Software Foundation, “Status of Python versions.” [Online]. Available:
+ [1] P. Sarantopoulos, A. Theotokis, K. Pramatari, and G. Doukidis, “Shopping                  https://devguide.python.org/versions/.
+     missions: An analytical method for the identification of shopper need states,”       [10] FastAPI,      “fastapi.”     Python     Package    Index.    [Online].   Available:
+     Journal of Business Research, vol. 69, no. 3, pp. 1043–1052, 2016, doi:                   https://pypi.org/project/fastapi/.
+     10.1016/j.jbusres.2015.08.017.                                                       [11] M. Trylesinski and contributors, “uvicorn.” Python Package Index. [Online].
+ [2] Z. Sun, J. Yang, K. Feng, H. Fang, X. Qu, and Y. S. Ong, “Revisiting bundle recom-        Available: https://pypi.org/project/uvicorn/.
+     mendation: Datasets, tasks, challenges and opportunities for intent-aware product    [12] PostgreSQL Global Development Group, “PostgreSQL versioning policy.” [On-
+     bundling,” in Proceedings of the 45th International ACM SIGIR Conference on               line]. Available: https://www.postgresql.org/support/versioning/.
+     Research and Development in Information Retrieval, 2022, pp. 2900–2911, doi:         [13] pgvector      contributors,      “pgvector    changelog.”    [Online].   Available:
+     10.1145/3477495.3531904.                                                                  https://github.com/pgvector/pgvector/blob/master/CHANGELOG.md.
+ [3] Z. Sun, K. Feng, J. Yang, X. Qu, H. Fang, Y.-S. Ong, and W. Liu, “Adaptive in-       [14] Flutter,       “Install       Flutter      manually.”      [Online].     Available:
+     context learning with large language models for bundle generation,” in Proceedings        https://docs.flutter.dev/install/manual.
+     of the 47th International ACM SIGIR Conference on Research and Development           [15] J. Chen, S. Xiao, P. Zhang, K. Luo, D. Lian, and Z. Liu, “BGE M3-embedding:
+     in Information Retrieval, 2024, pp. 966–976, doi: 10.1145/3626772.3657808.                Multi-lingual, multi-functionality, multi-granularity text embeddings through self-
+ [4] C. Yu, X. Liu, J. Maia, T. Cao, L. Li, Y. Gao, Y. Song, R. Goutam, H.                     knowledge distillation,” arXiv:2402.03216, 2024.
+     Zhang, B. Yin, and Z. Li, “COSMO: A large-scale e-commerce common sense              [16] A. Panickssery, S. R. Bowman, and S. Feng, “LLM evaluators recognize and favor
+     knowledge generation and serving system at Amazon,” in Companion Proceed-                 their own generations,” in Advances in Neural Information Processing Systems 37,
+     ings of the 2024 International Conference on Management of Data, 2024, doi:               2024.
+     10.1145/3626246.3653398.
+
