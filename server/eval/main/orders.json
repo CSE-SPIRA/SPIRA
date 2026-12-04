@@ -1,0 +1,7872 @@
+{
+ "orders": [
+  {
+   "test_id": "M-C01",
+   "type": "의도 명확",
+   "mall": "11st",
+   "ratio": "5:0",
+   "context_matters": "없음",
+   "pair_id": null,
+   "home": "demo",
+   "split": "main",
+   "shared_at": "2026-11-12T21:10:00+09:00",
+   "items_raw": [
+    {
+     "name": "공룡풍선 홈파티세트 가랜드 호일풍선 생일축하 첫돌",
+     "qty": 1
+    },
+    {
+     "name": "디자인초기념일케이크초 한살생일파티생일초 숫자초돌잔치양초 파티용축하용이벤트초 5개입",
+     "qty": 1
+    },
+    {
+     "name": "공룡 가랜드 생일포토존 생일장식 케이크토퍼 풍선",
+     "qty": 1
+    },
+    {
+     "name": "생일 고깔모자 8개 세트 꼬깔모자",
+     "qty": 1
+    },
+    {
+     "name": "플라잉 비행기 구디백 어린이날 어린이집 생일 단체 선물 답례품 장난감",
+     "qty": 1
+    }
+   ],
+   "items_meta": [
+    {
+     "kw": "공룡 생일 풍선 세트",
+     "role": "의도"
+    },
+    {
+     "kw": "숫자초 5",
+     "role": "의도"
+    },
+    {
+     "kw": "공룡 케이크 토퍼",
+     "role": "의도"
+    },
+    {
+     "kw": "어린이 파티 고깔모자 8개입",
+     "role": "의도"
+    },
+    {
+     "kw": "어린이 답례품 구디백",
+     "role": "의도"
+    }
+   ],
+   "home_context": {
+    "household_types": [],
+    "calendar": []
+   },
+   "answer": {
+    "core": "아이 생일 파티 준비",
+    "event": "아이 생일",
+    "guests": "손님 여러 명",
+    "activity": "생일 파티",
+    "theme": "공룡",
+    "intent_id": "kid_birthday_party"
+   },
+   "reason": "고깔 8개입 → 여러 명",
+   "review": "pending"
+  },
+  {
+   "test_id": "M-C02",
+   "type": "의도 명확",
+   "mall": "11st",
+   "ratio": "4:0",
+   "context_matters": "없음",
+   "pair_id": null,
+   "home": "demo",
+   "split": "main",
+   "shared_at": "2026-12-08T22:05:00+09:00",
+   "items_raw": [
+    {
+     "name": "크리스마스 레드 펠트 배너 실내 크리스마스가랜드",
+     "qty": 1
+    },
+    {
+     "name": "수작 크리스마스 LED 리스 만들기 (10개)",
+     "qty": 1
+    },
+    {
+     "name": "크리스마스 식탁러너 180x35cm 2종 테이블러너 홈파티 포인트 데코 연말 장식",
+     "qty": 1
+    },
+    {
+     "name": "칼라냅킨(20매) 파티냅킨 할로윈 크리스마스 생일파티",
+     "qty": 1
+    }
+   ],
+   "items_meta": [
+    {
+     "kw": "크리스마스 가랜드",
+     "role": "의도"
+    },
+    {
+     "kw": "크리스마스 리스",
+     "role": "의도"
+    },
+    {
+     "kw": "크리스마스 테이블 러너",
+     "role": "의도"
+    },
+    {
+     "kw": "크리스마스 파티 냅킨",
+     "role": "의도"
+    }
+   ],
+   "home_context": {
+    "household_types": [],
+    "calendar": []
+   },
+   "answer": {
+    "core": "크리스마스 파티 장식 준비",
+    "event": "크리스마스",
+    "guests": "없음",
+    "activity": "집 꾸미기",
+    "theme": "크리스마스",
+    "intent_id": "christmas_party"
+   },
+   "reason": "",
+   "review": "pending"
+  },
+  {
+   "test_id": "M-C03",
+   "type": "의도 명확",
+   "mall": "kurly",
+   "ratio": "4:0",
+   "context_matters": "없음",
+   "pair_id": null,
+   "home": "demo",
+   "split": "main",
+   "shared_at": "2026-11-18T20:30:00+09:00",
+   "items_raw": [
+    {
+     "name": "김장용 해남 절임 배추 20kg (예약일 수령)",
+     "qty": 1
+    },
+    {
+     "name": "[종가] 깔끔시원김장양념5.5kg (예약일 수령)",
+     "qty": 1
+    },
+    {
+     "name": "[자연애] 100% 국산 고춧가루 파우치 3종 (250g~1kg)",
+     "qty": 2
+    },
+    {
+     "name": "[이너홈] 김장봉투 다용도 8매입/16매입 3종 (택1)",
+     "qty": 1
+    }
+   ],
+   "items_meta": [
+    {
+     "kw": "해남 절임배추 20kg",
+     "role": "의도"
+    },
+    {
+     "kw": "김장 양념",
+     "role": "의도"
+    },
+    {
+     "kw": "국산 고춧가루 1kg",
+     "role": "의도"
+    },
+    {
+     "kw": "김장 비닐",
+     "role": "의도"
+    }
+   ],
+   "home_context": {
+    "household_types": [],
+    "calendar": []
+   },
+   "answer": {
+    "core": "김장 준비",
+    "event": "김장",
+    "guests": "없음",
+    "activity": "김치 담그기",
+    "theme": "없음",
+    "intent_id": "kimjang"
+   },
+   "reason": "",
+   "review": "pending"
+  },
+  {
+   "test_id": "M-C04",
+   "type": "의도 명확",
+   "mall": "11st",
+   "ratio": "4:0",
+   "context_matters": "없음",
+   "pair_id": null,
+   "home": "demo",
+   "split": "main",
+   "shared_at": "2026-10-03T14:20:00+09:00",
+   "items_raw": [
+    {
+     "name": "로얄캐닌 미니 인도어 퍼피 1.5kg 강아지사료",
+     "qty": 1
+    },
+    {
+     "name": "도차차 배변 패드 강아지 애견 50g, L (60 x 76cm) SAP 3g, 50매",
+     "qty": 1
+    },
+    {
+     "name": "행복 켄넬 매직도어 250 소형견 전용 몸무게 5 키로 정도 강아지 사용 8 키로 정도 고양이 사용 가능",
+     "qty": 1
+    },
+    {
+     "name": "TPC21 강아지 노즈워크 공 장난감 터그볼 축구공 분리불안 지능개발 장난감 애견훈련",
+     "qty": 1
+    }
+   ],
+   "items_meta": [
+    {
+     "kw": "강아지 퍼피 사료",
+     "role": "의도"
+    },
+    {
+     "kw": "강아지 배변패드",
+     "role": "의도"
+    },
+    {
+     "kw": "강아지 켄넬",
+     "role": "의도"
+    },
+    {
+     "kw": "강아지 노즈워크 장난감",
+     "role": "의도"
+    }
+   ],
+   "home_context": {
+    "household_types": [],
+    "calendar": []
+   },
+   "answer": {
+    "core": "새 강아지 맞이 준비",
+    "event": "없음",
+    "guests": "없음",
+    "activity": "강아지 맞이",
+    "theme": "없음",
+    "intent_id": "new_dog"
+   },
+   "reason": "",
+   "review": "pending"
+  },
+  {
+   "test_id": "M-C05",
+   "type": "의도 명확",
+   "mall": "kurly",
+   "ratio": "5:0",
+   "context_matters": "없음",
+   "pair_id": null,
+   "home": "demo",
+   "split": "main",
+   "shared_at": "2026-11-21T15:40:00+09:00",
+   "items_raw": [
+    {
+     "name": "[백설] 박력 밀가루 1kg",
+     "qty": 1
+    },
+    {
+     "name": "[앵커] 무염 버터 454g",
+     "qty": 1
+    },
+    {
+     "name": "[브레드가든] 베이킹파우더 155g",
+     "qty": 1
+    },
+    {
+     "name": "[모모빈] 실리콘 머핀틀 4종 빵틀 컵케이크 베이킹 도구",
+     "qty": 1
+    },
+    {
+     "name": "[허쉬] DIY 토핑용 초콜릿칩 2종 (택1)",
+     "qty": 1
+    }
+   ],
+   "items_meta": [
+    {
+     "kw": "박력분",
+     "role": "의도"
+    },
+    {
+     "kw": "무염버터",
+     "role": "의도"
+    },
+    {
+     "kw": "베이킹파우더",
+     "role": "의도"
+    },
+    {
+     "kw": "머핀 유산지컵",
+     "role": "의도"
+    },
+    {
+     "kw": "초코칩",
+     "role": "의도"
+    }
+   ],
+   "home_context": {
+    "household_types": [],
+    "calendar": []
+   },
+   "answer": {
+    "core": "집에서 머핀 굽기",
+    "event": "없음",
+    "guests": "없음",
+    "activity": "머핀 굽기",
+    "theme": "없음",
+    "intent_id": "home_baking"
+   },
+   "reason": "짝: 생일(초·파티 소품 없음)",
+   "review": "pending"
+  },
+  {
+   "test_id": "M-C06",
+   "type": "의도 명확",
+   "mall": "11st",
+   "ratio": "5:0",
+   "context_matters": "없음",
+   "pair_id": null,
+   "home": "demo",
+   "split": "main",
+   "shared_at": "2026-09-02T23:15:00+09:00",
+   "items_raw": [
+    {
+     "name": "레오박스 네오박스. 투명 리빙박스 3L 부터 60L 정리함 수납함 플라스틱박스",
+     "qty": 3
+    },
+    {
+     "name": "옷가게 스탠드 행거 옷걸이 수납 철제 조립식 옷방",
+     "qty": 1
+    },
+    {
+     "name": "트랜스풀 매직 펄프 막대 걸래 청소 세트 압착식 탈수 욕실 유리 청소 닦이 솔 걸래",
+     "qty": 1
+    },
+    {
+     "name": "파이브온 국산 안전 멀티탭 접지 절전 개별형 2구 3구 4구 5구 6구",
+     "qty": 1
+    },
+    {
+     "name": "[오늘출발] 일루션 암막커튼 거실 안방 작은창 두겹 방한 방풍 원룸 오피스텔",
+     "qty": 1
+    }
+   ],
+   "items_meta": [
+    {
+     "kw": "리빙박스 수납함",
+     "role": "의도"
+    },
+    {
+     "kw": "스탠드 행거",
+     "role": "의도"
+    },
+    {
+     "kw": "욕실 청소 세트",
+     "role": "의도"
+    },
+    {
+     "kw": "멀티탭 6구",
+     "role": "의도"
+    },
+    {
+     "kw": "암막 커튼",
+     "role": "의도"
+    }
+   ],
+   "home_context": {
+    "household_types": [],
+    "calendar": []
+   },
+   "answer": {
+    "core": "새집 입주 세팅",
+    "event": "이사",
+    "guests": "없음",
+    "activity": "새 공간 정리",
+    "theme": "없음",
+    "intent_id": "moving_in"
+   },
+   "reason": "짝: 대청소",
+   "review": "pending"
+  },
+  {
+   "test_id": "M-C07",
+   "type": "의도 명확",
+   "mall": "11st",
+   "ratio": "4:0",
+   "context_matters": "없음",
+   "pair_id": null,
+   "home": "demo",
+   "split": "main",
+   "shared_at": "2026-10-15T21:45:00+09:00",
+   "items_raw": [
+    {
+     "name": "릴렉스체어 스윙 흔들 캠핑의자 하이백 2WAY 낚시 파우치",
+     "qty": 2
+    },
+    {
+     "name": "13% 용량 UP 대용량 더좋은부탄가스 250g 4개입",
+     "qty": 1
+    },
+    {
+     "name": "[T쇼페]리베로 파로 감성 캠핑 LED 랜턴 충전",
+     "qty": 1
+    },
+    {
+     "name": "굷은 장작 화목난로 벽난로 캠핑 참숯 쪼갬목 못난이 참나무장작 20kg",
+     "qty": 1
+    }
+   ],
+   "items_meta": [
+    {
+     "kw": "캠핑 릴렉스 체어",
+     "role": "의도"
+    },
+    {
+     "kw": "부탄가스 4개입",
+     "role": "의도"
+    },
+    {
+     "kw": "캠핑 랜턴",
+     "role": "의도"
+    },
+    {
+     "kw": "캠핑 장작",
+     "role": "의도"
+    }
+   ],
+   "home_context": {
+    "household_types": [],
+    "calendar": []
+   },
+   "answer": {
+    "core": "캠핑 준비",
+    "event": "없음",
+    "guests": "없음",
+    "activity": "캠핑 바베큐",
+    "theme": "없음",
+    "intent_id": "camping_trip"
+   },
+   "reason": "짝: 여행",
+   "review": "pending"
+  },
+  {
+   "test_id": "M-C08",
+   "type": "의도 명확",
+   "mall": "kurly",
+   "ratio": "4:0",
+   "context_matters": "없음",
+   "pair_id": null,
+   "home": "demo",
+   "split": "main",
+   "shared_at": "2026-11-26T19:20:00+09:00",
+   "items_raw": [
+    {
+     "name": "[Kurly's] 1++ 한우 안심 스테이크 250g (냉장)",
+     "qty": 1
+    },
+    {
+     "name": "[오피아] 유기농 스파클링 논알콜 샤도네이 750mL",
+     "qty": 1
+    },
+    {
+     "name": "[포켓플라워] 오로라 장미 꽃다발",
+     "qty": 1
+    },
+    {
+     "name": "[논픽션] 센티드 캔들 200g 3종(택1)",
+     "qty": 1
+    }
+   ],
+   "items_meta": [
+    {
+     "kw": "한우 안심 스테이크",
+     "role": "의도"
+    },
+    {
+     "kw": "논알콜 스파클링 와인",
+     "role": "의도"
+    },
+    {
+     "kw": "장미 꽃다발",
+     "role": "의도"
+    },
+    {
+     "kw": "테이블 캔들",
+     "role": "의도"
+    }
+   ],
+   "home_context": {
+    "household_types": [],
+    "calendar": []
+   },
+   "answer": {
+    "core": "기념일 집 저녁 준비",
+    "event": "기념일",
+    "guests": "없음",
+    "activity": "기념일 저녁 식사",
+    "theme": "없음",
+    "intent_id": "anniversary_dinner"
+   },
+   "reason": "짝: 어른 생일(케이크·생일초 없음)",
+   "review": "pending"
+  },
+  {
+   "test_id": "M-C09",
+   "type": "의도 명확",
+   "mall": "11st",
+   "ratio": "4:0",
+   "context_matters": "없음",
+   "pair_id": null,
+   "home": "demo",
+   "split": "main",
+   "shared_at": "2026-09-24T18:10:00+09:00",
+   "items_raw": [
+    {
+     "name": "기아타이거즈 응원봉 페이퍼스틱스 1세트",
+     "qty": 1
+    },
+    {
+     "name": "기아타이거즈 KIA타이거즈 응원타월 최강기아 751994",
+     "qty": 1
+    },
+    {
+     "name": "프리미엄 논알콜 맥주 제주누보 355ml 6캔",
+     "qty": 1
+    },
+    {
+     "name": "사조 로하이 팝콘 버터맛 90g x 6개 (묶음)",
+     "qty": 1
+    }
+   ],
+   "items_meta": [
+    {
+     "kw": "기아 타이거즈 응원봉",
+     "role": "의도"
+    },
+    {
+     "kw": "기아 타이거즈 응원 타월",
+     "role": "의도"
+    },
+    {
+     "kw": "논알콜 맥주 6캔",
+     "role": "의도"
+    },
+    {
+     "kw": "팝콘",
+     "role": "의도"
+    }
+   ],
+   "home_context": {
+    "household_types": [],
+    "calendar": []
+   },
+   "answer": {
+    "core": "야구 경기 같이 보며 응원",
+    "event": "경기 관람",
+    "guests": "없음",
+    "activity": "응원하며 경기 보기",
+    "theme": "KIA 타이거즈",
+    "intent_id": "watch_party"
+   },
+   "reason": "짝: 홈파티",
+   "review": "pending"
+  },
+  {
+   "test_id": "M-C10",
+   "type": "의도 명확",
+   "mall": "11st",
+   "ratio": "4:0",
+   "context_matters": "없음",
+   "pair_id": null,
+   "home": "demo",
+   "split": "main",
+   "shared_at": "2026-02-12T20:50:00+09:00",
+   "items_raw": [
+    {
+     "name": "학생 책가방 초등학생 중학생가방 5색상 신학기책가방 캐주얼백팩 데일리백팩",
+     "qty": 1
+    },
+    {
+     "name": "EVA 만능실내화 학교 학생 학원 병원실내화/신발/실내화/성인실내화/학생실내화/초등실내화/어린이실내화",
+     "qty": 1
+    },
+    {
+     "name": "DIY 데코덴 필통 만들기 세트 필통 꾸미기 파츠 학원 필통",
+     "qty": 1
+    },
+    {
+     "name": "혼합구성 방수네임스티커 이름스티커 총5장 네임텍 네임택 이름표 에이엠종합인쇄",
+     "qty": 1
+    }
+   ],
+   "items_meta": [
+    {
+     "kw": "초등학생 책가방",
+     "role": "의도"
+    },
+    {
+     "kw": "초등 실내화",
+     "role": "의도"
+    },
+    {
+     "kw": "필통 세트",
+     "role": "의도"
+    },
+    {
+     "kw": "방수 네임스티커",
+     "role": "의도"
+    }
+   ],
+   "home_context": {
+    "household_types": [],
+    "calendar": []
+   },
+   "answer": {
+    "core": "초등학교 입학 준비",
+    "event": "입학",
+    "guests": "없음",
+    "activity": "등교 준비",
+    "theme": "없음",
+    "intent_id": "school_start"
+   },
+   "reason": "",
+   "review": "pending"
+  },
+  {
+   "test_id": "M-C11",
+   "type": "의도 명확",
+   "mall": "11st",
+   "ratio": "3:0",
+   "context_matters": "없음",
+   "pair_id": null,
+   "home": "demo",
+   "split": "main",
+   "shared_at": "2026-06-24T22:30:00+09:00",
+   "items_raw": [
+    {
+     "name": "옷장제습제 습기제거제 옷걸이제습제 10P 서랍용 냄새제거 옷장용 대용량제 방충제 이불용",
+     "qty": 1
+    },
+    {
+     "name": "곰팡이제거제 뿌리는 곰팡이 제거제 벽 벽지 화장실 베란다 욕실 재발방지 500ml 4개",
+     "qty": 1
+    },
+    {
+     "name": "으뜸필터 쿠쿠 인스퓨어 CDH-A1645FW 호환용 제습기 필터 CDHF-16S",
+     "qty": 1
+    }
+   ],
+   "items_meta": [
+    {
+     "kw": "옷장 제습제 대용량",
+     "role": "의도"
+    },
+    {
+     "kw": "곰팡이 제거제",
+     "role": "의도"
+    },
+    {
+     "kw": "제습기 필터",
+     "role": "의도"
+    }
+   ],
+   "home_context": {
+    "household_types": [],
+    "calendar": []
+   },
+   "answer": {
+    "core": "장마철 습기 대비",
+    "event": "없음",
+    "guests": "없음",
+    "activity": "습기·곰팡이 관리",
+    "theme": "없음",
+    "intent_id": "rainy_season"
+   },
+   "reason": "",
+   "review": "pending"
+  },
+  {
+   "test_id": "M-C12",
+   "type": "의도 명확",
+   "mall": "11st",
+   "ratio": "4:0",
+   "context_matters": "없음",
+   "pair_id": null,
+   "home": "demo",
+   "split": "main",
+   "shared_at": "2026-11-06T16:30:00+09:00",
+   "items_raw": [
+    {
+     "name": "매일) 피크닉 천도 복숭아 200ml(1박 24개입)/유치원/아이/쥬스/팩음료/어린이/음료/과일/주스/팩음료수",
+     "qty": 1
+    },
+    {
+     "name": "대용량 과자세트 A 꾸러미/종합/학교/사무실/탕비실/어린이날/행사/크리스마스/유치원/간식/선물",
+     "qty": 1
+    },
+    {
+     "name": "레트로 비눗방울 놀이 세트 국내산 KC인증 비누방울 용액",
+     "qty": 1
+    },
+    {
+     "name": "DNA디자인 스튜디오 스티커 컬러링 북 새",
+     "qty": 2
+    }
+   ],
+   "items_meta": [
+    {
+     "kw": "어린이 주스 24팩",
+     "role": "의도"
+    },
+    {
+     "kw": "어린이 과자 꾸러미",
+     "role": "의도"
+    },
+    {
+     "kw": "비눗방울 놀이 세트",
+     "role": "의도"
+    },
+    {
+     "kw": "색칠 놀이북",
+     "role": "의도"
+    }
+   ],
+   "home_context": {
+    "household_types": [],
+    "calendar": []
+   },
+   "answer": {
+    "core": "아이 친구들이 놀러 옴",
+    "event": "아이 친구 방문",
+    "guests": "아이 친구 여러 명",
+    "activity": "놀이",
+    "theme": "없음",
+    "intent_id": "kids_playdate"
+   },
+   "reason": "짝: 아이 생일(케이크·초 없음)",
+   "review": "pending"
+  },
+  {
+   "test_id": "M-C13",
+   "type": "의도 명확",
+   "mall": "11st",
+   "ratio": "4:0",
+   "context_matters": "없음",
+   "pair_id": null,
+   "home": "demo",
+   "split": "main",
+   "shared_at": "2026-07-28T23:00:00+09:00",
+   "items_raw": [
+    {
+     "name": "리빙 여행용 압축파우치 6종세트 캐리어 이너백 휴가필수템",
+     "qty": 1
+    },
+    {
+     "name": "에너자이저 해외여행용 초고속충전 멀티 어댑터 PD충전 5포트 20W",
+     "qty": 1
+    },
+    {
+     "name": "알루미늄 캐리어 네임택 바캉스 캐리어태그 골프백이름표",
+     "qty": 2
+    },
+    {
+     "name": "리빙 여행용 압축파우치 6종세트 캐리어 이너백 수납가방 여행용",
+     "qty": 1
+    }
+   ],
+   "items_meta": [
+    {
+     "kw": "여행용 파우치 세트",
+     "role": "의도"
+    },
+    {
+     "kw": "멀티 여행 어댑터",
+     "role": "의도"
+    },
+    {
+     "kw": "캐리어 네임택",
+     "role": "의도"
+    },
+    {
+     "kw": "여행용 압축 파우치",
+     "role": "의도"
+    }
+   ],
+   "home_context": {
+    "household_types": [],
+    "calendar": []
+   },
+   "answer": {
+    "core": "여행 짐 꾸리기",
+    "event": "없음",
+    "guests": "없음",
+    "activity": "여행",
+    "theme": "없음",
+    "intent_id": "trip_away"
+   },
+   "reason": "짝: 캠핑(캠핑 장비 없음)",
+   "review": "pending"
+  },
+  {
+   "test_id": "M-C14",
+   "type": "의도 명확",
+   "mall": "kurly",
+   "ratio": "5:0",
+   "context_matters": "없음",
+   "pair_id": null,
+   "home": "demo",
+   "split": "main",
+   "shared_at": "2026-11-29T20:15:00+09:00",
+   "items_raw": [
+    {
+     "name": "[브레댄코] 오레오 생크림케이크 680g",
+     "qty": 1
+    },
+    {
+     "name": "[유어캔들] 시그니처 디자인 생일/파티초 택1",
+     "qty": 1
+    },
+    {
+     "name": "[포켓플라워] 코랄 미니 꽃다발 (코랄 미니 꽃다발)",
+     "qty": 1
+    },
+    {
+     "name": "[오뚜기] 옛날 자른미역 50g",
+     "qty": 1
+    },
+    {
+     "name": "[KF365] 1+ 한우 국거리 300g(냉장)",
+     "qty": 1
+    }
+   ],
+   "items_meta": [
+    {
+     "kw": "생크림 케이크",
+     "role": "의도"
+    },
+    {
+     "kw": "생일초",
+     "role": "의도"
+    },
+    {
+     "kw": "꽃다발",
+     "role": "의도"
+    },
+    {
+     "kw": "자른 미역",
+     "role": "의도"
+    },
+    {
+     "kw": "한우 국거리",
+     "role": "의도"
+    }
+   ],
+   "home_context": {
+    "household_types": [],
+    "calendar": []
+   },
+   "answer": {
+    "core": "어른 생일 축하 준비",
+    "event": "생일",
+    "guests": "없음",
+    "activity": "생일상 차리기",
+    "theme": "없음",
+    "intent_id": "adult_birthday"
+   },
+   "reason": "어른 단서: 꽃·생일상, 아이 소품 없음",
+   "review": "pending"
+  },
+  {
+   "test_id": "M-C15",
+   "type": "의도 명확",
+   "mall": "kurly",
+   "ratio": "5:0",
+   "context_matters": "없음",
+   "pair_id": null,
+   "home": "demo",
+   "split": "main",
+   "shared_at": "2026-09-20T21:30:00+09:00",
+   "items_raw": [
+    {
+     "name": "국산 깐밤 150g",
+     "qty": 1
+    },
+    {
+     "name": "[부침명장] 꼬지없이 부쳐낸 오미산적 450g",
+     "qty": 1
+    },
+    {
+     "name": "[다미원] MSC인증 명태 슬라이스 300g (냉동)",
+     "qty": 1
+    },
+    {
+     "name": "[전통주] 참주가 우담청주 (13도 700mL)",
+     "qty": 1
+    },
+    {
+     "name": "[백설] 부침 & 튀김 가루 2종",
+     "qty": 1
+    }
+   ],
+   "items_meta": [
+    {
+     "kw": "제수용 밤 대추 세트",
+     "role": "의도"
+    },
+    {
+     "kw": "산적 꼬치",
+     "role": "의도"
+    },
+    {
+     "kw": "동태전 포",
+     "role": "의도"
+    },
+    {
+     "kw": "차례주 청주",
+     "role": "의도"
+    },
+    {
+     "kw": "전 부침가루",
+     "role": "의도"
+    }
+   ],
+   "home_context": {
+    "household_types": [],
+    "calendar": []
+   },
+   "answer": {
+    "core": "추석 차례상 준비",
+    "event": "추석",
+    "guests": "없음",
+    "activity": "전 부치기·차례상",
+    "theme": "없음",
+    "intent_id": "holiday_feast"
+   },
+   "reason": "짝: 가족 모임(제수용품 있음)",
+   "review": "pending"
+  },
+  {
+   "test_id": "M-D01",
+   "type": "혼합 · 의도 우세",
+   "mall": "11st",
+   "ratio": "5:4 (중간에 가까움)",
+   "context_matters": "없음",
+   "pair_id": null,
+   "home": "demo",
+   "split": "main",
+   "shared_at": "2026-11-10T21:00:00+09:00",
+   "items_raw": [
+    {
+     "name": "1팩 해피 65 번째 생일 케이크 토퍼 사인 장식 테마 파티 용품 골드",
+     "qty": 1
+    },
+    {
+     "name": "골드초 케이크 생일 숫자 초 케익 촛불 파티 예쁜",
+     "qty": 1
+    },
+    {
+     "name": "여왕의 논아르 무알콜 레드와인 4캔 카베르네소비뇽 아시드 논알콜 스파클링 샴페인",
+     "qty": 1
+    },
+    {
+     "name": "당일 꽃배달 대형 미니 장미 생화 꽃다발 선물 C573",
+     "qty": 1
+    },
+    {
+     "name": "[루루축산]우목심 국거리용 500g 수입소고기",
+     "qty": 1
+    },
+    {
+     "name": "[치킨테이블] 국내산 닭다리살 닭정육 1kg 냉장 or냉동",
+     "qty": 1
+    },
+    {
+     "name": "[품질보장] 스미후루 알뜰 바나나 900g 4개 + 클라크 바나나 케이스",
+     "qty": 1
+    },
+    {
+     "name": "삼립 56시간 저온숙성 식빵 420g x 4개",
+     "qty": 1
+    },
+    {
+     "name": "일품채 한끼 버섯모둠 10g x 10 한끼버섯모둠 한끼식사 한끼분량모둠",
+     "qty": 1
+    }
+   ],
+   "items_meta": [
+    {
+     "kw": "Happy Birthday 골드 케이크 토퍼",
+     "role": "의도"
+    },
+    {
+     "kw": "생일초 롱초",
+     "role": "의도"
+    },
+    {
+     "kw": "논알콜 레드와인",
+     "role": "의도"
+    },
+    {
+     "kw": "꽃다발",
+     "role": "의도"
+    },
+    {
+     "kw": "소고기 국거리",
+     "role": "의도"
+    },
+    {
+     "kw": "닭다리살",
+     "role": "장보기"
+    },
+    {
+     "kw": "바나나",
+     "role": "장보기"
+    },
+    {
+     "kw": "식빵",
+     "role": "장보기"
+    },
+    {
+     "kw": "버섯 모둠",
+     "role": "장보기"
+    }
+   ],
+   "home_context": {
+    "household_types": [],
+    "calendar": []
+   },
+   "answer": {
+    "core": "어른 생일 축하 준비",
+    "event": "생일",
+    "guests": "없음",
+    "activity": "생일 축하",
+    "theme": "골드",
+    "intent_id": "adult_birthday"
+   },
+   "reason": "짝: 기념일(생일 토퍼·초)",
+   "review": "pending"
+  },
+  {
+   "test_id": "M-D02",
+   "type": "혼합 · 의도 우세",
+   "mall": "kurly",
+   "ratio": "5:4 (중간에 가까움)",
+   "context_matters": "없음",
+   "pair_id": null,
+   "home": "demo",
+   "split": "main",
+   "shared_at": "2026-12-01T19:40:00+09:00",
+   "items_raw": [
+    {
+     "name": "[KF365] 1+ 한우 채끝 스테이크 300g (냉장)",
+     "qty": 1
+    },
+    {
+     "name": "[라이츠] 제로-포인트-파이브 논알콜 카베르네 소비뇽 750mL",
+     "qty": 1
+    },
+    {
+     "name": "[포켓플라워] 오로라 장미 꽃다발",
+     "qty": 1
+    },
+    {
+     "name": "[아르티지아니] 미니 트러플 오일 2종",
+     "qty": 1
+    },
+    {
+     "name": "[데체코] 롱 파스타 11종 (택1)",
+     "qty": 1
+    },
+    {
+     "name": "[KF365] 국산 손질 고등어 3종, 택1 (냉동)",
+     "qty": 1
+    },
+    {
+     "name": "[KS365] 분리수거용 봉투 5종(100매입)(택1)",
+     "qty": 1
+    },
+    {
+     "name": "[동원] DHA참치 150g x 4캔",
+     "qty": 1
+    },
+    {
+     "name": "[일일특가][KF365] 대추방울토마토 750g",
+     "qty": 1
+    }
+   ],
+   "items_meta": [
+    {
+     "kw": "한우 채끝 스테이크",
+     "role": "의도"
+    },
+    {
+     "kw": "논알콜 레드와인",
+     "role": "의도"
+    },
+    {
+     "kw": "장미 꽃다발",
+     "role": "의도"
+    },
+    {
+     "kw": "트러플 오일",
+     "role": "의도"
+    },
+    {
+     "kw": "파스타면",
+     "role": "의도"
+    },
+    {
+     "kw": "고등어",
+     "role": "장보기"
+    },
+    {
+     "kw": "종량제 봉투",
+     "role": "장보기"
+    },
+    {
+     "kw": "참치캔",
+     "role": "장보기"
+    },
+    {
+     "kw": "방울토마토",
+     "role": "장보기"
+    }
+   ],
+   "home_context": {
+    "household_types": [],
+    "calendar": []
+   },
+   "answer": {
+    "core": "기념일 저녁 식사 준비",
+    "event": "기념일",
+    "guests": "없음",
+    "activity": "스테이크 저녁",
+    "theme": "없음",
+    "intent_id": "anniversary_dinner"
+   },
+   "reason": "짝: 어른 생일(케이크·초 없음)",
+   "review": "pending"
+  },
+  {
+   "test_id": "M-D03",
+   "type": "혼합 · 의도 우세",
+   "mall": "11st",
+   "ratio": "5:1 (많음)",
+   "context_matters": "없음",
+   "pair_id": null,
+   "home": "demo",
+   "split": "main",
+   "shared_at": "2026-11-14T20:20:00+09:00",
+   "items_raw": [
+    {
+     "name": "20개입 플라스틱 샴페인 플루트 5온스 투명 파티용 일회용 잔 깨지지 않는 디자인 간편 스냅 조립 안정적인",
+     "qty": 1
+    },
+    {
+     "name": "국산 다회용 튼튼한 종이접시 23cm(30매) 트레이",
+     "qty": 1
+    },
+    {
+     "name": "파스타 감바스 6종 모음 밀키트 스파게티 함박스테이크 새우감바스 로제 파티음식 집들이",
+     "qty": 2
+    },
+    {
+     "name": "통밀 바게트 180g 4봉 고소한 통밀맛",
+     "qty": 1
+    },
+    {
+     "name": "피에르 샤방 샤르도네 0.0% 논알콜 화이트 와인 (1병) [원산지:프랑스]",
+     "qty": 2
+    },
+    {
+     "name": "오뚜기 옛날국수 소면 900g",
+     "qty": 1
+    }
+   ],
+   "items_meta": [
+    {
+     "kw": "일회용 와인잔 20개",
+     "role": "의도"
+    },
+    {
+     "kw": "파티 종이접시 30개",
+     "role": "의도"
+    },
+    {
+     "kw": "감바스 밀키트",
+     "role": "의도"
+    },
+    {
+     "kw": "바게트",
+     "role": "의도"
+    },
+    {
+     "kw": "논알콜 와인",
+     "role": "의도"
+    },
+    {
+     "kw": "소면",
+     "role": "장보기"
+    }
+   ],
+   "home_context": {
+    "household_types": [],
+    "calendar": []
+   },
+   "answer": {
+    "core": "지인 초대 홈파티",
+    "event": "손님 초대",
+    "guests": "손님 여러 명",
+    "activity": "홈파티",
+    "theme": "없음",
+    "intent_id": "home_party"
+   },
+   "reason": "짝: 경기 관람(응원 용품 없음) / S1이 상품명의 생일·캠핑 검색어를 종류로 옮겨 접시·잔·밀키트를 바꾸고 골드 풍선(이름에 생일)을 뺌",
+   "review": "pending"
+  },
+  {
+   "test_id": "M-D04",
+   "type": "혼합 · 의도 우세",
+   "mall": "11st",
+   "ratio": "5:1 (많음)",
+   "context_matters": "없음",
+   "pair_id": null,
+   "home": "demo",
+   "split": "main",
+   "shared_at": "2026-06-13T20:00:00+09:00",
+   "items_raw": [
+    {
+     "name": "해외2026 월드컵 대한민국 축구 국가대표팀 응원 반팔티셔츠 한국 태극기 호랑이 티셔츠",
+     "qty": 2
+    },
+    {
+     "name": "축구 응원 머리 띠 세트 붉은 악마 삼지창 뿔 할로윈 코스튬 소품 파티",
+     "qty": 4
+    },
+    {
+     "name": "(응원도구용품총모음)막대풍선나팔 응원도구 체육대회",
+     "qty": 1
+    },
+    {
+     "name": "클라우드 논알콜릭 350ml x 12개 / 무알콜 맥주",
+     "qty": 1
+    },
+    {
+     "name": "롯데 과자 도리토스 양념갈비치킨맛 84g x 5개 + 멕시칸타코맛 70g x 5개",
+     "qty": 2
+    },
+    {
+     "name": "권사부 옛날 국물 떡볶이 밀키트 2인분 간편조리 즉석 떡볶이",
+     "qty": 1
+    }
+   ],
+   "items_meta": [
+    {
+     "kw": "대한민국 축구 국가대표 응원 티셔츠",
+     "role": "의도"
+    },
+    {
+     "kw": "붉은악마 뿔 머리띠",
+     "role": "의도"
+    },
+    {
+     "kw": "응원 막대풍선",
+     "role": "의도"
+    },
+    {
+     "kw": "논알콜 맥주 12캔",
+     "role": "의도"
+    },
+    {
+     "kw": "나초",
+     "role": "의도"
+    },
+    {
+     "kw": "떡볶이 밀키트",
+     "role": "장보기"
+    }
+   ],
+   "home_context": {
+    "household_types": [],
+    "calendar": []
+   },
+   "answer": {
+    "core": "축구 경기 같이 보며 응원",
+    "event": "경기 관람",
+    "guests": "손님 여러 명",
+    "activity": "응원하며 경기 보기",
+    "theme": "대한민국 국가대표, 빨강",
+    "intent_id": "watch_party"
+   },
+   "reason": "월드컵 기간. 머리띠 4개",
+   "review": "pending"
+  },
+  {
+   "test_id": "M-D05",
+   "type": "혼합 · 의도 우세",
+   "mall": "11st",
+   "ratio": "5:3 (보통)",
+   "context_matters": "없음",
+   "pair_id": null,
+   "home": "demo",
+   "split": "main",
+   "shared_at": "2026-11-03T22:10:00+09:00",
+   "items_raw": [
+    {
+     "name": "핑크 사랑 테마 풍선 장식 및 흰색 라텍스 화환 아치 세트 장미 빨간 공주 생일 신부 샤워 파티 적합 106",
+     "qty": 1
+    },
+    {
+     "name": "여아 어린이 엘사 공주 왕관 티아라 장식 땋은머리 머리띠",
+     "qty": 6
+    },
+    {
+     "name": "홈파티 Party Club 어메이징숫자초6",
+     "qty": 1
+    },
+    {
+     "name": "홈파티 코젠더스 공주님의 생일 토퍼 케이크토퍼",
+     "qty": 1
+    },
+    {
+     "name": "과자 4종 강아지 포장 간식 사탕 답례스티커 답례품 선물 학교 회사 단체 행사 선물 세트 학생 어린이 유치",
+     "qty": 1
+    },
+    {
+     "name": "퐁퐁 아침보리 리필 1.2L x4개",
+     "qty": 1
+    },
+    {
+     "name": "[품질보장] HACCP인증 메추리알 장조림 1kg+1kg",
+     "qty": 1
+    },
+    {
+     "name": "국내산 강원도 제철 수미감자 중 3kg",
+     "qty": 1
+    }
+   ],
+   "items_meta": [
+    {
+     "kw": "핑크 공주 생일 풍선 세트",
+     "role": "의도"
+    },
+    {
+     "kw": "어린이 티아라 머리띠",
+     "role": "의도"
+    },
+    {
+     "kw": "숫자초 6",
+     "role": "의도"
+    },
+    {
+     "kw": "생일 케이크 토퍼 공주",
+     "role": "의도"
+    },
+    {
+     "kw": "어린이 답례품 사탕",
+     "role": "의도"
+    },
+    {
+     "kw": "주방세제",
+     "role": "장보기"
+    },
+    {
+     "kw": "메추리알",
+     "role": "장보기"
+    },
+    {
+     "kw": "감자",
+     "role": "장보기"
+    }
+   ],
+   "home_context": {
+    "household_types": [],
+    "calendar": []
+   },
+   "answer": {
+    "core": "아이 생일 파티 준비",
+    "event": "아이 생일",
+    "guests": "손님 여러 명",
+    "activity": "생일 파티",
+    "theme": "공주, 핑크",
+    "intent_id": "kid_birthday_party"
+   },
+   "reason": " / 티아라 이름에 엘사",
+   "review": "pending"
+  },
+  {
+   "test_id": "M-D06",
+   "type": "혼합 · 의도 우세",
+   "mall": "11st",
+   "ratio": "4:1 (많음)",
+   "context_matters": "없음",
+   "pair_id": null,
+   "home": "demo",
+   "split": "main",
+   "shared_at": "2026-10-20T21:30:00+09:00",
+   "items_raw": [
+    {
+     "name": "포켓몬 피카츄 풍선 생일 가랜드 세트",
+     "qty": 1
+    },
+    {
+     "name": "(바로배송) 포켓몬 케이크 장식 피카츄 케이크 토퍼 파이리 꼬부기 캐릭터 케이트장식",
+     "qty": 1
+    },
+    {
+     "name": "해피파티 해피벌스데이 양초 캔들 (금색 2세트) 레터링 케이크초 생일초 축하 이벤트 장식",
+     "qty": 1
+    },
+    {
+     "name": "[일상점빵] 갑 과자 간식 박스 세트 7p 인기만점 대용량",
+     "qty": 1
+    },
+    {
+     "name": "깨끗한나라 키친타올 대용량 키친타월 150매 16팩",
+     "qty": 1
+    }
+   ],
+   "items_meta": [
+    {
+     "kw": "포켓몬 생일 풍선 세트",
+     "role": "의도"
+    },
+    {
+     "kw": "포켓몬 케이크 토퍼",
+     "role": "의도"
+    },
+    {
+     "kw": "생일초",
+     "role": "의도"
+    },
+    {
+     "kw": "과자 세트",
+     "role": "의도"
+    },
+    {
+     "kw": "키친타월",
+     "role": "장보기"
+    }
+   ],
+   "home_context": {
+    "household_types": [],
+    "calendar": []
+   },
+   "answer": {
+    "core": "아이 생일 파티 준비",
+    "event": "아이 생일",
+    "guests": "손님 여러 명",
+    "activity": "생일 파티",
+    "theme": "포켓몬",
+    "intent_id": "kid_birthday_party"
+   },
+   "reason": "서진 실제 상품 후보",
+   "review": "pending"
+  },
+  {
+   "test_id": "M-D07",
+   "type": "혼합 · 의도 우세",
+   "mall": "11st",
+   "ratio": "6:1 (많음)",
+   "context_matters": "없음",
+   "pair_id": null,
+   "home": "demo",
+   "split": "main",
+   "shared_at": "2026-10-09T20:00:00+09:00",
+   "items_raw": [
+    {
+     "name": "칠순 현수막 제작 환갑 고희연 브라이덜샤워 대형 배너 플랜카트 주문제작 광고 A01 미니",
+     "qty": 1
+    },
+    {
+     "name": "홈파티 Party Club 어메이징숫자초6",
+     "qty": 1
+    },
+    {
+     "name": "해피파티 숫자 양초 생일 프로포즈 0-9 이벤트 100일 숫자초 장식 기념일 (2개)",
+     "qty": 1
+    },
+    {
+     "name": "(파리바게뜨) 시즌과일 우유 생크림 케이크 1호(B)",
+     "qty": 1
+    },
+    {
+     "name": "당일꽃배달 수국 장미 꽃바구니 생화 생일 A1661",
+     "qty": 1
+    },
+    {
+     "name": "[쿡솜씨] 고추잡채와 꽃빵 신선야채 밀키트",
+     "qty": 1
+    },
+    {
+     "name": "국내산 경남 진주 싱싱한 애호박 1개",
+     "qty": 1
+    }
+   ],
+   "items_meta": [
+    {
+     "kw": "환갑 현수막",
+     "role": "의도"
+    },
+    {
+     "kw": "숫자초 6",
+     "role": "의도"
+    },
+    {
+     "kw": "숫자초 0",
+     "role": "의도"
+    },
+    {
+     "kw": "생크림 케이크",
+     "role": "의도"
+    },
+    {
+     "kw": "꽃바구니",
+     "role": "의도"
+    },
+    {
+     "kw": "잡채 밀키트",
+     "role": "의도"
+    },
+    {
+     "kw": "애호박",
+     "role": "장보기"
+    }
+   ],
+   "home_context": {
+    "household_types": [],
+    "calendar": []
+   },
+   "answer": {
+    "core": "부모님 환갑 축하",
+    "event": "환갑",
+    "guests": "없음",
+    "activity": "생일 축하",
+    "theme": "없음",
+    "intent_id": "adult_birthday"
+   },
+   "reason": "짝: 가족 모임(생일 초·케이크)",
+   "review": "pending"
+  },
+  {
+   "test_id": "M-D08",
+   "type": "혼합 · 의도 우세",
+   "mall": "kurly",
+   "ratio": "5:3 (보통)",
+   "context_matters": "없음",
+   "pair_id": null,
+   "home": "demo",
+   "split": "main",
+   "shared_at": "2026-05-06T21:00:00+09:00",
+   "items_raw": [
+    {
+     "name": "[1등급 한우] 갈비 찜용 800g (냉동)",
+     "qty": 1
+    },
+    {
+     "name": "[KF365] 완도 전복 250g(특대, 2미) (생물)",
+     "qty": 1
+    },
+    {
+     "name": "[팔도] 비락 식혜 1.5L",
+     "qty": 1
+    },
+    {
+     "name": "[정관장] 홍삼진본 (30일분)",
+     "qty": 1
+    },
+    {
+     "name": "[수미과] 과일 선물세트 스윗박스 1호",
+     "qty": 1
+    },
+    {
+     "name": "[알라] 슬라이스 치즈 3종",
+     "qty": 1
+    },
+    {
+     "name": "[아우라] 실내건조 섬유유연제 6종 (택1)",
+     "qty": 1
+    },
+    {
+     "name": "[KF365] 유명산지 샤인머스캣 500g",
+     "qty": 1
+    }
+   ],
+   "items_meta": [
+    {
+     "kw": "소갈비찜용 갈비 2kg",
+     "role": "의도"
+    },
+    {
+     "kw": "전복",
+     "role": "의도"
+    },
+    {
+     "kw": "식혜 1.5L",
+     "role": "의도"
+    },
+    {
+     "kw": "홍삼 선물세트",
+     "role": "의도"
+    },
+    {
+     "kw": "과일 선물세트",
+     "role": "의도"
+    },
+    {
+     "kw": "슬라이스 치즈",
+     "role": "장보기"
+    },
+    {
+     "kw": "섬유유연제",
+     "role": "장보기"
+    },
+    {
+     "kw": "샤인머스캣",
+     "role": "장보기"
+    }
+   ],
+   "home_context": {
+    "household_types": [],
+    "calendar": []
+   },
+   "answer": {
+    "core": "부모님 모시고 식사 대접",
+    "event": "가족 식사",
+    "guests": "가족",
+    "activity": "손님상 차리기",
+    "theme": "없음",
+    "intent_id": "family_gathering"
+   },
+   "reason": "짝: 명절(제수용품 없음). guests 가족 = 선물세트·대량 갈비",
+   "review": "pending"
+  },
+  {
+   "test_id": "M-D09",
+   "type": "혼합 · 의도 우세",
+   "mall": "kurly",
+   "ratio": "5:4 (중간에 가까움)",
+   "context_matters": "없음",
+   "pair_id": null,
+   "home": "demo",
+   "split": "main",
+   "shared_at": "2026-02-13T20:40:00+09:00",
+   "items_raw": [
+    {
+     "name": "[칠갑농산] 우리쌀 떡국떡 800g",
+     "qty": 1
+    },
+    {
+     "name": "[Kurly's] 한우 사골육수",
+     "qty": 1
+    },
+    {
+     "name": "[다미원] MSC인증 명태 슬라이스 300g (냉동)",
+     "qty": 1
+    },
+    {
+     "name": "유명산지 햇 왕 배 1.7kg (3입) (품종 : 신고) (개당 550g 이상)",
+     "qty": 1
+    },
+    {
+     "name": "[전통주] 참주가 우담청주 (13도 700mL)",
+     "qty": 1
+    },
+    {
+     "name": "[해표] 식용유 900mL",
+     "qty": 1
+    },
+    {
+     "name": "[Kurly's] 데일리 물티슈 100매 (10팩/20팩) 2종 (택1)",
+     "qty": 1
+    },
+    {
+     "name": "[풀무원] 고소한 유기농 순두부 (2개입)",
+     "qty": 1
+    },
+    {
+     "name": "[비비고] 왕교자 만두 대용량 1.05kg",
+     "qty": 1
+    }
+   ],
+   "items_meta": [
+    {
+     "kw": "떡국떡",
+     "role": "의도"
+    },
+    {
+     "kw": "사골 육수",
+     "role": "의도"
+    },
+    {
+     "kw": "동태전 포",
+     "role": "의도"
+    },
+    {
+     "kw": "제사용 배",
+     "role": "의도"
+    },
+    {
+     "kw": "차례주",
+     "role": "의도"
+    },
+    {
+     "kw": "식용유",
+     "role": "장보기"
+    },
+    {
+     "kw": "물티슈",
+     "role": "장보기"
+    },
+    {
+     "kw": "순두부",
+     "role": "장보기"
+    },
+    {
+     "kw": "냉동 만두",
+     "role": "장보기"
+    }
+   ],
+   "home_context": {
+    "household_types": [],
+    "calendar": []
+   },
+   "answer": {
+    "core": "설 차례상과 떡국 준비",
+    "event": "설날",
+    "guests": "없음",
+    "activity": "차례상·떡국",
+    "theme": "없음",
+    "intent_id": "holiday_feast"
+   },
+   "reason": "짝: 가족 모임",
+   "review": "pending"
+  },
+  {
+   "test_id": "M-D10",
+   "type": "혼합 · 의도 우세",
+   "mall": "11st",
+   "ratio": "5:1 (많음)",
+   "context_matters": "없음",
+   "pair_id": null,
+   "home": "demo",
+   "split": "main",
+   "shared_at": "2026-12-15T21:20:00+09:00",
+   "items_raw": [
+    {
+     "name": "흰 뿔 루돌프 머리띠 크리스마스 연말 파티 소품",
+     "qty": 4
+    },
+    {
+     "name": "산타모자홈베이킹크리스마스토퍼 글리터펠트크리스마스파티케이크토퍼 폼폼이연말파티케이크번팅",
+     "qty": 1
+    },
+    {
+     "name": "크리스마스 산타양말 장식 (산타)",
+     "qty": 1
+    },
+    {
+     "name": "칼라냅킨(20매) 파티냅킨 할로윈 크리스마스 생일파티",
+     "qty": 1
+    },
+    {
+     "name": "오뚜기 UNO 1인분 피자 3개+3개 골라담기 (콤비네이션/불고기/페퍼로니)",
+     "qty": 2
+    },
+    {
+     "name": "[가온애] 광천김 재래 전장김 (20봉) 1박스 / 김 광천재래김 광천전장김 재래김 전장재래김 김1박스 모음",
+     "qty": 1
+    }
+   ],
+   "items_meta": [
+    {
+     "kw": "루돌프 머리띠",
+     "role": "의도"
+    },
+    {
+     "kw": "산타 케이크 토퍼",
+     "role": "의도"
+    },
+    {
+     "kw": "크리스마스 양말 장식",
+     "role": "의도"
+    },
+    {
+     "kw": "크리스마스 파티 냅킨",
+     "role": "의도"
+    },
+    {
+     "kw": "냉동 피자",
+     "role": "의도"
+    },
+    {
+     "kw": "조미김",
+     "role": "장보기"
+    }
+   ],
+   "home_context": {
+    "household_types": [],
+    "calendar": []
+   },
+   "answer": {
+    "core": "크리스마스 파티 준비",
+    "event": "크리스마스",
+    "guests": "없음",
+    "activity": "파티",
+    "theme": "루돌프, 산타",
+    "intent_id": "christmas_party"
+   },
+   "reason": "머리띠 4개 → 이 집 인원과 비슷해 guests 없음",
+   "review": "pending"
+  },
+  {
+   "test_id": "M-D11",
+   "type": "혼합 · 의도 우세",
+   "mall": "11st",
+   "ratio": "5:1 (많음)",
+   "context_matters": "없음",
+   "pair_id": null,
+   "home": "demo",
+   "split": "main",
+   "shared_at": "2026-10-22T22:00:00+09:00",
+   "items_raw": [
+    {
+     "name": "컴뱃 캠핑테이블 세트 4인용 접이식의자 캠핑의자 풀세트 (소형)/간이식탁/접이식탁자/폴딩테이블/차박탁자",
+     "qty": 1
+    },
+    {
+     "name": "국산 에코스타 극세사 사각 겨울 동계 캠핑 등산 침낭",
+     "qty": 2
+    },
+    {
+     "name": "캠프파이어 마시멜로우 1 kg 대용량 캠핑 구이용 간식 바비큐 꼬치구이 베이킹 디저트 토핑 홈카페 브라우니",
+     "qty": 1
+    },
+    {
+     "name": "13% 용량 UP 대용량 더좋은부탄가스 250g 4개입",
+     "qty": 1
+    },
+    {
+     "name": "천하장사 오리지널 미니 소시지 2010g(15g x 67개 x 2세트)간식 안주 간편식 사무실 학교 가정 캠핑 디저트",
+     "qty": 1
+    },
+    {
+     "name": "코디 순수 3겹 데코 30M 30롤x3팩 /화장지 두루마리 휴지",
+     "qty": 1
+    }
+   ],
+   "items_meta": [
+    {
+     "kw": "캠핑 폴딩 테이블",
+     "role": "의도"
+    },
+    {
+     "kw": "동계 침낭",
+     "role": "의도"
+    },
+    {
+     "kw": "마시멜로",
+     "role": "의도"
+    },
+    {
+     "kw": "부탄가스 4개입",
+     "role": "의도"
+    },
+    {
+     "kw": "캠핑 소시지",
+     "role": "의도"
+    },
+    {
+     "kw": "두루마리 휴지",
+     "role": "장보기"
+    }
+   ],
+   "home_context": {
+    "household_types": [],
+    "calendar": []
+   },
+   "answer": {
+    "core": "캠핑 준비",
+    "event": "없음",
+    "guests": "없음",
+    "activity": "캠핑",
+    "theme": "없음",
+    "intent_id": "camping_trip"
+   },
+   "reason": "짝: 여행",
+   "review": "pending"
+  },
+  {
+   "test_id": "M-D12",
+   "type": "혼합 · 의도 우세",
+   "mall": "11st",
+   "ratio": "5:3 (보통)",
+   "context_matters": "없음",
+   "pair_id": null,
+   "home": "demo",
+   "split": "main",
+   "shared_at": "2026-07-15T23:20:00+09:00",
+   "items_raw": [
+    {
+     "name": "캐리어 커버 보호 방수 28인치 투명/덮개/훼손방지/스크래치방지/먼지방지/디자인/여행가방/기스방지/오염",
+     "qty": 1
+    },
+    {
+     "name": "[여행 필수품]스칼큐 트래블키트 여행용 세면도구 4종 선물세트",
+     "qty": 1
+    },
+    {
+     "name": "여행용 에어 목배게 비행기 기내용목베개",
+     "qty": 1
+    },
+    {
+     "name": "숨 37 선어웨이 벨벳 톤업 선크림 선스틱 18g 2개 SPF50+ PA++++ 자외선차단 휴대용",
+     "qty": 1
+    },
+    {
+     "name": "원터치 방수팩 아이폰 스마트폰 케이스 암밴드 IPX8",
+     "qty": 1
+    },
+    {
+     "name": "와치아테 수입멸균우유 저지방 1.5% 1L 12입",
+     "qty": 1
+    },
+    {
+     "name": "[치킨테이블] 국내산 닭다리살 닭정육 1kg 냉장 or냉동",
+     "qty": 1
+    },
+    {
+     "name": "순창문옥례식품 우리콩 진간장 1.8L 재래식 100% 국산콩 볶음 조림 찜용",
+     "qty": 1
+    }
+   ],
+   "items_meta": [
+    {
+     "kw": "캐리어 커버",
+     "role": "의도"
+    },
+    {
+     "kw": "여행용 세면도구 키트",
+     "role": "의도"
+    },
+    {
+     "kw": "목베개",
+     "role": "의도"
+    },
+    {
+     "kw": "휴대용 선크림",
+     "role": "의도"
+    },
+    {
+     "kw": "방수팩",
+     "role": "의도"
+    },
+    {
+     "kw": "저지방 우유 1L",
+     "role": "장보기"
+    },
+    {
+     "kw": "닭다리살",
+     "role": "장보기"
+    },
+    {
+     "kw": "진간장",
+     "role": "장보기"
+    }
+   ],
+   "home_context": {
+    "household_types": [],
+    "calendar": []
+   },
+   "answer": {
+    "core": "여행 준비",
+    "event": "없음",
+    "guests": "없음",
+    "activity": "여행",
+    "theme": "없음",
+    "intent_id": "trip_away"
+   },
+   "reason": "짝: 캠핑",
+   "review": "pending"
+  },
+  {
+   "test_id": "M-D13",
+   "type": "혼합 · 의도 우세",
+   "mall": "11st",
+   "ratio": "5:4 (중간에 가까움)",
+   "context_matters": "없음",
+   "pair_id": null,
+   "home": "demo",
+   "split": "main",
+   "shared_at": "2026-05-01T21:30:00+09:00",
+   "items_raw": [
+    {
+     "name": "체크 방수 돗자리 소형 중형 대형 피크닉 매트 나들이 손잡이형",
+     "qty": 1
+    },
+    {
+     "name": "삼육김 두번구운 광천 김밥김 4봉(10매), 20g",
+     "qty": 1
+    },
+    {
+     "name": "일가집 비타 김밥단무지 400g",
+     "qty": 1
+    },
+    {
+     "name": "수앤서A1 주부9단 축산가공식품 농협목우촌 김밥햄 170Gx2입 햄 생활",
+     "qty": 1
+    },
+    {
+     "name": "타파웨어 도시락통 전자레인용도시락통 런치박스 찬합 2P 2단찬합",
+     "qty": 2
+    },
+    {
+     "name": "제이피농장 무항생제 계란 신선한 대란 30구",
+     "qty": 1
+    },
+    {
+     "name": "아삭아삭 백오이 백다다기 가시 1kg",
+     "qty": 1
+    },
+    {
+     "name": "26년 햅쌀 백진주 쌀 10kg",
+     "qty": 1
+    },
+    {
+     "name": "학교 통밀영양식빵 無우유 통밀맘모스빵 옥수수모닝빵 無계란 통밀옥수수모닝빵280g 2개 통밀햄버거빵 수앤",
+     "qty": 1
+    }
+   ],
+   "items_meta": [
+    {
+     "kw": "피크닉 돗자리",
+     "role": "의도"
+    },
+    {
+     "kw": "김밥김",
+     "role": "의도"
+    },
+    {
+     "kw": "김밥 단무지",
+     "role": "의도"
+    },
+    {
+     "kw": "김밥햄",
+     "role": "의도"
+    },
+    {
+     "kw": "도시락통",
+     "role": "의도"
+    },
+    {
+     "kw": "계란 30구",
+     "role": "장보기"
+    },
+    {
+     "kw": "오이",
+     "role": "장보기"
+    },
+    {
+     "kw": "쌀 10kg",
+     "role": "장보기"
+    },
+    {
+     "kw": "모닝빵",
+     "role": "장보기"
+    }
+   ],
+   "home_context": {
+    "household_types": [],
+    "calendar": []
+   },
+   "answer": {
+    "core": "나들이 도시락 준비",
+    "event": "없음",
+    "guests": "없음",
+    "activity": "김밥 도시락 나들이",
+    "theme": "없음",
+    "intent_id": "picnic_lunchbox"
+   },
+   "reason": "짝: 캠핑·밀프렙",
+   "review": "pending"
+  },
+  {
+   "test_id": "M-D14",
+   "type": "혼합 · 의도 우세",
+   "mall": "kurly",
+   "ratio": "5:4 (중간에 가까움)",
+   "context_matters": "없음",
+   "pair_id": null,
+   "home": "demo",
+   "split": "main",
+   "shared_at": "2026-11-17T20:10:00+09:00",
+   "items_raw": [
+    {
+     "name": "[데르뜨] 매일유업 우유 케이크 꾸미기 세트",
+     "qty": 1
+    },
+    {
+     "name": "[건국유업] 국산 100% 생크림 200mL",
+     "qty": 2
+    },
+    {
+     "name": "유명산지 설향딸기 500g(등급:특/한단)",
+     "qty": 1
+    },
+    {
+     "name": "[브레드가든] 베이킹용 초코펜 (20g X 4개)",
+     "qty": 1
+    },
+    {
+     "name": "[허쉬] DIY 토핑용 초콜릿칩 2종 (택1)",
+     "qty": 1
+    },
+    {
+     "name": "[헤드스파7] 비오틴 모근강화 샴트리 샴푸 740g (두피강화)",
+     "qty": 1
+    },
+    {
+     "name": "[KF365] 깻잎 30g",
+     "qty": 1
+    },
+    {
+     "name": "[차려낸] 햄 가득 송탄식 부대찌개",
+     "qty": 1
+    },
+    {
+     "name": "고랭지 햇사과 1.3kg (4~6입)",
+     "qty": 1
+    }
+   ],
+   "items_meta": [
+    {
+     "kw": "케이크 시트",
+     "role": "의도"
+    },
+    {
+     "kw": "동물성 생크림",
+     "role": "의도"
+    },
+    {
+     "kw": "딸기",
+     "role": "의도"
+    },
+    {
+     "kw": "초코펜",
+     "role": "의도"
+    },
+    {
+     "kw": "토핑용 초콜릿칩",
+     "role": "의도"
+    },
+    {
+     "kw": "샴푸",
+     "role": "장보기"
+    },
+    {
+     "kw": "깻잎",
+     "role": "장보기"
+    },
+    {
+     "kw": "부대찌개 밀키트",
+     "role": "장보기"
+    },
+    {
+     "kw": "사과",
+     "role": "장보기"
+    }
+   ],
+   "home_context": {
+    "household_types": [],
+    "calendar": []
+   },
+   "answer": {
+    "core": "집에서 케이크 만들기",
+    "event": "없음",
+    "guests": "없음",
+    "activity": "케이크 만들기",
+    "theme": "없음",
+    "intent_id": "home_baking"
+   },
+   "reason": "짝: 생일(초·파티 소품 없음)",
+   "review": "pending"
+  },
+  {
+   "test_id": "M-D15",
+   "type": "혼합 · 의도 우세",
+   "mall": "11st",
+   "ratio": "5:3 (보통)",
+   "context_matters": "없음",
+   "pair_id": null,
+   "home": "demo",
+   "split": "main",
+   "shared_at": "2026-11-24T21:40:00+09:00",
+   "items_raw": [
+    {
+     "name": "케익시트 1호/바닐라/제누와즈/3단컷팅/만들기/버터/",
+     "qty": 1
+    },
+    {
+     "name": "서치B1 무가당 베이킹재료 휘핑크림 생크림 500ml 홉라 생크림케이크 케이크만들기 생활",
+     "qty": 1
+    },
+    {
+     "name": "골드 숫자초 생일 케이크 장식 금색 캔들 1개입 약 4cm 기념일파티 나이표시 장식초",
+     "qty": 1
+    },
+    {
+     "name": "실버퀸사진촬영생일머리띠 핑크퀸생일왕관 골드퀸이벤트용티아라왕관",
+     "qty": 1
+    },
+    {
+     "name": "데이지 모음 풍선 가랜드 소품 생일 파티 이벤트 꽃",
+     "qty": 1
+    },
+    {
+     "name": "맛있는家 선별배송 제주 노지 감귤 4.5kg 대과 외",
+     "qty": 1
+    },
+    {
+     "name": "풀무원 다논 그릭 요거트 플레인 90 x 12개 / 유산균 프로바이오틱",
+     "qty": 1
+    },
+    {
+     "name": "종가 전라도식 포기김치 5.2kg",
+     "qty": 1
+    }
+   ],
+   "items_meta": [
+    {
+     "kw": "케이크 시트",
+     "role": "의도"
+    },
+    {
+     "kw": "휘핑크림",
+     "role": "의도"
+    },
+    {
+     "kw": "숫자초 4",
+     "role": "의도"
+    },
+    {
+     "kw": "핑크 생일 왕관 머리띠",
+     "role": "의도"
+    },
+    {
+     "kw": "생일 가랜드",
+     "role": "의도"
+    },
+    {
+     "kw": "귤",
+     "role": "장보기"
+    },
+    {
+     "kw": "그릭요거트",
+     "role": "장보기"
+    },
+    {
+     "kw": "포기김치",
+     "role": "장보기"
+    }
+   ],
+   "home_context": {
+    "household_types": [],
+    "calendar": []
+   },
+   "answer": {
+    "core": "아이 생일 케이크 만들기와 생일 축하",
+    "event": "아이 생일",
+    "guests": "없음",
+    "activity": "생일 케이크 만들기",
+    "theme": "핑크",
+    "intent_id": "kid_birthday_party"
+   },
+   "reason": "짝: 홈베이킹(숫자초·왕관) / 왕관 머리띠 이름에 실버·핑크·골드 → 정답 theme 핑크(1점 허용 검토)",
+   "review": "pending"
+  },
+  {
+   "test_id": "M-D16",
+   "type": "혼합 · 의도 우세",
+   "mall": "11st",
+   "ratio": "5:4 (중간에 가까움)",
+   "context_matters": "없음",
+   "pair_id": null,
+   "home": "demo",
+   "split": "main",
+   "shared_at": "2026-11-09T17:00:00+09:00",
+   "items_raw": [
+    {
+     "name": "슬라임 키트 만들기 DIY 세트 KC인증 액체괴물 집콕놀이 방학 랜덤박스 구디백 비즈세트 선물",
+     "qty": 1
+    },
+    {
+     "name": "공룡 종이컵 20개 9온스 어린이 파티용",
+     "qty": 1
+    },
+    {
+     "name": "한성기업 미니 시카고피자 데리야끼치즈 80g",
+     "qty": 2
+    },
+    {
+     "name": "감자 과자 바삭한 오감자 그라탕 감자 스낵 묶음 간식 주전부리 어린이 봉지 간편 국내 튀김 어른 아이들",
+     "qty": 1
+    },
+    {
+     "name": "100% 착즙 후버 사과 애플 주스 200ml 12팩 / 건강한 음료 어린이 간식 쥬스",
+     "qty": 1
+    },
+    {
+     "name": "해표 식용유 1.8L 2개 콩기름 튀김용 오일",
+     "qty": 1
+    },
+    {
+     "name": "베트남 냉동 흰다리새우살 생새우살 400g x 2",
+     "qty": 1
+    },
+    {
+     "name": "창녕 깐마늘(대)500g",
+     "qty": 1
+    },
+    {
+     "name": "고당도 부사 출시 햇사과 가정용 2kg 12-16과/2세트구입시4.5kg발송/소과/상처과/",
+     "qty": 1
+    }
+   ],
+   "items_meta": [
+    {
+     "kw": "슬라임 만들기 키트",
+     "role": "의도"
+    },
+    {
+     "kw": "어린이 종이컵 20개",
+     "role": "의도"
+    },
+    {
+     "kw": "키즈 냉동 피자",
+     "role": "의도"
+    },
+    {
+     "kw": "어린이 과자 묶음",
+     "role": "의도"
+    },
+    {
+     "kw": "어린이 주스 12팩",
+     "role": "의도"
+    },
+    {
+     "kw": "식용유",
+     "role": "장보기"
+    },
+    {
+     "kw": "냉동 새우",
+     "role": "장보기"
+    },
+    {
+     "kw": "깐마늘",
+     "role": "장보기"
+    },
+    {
+     "kw": "사과",
+     "role": "장보기"
+    }
+   ],
+   "home_context": {
+    "household_types": [],
+    "calendar": []
+   },
+   "answer": {
+    "core": "아이 친구들이 놀러 옴",
+    "event": "아이 친구 방문",
+    "guests": "아이 친구 여러 명",
+    "activity": "놀이",
+    "theme": "공룡",
+    "intent_id": "kids_playdate"
+   },
+   "reason": "짝: 아이 생일(케이크·초 없음) / 공룡 종이컵 → theme 공룡",
+   "review": "pending"
+  },
+  {
+   "test_id": "M-D17",
+   "type": "혼합 · 의도 우세",
+   "mall": "11st",
+   "ratio": "4:3 (중간에 가까움)",
+   "context_matters": "없음",
+   "pair_id": null,
+   "home": "demo",
+   "split": "main",
+   "shared_at": "2026-10-30T22:20:00+09:00",
+   "items_raw": [
+    {
+     "name": "몽스홈 국내생산 원룸 바닥 단단한 3단 접이식 매트리스 자취 접는 침대 매트릭스 토퍼 수면매트",
+     "qty": 1
+    },
+    {
+     "name": "[씨가드] 의사가 만든 3중구조 베개 씨가드 닥터필로",
+     "qty": 2
+    },
+    {
+     "name": "송월타올 호텔 40수 30수 수건 코마사 항균 뱀부얀 결혼식 답례품 타월",
+     "qty": 4
+    },
+    {
+     "name": "여행용 세면도구 6종 세트 x 1개 / 트래블 키트 일회용 세면도구 휴대용",
+     "qty": 1
+    },
+    {
+     "name": "슈퍼워시 가루세제 10kgx2개 찬물 대용량 세탁세제",
+     "qty": 1
+    },
+    {
+     "name": "국내산 단단한 무안 햇 양파 중형 3kg",
+     "qty": 1
+    },
+    {
+     "name": "빠른 배송 계란 계란한판 15구 동물복지계란 난각번호 1번 무항생제 곡성 자연 방목 초란 서치D2",
+     "qty": 1
+    }
+   ],
+   "items_meta": [
+    {
+     "kw": "접이식 매트리스",
+     "role": "의도"
+    },
+    {
+     "kw": "베개",
+     "role": "의도"
+    },
+    {
+     "kw": "호텔 수건",
+     "role": "의도"
+    },
+    {
+     "kw": "일회용 세면도구 세트",
+     "role": "의도"
+    },
+    {
+     "kw": "세탁세제",
+     "role": "장보기"
+    },
+    {
+     "kw": "양파",
+     "role": "장보기"
+    },
+    {
+     "kw": "계란 15구",
+     "role": "장보기"
+    }
+   ],
+   "home_context": {
+    "household_types": [],
+    "calendar": []
+   },
+   "answer": {
+    "core": "손님 재울 준비",
+    "event": "손님 숙박",
+    "guests": "없음",
+    "activity": "손님 잠자리 준비",
+    "theme": "없음",
+    "intent_id": "guest_overnight"
+   },
+   "reason": "짝: 이사",
+   "review": "pending"
+  },
+  {
+   "test_id": "M-D18",
+   "type": "혼합 · 의도 우세",
+   "mall": "11st",
+   "ratio": "5:3 (보통)",
+   "context_matters": "없음",
+   "pair_id": null,
+   "home": "demo",
+   "split": "main",
+   "shared_at": "2026-08-25T23:30:00+09:00",
+   "items_raw": [
+    {
+     "name": "동서가구 뉴EZ매트 HR폼 120T 3단 접이식 토퍼 매트리스 (MS/SS/Q)",
+     "qty": 1
+    },
+    {
+     "name": "[오늘출발] 일루션 암막커튼 거실 안방 작은창 두겹 방한 방풍 원룸 오피스텔",
+     "qty": 1
+    },
+    {
+     "name": "창신리빙 투명 심플리빙박스 19.5L",
+     "qty": 2
+    },
+    {
+     "name": "PN풍년 마레 카놀리 IH 리저브 인덕션 사각팬/프라이팬/궁중팬 2종세트",
+     "qty": 1
+    },
+    {
+     "name": "키친아트 금상첨화 티타늄 이중 식기 2인용 세트 /수저/밥공기/국그릇/대접/탕기/면기",
+     "qty": 1
+    },
+    {
+     "name": "그릭데이 그릭요거트 시그니처 100g (4개입)",
+     "qty": 1
+    },
+    {
+     "name": "[오늘수확] 국내산 여주 신선한 깐대파 1kg 2kg 싱싱한 대파",
+     "qty": 1
+    },
+    {
+     "name": "켈로그 KELLOGG'S 아몬드 푸레이크 600g 3개 1.8kg 시리얼 아침식사 코스트코",
+     "qty": 1
+    }
+   ],
+   "items_meta": [
+    {
+     "kw": "매트리스 토퍼",
+     "role": "의도"
+    },
+    {
+     "kw": "암막 커튼",
+     "role": "의도"
+    },
+    {
+     "kw": "리빙박스",
+     "role": "의도"
+    },
+    {
+     "kw": "프라이팬 세트",
+     "role": "의도"
+    },
+    {
+     "kw": "수저 세트",
+     "role": "의도"
+    },
+    {
+     "kw": "떠먹는 요거트 4개입",
+     "role": "장보기"
+    },
+    {
+     "kw": "대파",
+     "role": "장보기"
+    },
+    {
+     "kw": "시리얼",
+     "role": "장보기"
+    }
+   ],
+   "home_context": {
+    "household_types": [],
+    "calendar": []
+   },
+   "answer": {
+    "core": "첫 자취 집 세팅",
+    "event": "이사",
+    "guests": "없음",
+    "activity": "살림 갖추기",
+    "theme": "없음",
+    "intent_id": "moving_in"
+   },
+   "reason": "짝: 손님 숙박",
+   "review": "pending"
+  },
+  {
+   "test_id": "M-D19",
+   "type": "혼합 · 의도 우세",
+   "mall": "kurly",
+   "ratio": "5:1 (많음)",
+   "context_matters": "없음",
+   "pair_id": null,
+   "home": "demo",
+   "split": "main",
+   "shared_at": "2026-11-02T21:50:00+09:00",
+   "items_raw": [
+    {
+     "name": "[KF365] IQF 닭가슴살 (냉동) 1kg",
+     "qty": 1
+    },
+    {
+     "name": "[KF365] 브로콜리 1입 (250g)",
+     "qty": 2
+    },
+    {
+     "name": "꿀 밤고구마 3kg",
+     "qty": 1
+    },
+    {
+     "name": "[락앤락] 유리밀폐용기 실리콘 1+1 세트 4종 (택1)",
+     "qty": 1
+    },
+    {
+     "name": "[컬리X햇반] 향긋한 골든퀸현미밥 200g*6입",
+     "qty": 1
+    },
+    {
+     "name": "[마정기름집] 100% 통깨 햇참기름&햇들기름 4종 (택1)",
+     "qty": 1
+    }
+   ],
+   "items_meta": [
+    {
+     "kw": "닭가슴살 30팩",
+     "role": "의도"
+    },
+    {
+     "kw": "브로콜리",
+     "role": "의도"
+    },
+    {
+     "kw": "고구마 3kg",
+     "role": "의도"
+    },
+    {
+     "kw": "유리 도시락 용기 10개",
+     "role": "의도"
+    },
+    {
+     "kw": "현미밥",
+     "role": "의도"
+    },
+    {
+     "kw": "참기름",
+     "role": "장보기"
+    }
+   ],
+   "home_context": {
+    "household_types": [],
+    "calendar": []
+   },
+   "answer": {
+    "core": "일주일 도시락 미리 만들기",
+    "event": "없음",
+    "guests": "없음",
+    "activity": "도시락 만들기",
+    "theme": "없음",
+    "intent_id": "meal_prep"
+   },
+   "reason": "",
+   "review": "pending"
+  },
+  {
+   "test_id": "M-D20",
+   "type": "혼합 · 의도 우세",
+   "mall": "11st",
+   "ratio": "5:3 (보통)",
+   "context_matters": "없음",
+   "pair_id": null,
+   "home": "demo",
+   "split": "main",
+   "shared_at": "2026-10-12T23:40:00+09:00",
+   "items_raw": [
+    {
+     "name": "독서대 1단 독서대 책받침대 레이저인쇄 가능 오동나무 소나무 원목 예인오피스 문서작업 각도조절 거치대",
+     "qty": 1
+    },
+    {
+     "name": "아이클 LED 책상 독서실 스탠드 조명 전등 학습용 공부 시력보호 부착형",
+     "qty": 1
+    },
+    {
+     "name": "하니웰 귀마개 303 라지 모음 이어플러그 100쌍 200쌍",
+     "qty": 1
+    },
+    {
+     "name": "닥터유 에너지바 저당 미니(23입)324g x 3봉",
+     "qty": 1
+    },
+    {
+     "name": "CJ 햇반 컵반 참치마요덮밥 204g 12개 즉석밥 컵밥 간편식",
+     "qty": 1
+    },
+    {
+     "name": "오뚜기 간편 볶음밥 3종 3개+3개 골라담기 (참치김치치즈/새우/진라면)",
+     "qty": 1
+    },
+    {
+     "name": "[노브랜드] 1A 우유 900mL",
+     "qty": 1
+    },
+    {
+     "name": "빠른 배송 CJ 스팸 통조림햄 클래식 200g 캔햄 안주용 서치D1",
+     "qty": 1
+    }
+   ],
+   "items_meta": [
+    {
+     "kw": "독서대",
+     "role": "의도"
+    },
+    {
+     "kw": "LED 스탠드",
+     "role": "의도"
+    },
+    {
+     "kw": "귀마개",
+     "role": "의도"
+    },
+    {
+     "kw": "에너지바",
+     "role": "의도"
+    },
+    {
+     "kw": "컵밥 12개",
+     "role": "의도"
+    },
+    {
+     "kw": "냉동 볶음밥",
+     "role": "장보기"
+    },
+    {
+     "kw": "우유 900ml",
+     "role": "장보기"
+    },
+    {
+     "kw": "스팸",
+     "role": "장보기"
+    }
+   ],
+   "home_context": {
+    "household_types": [],
+    "calendar": []
+   },
+   "answer": {
+    "core": "시험 공부 준비",
+    "event": "없음",
+    "guests": "없음",
+    "activity": "시험 공부",
+    "theme": "없음",
+    "intent_id": "exam_focus"
+   },
+   "reason": "짝: 재택근무",
+   "review": "pending"
+  },
+  {
+   "test_id": "M-D21",
+   "type": "혼합 · 의도 우세",
+   "mall": "11st",
+   "ratio": "4:3 (중간에 가까움)",
+   "context_matters": "없음",
+   "pair_id": null,
+   "home": "demo",
+   "split": "main",
+   "shared_at": "2026-09-07T22:00:00+09:00",
+   "items_raw": [
+    {
+     "name": "카멜마운트 싱글 고중량 모니터 거치대 모니터암 스탠드 MSS1H",
+     "qty": 1
+    },
+    {
+     "name": "노트북거치대 받침대 알루미늄 태블릿 접이식 스탠드 15인치",
+     "qty": 1
+    },
+    {
+     "name": "화이트샤이닝 원형 방석 국내생산 메모리폼 둥근 벤치 의자 식탁 카페 좌식",
+     "qty": 1
+    },
+    {
+     "name": "(국내정품) 로지텍 BRIO 100 웹캠 3컬러 FHD 1080p 가성비 방송용 캠 내장마이크",
+     "qty": 1
+    },
+    {
+     "name": "초록원 저당 과일잼 2개 세트 (저당 딸기잼 블루베리잼 애플시나몬잼)",
+     "qty": 1
+    },
+    {
+     "name": "국내산 1+ 한우 암소 불고기 300g 한우불고기용",
+     "qty": 1
+    },
+    {
+     "name": "창녕 깐마늘(대)500g",
+     "qty": 1
+    }
+   ],
+   "items_meta": [
+    {
+     "kw": "모니터암",
+     "role": "의도"
+    },
+    {
+     "kw": "노트북 거치대",
+     "role": "의도"
+    },
+    {
+     "kw": "의자 방석",
+     "role": "의도"
+    },
+    {
+     "kw": "웹캠",
+     "role": "의도"
+    },
+    {
+     "kw": "딸기잼",
+     "role": "장보기"
+    },
+    {
+     "kw": "소고기 불고기용",
+     "role": "장보기"
+    },
+    {
+     "kw": "깐마늘",
+     "role": "장보기"
+    }
+   ],
+   "home_context": {
+    "household_types": [],
+    "calendar": []
+   },
+   "answer": {
+    "core": "재택근무 자리 세팅",
+    "event": "없음",
+    "guests": "없음",
+    "activity": "재택근무",
+    "theme": "없음",
+    "intent_id": "wfh_start"
+   },
+   "reason": "짝: 시험 공부",
+   "review": "pending"
+  },
+  {
+   "test_id": "M-D22",
+   "type": "혼합 · 의도 우세",
+   "mall": "11st",
+   "ratio": "4:2 (보통)",
+   "context_matters": "없음",
+   "pair_id": null,
+   "home": "demo",
+   "split": "main",
+   "shared_at": "2026-10-05T20:30:00+09:00",
+   "items_raw": [
+    {
+     "name": "아크로펫 먼지없는 벤토나이트 고양이모래 20L (5L 4팩) 대용량 가성비",
+     "qty": 1
+    },
+    {
+     "name": "돔형 고양이 화장실 배변훈련 고양이화장실 커버형 밀폐형 숨숨형 청소편의 사막화방지 청결용품",
+     "qty": 1
+    },
+    {
+     "name": "레브망 고양이 미니 스크래쳐 캣타워 장난감 타원형 기둥형 스크래처 쇼파 침대",
+     "qty": 1
+    },
+    {
+     "name": "오리젠 키튼 아기고양이 사료 1.8kg",
+     "qty": 1
+    },
+    {
+     "name": "살림백서 덴탈케어 치약 12개입(250g) 대용량치약 입냄새 구취제거 잇몸 백태제거",
+     "qty": 1
+    },
+    {
+     "name": "파프리카 300g (2입)",
+     "qty": 1
+    }
+   ],
+   "items_meta": [
+    {
+     "kw": "고양이 모래",
+     "role": "의도"
+    },
+    {
+     "kw": "고양이 화장실",
+     "role": "의도"
+    },
+    {
+     "kw": "고양이 스크래처",
+     "role": "의도"
+    },
+    {
+     "kw": "키튼 사료",
+     "role": "의도"
+    },
+    {
+     "kw": "치약",
+     "role": "장보기"
+    },
+    {
+     "kw": "파프리카",
+     "role": "장보기"
+    }
+   ],
+   "home_context": {
+    "household_types": [],
+    "calendar": []
+   },
+   "answer": {
+    "core": "새 고양이 맞이 준비",
+    "event": "없음",
+    "guests": "없음",
+    "activity": "고양이 맞이",
+    "theme": "없음",
+    "intent_id": "new_cat"
+   },
+   "reason": "",
+   "review": "pending"
+  },
+  {
+   "test_id": "M-D23",
+   "type": "혼합 · 의도 우세",
+   "mall": "11st",
+   "ratio": "6:1 (많음)",
+   "context_matters": "없음",
+   "pair_id": null,
+   "home": "demo",
+   "split": "main",
+   "shared_at": "2026-04-11T11:30:00+09:00",
+   "items_raw": [
+    {
+     "name": "유한 유연락스 2LX6개1박스 뚜러펑 펑크린 변기세제 1LX12개",
+     "qty": 1
+    },
+    {
+     "name": "곰팡이제거제 뿌리는 곰팡이 제거제 벽 벽지 화장실 베란다 욕실 재발방지 500ml 4개",
+     "qty": 1
+    },
+    {
+     "name": "하늘그린 물걸레 청소포 (30cmX20cm) 30매X4팩+청소솔 베이킹소다 화학 성분 최소화 청소용품 막대걸레",
+     "qty": 1
+    },
+    {
+     "name": "소낙스 익스트림 유리세정제 500ml",
+     "qty": 1
+    },
+    {
+     "name": "(쿠킹스)철수세미 6p세트/철수세미/식당/식기/설거지/냄비/가게/녹제거/급식실/유치원/어린이집/수세미",
+     "qty": 1
+    },
+    {
+     "name": "크린랩 고무장갑(10개입)",
+     "qty": 1
+    },
+    {
+     "name": "마녀바스켓 부산 어묵 장인 모둠어묵 1kg",
+     "qty": 1
+    }
+   ],
+   "items_meta": [
+    {
+     "kw": "락스",
+     "role": "의도"
+    },
+    {
+     "kw": "곰팡이 제거제",
+     "role": "의도"
+    },
+    {
+     "kw": "물걸레 청소포",
+     "role": "의도"
+    },
+    {
+     "kw": "유리 세정제",
+     "role": "의도"
+    },
+    {
+     "kw": "수세미 세트",
+     "role": "의도"
+    },
+    {
+     "kw": "고무장갑",
+     "role": "의도"
+    },
+    {
+     "kw": "어묵",
+     "role": "장보기"
+    }
+   ],
+   "home_context": {
+    "household_types": [],
+    "calendar": []
+   },
+   "answer": {
+    "core": "집 대청소",
+    "event": "없음",
+    "guests": "없음",
+    "activity": "대청소",
+    "theme": "없음",
+    "intent_id": "deep_cleaning"
+   },
+   "reason": "짝: 이사(수납 없음)",
+   "review": "pending"
+  },
+  {
+   "test_id": "M-D24",
+   "type": "혼합 · 의도 우세",
+   "mall": "11st",
+   "ratio": "4:3 (중간에 가까움)",
+   "context_matters": "없음",
+   "pair_id": null,
+   "home": "demo",
+   "split": "main",
+   "shared_at": "2026-10-18T21:10:00+09:00",
+   "items_raw": [
+    {
+     "name": "이불 의류 압축팩 향균 진공팩 입체형 겨울 옷 롱패딩 홈리아 HA-3D 소형 중형 대형",
+     "qty": 1
+    },
+    {
+     "name": "하우릿 논슬립 코팅 라운드 옷걸이 10P 30P 50P 어깨뿔방지 니트 상의 맨투맨 옷걸이",
+     "qty": 1
+    },
+    {
+     "name": "극세사 이불+베개커버 세트 착번아웃 겨울이불 차렵 도브",
+     "qty": 1
+    },
+    {
+     "name": "KC인증 옷장제습제 옷걸이 제습백 습기제거제 옷장습기방지 무취 고흡수 후크형 500ml 5개세트",
+     "qty": 1
+    },
+    {
+     "name": "국내산 햇 시금치 2kg 4kg 내외 1박스",
+     "qty": 1
+    },
+    {
+     "name": "미닛메이드 시그니처 오렌지 주스 350ml 24개",
+     "qty": 1
+    },
+    {
+     "name": "크린랩 위생장갑 고무장갑 지퍼백 호일 롤백 다시백 크린백 수세미",
+     "qty": 1
+    }
+   ],
+   "items_meta": [
+    {
+     "kw": "이불 압축팩",
+     "role": "의도"
+    },
+    {
+     "kw": "옷걸이 50개",
+     "role": "의도"
+    },
+    {
+     "kw": "겨울 이불 커버",
+     "role": "의도"
+    },
+    {
+     "kw": "옷장 제습제",
+     "role": "의도"
+    },
+    {
+     "kw": "시금치",
+     "role": "장보기"
+    },
+    {
+     "kw": "오렌지주스",
+     "role": "장보기"
+    },
+    {
+     "kw": "위생장갑",
+     "role": "장보기"
+    }
+   ],
+   "home_context": {
+    "household_types": [],
+    "calendar": []
+   },
+   "answer": {
+    "core": "환절기 옷·이불 정리",
+    "event": "없음",
+    "guests": "없음",
+    "activity": "옷·이불 교체",
+    "theme": "없음",
+    "intent_id": "closet_change"
+   },
+   "reason": "짝: 겨울 대비",
+   "review": "pending"
+  },
+  {
+   "test_id": "M-D25",
+   "type": "혼합 · 의도 우세",
+   "mall": "11st",
+   "ratio": "5:1 (많음)",
+   "context_matters": "없음",
+   "pair_id": null,
+   "home": "demo",
+   "split": "main",
+   "shared_at": "2026-12-02T22:30:00+09:00",
+   "items_raw": [
+    {
+     "name": "한경희&대우 가습기 모음/초음파 복합식 가열식/저소음 대용량 휴대용 간편세척 사무실 가정용",
+     "qty": 1
+    },
+    {
+     "name": "곰표한일 이노크아든 국내생산 EMF 탄소매트 전자파안심 워셔블 전기요 전기매트",
+     "qty": 1
+    },
+    {
+     "name": "방풍재 틈새 틈막이 문틈 문풍지 현관문 찬바람 차단 바람막이 틈새막이 테이프 극세사 단열재 모헤어",
+     "qty": 1
+    },
+    {
+     "name": "원데이 프리미엄 붙이는 핫팩 발난로형 20g 1갑 10개입 국내산 일회용 휴대용 핫팩 손난로",
+     "qty": 1
+    },
+    {
+     "name": "양면 포구미 극세사 밍크담요 - 고밀도 촘촘한 블랭킷 대형 두겹 무릎",
+     "qty": 1
+    },
+    {
+     "name": "국내산 노지 흙당근 1개당 120-170g 내외 1kg",
+     "qty": 1
+    }
+   ],
+   "items_meta": [
+    {
+     "kw": "가습기",
+     "role": "의도"
+    },
+    {
+     "kw": "전기요",
+     "role": "의도"
+    },
+    {
+     "kw": "문풍지",
+     "role": "의도"
+    },
+    {
+     "kw": "핫팩 10개",
+     "role": "의도"
+    },
+    {
+     "kw": "극세사 담요",
+     "role": "의도"
+    },
+    {
+     "kw": "당근",
+     "role": "장보기"
+    }
+   ],
+   "home_context": {
+    "household_types": [],
+    "calendar": []
+   },
+   "answer": {
+    "core": "겨울 추위·건조 대비",
+    "event": "없음",
+    "guests": "없음",
+    "activity": "보온·가습",
+    "theme": "없음",
+    "intent_id": "winter_dry_cold"
+   },
+   "reason": "",
+   "review": "pending"
+  },
+  {
+   "test_id": "M-D26",
+   "type": "혼합 · 의도 우세",
+   "mall": "11st",
+   "ratio": "4:2 (보통)",
+   "context_matters": "없음",
+   "pair_id": null,
+   "home": "demo",
+   "split": "main",
+   "shared_at": "2026-07-09T22:45:00+09:00",
+   "items_raw": [
+    {
+     "name": "스탠드 서큘레이터 타입 선풍기 저소음 5엽날개 LGA-GF4014 PLUS",
+     "qty": 1
+    },
+    {
+     "name": "한일의료기 정품 고급 쿨매트 COOL 쿨직조 원단 3D 에어매쉬 열대야 무더위 냉감 매트 침대 쿨패드 카페트 _ 대형(180x240cm)",
+     "qty": 1
+    },
+    {
+     "name": "LG전자 정품 SJQ061BM2W 벽걸이 에어컨 필터모음 [3M/집진/몰드필터]",
+     "qty": 1
+    },
+    {
+     "name": "모어슬립 여름 냉감이불 시원한 쿨 차렵이불",
+     "qty": 1
+    },
+    {
+     "name": "CJ햇반 발아현미밥 작은공기 130gx12개",
+     "qty": 1
+    },
+    {
+     "name": "[롯데칠성] 트레비 플레인 500ml X 20펫 탄산수 스파클링 스파클링워터 워터 물 칠성 PET 페트병 음료수 사무실 탕비실",
+     "qty": 1
+    }
+   ],
+   "items_meta": [
+    {
+     "kw": "서큘레이터",
+     "role": "의도"
+    },
+    {
+     "kw": "쿨매트",
+     "role": "의도"
+    },
+    {
+     "kw": "에어컨 필터",
+     "role": "의도"
+    },
+    {
+     "kw": "여름 냉감 이불",
+     "role": "의도"
+    },
+    {
+     "kw": "즉석밥 12개",
+     "role": "장보기"
+    },
+    {
+     "kw": "탄산수",
+     "role": "장보기"
+    }
+   ],
+   "home_context": {
+    "household_types": [],
+    "calendar": []
+   },
+   "answer": {
+    "core": "여름 더위 대비",
+    "event": "없음",
+    "guests": "없음",
+    "activity": "더위 나기",
+    "theme": "없음",
+    "intent_id": "summer_heat"
+   },
+   "reason": "",
+   "review": "pending"
+  },
+  {
+   "test_id": "M-D27",
+   "type": "혼합 · 의도 우세",
+   "mall": "11st",
+   "ratio": "5:4 (중간에 가까움)",
+   "context_matters": "없음",
+   "pair_id": null,
+   "home": "demo",
+   "split": "main",
+   "shared_at": "2026-11-27T21:00:00+09:00",
+   "items_raw": [
+    {
+     "name": "이츠웰 포켓팝콘 화이트블러썸 25g 30개/학교/봉지/팝콘/탕비실/간식/대용량/사무실/과자/컵팝콘/학교/학생",
+     "qty": 1
+    },
+    {
+     "name": "미니 캔음료 펩시 제로 라임 펩시콜라 190ml 245ml 250ml 355ml 각2캔씩 12캔 업소용 음료수",
+     "qty": 1
+    },
+    {
+     "name": "나초 치즈 디핑소스 체다치즈소스 470g",
+     "qty": 1
+    },
+    {
+     "name": "롯데 과자 도리토스 양념갈비치킨맛 84g x 5개 + 멕시칸타코맛 70g x 5개",
+     "qty": 2
+    },
+    {
+     "name": "웨일릿 홈시어터 벽걸이 족자형 빔스크린",
+     "qty": 1
+    },
+    {
+     "name": "콩나물 국내산 산소콩나물 무침용 찜용",
+     "qty": 1
+    },
+    {
+     "name": "빠른 배송 계란 계란한판 15구 동물복지계란 난각번호 1번 무항생제 곡성 자연 방목 초란 서치D2",
+     "qty": 1
+    },
+    {
+     "name": "케라시스퍼퓸 샴푸 스위트앤플라워시 1L x 4개",
+     "qty": 1
+    },
+    {
+     "name": "오뚜기 간편 볶음밥 3종 3개+3개 골라담기 (참치김치치즈/새우/진라면)",
+     "qty": 1
+    }
+   ],
+   "items_meta": [
+    {
+     "kw": "팝콘 대용량",
+     "role": "의도"
+    },
+    {
+     "kw": "콜라 355ml 12캔",
+     "role": "의도"
+    },
+    {
+     "kw": "나초 치즈 소스",
+     "role": "의도"
+    },
+    {
+     "kw": "나초",
+     "role": "의도"
+    },
+    {
+     "kw": "빔프로젝터 스크린",
+     "role": "의도"
+    },
+    {
+     "kw": "콩나물",
+     "role": "장보기"
+    },
+    {
+     "kw": "계란 15구",
+     "role": "장보기"
+    },
+    {
+     "kw": "샴푸",
+     "role": "장보기"
+    },
+    {
+     "kw": "냉동 볶음밥",
+     "role": "장보기"
+    }
+   ],
+   "home_context": {
+    "household_types": [],
+    "calendar": []
+   },
+   "answer": {
+    "core": "여럿이 영화 함께 보기",
+    "event": "영화 함께 보기",
+    "guests": "손님 여러 명",
+    "activity": "영화 보기",
+    "theme": "없음",
+    "intent_id": "watch_party"
+   },
+   "reason": "짝: 홈파티. 콜라 12캔",
+   "review": "pending"
+  },
+  {
+   "test_id": "M-D28",
+   "type": "혼합 · 의도 우세",
+   "mall": "11st",
+   "ratio": "6:1 (많음)",
+   "context_matters": "없음",
+   "pair_id": null,
+   "home": "demo",
+   "split": "main",
+   "shared_at": "2026-11-20T20:40:00+09:00",
+   "items_raw": [
+    {
+     "name": "몰트 위스키 브랜디잔 6p 세트/칵테일/호프/에이드/브랜디/하이볼/쥬스/머그/카페용/유리/양주/비어/특이한",
+     "qty": 1
+    },
+    {
+     "name": "메가커피 논알콜 콜롬보 위스키향 하이볼 700ml 6개",
+     "qty": 1
+    },
+    {
+     "name": "[하이트진로] 진로 토닉워터 300ml 패트 12개",
+     "qty": 1
+    },
+    {
+     "name": "그린레몬 1.5kg 해나미 제주도 상큼새콤 산미 청레몬",
+     "qty": 1
+    },
+    {
+     "name": "찰 치즈볼900g(30gx30개) 자연치즈 생지",
+     "qty": 1
+    },
+    {
+     "name": "그린비 일회용 핫컵 10(330ml) 50개/국산/가정용/학교/위생/종이컵/테이크아웃/커피/커피컵/카페/1회용",
+     "qty": 1
+    },
+    {
+     "name": "크린랩 위생장갑 고무장갑 지퍼백 호일 롤백 다시백 크린백 수세미",
+     "qty": 1
+    }
+   ],
+   "items_meta": [
+    {
+     "kw": "하이볼 잔 세트",
+     "role": "의도"
+    },
+    {
+     "kw": "논알콜 하이볼 6캔",
+     "role": "의도"
+    },
+    {
+     "kw": "토닉워터 12캔",
+     "role": "의도"
+    },
+    {
+     "kw": "레몬",
+     "role": "의도"
+    },
+    {
+     "kw": "냉동 핑거푸드",
+     "role": "의도"
+    },
+    {
+     "kw": "일회용 컵 50개",
+     "role": "의도"
+    },
+    {
+     "kw": "지퍼백",
+     "role": "장보기"
+    }
+   ],
+   "home_context": {
+    "household_types": [],
+    "calendar": []
+   },
+   "answer": {
+    "core": "집들이 홈파티",
+    "event": "손님 초대",
+    "guests": "손님 여러 명",
+    "activity": "홈파티",
+    "theme": "없음",
+    "intent_id": "home_party"
+   },
+   "reason": "짝: 경기 관람",
+   "review": "pending"
+  },
+  {
+   "test_id": "M-D29",
+   "type": "혼합 · 의도 우세",
+   "mall": "11st",
+   "ratio": "4:2 (보통)",
+   "context_matters": "없음",
+   "pair_id": null,
+   "home": "demo",
+   "split": "main",
+   "shared_at": "2026-07-20T21:10:00+09:00",
+   "items_raw": [
+    {
+     "name": "2026 EBS 초등 여름 겨울 방학생활 초등학교 초 1학년 2학년 3학년 4학년 문제집 책",
+     "qty": 2
+    },
+    {
+     "name": "대용량 과자세트 E 꾸러미/종합/학교/사무실/탕비실/어린이날/행사/크리스마스/유치원/간식/선물",
+     "qty": 1
+    },
+    {
+     "name": "동원 미니 돈까스 900g X 2개(냉동) 간식 대용량 박스 업소용 마트용",
+     "qty": 1
+    },
+    {
+     "name": "여름 팔찌 만들기 키트 초등학교 미술수업 활동 여름방학활동 5인세트",
+     "qty": 1
+    },
+    {
+     "name": "제주 그린키위 5kg 특대과(실중량 4.5kg)",
+     "qty": 1
+    },
+    {
+     "name": "아삭아삭 백오이 백다다기 가시 1kg",
+     "qty": 1
+    }
+   ],
+   "items_meta": [
+    {
+     "kw": "방학 문제집",
+     "role": "의도"
+    },
+    {
+     "kw": "어린이 간식 대용량",
+     "role": "의도"
+    },
+    {
+     "kw": "냉동 돈까스 대용량",
+     "role": "의도"
+    },
+    {
+     "kw": "어린이 만들기 키트",
+     "role": "의도"
+    },
+    {
+     "kw": "키위",
+     "role": "장보기"
+    },
+    {
+     "kw": "오이",
+     "role": "장보기"
+    }
+   ],
+   "home_context": {
+    "household_types": [],
+    "calendar": []
+   },
+   "answer": {
+    "core": "아이 방학 준비",
+    "event": "방학",
+    "guests": "없음",
+    "activity": "집에서 방학 보내기",
+    "theme": "없음",
+    "intent_id": "kids_vacation"
+   },
+   "reason": "짝: 아이 친구(학습지 있음)",
+   "review": "pending"
+  },
+  {
+   "test_id": "M-D30",
+   "type": "혼합 · 의도 우세",
+   "mall": "11st",
+   "ratio": "5:3 (보통)",
+   "context_matters": "없음",
+   "pair_id": null,
+   "home": "demo",
+   "split": "main",
+   "shared_at": "2026-11-11T21:20:00+09:00",
+   "items_raw": [
+    {
+     "name": "산리오 시나모롤 풍선 생일 가랜드 세트",
+     "qty": 1
+    },
+    {
+     "name": "시나모롤 미니 피규어 세트+생일토퍼 산리오 케이크장식 파티소품 생일선물",
+     "qty": 1
+    },
+    {
+     "name": "해피파티 해피벌스데이 양초 캔들 (금색 2세트) 레터링 케이크초 생일초 축하 이벤트 장식",
+     "qty": 1
+    },
+    {
+     "name": "(PW) 클래식고깔모자 메탈릭골드(6개입) 기념일 생일/고깔/모자/축하/어린이/행사/유치원/어린이집/홈파티",
+     "qty": 1
+    },
+    {
+     "name": "과자 럭키박스 랜덤박스 10P 20P 30P 어린이 종합 과자 선물세트 학교 단체 교회 간식 어린이날 크리스마스",
+     "qty": 1
+    },
+    {
+     "name": "국내산 무 흙무 신선한 가정용 무 제철 채소 김장 깍두기용 무 2kg",
+     "qty": 1
+    },
+    {
+     "name": "베트남 냉동 흰다리새우살 생새우살 400g x 2",
+     "qty": 1
+    },
+    {
+     "name": "담터 보리차 100티백/차/다과음료/차류/차음료/건강차티백/사무실/탕비실/교무실/학교/학원/직장/응접실",
+     "qty": 1
+    }
+   ],
+   "items_meta": [
+    {
+     "kw": "시나모롤 생일 풍선 세트",
+     "role": "의도"
+    },
+    {
+     "kw": "시나모롤 케이크 토퍼",
+     "role": "의도"
+    },
+    {
+     "kw": "생일초",
+     "role": "의도"
+    },
+    {
+     "kw": "어린이 파티 고깔모자 6개입",
+     "role": "의도"
+    },
+    {
+     "kw": "과자 선물세트",
+     "role": "의도"
+    },
+    {
+     "kw": "무",
+     "role": "장보기"
+    },
+    {
+     "kw": "냉동 새우",
+     "role": "장보기"
+    },
+    {
+     "kw": "보리차 티백",
+     "role": "장보기"
+    }
+   ],
+   "home_context": {
+    "household_types": [],
+    "calendar": []
+   },
+   "answer": {
+    "core": "아이 생일 파티 준비",
+    "event": "아이 생일",
+    "guests": "손님 여러 명",
+    "activity": "생일 파티",
+    "theme": "시나모롤",
+    "intent_id": "kid_birthday_party"
+   },
+   "reason": "서진 실제 상품 후보",
+   "review": "pending"
+  },
+  {
+   "test_id": "M-S01",
+   "type": "혼합 · 장보기 우세",
+   "mall": "11st",
+   "ratio": "1:5 (1개)",
+   "context_matters": "없음",
+   "pair_id": null,
+   "home": "demo",
+   "split": "main",
+   "shared_at": "2026-11-05T21:00:00+09:00",
+   "items_raw": [
+    {
+     "name": "글리터생일토퍼 유니콘장식용 왕자님생일파티케이크토퍼 풍선홈데코케이크장식픽파티소품이벤트용",
+     "qty": 1
+    },
+    {
+     "name": "고당도 부사 출시 햇사과 가정용 2kg 12-16과/2세트구입시4.5kg발송/소과/상처과/",
+     "qty": 1
+    },
+    {
+     "name": "다우니 베트남 고농축 섬유유연제 대용량 향기 오래가는 동남아향 직수입 선라이즈 프레쉬 리필 3L 1개",
+     "qty": 1
+    },
+    {
+     "name": "국내산 노지 흙당근 1개당 120-170g 내외 1kg",
+     "qty": 1
+    },
+    {
+     "name": "[치킨테이블] 국내산 닭다리살 닭정육 1kg 냉장 or냉동",
+     "qty": 1
+    },
+    {
+     "name": "학교 통밀영양식빵 無우유 통밀맘모스빵 옥수수모닝빵 無계란 통밀옥수수모닝빵280g 2개 통밀햄버거빵 수앤",
+     "qty": 1
+    }
+   ],
+   "items_meta": [
+    {
+     "kw": "생일 케이크 토퍼(유니콘)",
+     "role": "의도"
+    },
+    {
+     "kw": "사과",
+     "role": "장보기"
+    },
+    {
+     "kw": "섬유유연제",
+     "role": "장보기"
+    },
+    {
+     "kw": "당근",
+     "role": "장보기"
+    },
+    {
+     "kw": "닭다리살",
+     "role": "장보기"
+    },
+    {
+     "kw": "모닝빵",
+     "role": "장보기"
+    }
+   ],
+   "home_context": {
+    "household_types": [],
+    "calendar": []
+   },
+   "answer": {
+    "core": "아이 생일 축하",
+    "event": "아이 생일",
+    "guests": "없음",
+    "activity": "생일 축하",
+    "theme": "유니콘",
+    "intent_id": "kid_birthday_party"
+   },
+   "reason": "토퍼 이름: 유니콘 · 왕자님 생일파티 → 아이 단서",
+   "review": "pending"
+  },
+  {
+   "test_id": "M-S02",
+   "type": "혼합 · 장보기 우세",
+   "mall": "11st",
+   "ratio": "3:5 (3개 (중간에 가까움))",
+   "context_matters": "없음",
+   "pair_id": null,
+   "home": "demo",
+   "split": "main",
+   "shared_at": "2026-10-27T20:30:00+09:00",
+   "items_raw": [
+    {
+     "name": "골드 숫자초 생일 케이크 장식 금색 캔들 1개입 약 4cm 기념일파티 나이표시 장식초",
+     "qty": 1
+    },
+    {
+     "name": "해피파티 숫자 양초 생일 프로포즈 0-9 이벤트 100일 숫자초 장식 기념일 (2개)",
+     "qty": 1
+    },
+    {
+     "name": "(파리바게뜨) 시즌과일 우유 생크림 케이크 1호(B)",
+     "qty": 1
+    },
+    {
+     "name": "퐁퐁 아침보리 리필 1.2L x4개",
+     "qty": 1
+    },
+    {
+     "name": "CJ햇반 발아현미밥 작은공기 130gx12개",
+     "qty": 1
+    },
+    {
+     "name": "맛있는家 선별배송 제주 노지 감귤 4.5kg 대과 외",
+     "qty": 1
+    },
+    {
+     "name": "삼립 56시간 저온숙성 식빵 420g x 4개",
+     "qty": 1
+    },
+    {
+     "name": "국내산 1+ 한우 암소 불고기 300g 한우불고기용",
+     "qty": 1
+    }
+   ],
+   "items_meta": [
+    {
+     "kw": "숫자초 4",
+     "role": "의도"
+    },
+    {
+     "kw": "숫자초 0",
+     "role": "의도"
+    },
+    {
+     "kw": "생크림 케이크",
+     "role": "의도"
+    },
+    {
+     "kw": "주방세제",
+     "role": "장보기"
+    },
+    {
+     "kw": "즉석밥 12개",
+     "role": "장보기"
+    },
+    {
+     "kw": "귤",
+     "role": "장보기"
+    },
+    {
+     "kw": "식빵",
+     "role": "장보기"
+    },
+    {
+     "kw": "소고기 불고기용",
+     "role": "장보기"
+    }
+   ],
+   "home_context": {
+    "household_types": [],
+    "calendar": []
+   },
+   "answer": {
+    "core": "어른 생일 축하",
+    "event": "생일",
+    "guests": "없음",
+    "activity": "생일 축하",
+    "theme": "없음",
+    "intent_id": "adult_birthday"
+   },
+   "reason": "어른 단서: 숫자 40. 의도 물건 3 (초 두 개는 한 묶음)",
+   "review": "pending"
+  },
+  {
+   "test_id": "M-S03",
+   "type": "혼합 · 장보기 우세",
+   "mall": "11st",
+   "ratio": "3:5 (3개 (중간에 가까움))",
+   "context_matters": "없음",
+   "pair_id": null,
+   "home": "demo",
+   "split": "main",
+   "shared_at": "2026-11-13T20:00:00+09:00",
+   "items_raw": [
+    {
+     "name": "그린비 일회용 핫컵 10(330ml) 50개/국산/가정용/학교/위생/종이컵/테이크아웃/커피/커피컵/카페/1회용",
+     "qty": 1
+    },
+    {
+     "name": "찰 치즈볼900g(30gx30개) 자연치즈 생지",
+     "qty": 1
+    },
+    {
+     "name": "피에르 샤방 샤르도네 0.0% 논알콜 화이트 와인 (1병) [원산지:프랑스]",
+     "qty": 2
+    },
+    {
+     "name": "국내산 노지 흙당근 1개당 120-170g 내외 1kg",
+     "qty": 1
+    },
+    {
+     "name": "HACCP인증 국산 옛맛참기름 180ml X 2개",
+     "qty": 1
+    },
+    {
+     "name": "[내일도착] 제주 순살고등어 6~7팩(800g) 99.9%가시제거",
+     "qty": 1
+    },
+    {
+     "name": "미닛메이드 시그니처 오렌지 주스 350ml 24개",
+     "qty": 1
+    },
+    {
+     "name": "끈이 우림 있어 편리한 분리수거 비닐봉투 20L 100매 우림 어린이집휴지봉투 종량제쓰레기봉투",
+     "qty": 1
+    }
+   ],
+   "items_meta": [
+    {
+     "kw": "일회용 컵 50개",
+     "role": "의도"
+    },
+    {
+     "kw": "냉동 핑거푸드",
+     "role": "의도"
+    },
+    {
+     "kw": "논알콜 와인",
+     "role": "의도"
+    },
+    {
+     "kw": "당근",
+     "role": "장보기"
+    },
+    {
+     "kw": "참기름",
+     "role": "장보기"
+    },
+    {
+     "kw": "고등어",
+     "role": "장보기"
+    },
+    {
+     "kw": "오렌지주스",
+     "role": "장보기"
+    },
+    {
+     "kw": "종량제 봉투",
+     "role": "장보기"
+    }
+   ],
+   "home_context": {
+    "household_types": [],
+    "calendar": []
+   },
+   "answer": {
+    "core": "손님 초대 홈파티",
+    "event": "손님 초대",
+    "guests": "손님 여러 명",
+    "activity": "홈파티",
+    "theme": "없음",
+    "intent_id": "home_party"
+   },
+   "reason": "컵 50개",
+   "review": "pending"
+  },
+  {
+   "test_id": "M-S04",
+   "type": "혼합 · 장보기 우세",
+   "mall": "11st",
+   "ratio": "2:5 (2개)",
+   "context_matters": "없음",
+   "pair_id": null,
+   "home": "demo",
+   "split": "main",
+   "shared_at": "2026-09-15T18:30:00+09:00",
+   "items_raw": [
+    {
+     "name": "[정품 국내배송] LG 트윈스 응원봉 블랙",
+     "qty": 1
+    },
+    {
+     "name": "프리미엄 논알콜 맥주 제주누보 355ml 6캔",
+     "qty": 1
+    },
+    {
+     "name": "국내산 1+ 한우 암소 불고기 300g 한우불고기용",
+     "qty": 1
+    },
+    {
+     "name": "살림백서 덴탈케어 치약 12개입(250g) 대용량치약 입냄새 구취제거 잇몸 백태제거",
+     "qty": 1
+    },
+    {
+     "name": "일품채 한끼 버섯모둠 10g x 10 한끼버섯모둠 한끼식사 한끼분량모둠",
+     "qty": 1
+    },
+    {
+     "name": "분식재료 유부 국 진선 순두부 400gX5 두부 반",
+     "qty": 1
+    },
+    {
+     "name": "무농약 대추방울 토마토 총 2kg (500g*4팩)",
+     "qty": 1
+    }
+   ],
+   "items_meta": [
+    {
+     "kw": "LG 트윈스 응원봉",
+     "role": "의도"
+    },
+    {
+     "kw": "논알콜 맥주 6캔",
+     "role": "의도"
+    },
+    {
+     "kw": "소고기 불고기용",
+     "role": "장보기"
+    },
+    {
+     "kw": "치약",
+     "role": "장보기"
+    },
+    {
+     "kw": "버섯 모둠",
+     "role": "장보기"
+    },
+    {
+     "kw": "순두부",
+     "role": "장보기"
+    },
+    {
+     "kw": "방울토마토",
+     "role": "장보기"
+    }
+   ],
+   "home_context": {
+    "household_types": [],
+    "calendar": []
+   },
+   "answer": {
+    "core": "야구 경기 보며 응원",
+    "event": "경기 관람",
+    "guests": "없음",
+    "activity": "응원하며 경기 보기",
+    "theme": "LG 트윈스",
+    "intent_id": "watch_party"
+   },
+   "reason": "",
+   "review": "pending"
+  },
+  {
+   "test_id": "M-S05",
+   "type": "혼합 · 장보기 우세",
+   "mall": "11st",
+   "ratio": "1:5 (1개)",
+   "context_matters": "없음",
+   "pair_id": null,
+   "home": "demo",
+   "split": "main",
+   "shared_at": "2026-10-08T22:00:00+09:00",
+   "items_raw": [
+    {
+     "name": "굷은 장작 화목난로 벽난로 캠핑 참숯 쪼갬목 못난이 참나무장작 20kg",
+     "qty": 1
+    },
+    {
+     "name": "[오늘수확] 국내산 여주 신선한 깐대파 1kg 2kg 싱싱한 대파",
+     "qty": 1
+    },
+    {
+     "name": "켈로그 KELLOGG'S 아몬드 푸레이크 600g 3개 1.8kg 시리얼 아침식사 코스트코",
+     "qty": 1
+    },
+    {
+     "name": "종가 전라도식 포기김치 5.2kg",
+     "qty": 1
+    },
+    {
+     "name": "그릭데이 그릭요거트 시그니처 100g (4개입)",
+     "qty": 1
+    },
+    {
+     "name": "깨끗한나라 키친타올 대용량 키친타월 150매 16팩",
+     "qty": 1
+    }
+   ],
+   "items_meta": [
+    {
+     "kw": "캠핑 장작",
+     "role": "의도"
+    },
+    {
+     "kw": "대파",
+     "role": "장보기"
+    },
+    {
+     "kw": "시리얼",
+     "role": "장보기"
+    },
+    {
+     "kw": "포기김치",
+     "role": "장보기"
+    },
+    {
+     "kw": "떠먹는 요거트 4개입",
+     "role": "장보기"
+    },
+    {
+     "kw": "키친타월",
+     "role": "장보기"
+    }
+   ],
+   "home_context": {
+    "household_types": [],
+    "calendar": []
+   },
+   "answer": {
+    "core": "캠핑 준비",
+    "event": "없음",
+    "guests": "없음",
+    "activity": "캠핑",
+    "theme": "없음",
+    "intent_id": "camping_trip"
+   },
+   "reason": "장작이 가름",
+   "review": "pending"
+  },
+  {
+   "test_id": "M-S06",
+   "type": "혼합 · 장보기 우세",
+   "mall": "11st",
+   "ratio": "1:6 (1개)",
+   "context_matters": "없음",
+   "pair_id": null,
+   "home": "demo",
+   "split": "main",
+   "shared_at": "2026-08-03T22:40:00+09:00",
+   "items_raw": [
+    {
+     "name": "에너자이저 해외여행용 초고속충전 멀티 어댑터 PD충전 5포트 20W",
+     "qty": 1
+    },
+    {
+     "name": "국내산 강원도 제철 수미감자 중 3kg",
+     "qty": 1
+    },
+    {
+     "name": "맛있는家 선별배송 제주 노지 감귤 4.5kg 대과 외",
+     "qty": 1
+    },
+    {
+     "name": "산동고기왕만두1.4kgx2봉/왕만두",
+     "qty": 1
+    },
+    {
+     "name": "빠른 배송 CJ 스팸 통조림햄 클래식 200g 캔햄 안주용 서치D1",
+     "qty": 1
+    },
+    {
+     "name": "해표 식용유 1.8L 2개 콩기름 튀김용 오일",
+     "qty": 1
+    },
+    {
+     "name": "삼립 56시간 저온숙성 식빵 420g x 4개",
+     "qty": 1
+    }
+   ],
+   "items_meta": [
+    {
+     "kw": "멀티 여행 어댑터",
+     "role": "의도"
+    },
+    {
+     "kw": "감자",
+     "role": "장보기"
+    },
+    {
+     "kw": "귤",
+     "role": "장보기"
+    },
+    {
+     "kw": "냉동 만두",
+     "role": "장보기"
+    },
+    {
+     "kw": "스팸",
+     "role": "장보기"
+    },
+    {
+     "kw": "식용유",
+     "role": "장보기"
+    },
+    {
+     "kw": "식빵",
+     "role": "장보기"
+    }
+   ],
+   "home_context": {
+    "household_types": [],
+    "calendar": []
+   },
+   "answer": {
+    "core": "여행 준비",
+    "event": "없음",
+    "guests": "없음",
+    "activity": "여행",
+    "theme": "없음",
+    "intent_id": "trip_away"
+   },
+   "reason": "",
+   "review": "pending"
+  },
+  {
+   "test_id": "M-S07",
+   "type": "혼합 · 장보기 우세",
+   "mall": "11st",
+   "ratio": "1:7 (1개)",
+   "context_matters": "없음",
+   "pair_id": null,
+   "home": "demo",
+   "split": "main",
+   "shared_at": "2026-12-10T21:30:00+09:00",
+   "items_raw": [
+    {
+     "name": "[오피스스쿨] 민화샵 크리스마스 산타모자 (2종중 택1) 파티소품 방울모자 크리스마스 성탄절모자 파티용품",
+     "qty": 2
+    },
+    {
+     "name": "창녕 깐마늘(대)500g",
+     "qty": 1
+    },
+    {
+     "name": "슈퍼워시 가루세제 10kgx2개 찬물 대용량 세탁세제",
+     "qty": 1
+    },
+    {
+     "name": "삼다수 2L 무라벨 그린 생수 6개 안전한 물 가정 배달",
+     "qty": 1
+    },
+    {
+     "name": "풀무원 다논 그릭 요거트 플레인 90 x 12개 / 유산균 프로바이오틱",
+     "qty": 1
+    },
+    {
+     "name": "[내일도착] 제주 순살고등어 6~7팩(800g) 99.9%가시제거",
+     "qty": 1
+    },
+    {
+     "name": "제주 그린키위 5kg 특대과(실중량 4.5kg)",
+     "qty": 1
+    },
+    {
+     "name": "HACCP인증 국산 옛맛참기름 180ml X 2개",
+     "qty": 1
+    }
+   ],
+   "items_meta": [
+    {
+     "kw": "산타 모자",
+     "role": "의도"
+    },
+    {
+     "kw": "깐마늘",
+     "role": "장보기"
+    },
+    {
+     "kw": "세탁세제",
+     "role": "장보기"
+    },
+    {
+     "kw": "생수 2L 6병",
+     "role": "장보기"
+    },
+    {
+     "kw": "그릭요거트",
+     "role": "장보기"
+    },
+    {
+     "kw": "고등어",
+     "role": "장보기"
+    },
+    {
+     "kw": "키위",
+     "role": "장보기"
+    },
+    {
+     "kw": "참기름",
+     "role": "장보기"
+    }
+   ],
+   "home_context": {
+    "household_types": [],
+    "calendar": []
+   },
+   "answer": {
+    "core": "크리스마스 준비",
+    "event": "크리스마스",
+    "guests": "없음",
+    "activity": "크리스마스 꾸미기",
+    "theme": "산타",
+    "intent_id": "christmas_party"
+   },
+   "reason": "",
+   "review": "pending"
+  },
+  {
+   "test_id": "M-S08",
+   "type": "혼합 · 장보기 우세",
+   "mall": "kurly",
+   "ratio": "1:6 (1개)",
+   "context_matters": "없음",
+   "pair_id": null,
+   "home": "demo",
+   "split": "main",
+   "shared_at": "2026-09-21T20:50:00+09:00",
+   "items_raw": [
+    {
+     "name": "씨없는 세척대추 90g",
+     "qty": 1
+    },
+    {
+     "name": "[헤드스파7] 비오틴 모근강화 샴트리 샴푸 740g (두피강화)",
+     "qty": 1
+    },
+    {
+     "name": "[올반] 새우볶음밥 (4개입)",
+     "qty": 1
+    },
+    {
+     "name": "[Dole] 스위티오 바나나 2종 (택1)",
+     "qty": 1
+    },
+    {
+     "name": "[청정원] 햇살담은 두번달인진간장 500ml",
+     "qty": 1
+    },
+    {
+     "name": "[빙그레] 요플레 180g 4종 (180g X 4개) (택1)",
+     "qty": 1
+    },
+    {
+     "name": "[KF365] 무항생제 1+등급란 XL(특란) 15구",
+     "qty": 1
+    }
+   ],
+   "items_meta": [
+    {
+     "kw": "제수용 밤 대추",
+     "role": "의도"
+    },
+    {
+     "kw": "샴푸",
+     "role": "장보기"
+    },
+    {
+     "kw": "냉동 볶음밥",
+     "role": "장보기"
+    },
+    {
+     "kw": "바나나",
+     "role": "장보기"
+    },
+    {
+     "kw": "진간장",
+     "role": "장보기"
+    },
+    {
+     "kw": "떠먹는 요거트 4개입",
+     "role": "장보기"
+    },
+    {
+     "kw": "계란 15구",
+     "role": "장보기"
+    }
+   ],
+   "home_context": {
+    "household_types": [],
+    "calendar": []
+   },
+   "answer": {
+    "core": "추석 차례 음식 준비",
+    "event": "추석",
+    "guests": "없음",
+    "activity": "차례상",
+    "theme": "없음",
+    "intent_id": "holiday_feast"
+   },
+   "reason": "",
+   "review": "pending"
+  },
+  {
+   "test_id": "M-S09",
+   "type": "혼합 · 장보기 우세",
+   "mall": "kurly",
+   "ratio": "1:5 (1개)",
+   "context_matters": "없음",
+   "pair_id": null,
+   "home": "demo",
+   "split": "main",
+   "shared_at": "2026-11-19T21:00:00+09:00",
+   "items_raw": [
+    {
+     "name": "김장용 해남 절임 배추 20kg (예약일 수령)",
+     "qty": 1
+    },
+    {
+     "name": "[KF365] 백다다기오이 3입",
+     "qty": 1
+    },
+    {
+     "name": "[KS365] 분리수거용 봉투 5종(100매입)(택1)",
+     "qty": 1
+    },
+    {
+     "name": "[복음자리] 딸기잼 500g",
+     "qty": 1
+    },
+    {
+     "name": "[하인즈] 토마토 케찹 650g",
+     "qty": 1
+    },
+    {
+     "name": "[연세우유 x 마켓컬리] 전용목장우유 900mL",
+     "qty": 1
+    }
+   ],
+   "items_meta": [
+    {
+     "kw": "절임배추 10kg",
+     "role": "의도"
+    },
+    {
+     "kw": "오이",
+     "role": "장보기"
+    },
+    {
+     "kw": "종량제 봉투",
+     "role": "장보기"
+    },
+    {
+     "kw": "딸기잼",
+     "role": "장보기"
+    },
+    {
+     "kw": "케첩",
+     "role": "장보기"
+    },
+    {
+     "kw": "우유 900ml",
+     "role": "장보기"
+    }
+   ],
+   "home_context": {
+    "household_types": [],
+    "calendar": []
+   },
+   "answer": {
+    "core": "김장 준비",
+    "event": "김장",
+    "guests": "없음",
+    "activity": "김치 담그기",
+    "theme": "없음",
+    "intent_id": "kimjang"
+   },
+   "reason": "",
+   "review": "pending"
+  },
+  {
+   "test_id": "M-S10",
+   "type": "혼합 · 장보기 우세",
+   "mall": "11st",
+   "ratio": "1:7 (1개)",
+   "context_matters": "없음",
+   "pair_id": null,
+   "home": "demo",
+   "split": "main",
+   "shared_at": "2026-09-28T20:20:00+09:00",
+   "items_raw": [
+    {
+     "name": "로얄캐닌 미니 인도어 퍼피 1.5kg 강아지사료",
+     "qty": 1
+    },
+    {
+     "name": "농심 앵그리 너구리 멀티팩 121g 5개입",
+     "qty": 1
+    },
+    {
+     "name": "자연촌 국산콩 맛있는두부 300g",
+     "qty": 1
+    },
+    {
+     "name": "파프리카 300g (2입)",
+     "qty": 1
+    },
+    {
+     "name": "베트남 냉동 흰다리새우살 생새우살 400g x 2",
+     "qty": 1
+    },
+    {
+     "name": "달콤한 샤인머스캣 에어셀 안전포장 2kg 2-6수(실중량2kg)",
+     "qty": 1
+    },
+    {
+     "name": "오뚜기 UNO 1인분 피자 3개+3개 골라담기 (콤비네이션/불고기/페퍼로니)",
+     "qty": 1
+    },
+    {
+     "name": "[품질보장] HACCP인증 메추리알 장조림 1kg+1kg",
+     "qty": 1
+    }
+   ],
+   "items_meta": [
+    {
+     "kw": "강아지 퍼피 사료",
+     "role": "의도"
+    },
+    {
+     "kw": "라면 멀티팩",
+     "role": "장보기"
+    },
+    {
+     "kw": "두부",
+     "role": "장보기"
+    },
+    {
+     "kw": "파프리카",
+     "role": "장보기"
+    },
+    {
+     "kw": "냉동 새우",
+     "role": "장보기"
+    },
+    {
+     "kw": "샤인머스캣",
+     "role": "장보기"
+    },
+    {
+     "kw": "냉동 피자",
+     "role": "장보기"
+    },
+    {
+     "kw": "메추리알",
+     "role": "장보기"
+    }
+   ],
+   "home_context": {
+    "household_types": [],
+    "calendar": []
+   },
+   "answer": {
+    "core": "새 강아지 맞이",
+    "event": "없음",
+    "guests": "없음",
+    "activity": "강아지 맞이",
+    "theme": "없음",
+    "intent_id": "new_dog"
+   },
+   "reason": "퍼피 사료가 가름",
+   "review": "pending"
+  },
+  {
+   "test_id": "M-S11",
+   "type": "혼합 · 장보기 우세",
+   "mall": "11st",
+   "ratio": "1:5 (1개)",
+   "context_matters": "없음",
+   "pair_id": null,
+   "home": "demo",
+   "split": "main",
+   "shared_at": "2026-10-26T21:40:00+09:00",
+   "items_raw": [
+    {
+     "name": "돔형 고양이 화장실 배변훈련 고양이화장실 커버형 밀폐형 숨숨형 청소편의 사막화방지 청결용품",
+     "qty": 1
+    },
+    {
+     "name": "[가온애] 광천김 재래 전장김 (20봉) 1박스 / 김 광천재래김 광천전장김 재래김 전장재래김 김1박스 모음",
+     "qty": 1
+    },
+    {
+     "name": "[롯데칠성] 트레비 플레인 500ml X 20펫 탄산수 스파클링 스파클링워터 워터 물 칠성 PET 페트병 음료수 사무실 탕비실",
+     "qty": 1
+    },
+    {
+     "name": "오뚜기 옛날국수 소면 900g",
+     "qty": 1
+    },
+    {
+     "name": "[쿡솜씨] 햄가득부대찌개 신선야채 밀키트",
+     "qty": 1
+    },
+    {
+     "name": "베지밀 검은콩과 검은참깨 두유 190ml 24개 (소비기한 27년 4월 20일)",
+     "qty": 1
+    }
+   ],
+   "items_meta": [
+    {
+     "kw": "고양이 화장실",
+     "role": "의도"
+    },
+    {
+     "kw": "조미김",
+     "role": "장보기"
+    },
+    {
+     "kw": "탄산수",
+     "role": "장보기"
+    },
+    {
+     "kw": "소면",
+     "role": "장보기"
+    },
+    {
+     "kw": "부대찌개 밀키트",
+     "role": "장보기"
+    },
+    {
+     "kw": "두유 24팩",
+     "role": "장보기"
+    }
+   ],
+   "home_context": {
+    "household_types": [],
+    "calendar": []
+   },
+   "answer": {
+    "core": "새 고양이 맞이",
+    "event": "없음",
+    "guests": "없음",
+    "activity": "고양이 맞이",
+    "theme": "없음",
+    "intent_id": "new_cat"
+   },
+   "reason": "",
+   "review": "pending"
+  },
+  {
+   "test_id": "M-S12",
+   "type": "혼합 · 장보기 우세",
+   "mall": "11st",
+   "ratio": "2:4 (2개)",
+   "context_matters": "없음",
+   "pair_id": null,
+   "home": "demo",
+   "split": "main",
+   "shared_at": "2026-02-20T21:30:00+09:00",
+   "items_raw": [
+    {
+     "name": "EVA 만능실내화 학교 학생 학원 병원실내화/신발/실내화/성인실내화/학생실내화/초등실내화/어린이실내화",
+     "qty": 1
+    },
+    {
+     "name": "혼합구성 방수네임스티커 이름스티커 총5장 네임텍 네임택 이름표 에이엠종합인쇄",
+     "qty": 1
+    },
+    {
+     "name": "국내산 햇 시금치 2kg 4kg 내외 1박스",
+     "qty": 1
+    },
+    {
+     "name": "베베숲 물티슈 트러스트 프리미엄 80매20팩 도톰한 메가팩 학교 유아 단체",
+     "qty": 1
+    },
+    {
+     "name": "[치킨테이블] 국내산 닭다리살 닭정육 1kg 냉장 or냉동",
+     "qty": 1
+    },
+    {
+     "name": "미닛메이드 시그니처 오렌지 주스 350ml 24개",
+     "qty": 1
+    }
+   ],
+   "items_meta": [
+    {
+     "kw": "초등 실내화",
+     "role": "의도"
+    },
+    {
+     "kw": "방수 네임스티커",
+     "role": "의도"
+    },
+    {
+     "kw": "시금치",
+     "role": "장보기"
+    },
+    {
+     "kw": "물티슈",
+     "role": "장보기"
+    },
+    {
+     "kw": "닭다리살",
+     "role": "장보기"
+    },
+    {
+     "kw": "오렌지주스",
+     "role": "장보기"
+    }
+   ],
+   "home_context": {
+    "household_types": [],
+    "calendar": []
+   },
+   "answer": {
+    "core": "새 학기 준비",
+    "event": "새 학기",
+    "guests": "없음",
+    "activity": "등교 준비",
+    "theme": "없음",
+    "intent_id": "school_start"
+   },
+   "reason": "",
+   "review": "pending"
+  },
+  {
+   "test_id": "M-S13",
+   "type": "혼합 · 장보기 우세",
+   "mall": "11st",
+   "ratio": "2:5 (2개)",
+   "context_matters": "없음",
+   "pair_id": null,
+   "home": "demo",
+   "split": "main",
+   "shared_at": "2026-07-02T22:10:00+09:00",
+   "items_raw": [
+    {
+     "name": "KC인증 옷장제습제 옷걸이 제습백 습기제거제 옷장습기방지 무취 고흡수 후크형 500ml 5개세트",
+     "qty": 1
+    },
+    {
+     "name": "곰팡이제거제 뿌리는 곰팡이 제거제 벽 벽지 화장실 베란다 욕실 재발방지 500ml 4개",
+     "qty": 1
+    },
+    {
+     "name": "크린랩 위생장갑 고무장갑 지퍼백 호일 롤백 다시백 크린백 수세미",
+     "qty": 1
+    },
+    {
+     "name": "26년 햅쌀 백진주 쌀 10kg",
+     "qty": 1
+    },
+    {
+     "name": "아삭아삭 백오이 백다다기 가시 1kg",
+     "qty": 1
+    },
+    {
+     "name": "[품질보장] 스미후루 알뜰 바나나 900g 4개 + 클라크 바나나 케이스",
+     "qty": 1
+    },
+    {
+     "name": "국내산 무 흙무 신선한 가정용 무 제철 채소 김장 깍두기용 무 2kg",
+     "qty": 1
+    }
+   ],
+   "items_meta": [
+    {
+     "kw": "옷장 제습제",
+     "role": "의도"
+    },
+    {
+     "kw": "곰팡이 제거제",
+     "role": "의도"
+    },
+    {
+     "kw": "지퍼백",
+     "role": "장보기"
+    },
+    {
+     "kw": "쌀 10kg",
+     "role": "장보기"
+    },
+    {
+     "kw": "오이",
+     "role": "장보기"
+    },
+    {
+     "kw": "바나나",
+     "role": "장보기"
+    },
+    {
+     "kw": "무",
+     "role": "장보기"
+    }
+   ],
+   "home_context": {
+    "household_types": [],
+    "calendar": []
+   },
+   "answer": {
+    "core": "장마철 습기 대비",
+    "event": "없음",
+    "guests": "없음",
+    "activity": "습기·곰팡이 관리",
+    "theme": "없음",
+    "intent_id": "rainy_season"
+   },
+   "reason": "",
+   "review": "pending"
+  },
+  {
+   "test_id": "M-S14",
+   "type": "혼합 · 장보기 우세",
+   "mall": "11st",
+   "ratio": "3:5 (3개 (중간에 가까움))",
+   "context_matters": "없음",
+   "pair_id": null,
+   "home": "demo",
+   "split": "main",
+   "shared_at": "2026-07-25T23:00:00+09:00",
+   "items_raw": [
+    {
+     "name": "한일의료기 정품 고급 쿨매트 COOL 쿨직조 원단 3D 에어매쉬 열대야 무더위 냉감 매트 침대 쿨패드 카페트 _ 대형(180x240cm)",
+     "qty": 1
+    },
+    {
+     "name": "스탠드 서큘레이터 타입 선풍기 저소음 5엽날개 LGA-GF4014 PLUS",
+     "qty": 1
+    },
+    {
+     "name": "LG전자 정품 SJQ061BM2W 벽걸이 에어컨 필터모음 [3M/집진/몰드필터]",
+     "qty": 1
+    },
+    {
+     "name": "빠른 배송 계란 계란한판 15구 동물복지계란 난각번호 1번 무항생제 곡성 자연 방목 초란 서치D2",
+     "qty": 1
+    },
+    {
+     "name": "파프리카 300g (2입)",
+     "qty": 1
+    },
+    {
+     "name": "크린랩 위생장갑 고무장갑 지퍼백 호일 롤백 다시백 크린백 수세미",
+     "qty": 1
+    },
+    {
+     "name": "그릭데이 그릭요거트 시그니처 100g (4개입)",
+     "qty": 1
+    },
+    {
+     "name": "오뚜기 UNO 1인분 피자 3개+3개 골라담기 (콤비네이션/불고기/페퍼로니)",
+     "qty": 1
+    }
+   ],
+   "items_meta": [
+    {
+     "kw": "쿨매트",
+     "role": "의도"
+    },
+    {
+     "kw": "서큘레이터",
+     "role": "의도"
+    },
+    {
+     "kw": "에어컨 필터",
+     "role": "의도"
+    },
+    {
+     "kw": "계란 15구",
+     "role": "장보기"
+    },
+    {
+     "kw": "파프리카",
+     "role": "장보기"
+    },
+    {
+     "kw": "위생장갑",
+     "role": "장보기"
+    },
+    {
+     "kw": "떠먹는 요거트 4개입",
+     "role": "장보기"
+    },
+    {
+     "kw": "냉동 피자",
+     "role": "장보기"
+    }
+   ],
+   "home_context": {
+    "household_types": [],
+    "calendar": []
+   },
+   "answer": {
+    "core": "여름 더위 대비",
+    "event": "없음",
+    "guests": "없음",
+    "activity": "더위 나기",
+    "theme": "없음",
+    "intent_id": "summer_heat"
+   },
+   "reason": "",
+   "review": "pending"
+  },
+  {
+   "test_id": "M-S15",
+   "type": "혼합 · 장보기 우세",
+   "mall": "11st",
+   "ratio": "2:6 (2개)",
+   "context_matters": "없음",
+   "pair_id": null,
+   "home": "demo",
+   "split": "main",
+   "shared_at": "2026-12-05T22:00:00+09:00",
+   "items_raw": [
+    {
+     "name": "방풍재 틈새 틈막이 문틈 문풍지 현관문 찬바람 차단 바람막이 틈새막이 테이프 극세사 단열재 모헤어",
+     "qty": 1
+    },
+    {
+     "name": "곰표한일 이노크아든 국내생산 EMF 탄소매트 전자파안심 워셔블 전기요 전기매트",
+     "qty": 1
+    },
+    {
+     "name": "국내산 단단한 무안 햇 양파 중형 3kg",
+     "qty": 1
+    },
+    {
+     "name": "국내산 경남 진주 싱싱한 애호박 1개",
+     "qty": 1
+    },
+    {
+     "name": "케라시스퍼퓸 샴푸 스위트앤플라워시 1L x 4개",
+     "qty": 1
+    },
+    {
+     "name": "[2+2] 오뚜기 BEST소스 8종 케찹마요/저당 케찹마요/머스타드 골라담기",
+     "qty": 1
+    },
+    {
+     "name": "담터 보리차 100티백/차/다과음료/차류/차음료/건강차티백/사무실/탕비실/교무실/학교/학원/직장/응접실",
+     "qty": 1
+    },
+    {
+     "name": "제주 그린키위 5kg 특대과(실중량 4.5kg)",
+     "qty": 1
+    }
+   ],
+   "items_meta": [
+    {
+     "kw": "문풍지",
+     "role": "의도"
+    },
+    {
+     "kw": "전기요",
+     "role": "의도"
+    },
+    {
+     "kw": "양파",
+     "role": "장보기"
+    },
+    {
+     "kw": "애호박",
+     "role": "장보기"
+    },
+    {
+     "kw": "샴푸",
+     "role": "장보기"
+    },
+    {
+     "kw": "케첩",
+     "role": "장보기"
+    },
+    {
+     "kw": "보리차 티백",
+     "role": "장보기"
+    },
+    {
+     "kw": "키위",
+     "role": "장보기"
+    }
+   ],
+   "home_context": {
+    "household_types": [],
+    "calendar": []
+   },
+   "answer": {
+    "core": "겨울 추위 대비",
+    "event": "없음",
+    "guests": "없음",
+    "activity": "보온",
+    "theme": "없음",
+    "intent_id": "winter_dry_cold"
+   },
+   "reason": "",
+   "review": "pending"
+  },
+  {
+   "test_id": "M-S16",
+   "type": "혼합 · 장보기 우세",
+   "mall": "11st",
+   "ratio": "2:6 (2개)",
+   "context_matters": "없음",
+   "pair_id": null,
+   "home": "demo",
+   "split": "main",
+   "shared_at": "2026-03-10T21:20:00+09:00",
+   "items_raw": [
+    {
+     "name": "국내 제작 삼성/LG/위닉스/쿠쿠/웅진 공기청정기 최고급 호환 필터 모음",
+     "qty": 1
+    },
+    {
+     "name": "국산 KF94 마스크 50매 대용량 개별포장 황사방역용 식약처인증 화이트 블랙",
+     "qty": 1
+    },
+    {
+     "name": "[쿡솜씨] 햄가득부대찌개 신선야채 밀키트",
+     "qty": 1
+    },
+    {
+     "name": "종가 전라도식 포기김치 5.2kg",
+     "qty": 1
+    },
+    {
+     "name": "국내산 햇 시금치 2kg 4kg 내외 1박스",
+     "qty": 1
+    },
+    {
+     "name": "농심 앵그리 너구리 멀티팩 121g 5개입",
+     "qty": 1
+    },
+    {
+     "name": "슈퍼워시 가루세제 10kgx2개 찬물 대용량 세탁세제",
+     "qty": 1
+    },
+    {
+     "name": "그릭데이 그릭요거트 시그니처 100g (4개입)",
+     "qty": 1
+    }
+   ],
+   "items_meta": [
+    {
+     "kw": "공기청정기 필터",
+     "role": "의도"
+    },
+    {
+     "kw": "KF94 마스크 대용량",
+     "role": "의도"
+    },
+    {
+     "kw": "부대찌개 밀키트",
+     "role": "장보기"
+    },
+    {
+     "kw": "포기김치",
+     "role": "장보기"
+    },
+    {
+     "kw": "시금치",
+     "role": "장보기"
+    },
+    {
+     "kw": "라면 멀티팩",
+     "role": "장보기"
+    },
+    {
+     "kw": "세탁세제",
+     "role": "장보기"
+    },
+    {
+     "kw": "떠먹는 요거트 4개입",
+     "role": "장보기"
+    }
+   ],
+   "home_context": {
+    "household_types": [],
+    "calendar": []
+   },
+   "answer": {
+    "core": "미세먼지 대비",
+    "event": "없음",
+    "guests": "없음",
+    "activity": "미세먼지 관리",
+    "theme": "없음",
+    "intent_id": "fine_dust"
+   },
+   "reason": "",
+   "review": "pending"
+  },
+  {
+   "test_id": "M-S17",
+   "type": "혼합 · 장보기 우세",
+   "mall": "11st",
+   "ratio": "3:5 (3개 (중간에 가까움))",
+   "context_matters": "없음",
+   "pair_id": null,
+   "home": "demo",
+   "split": "main",
+   "shared_at": "2026-11-07T15:30:00+09:00",
+   "items_raw": [
+    {
+     "name": "매일) 피크닉 천도 복숭아 200ml(1박 24개입)/유치원/아이/쥬스/팩음료/어린이/음료/과일/주스/팩음료수",
+     "qty": 1
+    },
+    {
+     "name": "레트로 비눗방울 놀이 세트 국내산 KC인증 비누방울 용액",
+     "qty": 1
+    },
+    {
+     "name": "대용량 과자세트 A 꾸러미/종합/학교/사무실/탕비실/어린이날/행사/크리스마스/유치원/간식/선물",
+     "qty": 1
+    },
+    {
+     "name": "밀양 찹찹이 깻잎 500g 1kg",
+     "qty": 1
+    },
+    {
+     "name": "달콤한 샤인머스캣 에어셀 안전포장 2kg 2-6수(실중량2kg)",
+     "qty": 1
+    },
+    {
+     "name": "[품질보장] HACCP인증 메추리알 장조림 1kg+1kg",
+     "qty": 1
+    },
+    {
+     "name": "초록원 저당 과일잼 2개 세트 (저당 딸기잼 블루베리잼 애플시나몬잼)",
+     "qty": 1
+    },
+    {
+     "name": "[노브랜드] 1A 우유 900mL",
+     "qty": 1
+    }
+   ],
+   "items_meta": [
+    {
+     "kw": "어린이 주스 24팩",
+     "role": "의도"
+    },
+    {
+     "kw": "비눗방울 놀이 세트",
+     "role": "의도"
+    },
+    {
+     "kw": "어린이 과자 꾸러미",
+     "role": "의도"
+    },
+    {
+     "kw": "깻잎",
+     "role": "장보기"
+    },
+    {
+     "kw": "샤인머스캣",
+     "role": "장보기"
+    },
+    {
+     "kw": "메추리알",
+     "role": "장보기"
+    },
+    {
+     "kw": "딸기잼",
+     "role": "장보기"
+    },
+    {
+     "kw": "우유 900ml",
+     "role": "장보기"
+    }
+   ],
+   "home_context": {
+    "household_types": [],
+    "calendar": []
+   },
+   "answer": {
+    "core": "아이 친구들이 놀러 옴",
+    "event": "아이 친구 방문",
+    "guests": "아이 친구 여러 명",
+    "activity": "놀이",
+    "theme": "없음",
+    "intent_id": "kids_playdate"
+   },
+   "reason": "주스 24팩",
+   "review": "pending"
+  },
+  {
+   "test_id": "M-S18",
+   "type": "혼합 · 장보기 우세",
+   "mall": "11st",
+   "ratio": "2:6 (2개)",
+   "context_matters": "없음",
+   "pair_id": null,
+   "home": "demo",
+   "split": "main",
+   "shared_at": "2026-04-24T21:00:00+09:00",
+   "items_raw": [
+    {
+     "name": "체크 방수 돗자리 소형 중형 대형 피크닉 매트 나들이 손잡이형",
+     "qty": 1
+    },
+    {
+     "name": "삼육김 두번구운 광천 김밥김 4봉(10매), 20g",
+     "qty": 1
+    },
+    {
+     "name": "자연촌 국산콩 맛있는두부 300g",
+     "qty": 1
+    },
+    {
+     "name": "[치킨테이블] 국내산 닭다리살 닭정육 1kg 냉장 or냉동",
+     "qty": 1
+    },
+    {
+     "name": "국내산 무 흙무 신선한 가정용 무 제철 채소 김장 깍두기용 무 2kg",
+     "qty": 1
+    },
+    {
+     "name": "켈로그 KELLOGG'S 아몬드 푸레이크 600g 3개 1.8kg 시리얼 아침식사 코스트코",
+     "qty": 1
+    },
+    {
+     "name": "제이피농장 무항생제 계란 신선한 대란 30구",
+     "qty": 1
+    },
+    {
+     "name": "오뚜기 옛날국수 소면 900g",
+     "qty": 1
+    }
+   ],
+   "items_meta": [
+    {
+     "kw": "피크닉 돗자리",
+     "role": "의도"
+    },
+    {
+     "kw": "김밥김",
+     "role": "의도"
+    },
+    {
+     "kw": "두부",
+     "role": "장보기"
+    },
+    {
+     "kw": "닭다리살",
+     "role": "장보기"
+    },
+    {
+     "kw": "무",
+     "role": "장보기"
+    },
+    {
+     "kw": "시리얼",
+     "role": "장보기"
+    },
+    {
+     "kw": "계란 30구",
+     "role": "장보기"
+    },
+    {
+     "kw": "소면",
+     "role": "장보기"
+    }
+   ],
+   "home_context": {
+    "household_types": [],
+    "calendar": []
+   },
+   "answer": {
+    "core": "나들이 도시락 준비",
+    "event": "없음",
+    "guests": "없음",
+    "activity": "도시락 나들이",
+    "theme": "없음",
+    "intent_id": "picnic_lunchbox"
+   },
+   "reason": "",
+   "review": "pending"
+  },
+  {
+   "test_id": "M-S19",
+   "type": "혼합 · 장보기 우세",
+   "mall": "kurly",
+   "ratio": "2:4 (2개)",
+   "context_matters": "없음",
+   "pair_id": null,
+   "home": "demo",
+   "split": "main",
+   "shared_at": "2026-11-28T14:10:00+09:00",
+   "items_raw": [
+    {
+     "name": "[백설] 박력 밀가루 1kg",
+     "qty": 1
+    },
+    {
+     "name": "[모모빈] 실리콘 머핀틀 4종 빵틀 컵케이크 베이킹 도구",
+     "qty": 1
+    },
+    {
+     "name": "[고래사] 순살가득 하얀 사각어묵",
+     "qty": 1
+    },
+    {
+     "name": "[Sea to Table] 프리미엄 손질 생새우살 2종(26/30), 택1 (냉동)",
+     "qty": 1
+    },
+    {
+     "name": "[해표] 식용유 900mL",
+     "qty": 1
+    },
+    {
+     "name": "[KS365] 3겹 천연펄프 화장지 (27m X 30롤)",
+     "qty": 1
+    }
+   ],
+   "items_meta": [
+    {
+     "kw": "박력분",
+     "role": "의도"
+    },
+    {
+     "kw": "머핀 유산지컵",
+     "role": "의도"
+    },
+    {
+     "kw": "어묵",
+     "role": "장보기"
+    },
+    {
+     "kw": "냉동 새우",
+     "role": "장보기"
+    },
+    {
+     "kw": "식용유",
+     "role": "장보기"
+    },
+    {
+     "kw": "두루마리 휴지",
+     "role": "장보기"
+    }
+   ],
+   "home_context": {
+    "household_types": [],
+    "calendar": []
+   },
+   "answer": {
+    "core": "집에서 베이킹",
+    "event": "없음",
+    "guests": "없음",
+    "activity": "베이킹",
+    "theme": "없음",
+    "intent_id": "home_baking"
+   },
+   "reason": "",
+   "review": "pending"
+  },
+  {
+   "test_id": "M-S20",
+   "type": "혼합 · 장보기 우세",
+   "mall": "11st",
+   "ratio": "2:4 (2개)",
+   "context_matters": "없음",
+   "pair_id": null,
+   "home": "demo",
+   "split": "main",
+   "shared_at": "2026-01-04T21:30:00+09:00",
+   "items_raw": [
+    {
+     "name": "잡잡 안전한 NBR/TPE요가매트 10/16/20mm와이드 학교 공공기관납품",
+     "qty": 1
+    },
+    {
+     "name": "아이워너 맨즈 육각 아령 10kg 2개 세트 덤벨 헬스",
+     "qty": 1
+    },
+    {
+     "name": "무농약 대추방울 토마토 총 2kg (500g*4팩)",
+     "qty": 1
+    },
+    {
+     "name": "학교 통밀영양식빵 無우유 통밀맘모스빵 옥수수모닝빵 無계란 통밀옥수수모닝빵280g 2개 통밀햄버거빵 수앤",
+     "qty": 1
+    },
+    {
+     "name": "국내산 강원도 제철 수미감자 중 3kg",
+     "qty": 1
+    },
+    {
+     "name": "권사부 옛날 국물 떡볶이 밀키트 2인분 간편조리 즉석 떡볶이",
+     "qty": 1
+    }
+   ],
+   "items_meta": [
+    {
+     "kw": "요가매트",
+     "role": "의도"
+    },
+    {
+     "kw": "덤벨 세트",
+     "role": "의도"
+    },
+    {
+     "kw": "방울토마토",
+     "role": "장보기"
+    },
+    {
+     "kw": "모닝빵",
+     "role": "장보기"
+    },
+    {
+     "kw": "감자",
+     "role": "장보기"
+    },
+    {
+     "kw": "떡볶이 밀키트",
+     "role": "장보기"
+    }
+   ],
+   "home_context": {
+    "household_types": [],
+    "calendar": []
+   },
+   "answer": {
+    "core": "홈트레이닝 시작",
+    "event": "없음",
+    "guests": "없음",
+    "activity": "홈트레이닝",
+    "theme": "없음",
+    "intent_id": "home_workout_start"
+   },
+   "reason": "짝: 밀프렙(용기 없음)",
+   "review": "pending"
+  },
+  {
+   "test_id": "M-S21",
+   "type": "혼합 · 장보기 우세",
+   "mall": "kurly",
+   "ratio": "3:4 (3개 (중간에 가까움))",
+   "context_matters": "없음",
+   "pair_id": null,
+   "home": "demo",
+   "split": "main",
+   "shared_at": "2026-10-11T21:50:00+09:00",
+   "items_raw": [
+    {
+     "name": "[락앤락] 가볍고 뚜껑까지 투명한 트라이탄 밀폐/보관용기 7종 골라담기",
+     "qty": 1
+    },
+    {
+     "name": "[KF365] IQF 닭가슴살 (냉동) 1kg",
+     "qty": 1
+    },
+    {
+     "name": "[컬리X햇반] 향긋한 골든퀸현미밥 200g*6입",
+     "qty": 1
+    },
+    {
+     "name": "[KF365] 백다다기오이 3입",
+     "qty": 1
+    },
+    {
+     "name": "[청정원] 햇살담은 두번달인진간장 500ml",
+     "qty": 1
+    },
+    {
+     "name": "[KS365] 2겹 천연펄프 키친타월 (130매 X 6롤)",
+     "qty": 1
+    },
+    {
+     "name": "[Dole] 스위티오 바나나 2종 (택1)",
+     "qty": 1
+    }
+   ],
+   "items_meta": [
+    {
+     "kw": "도시락 용기 10개",
+     "role": "의도"
+    },
+    {
+     "kw": "닭가슴살 30팩",
+     "role": "의도"
+    },
+    {
+     "kw": "현미밥",
+     "role": "의도"
+    },
+    {
+     "kw": "오이",
+     "role": "장보기"
+    },
+    {
+     "kw": "진간장",
+     "role": "장보기"
+    },
+    {
+     "kw": "키친타월",
+     "role": "장보기"
+    },
+    {
+     "kw": "바나나",
+     "role": "장보기"
+    }
+   ],
+   "home_context": {
+    "household_types": [],
+    "calendar": []
+   },
+   "answer": {
+    "core": "도시락 미리 만들기",
+    "event": "없음",
+    "guests": "없음",
+    "activity": "도시락 만들기",
+    "theme": "없음",
+    "intent_id": "meal_prep"
+   },
+   "reason": "짝: 홈트",
+   "review": "pending"
+  },
+  {
+   "test_id": "M-S22",
+   "type": "혼합 · 장보기 우세",
+   "mall": "11st",
+   "ratio": "2:6 (2개)",
+   "context_matters": "없음",
+   "pair_id": null,
+   "home": "demo",
+   "split": "main",
+   "shared_at": "2026-10-14T23:10:00+09:00",
+   "items_raw": [
+    {
+     "name": "독서대 1단 독서대 책받침대 레이저인쇄 가능 오동나무 소나무 원목 예인오피스 문서작업 각도조절 거치대",
+     "qty": 1
+    },
+    {
+     "name": "하니웰 귀마개 303 라지 모음 이어플러그 100쌍 200쌍",
+     "qty": 1
+    },
+    {
+     "name": "와치아테 수입멸균우유 저지방 1.5% 1L 12입",
+     "qty": 1
+    },
+    {
+     "name": "분식재료 유부 국 진선 순두부 400gX5 두부 반",
+     "qty": 1
+    },
+    {
+     "name": "오뚜기 간편 볶음밥 3종 3개+3개 골라담기 (참치김치치즈/새우/진라면)",
+     "qty": 1
+    },
+    {
+     "name": "일품채 한끼 버섯모둠 10g x 10 한끼버섯모둠 한끼식사 한끼분량모둠",
+     "qty": 1
+    },
+    {
+     "name": "살림백서 덴탈케어 치약 12개입(250g) 대용량치약 입냄새 구취제거 잇몸 백태제거",
+     "qty": 1
+    },
+    {
+     "name": "[치킨테이블] 국내산 닭다리살 닭정육 1kg 냉장 or냉동",
+     "qty": 1
+    }
+   ],
+   "items_meta": [
+    {
+     "kw": "독서대",
+     "role": "의도"
+    },
+    {
+     "kw": "귀마개",
+     "role": "의도"
+    },
+    {
+     "kw": "저지방 우유 1L",
+     "role": "장보기"
+    },
+    {
+     "kw": "순두부",
+     "role": "장보기"
+    },
+    {
+     "kw": "냉동 볶음밥",
+     "role": "장보기"
+    },
+    {
+     "kw": "버섯 모둠",
+     "role": "장보기"
+    },
+    {
+     "kw": "치약",
+     "role": "장보기"
+    },
+    {
+     "kw": "닭다리살",
+     "role": "장보기"
+    }
+   ],
+   "home_context": {
+    "household_types": [],
+    "calendar": []
+   },
+   "answer": {
+    "core": "시험 공부 준비",
+    "event": "없음",
+    "guests": "없음",
+    "activity": "시험 공부",
+    "theme": "없음",
+    "intent_id": "exam_focus"
+   },
+   "reason": "",
+   "review": "pending"
+  },
+  {
+   "test_id": "M-S23",
+   "type": "혼합 · 장보기 우세",
+   "mall": "11st",
+   "ratio": "3:5 (3개 (중간에 가까움))",
+   "context_matters": "없음",
+   "pair_id": null,
+   "home": "demo",
+   "split": "main",
+   "shared_at": "2026-09-09T22:30:00+09:00",
+   "items_raw": [
+    {
+     "name": "카멜마운트 싱글 고중량 모니터 거치대 모니터암 스탠드 MSS1H",
+     "qty": 1
+    },
+    {
+     "name": "화이트샤이닝 원형 방석 국내생산 메모리폼 둥근 벤치 의자 식탁 카페 좌식",
+     "qty": 1
+    },
+    {
+     "name": "노트북거치대 받침대 알루미늄 태블릿 접이식 스탠드 15인치",
+     "qty": 1
+    },
+    {
+     "name": "산동고기왕만두1.4kgx2봉/왕만두",
+     "qty": 1
+    },
+    {
+     "name": "앞다리살 500g+500g 제육용 불고기 두루치기 한돈",
+     "qty": 1
+    },
+    {
+     "name": "베지밀 검은콩과 검은참깨 두유 190ml 24개 (소비기한 27년 4월 20일)",
+     "qty": 1
+    },
+    {
+     "name": "[롯데칠성] 트레비 플레인 500ml X 20펫 탄산수 스파클링 스파클링워터 워터 물 칠성 PET 페트병 음료수 사무실 탕비실",
+     "qty": 1
+    },
+    {
+     "name": "동원 참치캔 살코기 라이트 스탠다드 200g 12개 통조림 김밥재료",
+     "qty": 1
+    }
+   ],
+   "items_meta": [
+    {
+     "kw": "모니터암",
+     "role": "의도"
+    },
+    {
+     "kw": "의자 방석",
+     "role": "의도"
+    },
+    {
+     "kw": "노트북 거치대",
+     "role": "의도"
+    },
+    {
+     "kw": "냉동 만두",
+     "role": "장보기"
+    },
+    {
+     "kw": "돼지고기 앞다리살",
+     "role": "장보기"
+    },
+    {
+     "kw": "두유 24팩",
+     "role": "장보기"
+    },
+    {
+     "kw": "탄산수",
+     "role": "장보기"
+    },
+    {
+     "kw": "참치캔",
+     "role": "장보기"
+    }
+   ],
+   "home_context": {
+    "household_types": [],
+    "calendar": []
+   },
+   "answer": {
+    "core": "재택근무 자리 세팅",
+    "event": "없음",
+    "guests": "없음",
+    "activity": "재택근무",
+    "theme": "없음",
+    "intent_id": "wfh_start"
+   },
+   "reason": "",
+   "review": "pending"
+  },
+  {
+   "test_id": "M-S24",
+   "type": "혼합 · 장보기 우세",
+   "mall": "11st",
+   "ratio": "3:5 (3개 (중간에 가까움))",
+   "context_matters": "없음",
+   "pair_id": null,
+   "home": "demo",
+   "split": "main",
+   "shared_at": "2026-11-01T21:00:00+09:00",
+   "items_raw": [
+    {
+     "name": "[씨가드] 의사가 만든 3중구조 베개 씨가드 닥터필로",
+     "qty": 2
+    },
+    {
+     "name": "송월타월 항균타월 코마 40수 무지40(180g) 10장세트 (이벤트) 항균력 99%유지! 악취차단",
+     "qty": 1
+    },
+    {
+     "name": "여행용 세면도구 6종 세트 x 1개 / 트래블 키트 일회용 세면도구 휴대용",
+     "qty": 1
+    },
+    {
+     "name": "크린랩 위생장갑 고무장갑 지퍼백 호일 롤백 다시백 크린백 수세미",
+     "qty": 1
+    },
+    {
+     "name": "빠른 배송 CJ 스팸 통조림햄 클래식 200g 캔햄 안주용 서치D1",
+     "qty": 1
+    },
+    {
+     "name": "창녕 깐마늘(대)500g",
+     "qty": 1
+    },
+    {
+     "name": "고당도 부사 출시 햇사과 가정용 2kg 12-16과/2세트구입시4.5kg발송/소과/상처과/",
+     "qty": 1
+    },
+    {
+     "name": "26년 햅쌀 백진주 쌀 10kg",
+     "qty": 1
+    }
+   ],
+   "items_meta": [
+    {
+     "kw": "베개",
+     "role": "의도"
+    },
+    {
+     "kw": "게스트 수건 세트",
+     "role": "의도"
+    },
+    {
+     "kw": "일회용 세면도구 세트",
+     "role": "의도"
+    },
+    {
+     "kw": "지퍼백",
+     "role": "장보기"
+    },
+    {
+     "kw": "스팸",
+     "role": "장보기"
+    },
+    {
+     "kw": "깐마늘",
+     "role": "장보기"
+    },
+    {
+     "kw": "사과",
+     "role": "장보기"
+    },
+    {
+     "kw": "쌀 10kg",
+     "role": "장보기"
+    }
+   ],
+   "home_context": {
+    "household_types": [],
+    "calendar": []
+   },
+   "answer": {
+    "core": "손님 재울 준비",
+    "event": "손님 숙박",
+    "guests": "없음",
+    "activity": "손님 잠자리 준비",
+    "theme": "없음",
+    "intent_id": "guest_overnight"
+   },
+   "reason": "",
+   "review": "pending"
+  },
+  {
+   "test_id": "M-S25",
+   "type": "혼합 · 장보기 우세",
+   "mall": "11st",
+   "ratio": "1:6 (1개)",
+   "context_matters": "없음",
+   "pair_id": null,
+   "home": "demo",
+   "split": "main",
+   "shared_at": "2026-11-25T20:00:00+09:00",
+   "items_raw": [
+    {
+     "name": "[하프클럽/알티피아]결혼기념일 케이크 토퍼 Happy Anniversary 기념일 파티 용품 데코 장식 소품",
+     "qty": 1
+    },
+    {
+     "name": "퐁퐁 아침보리 리필 1.2L x4개",
+     "qty": 1
+    },
+    {
+     "name": "담터 보리차 100티백/차/다과음료/차류/차음료/건강차티백/사무실/탕비실/교무실/학교/학원/직장/응접실",
+     "qty": 1
+    },
+    {
+     "name": "동원 참치캔 살코기 라이트 스탠다드 200g 12개 통조림 김밥재료",
+     "qty": 1
+    },
+    {
+     "name": "권사부 옛날 국물 떡볶이 밀키트 2인분 간편조리 즉석 떡볶이",
+     "qty": 1
+    },
+    {
+     "name": "콩나물 국내산 산소콩나물 무침용 찜용",
+     "qty": 1
+    },
+    {
+     "name": "와치아테 수입멸균우유 저지방 1.5% 1L 12입",
+     "qty": 1
+    }
+   ],
+   "items_meta": [
+    {
+     "kw": "Happy Anniversary 케이크 토퍼",
+     "role": "의도"
+    },
+    {
+     "kw": "주방세제",
+     "role": "장보기"
+    },
+    {
+     "kw": "보리차 티백",
+     "role": "장보기"
+    },
+    {
+     "kw": "참치캔",
+     "role": "장보기"
+    },
+    {
+     "kw": "떡볶이 밀키트",
+     "role": "장보기"
+    },
+    {
+     "kw": "콩나물",
+     "role": "장보기"
+    },
+    {
+     "kw": "저지방 우유 1L",
+     "role": "장보기"
+    }
+   ],
+   "home_context": {
+    "household_types": [],
+    "calendar": []
+   },
+   "answer": {
+    "core": "기념일 축하",
+    "event": "기념일",
+    "guests": "없음",
+    "activity": "기념일 축하",
+    "theme": "없음",
+    "intent_id": "anniversary_dinner"
+   },
+   "reason": "짝: 어른 생일(기념일 토퍼)",
+   "review": "pending"
+  },
+  {
+   "test_id": "M-S26",
+   "type": "혼합 · 장보기 우세",
+   "mall": "11st",
+   "ratio": "2:4 (2개)",
+   "context_matters": "없음",
+   "pair_id": null,
+   "home": "demo",
+   "split": "main",
+   "shared_at": "2026-10-21T22:15:00+09:00",
+   "items_raw": [
+    {
+     "name": "이불 의류 압축팩 향균 진공팩 입체형 겨울 옷 롱패딩 홈리아 HA-3D 소형 중형 대형",
+     "qty": 1
+    },
+    {
+     "name": "하우릿 논슬립 코팅 라운드 옷걸이 10P 30P 50P 어깨뿔방지 니트 상의 맨투맨 옷걸이",
+     "qty": 1
+    },
+    {
+     "name": "삼다수 2L 무라벨 그린 생수 6개 안전한 물 가정 배달",
+     "qty": 1
+    },
+    {
+     "name": "베베숲 물티슈 트러스트 프리미엄 80매20팩 도톰한 메가팩 학교 유아 단체",
+     "qty": 1
+    },
+    {
+     "name": "[가온애] 광천김 재래 전장김 (20봉) 1박스 / 김 광천재래김 광천전장김 재래김 전장재래김 김1박스 모음",
+     "qty": 1
+    },
+    {
+     "name": "풀무원 다논 그릭 요거트 플레인 90 x 12개 / 유산균 프로바이오틱",
+     "qty": 1
+    }
+   ],
+   "items_meta": [
+    {
+     "kw": "이불 압축팩",
+     "role": "의도"
+    },
+    {
+     "kw": "옷걸이 50개",
+     "role": "의도"
+    },
+    {
+     "kw": "생수 2L 6병",
+     "role": "장보기"
+    },
+    {
+     "kw": "물티슈",
+     "role": "장보기"
+    },
+    {
+     "kw": "조미김",
+     "role": "장보기"
+    },
+    {
+     "kw": "그릭요거트",
+     "role": "장보기"
+    }
+   ],
+   "home_context": {
+    "household_types": [],
+    "calendar": []
+   },
+   "answer": {
+    "core": "옷·이불 정리",
+    "event": "없음",
+    "guests": "없음",
+    "activity": "옷·이불 교체",
+    "theme": "없음",
+    "intent_id": "closet_change"
+   },
+   "reason": "",
+   "review": "pending"
+  },
+  {
+   "test_id": "M-S27",
+   "type": "혼합 · 장보기 우세",
+   "mall": "11st",
+   "ratio": "3:4 (3개 (중간에 가까움))",
+   "context_matters": "없음",
+   "pair_id": null,
+   "home": "demo",
+   "split": "main",
+   "shared_at": "2026-08-30T22:50:00+09:00",
+   "items_raw": [
+    {
+     "name": "빈티지 진열장 우드 복고풍 선반 수납 수납장 인테리어",
+     "qty": 1
+    },
+    {
+     "name": "[오늘출발] 일루션 암막커튼 거실 안방 작은창 두겹 방한 방풍 원룸 오피스텔",
+     "qty": 1
+    },
+    {
+     "name": "창신리빙 투명 심플리빙박스 19.5L",
+     "qty": 2
+    },
+    {
+     "name": "[오늘수확] 국내산 여주 신선한 깐대파 1kg 2kg 싱싱한 대파",
+     "qty": 1
+    },
+    {
+     "name": "다우니 베트남 고농축 섬유유연제 대용량 향기 오래가는 동남아향 직수입 선라이즈 프레쉬 리필 3L 1개",
+     "qty": 1
+    },
+    {
+     "name": "국내산 단단한 무안 햇 양파 중형 3kg",
+     "qty": 1
+    },
+    {
+     "name": "농심 앵그리 너구리 멀티팩 121g 5개입",
+     "qty": 1
+    }
+   ],
+   "items_meta": [
+    {
+     "kw": "수납장",
+     "role": "의도"
+    },
+    {
+     "kw": "암막 커튼",
+     "role": "의도"
+    },
+    {
+     "kw": "리빙박스",
+     "role": "의도"
+    },
+    {
+     "kw": "대파",
+     "role": "장보기"
+    },
+    {
+     "kw": "섬유유연제",
+     "role": "장보기"
+    },
+    {
+     "kw": "양파",
+     "role": "장보기"
+    },
+    {
+     "kw": "라면 멀티팩",
+     "role": "장보기"
+    }
+   ],
+   "home_context": {
+    "household_types": [],
+    "calendar": []
+   },
+   "answer": {
+    "core": "새집 세팅",
+    "event": "이사",
+    "guests": "없음",
+    "activity": "살림 갖추기",
+    "theme": "없음",
+    "intent_id": "moving_in"
+   },
+   "reason": "",
+   "review": "pending"
+  },
+  {
+   "test_id": "M-S28",
+   "type": "혼합 · 장보기 우세",
+   "mall": "11st",
+   "ratio": "3:4 (3개 (중간에 가까움))",
+   "context_matters": "없음",
+   "pair_id": null,
+   "home": "demo",
+   "split": "main",
+   "shared_at": "2026-07-17T21:10:00+09:00",
+   "items_raw": [
+    {
+     "name": "2026 EBS 초등 여름 겨울 방학생활 초등학교 초 1학년 2학년 3학년 4학년 문제집 책",
+     "qty": 1
+    },
+    {
+     "name": "대용량 과자세트 E 꾸러미/종합/학교/사무실/탕비실/어린이날/행사/크리스마스/유치원/간식/선물",
+     "qty": 1
+    },
+    {
+     "name": "여름 팔찌 만들기 키트 초등학교 미술수업 활동 여름방학활동 5인세트",
+     "qty": 1
+    },
+    {
+     "name": "국내산 경남 진주 싱싱한 애호박 1개",
+     "qty": 1
+    },
+    {
+     "name": "아삭아삭 백오이 백다다기 가시 1kg",
+     "qty": 1
+    },
+    {
+     "name": "베지밀 검은콩과 검은참깨 두유 190ml 24개 (소비기한 27년 4월 20일)",
+     "qty": 1
+    },
+    {
+     "name": "삼다수 2L 무라벨 그린 생수 6개 안전한 물 가정 배달",
+     "qty": 1
+    }
+   ],
+   "items_meta": [
+    {
+     "kw": "방학 문제집",
+     "role": "의도"
+    },
+    {
+     "kw": "어린이 간식 대용량",
+     "role": "의도"
+    },
+    {
+     "kw": "어린이 만들기 키트",
+     "role": "의도"
+    },
+    {
+     "kw": "애호박",
+     "role": "장보기"
+    },
+    {
+     "kw": "오이",
+     "role": "장보기"
+    },
+    {
+     "kw": "두유 24팩",
+     "role": "장보기"
+    },
+    {
+     "kw": "생수 2L 6병",
+     "role": "장보기"
+    }
+   ],
+   "home_context": {
+    "household_types": [],
+    "calendar": []
+   },
+   "answer": {
+    "core": "아이 방학 준비",
+    "event": "방학",
+    "guests": "없음",
+    "activity": "집에서 방학 보내기",
+    "theme": "없음",
+    "intent_id": "kids_vacation"
+   },
+   "reason": "",
+   "review": "pending"
+  },
+  {
+   "test_id": "M-S29",
+   "type": "혼합 · 장보기 우세",
+   "mall": "kurly",
+   "ratio": "3:5 (3개 (중간에 가까움))",
+   "context_matters": "없음",
+   "pair_id": null,
+   "home": "demo",
+   "split": "main",
+   "shared_at": "2026-05-03T21:30:00+09:00",
+   "items_raw": [
+    {
+     "name": "[1등급 한우] 갈비 찜용 800g (냉동)",
+     "qty": 1
+    },
+    {
+     "name": "[수미과] 과일 선물세트 스윗박스 1호",
+     "qty": 1
+    },
+    {
+     "name": "[KF365] 완도 전복 250g(특대, 2미) (생물)",
+     "qty": 1
+    },
+    {
+     "name": "[KF365] 무농약 국산콩 콩나물 300g",
+     "qty": 1
+    },
+    {
+     "name": "[Kurly's] 국산콩 두부 300g",
+     "qty": 1
+    },
+    {
+     "name": "[고메] 토마토치즈 피자",
+     "qty": 1
+    },
+    {
+     "name": "[제주도니] 제주 1등급 한돈 앞다리 3종",
+     "qty": 1
+    },
+    {
+     "name": "[하인즈] 토마토 케찹 650g",
+     "qty": 1
+    }
+   ],
+   "items_meta": [
+    {
+     "kw": "소갈비찜용 갈비 2kg",
+     "role": "의도"
+    },
+    {
+     "kw": "과일 선물세트",
+     "role": "의도"
+    },
+    {
+     "kw": "전복",
+     "role": "의도"
+    },
+    {
+     "kw": "콩나물",
+     "role": "장보기"
+    },
+    {
+     "kw": "두부",
+     "role": "장보기"
+    },
+    {
+     "kw": "냉동 피자",
+     "role": "장보기"
+    },
+    {
+     "kw": "돼지고기 앞다리살",
+     "role": "장보기"
+    },
+    {
+     "kw": "케첩",
+     "role": "장보기"
+    }
+   ],
+   "home_context": {
+    "household_types": [],
+    "calendar": []
+   },
+   "answer": {
+    "core": "가족 식사 대접",
+    "event": "가족 식사",
+    "guests": "가족",
+    "activity": "손님상 차리기",
+    "theme": "없음",
+    "intent_id": "family_gathering"
+   },
+   "reason": "짝: 명절",
+   "review": "pending"
+  },
+  {
+   "test_id": "M-S30",
+   "type": "혼합 · 장보기 우세",
+   "mall": "11st",
+   "ratio": "1:6 (1개)",
+   "context_matters": "없음",
+   "pair_id": null,
+   "home": "demo",
+   "split": "main",
+   "shared_at": "2026-11-16T21:00:00+09:00",
+   "items_raw": [
+    {
+     "name": "홈파티 우주선 어린이생일 생일파티 장식데코 파티용품 생일 데코 파티가랜드 가랜더 장식용품",
+     "qty": 1
+    },
+    {
+     "name": "마녀바스켓 부산 어묵 장인 모둠어묵 1kg",
+     "qty": 1
+    },
+    {
+     "name": "앞다리살 500g+500g 제육용 불고기 두루치기 한돈",
+     "qty": 1
+    },
+    {
+     "name": "CJ햇반 발아현미밥 작은공기 130gx12개",
+     "qty": 1
+    },
+    {
+     "name": "코디 순수 3겹 데코 30M 30롤x3팩 /화장지 두루마리 휴지",
+     "qty": 1
+    },
+    {
+     "name": "제이피농장 무항생제 계란 신선한 대란 30구",
+     "qty": 1
+    },
+    {
+     "name": "밀양 찹찹이 깻잎 500g 1kg",
+     "qty": 1
+    }
+   ],
+   "items_meta": [
+    {
+     "kw": "어린이 우주 생일 가랜드",
+     "role": "의도"
+    },
+    {
+     "kw": "어묵",
+     "role": "장보기"
+    },
+    {
+     "kw": "돼지고기 앞다리살",
+     "role": "장보기"
+    },
+    {
+     "kw": "즉석밥 12개",
+     "role": "장보기"
+    },
+    {
+     "kw": "두루마리 휴지",
+     "role": "장보기"
+    },
+    {
+     "kw": "계란 30구",
+     "role": "장보기"
+    },
+    {
+     "kw": "깻잎",
+     "role": "장보기"
+    }
+   ],
+   "home_context": {
+    "household_types": [],
+    "calendar": []
+   },
+   "answer": {
+    "core": "아이 생일 축하",
+    "event": "아이 생일",
+    "guests": "없음",
+    "activity": "생일 축하",
+    "theme": "우주",
+    "intent_id": "kid_birthday_party"
+   },
+   "reason": "",
+   "review": "pending"
+  },
+  {
+   "test_id": "M-N01",
+   "type": "의도 없음",
+   "mall": "kurly",
+   "ratio": "0:5",
+   "context_matters": "없음",
+   "pair_id": null,
+   "home": "demo",
+   "split": "main",
+   "shared_at": "2026-11-04T21:00:00+09:00",
+   "items_raw": [
+    {
+     "name": "[서울우유] 나100% 목장의 신선함이 살아있는 저지방 우유 1L",
+     "qty": 1
+    },
+    {
+     "name": "[도제식빵] 구우면 더 맛있는 토스트식빵 400g",
+     "qty": 1
+    },
+    {
+     "name": "[KF365] 무항생제 달걀 XL(특란) 30구(15구*2ea)",
+     "qty": 1
+    },
+    {
+     "name": "고랭지 햇사과 1.3kg (4~6입)",
+     "qty": 1
+    },
+    {
+     "name": "[매일] 바이오 그릭 요거트 무가당 플레인 400g",
+     "qty": 1
+    }
+   ],
+   "items_meta": [
+    {
+     "kw": "저지방 우유 1L",
+     "role": "장보기"
+    },
+    {
+     "kw": "식빵",
+     "role": "장보기"
+    },
+    {
+     "kw": "계란 30구",
+     "role": "장보기"
+    },
+    {
+     "kw": "사과",
+     "role": "장보기"
+    },
+    {
+     "kw": "그릭요거트",
+     "role": "장보기"
+    }
+   ],
+   "home_context": {
+    "household_types": [],
+    "calendar": []
+   },
+   "answer": {
+    "core": "평소 장보기",
+    "event": "없음",
+    "guests": "없음",
+    "activity": "없음",
+    "theme": "없음",
+    "intent_id": "none"
+   },
+   "reason": "",
+   "review": "pending"
+  },
+  {
+   "test_id": "M-N02",
+   "type": "의도 없음",
+   "mall": "11st",
+   "ratio": "0:5",
+   "context_matters": "없음",
+   "pair_id": null,
+   "home": "demo",
+   "split": "main",
+   "shared_at": "2026-11-08T22:10:00+09:00",
+   "items_raw": [
+    {
+     "name": "몽베스트 위드어스 (무라벨) 생수 2Lx12병",
+     "qty": 1
+    },
+    {
+     "name": "코디 순수 3겹 데코 30M 30롤x3팩 /화장지 두루마리 휴지",
+     "qty": 1
+    },
+    {
+     "name": "슈퍼워시 가루세제 10kgx2개 찬물 대용량 세탁세제",
+     "qty": 1
+    },
+    {
+     "name": "퐁퐁 아침보리 리필 1.2L x4개",
+     "qty": 1
+    },
+    {
+     "name": "깨끗한나라 키친타올 대용량 키친타월 150매 16팩",
+     "qty": 1
+    }
+   ],
+   "items_meta": [
+    {
+     "kw": "생수 2L 12병",
+     "role": "장보기"
+    },
+    {
+     "kw": "두루마리 휴지",
+     "role": "장보기"
+    },
+    {
+     "kw": "세탁세제",
+     "role": "장보기"
+    },
+    {
+     "kw": "주방세제",
+     "role": "장보기"
+    },
+    {
+     "kw": "키친타월",
+     "role": "장보기"
+    }
+   ],
+   "home_context": {
+    "household_types": [],
+    "calendar": []
+   },
+   "answer": {
+    "core": "생활용품 비축",
+    "event": "없음",
+    "guests": "없음",
+    "activity": "없음",
+    "theme": "없음",
+    "intent_id": "none"
+   },
+   "reason": "",
+   "review": "pending"
+  },
+  {
+   "test_id": "M-N03",
+   "type": "의도 없음",
+   "mall": "kurly",
+   "ratio": "0:5",
+   "context_matters": "없음",
+   "pair_id": null,
+   "home": "demo",
+   "split": "main",
+   "shared_at": "2026-11-13T19:30:00+09:00",
+   "items_raw": [
+    {
+     "name": "[KF365] 한돈 삼겹살 구이용 600g/1kg (냉장)",
+     "qty": 1
+    },
+    {
+     "name": "[제각각] 청상추 200g",
+     "qty": 1
+    },
+    {
+     "name": "[청정원] 순창 양념듬뿍 쌈장 3종 (택1)",
+     "qty": 1
+    },
+    {
+     "name": "[KF365] 깐마늘 200g",
+     "qty": 1
+    },
+    {
+     "name": "양파 1.5kg",
+     "qty": 1
+    }
+   ],
+   "items_meta": [
+    {
+     "kw": "삼겹살",
+     "role": "장보기"
+    },
+    {
+     "kw": "상추",
+     "role": "장보기"
+    },
+    {
+     "kw": "쌈장",
+     "role": "장보기"
+    },
+    {
+     "kw": "깐마늘",
+     "role": "장보기"
+    },
+    {
+     "kw": "양파",
+     "role": "장보기"
+    }
+   ],
+   "home_context": {
+    "household_types": [],
+    "calendar": []
+   },
+   "answer": {
+    "core": "평소 저녁 장보기",
+    "event": "없음",
+    "guests": "없음",
+    "activity": "없음",
+    "theme": "없음",
+    "intent_id": "none"
+   },
+   "reason": "",
+   "review": "pending"
+  },
+  {
+   "test_id": "M-N04",
+   "type": "의도 없음",
+   "mall": "kurly",
+   "ratio": "0:4",
+   "context_matters": "없음",
+   "pair_id": null,
+   "home": "demo",
+   "split": "main",
+   "shared_at": "2026-10-29T23:00:00+09:00",
+   "items_raw": [
+    {
+     "name": "[농심] 얼큰한 너구리 5입",
+     "qty": 1
+    },
+    {
+     "name": "[동원] 양반100밥 오미밥 130g*24개입",
+     "qty": 1
+    },
+    {
+     "name": "[만전김X컬리] 갓구운 만전김 16개입",
+     "qty": 1
+    },
+    {
+     "name": "[동원] DHA참치 150g x 4캔",
+     "qty": 1
+    }
+   ],
+   "items_meta": [
+    {
+     "kw": "라면 멀티팩",
+     "role": "장보기"
+    },
+    {
+     "kw": "즉석밥 24개",
+     "role": "장보기"
+    },
+    {
+     "kw": "조미김",
+     "role": "장보기"
+    },
+    {
+     "kw": "참치캔",
+     "role": "장보기"
+    }
+   ],
+   "home_context": {
+    "household_types": [],
+    "calendar": []
+   },
+   "answer": {
+    "core": "간편식 비축",
+    "event": "없음",
+    "guests": "없음",
+    "activity": "없음",
+    "theme": "없음",
+    "intent_id": "none"
+   },
+   "reason": "",
+   "review": "pending"
+  },
+  {
+   "test_id": "M-N05",
+   "type": "의도 없음",
+   "mall": "kurly",
+   "ratio": "0:5",
+   "context_matters": "없음",
+   "pair_id": null,
+   "home": "demo",
+   "split": "main",
+   "shared_at": "2026-11-23T20:20:00+09:00",
+   "items_raw": [
+    {
+     "name": "[KF365] 노르웨이 생연어횟감 400g (냉장)",
+     "qty": 1
+    },
+    {
+     "name": "바로먹는 아보카도 3입 (칠레산)",
+     "qty": 1
+    },
+    {
+     "name": "[일일특가][KF365] 대추방울토마토 750g",
+     "qty": 1
+    },
+    {
+     "name": "[바름팜] 친환경 채소믹스 샐러드 500g(250g*2봉)",
+     "qty": 1
+    },
+    {
+     "name": "[올리타리아] 엑스트라버진 올리브 오일 500mL",
+     "qty": 1
+    }
+   ],
+   "items_meta": [
+    {
+     "kw": "생연어",
+     "role": "장보기"
+    },
+    {
+     "kw": "아보카도",
+     "role": "장보기"
+    },
+    {
+     "kw": "방울토마토",
+     "role": "장보기"
+    },
+    {
+     "kw": "샐러드 채소",
+     "role": "장보기"
+    },
+    {
+     "kw": "올리브오일",
+     "role": "장보기"
+    }
+   ],
+   "home_context": {
+    "household_types": [],
+    "calendar": []
+   },
+   "answer": {
+    "core": "평소 장보기",
+    "event": "없음",
+    "guests": "없음",
+    "activity": "없음",
+    "theme": "없음",
+    "intent_id": "none"
+   },
+   "reason": "",
+   "review": "pending"
+  },
+  {
+   "test_id": "M-N06",
+   "type": "의도 없음",
+   "mall": "11st",
+   "ratio": "0:4",
+   "context_matters": "없음",
+   "pair_id": null,
+   "home": "demo",
+   "split": "main",
+   "shared_at": "2026-11-15T22:30:00+09:00",
+   "items_raw": [
+    {
+     "name": "네추럴블라썸 슈퍼 소프트 비건기저귀 밴드 3단계(M) 26매x4팩",
+     "qty": 1
+    },
+    {
+     "name": "[전성분 EWG 그린등급/80초고평량]리벤스 프라임 골드라벨 아기물티슈 캡형 70매 20팩 (제조일자 : 9~11월 최신제조)",
+     "qty": 1
+    },
+    {
+     "name": "[캡슐세제출시]베르블랑 2+2 천연 아기세제/섬유유연제/건조기시트 외 BEST 모음전",
+     "qty": 1
+    },
+    {
+     "name": "궁중비책 베이비 모이스처 로션 350ml x2개",
+     "qty": 1
+    }
+   ],
+   "items_meta": [
+    {
+     "kw": "기저귀",
+     "role": "장보기"
+    },
+    {
+     "kw": "아기 물티슈",
+     "role": "장보기"
+    },
+    {
+     "kw": "유아 세탁세제",
+     "role": "장보기"
+    },
+    {
+     "kw": "아기 로션",
+     "role": "장보기"
+    }
+   ],
+   "home_context": {
+    "household_types": [],
+    "calendar": []
+   },
+   "answer": {
+    "core": "아기 생활용품 비축",
+    "event": "없음",
+    "guests": "없음",
+    "activity": "없음",
+    "theme": "없음",
+    "intent_id": "none"
+   },
+   "reason": "",
+   "review": "pending"
+  },
+  {
+   "test_id": "M-N07",
+   "type": "의도 없음",
+   "mall": "11st",
+   "ratio": "0:5",
+   "context_matters": "없음",
+   "pair_id": null,
+   "home": "demo",
+   "split": "main",
+   "shared_at": "2026-11-22T21:10:00+09:00",
+   "items_raw": [
+    {
+     "name": "케라시스퍼퓸 샴푸 스위트앤플라워시 1L x 4개",
+     "qty": 1
+    },
+    {
+     "name": "디오넬 디어브로콜리 향좋은 올인원 대용량 약산성 남자 노네랄 퍼퓸 등드름 바디워시",
+     "qty": 1
+    },
+    {
+     "name": "살림백서 덴탈케어 치약 12개입(250g) 대용량치약 입냄새 구취제거 잇몸 백태제거",
+     "qty": 1
+    },
+    {
+     "name": "포켓몬 아동용 칫솔 3P 세트 v23 (캡포함) STEP3 / 유아 칫솔 어린이",
+     "qty": 1
+    },
+    {
+     "name": "도루코 페이스7II 프레쉬 면도기(기1+날2) / 면도기세트",
+     "qty": 1
+    }
+   ],
+   "items_meta": [
+    {
+     "kw": "샴푸",
+     "role": "장보기"
+    },
+    {
+     "kw": "바디워시",
+     "role": "장보기"
+    },
+    {
+     "kw": "치약",
+     "role": "장보기"
+    },
+    {
+     "kw": "포켓몬 어린이 칫솔",
+     "role": "장보기"
+    },
+    {
+     "kw": "면도기",
+     "role": "장보기"
+    }
+   ],
+   "home_context": {
+    "household_types": [],
+    "calendar": []
+   },
+   "answer": {
+    "core": "욕실용품 비축",
+    "event": "없음",
+    "guests": "없음",
+    "activity": "없음",
+    "theme": "없음",
+    "intent_id": "none"
+   },
+   "reason": "캐릭터 일상 물건 → theme 없음",
+   "review": "pending"
+  },
+  {
+   "test_id": "M-N08",
+   "type": "의도 없음",
+   "mall": "kurly",
+   "ratio": "0:6",
+   "context_matters": "없음",
+   "pair_id": null,
+   "home": "demo",
+   "split": "main",
+   "shared_at": "2026-11-30T19:10:00+09:00",
+   "items_raw": [
+    {
+     "name": "[Kurly's] 국산콩 두부 300g",
+     "qty": 1
+    },
+    {
+     "name": "[KF365] 애호박 1개",
+     "qty": 1
+    },
+    {
+     "name": "[한국맥꾸룸] 맥된장 2종",
+     "qty": 1
+    },
+    {
+     "name": "[KF365] 감자 1kg",
+     "qty": 1
+    },
+    {
+     "name": "[KF365] 흙대파 1단850g",
+     "qty": 1
+    },
+    {
+     "name": "[Kurly's] 깐 메추리 유정란 450g",
+     "qty": 1
+    }
+   ],
+   "items_meta": [
+    {
+     "kw": "두부",
+     "role": "장보기"
+    },
+    {
+     "kw": "애호박",
+     "role": "장보기"
+    },
+    {
+     "kw": "된장",
+     "role": "장보기"
+    },
+    {
+     "kw": "감자",
+     "role": "장보기"
+    },
+    {
+     "kw": "대파",
+     "role": "장보기"
+    },
+    {
+     "kw": "메추리알",
+     "role": "장보기"
+    }
+   ],
+   "home_context": {
+    "household_types": [],
+    "calendar": []
+   },
+   "answer": {
+    "core": "평소 장보기",
+    "event": "없음",
+    "guests": "없음",
+    "activity": "없음",
+    "theme": "없음",
+    "intent_id": "none"
+   },
+   "reason": "",
+   "review": "pending"
+  },
+  {
+   "test_id": "M-N09",
+   "type": "의도 없음",
+   "mall": "11st",
+   "ratio": "0:4",
+   "context_matters": "없음",
+   "pair_id": null,
+   "home": "demo",
+   "split": "main",
+   "shared_at": "2026-11-09T21:40:00+09:00",
+   "items_raw": [
+    {
+     "name": "천하제일 스피루20kg 성견 개사료 대형견 대용량 허스키 진돗개 말라뮤트 개밥",
+     "qty": 1
+    },
+    {
+     "name": "작품패드 배변패드(그린) 100매x4개 대용량",
+     "qty": 1
+    },
+    {
+     "name": "깨끗한나라 키친타올 대용량 키친타월 150매 16팩",
+     "qty": 1
+    },
+    {
+     "name": "베지밀 검은콩과 검은참깨 두유 190ml 24개 (소비기한 27년 4월 20일)",
+     "qty": 1
+    }
+   ],
+   "items_meta": [
+    {
+     "kw": "성견 사료 대용량",
+     "role": "장보기"
+    },
+    {
+     "kw": "강아지 배변패드 대용량",
+     "role": "장보기"
+    },
+    {
+     "kw": "키친타월",
+     "role": "장보기"
+    },
+    {
+     "kw": "두유 24팩",
+     "role": "장보기"
+    }
+   ],
+   "home_context": {
+    "household_types": [],
+    "calendar": []
+   },
+   "answer": {
+    "core": "반려견 용품 비축",
+    "event": "없음",
+    "guests": "없음",
+    "activity": "없음",
+    "theme": "없음",
+    "intent_id": "none"
+   },
+   "reason": "미끼: 새 강아지(성견 사료, 켄넬 없음)",
+   "review": "pending"
+  },
+  {
+   "test_id": "M-N10",
+   "type": "의도 없음",
+   "mall": "kurly",
+   "ratio": "0:4",
+   "context_matters": "없음",
+   "pair_id": null,
+   "home": "demo",
+   "split": "main",
+   "shared_at": "2026-11-26T08:10:00+09:00",
+   "items_raw": [
+    {
+     "name": "[스타벅스] 캡슐커피 10개입 by 네스프레소 14종(택1)",
+     "qty": 1
+    },
+    {
+     "name": "[연세우유 x 마켓컬리] 전용목장우유 900mL",
+     "qty": 1
+    },
+    {
+     "name": "[켈로그] 콘푸로스트 시리얼 600g",
+     "qty": 1
+    },
+    {
+     "name": "[KF365] 새콤달콤 제주 감귤 1.5kg",
+     "qty": 1
+    }
+   ],
+   "items_meta": [
+    {
+     "kw": "캡슐 커피",
+     "role": "장보기"
+    },
+    {
+     "kw": "우유 900ml",
+     "role": "장보기"
+    },
+    {
+     "kw": "시리얼",
+     "role": "장보기"
+    },
+    {
+     "kw": "귤",
+     "role": "장보기"
+    }
+   ],
+   "home_context": {
+    "household_types": [],
+    "calendar": []
+   },
+   "answer": {
+    "core": "평소 장보기",
+    "event": "없음",
+    "guests": "없음",
+    "activity": "없음",
+    "theme": "없음",
+    "intent_id": "none"
+   },
+   "reason": "",
+   "review": "pending"
+  },
+  {
+   "test_id": "M-N11",
+   "type": "의도 없음",
+   "mall": "kurly",
+   "ratio": "0:5",
+   "context_matters": "없음",
+   "pair_id": null,
+   "home": "demo",
+   "split": "main",
+   "shared_at": "2026-11-11T18:50:00+09:00",
+   "items_raw": [
+    {
+     "name": "[자연실록] 무항생제 닭볶음탕용 800g",
+     "qty": 1
+    },
+    {
+     "name": "[KF365] 감자 1kg",
+     "qty": 1
+    },
+    {
+     "name": "[바름팜] 제주 구좌 흙당근 1kg",
+     "qty": 1
+    },
+    {
+     "name": "[해찬들] 100% 국산고추장500g",
+     "qty": 1
+    },
+    {
+     "name": "[KF365] 흙대파 1단850g",
+     "qty": 1
+    }
+   ],
+   "items_meta": [
+    {
+     "kw": "닭볶음탕용 닭",
+     "role": "장보기"
+    },
+    {
+     "kw": "감자",
+     "role": "장보기"
+    },
+    {
+     "kw": "당근",
+     "role": "장보기"
+    },
+    {
+     "kw": "고추장",
+     "role": "장보기"
+    },
+    {
+     "kw": "대파",
+     "role": "장보기"
+    }
+   ],
+   "home_context": {
+    "household_types": [],
+    "calendar": []
+   },
+   "answer": {
+    "core": "평소 저녁 장보기",
+    "event": "없음",
+    "guests": "없음",
+    "activity": "없음",
+    "theme": "없음",
+    "intent_id": "none"
+   },
+   "reason": "",
+   "review": "pending"
+  },
+  {
+   "test_id": "M-N12",
+   "type": "의도 없음",
+   "mall": "11st",
+   "ratio": "0:5",
+   "context_matters": "없음",
+   "pair_id": null,
+   "home": "demo",
+   "split": "main",
+   "shared_at": "2026-11-17T22:20:00+09:00",
+   "items_raw": [
+    {
+     "name": "끈이 우림 있어 편리한 분리수거 비닐봉투 20L 100매 우림 어린이집휴지봉투 종량제쓰레기봉투",
+     "qty": 1
+    },
+    {
+     "name": "크린랩 고무장갑(10개입)",
+     "qty": 1
+    },
+    {
+     "name": "고급 마카롱수세미 10매 번들 아크릴수세미",
+     "qty": 1
+    },
+    {
+     "name": "다우니 베트남 고농축 섬유유연제 대용량 향기 오래가는 동남아향 직수입 선라이즈 프레쉬 리필 3L 1개",
+     "qty": 1
+    },
+    {
+     "name": "[노브랜드] 1A 우유 900mL",
+     "qty": 1
+    }
+   ],
+   "items_meta": [
+    {
+     "kw": "종량제 봉투",
+     "role": "장보기"
+    },
+    {
+     "kw": "고무장갑",
+     "role": "장보기"
+    },
+    {
+     "kw": "수세미",
+     "role": "장보기"
+    },
+    {
+     "kw": "섬유유연제",
+     "role": "장보기"
+    },
+    {
+     "kw": "우유 900ml",
+     "role": "장보기"
+    }
+   ],
+   "home_context": {
+    "household_types": [],
+    "calendar": []
+   },
+   "answer": {
+    "core": "생활용품 비축",
+    "event": "없음",
+    "guests": "없음",
+    "activity": "없음",
+    "theme": "없음",
+    "intent_id": "none"
+   },
+   "reason": "미끼: 대청소(청소 도구 한두 개뿐)",
+   "review": "pending"
+  },
+  {
+   "test_id": "M-N13",
+   "type": "의도 없음",
+   "mall": "kurly",
+   "ratio": "0:6",
+   "context_matters": "없음",
+   "pair_id": null,
+   "home": "demo",
+   "split": "main",
+   "shared_at": "2026-11-20T19:00:00+09:00",
+   "items_raw": [
+    {
+     "name": "[라이츠] 제로-포인트-파이브 논알콜 카베르네 소비뇽 750mL",
+     "qty": 1
+    },
+    {
+     "name": "[KF365] 무항생제 1등급 한우 등심 200g (냉장)",
+     "qty": 1
+    },
+    {
+     "name": "[KS365] 3겹 천연펄프 화장지 (27m X 30롤)",
+     "qty": 1
+    },
+    {
+     "name": "[빙그레] 요플레 180g 4종 (180g X 4개) (택1)",
+     "qty": 1
+    },
+    {
+     "name": "[KF365] 무항생제 1+등급란 XL(특란) 15구",
+     "qty": 1
+    },
+    {
+     "name": "양파 1.5kg",
+     "qty": 1
+    }
+   ],
+   "items_meta": [
+    {
+     "kw": "논알콜 레드와인",
+     "role": "장보기"
+    },
+    {
+     "kw": "소고기 등심",
+     "role": "장보기"
+    },
+    {
+     "kw": "두루마리 휴지",
+     "role": "장보기"
+    },
+    {
+     "kw": "떠먹는 요거트 4개입",
+     "role": "장보기"
+    },
+    {
+     "kw": "계란 15구",
+     "role": "장보기"
+    },
+    {
+     "kw": "양파",
+     "role": "장보기"
+    }
+   ],
+   "home_context": {
+    "household_types": [],
+    "calendar": []
+   },
+   "answer": {
+    "core": "평소 장보기",
+    "event": "없음",
+    "guests": "없음",
+    "activity": "없음",
+    "theme": "없음",
+    "intent_id": "none"
+   },
+   "reason": "미끼: 기념일(꽃·초 없음)",
+   "review": "pending"
+  },
+  {
+   "test_id": "M-N14",
+   "type": "의도 없음",
+   "mall": "kurly",
+   "ratio": "0:4",
+   "context_matters": "없음",
+   "pair_id": null,
+   "home": "demo",
+   "split": "main",
+   "shared_at": "2026-11-24T22:40:00+09:00",
+   "items_raw": [
+    {
+     "name": "[제주맥주] 제주누보 프리미엄 논알콜 음료 2종 (택1)",
+     "qty": 1
+    },
+    {
+     "name": "[하림] 치킨너겟 850g",
+     "qty": 1
+    },
+    {
+     "name": "[동원샘물] 무라벨 생수 (2L X 6개)",
+     "qty": 1
+    },
+    {
+     "name": "[농심] 얼큰한 너구리 5입",
+     "qty": 1
+    }
+   ],
+   "items_meta": [
+    {
+     "kw": "논알콜 맥주 24캔",
+     "role": "장보기"
+    },
+    {
+     "kw": "냉동 치킨너겟",
+     "role": "장보기"
+    },
+    {
+     "kw": "생수 2L 6병",
+     "role": "장보기"
+    },
+    {
+     "kw": "라면 멀티팩",
+     "role": "장보기"
+    }
+   ],
+   "home_context": {
+    "household_types": [],
+    "calendar": []
+   },
+   "answer": {
+    "core": "평소 비축",
+    "event": "없음",
+    "guests": "없음",
+    "activity": "없음",
+    "theme": "없음",
+    "intent_id": "none"
+   },
+   "reason": "미끼: 경기 관람(응원 용품 없음)",
+   "review": "pending"
+  },
+  {
+   "test_id": "M-N15",
+   "type": "의도 없음",
+   "mall": "kurly",
+   "ratio": "0:5",
+   "context_matters": "없음",
+   "pair_id": null,
+   "home": "demo",
+   "split": "main",
+   "shared_at": "2026-11-05T21:15:00+09:00",
+   "items_raw": [
+    {
+     "name": "[해태] 맛동산 미니 박스 38g x 20개입",
+     "qty": 1
+    },
+    {
+     "name": "[연세우유 x 마켓컬리] 전용목장우유 900mL",
+     "qty": 1
+    },
+    {
+     "name": "[켈로그] 콘푸로스트 시리얼 600g",
+     "qty": 1
+    },
+    {
+     "name": "[Dole] 스위티오 바나나 2종 (택1)",
+     "qty": 1
+    },
+    {
+     "name": "[남양] 이오 요구르트 (80mL X 10개입)",
+     "qty": 1
+    }
+   ],
+   "items_meta": [
+    {
+     "kw": "대용량 과자 박스",
+     "role": "장보기"
+    },
+    {
+     "kw": "우유 900ml",
+     "role": "장보기"
+    },
+    {
+     "kw": "시리얼",
+     "role": "장보기"
+    },
+    {
+     "kw": "바나나",
+     "role": "장보기"
+    },
+    {
+     "kw": "요구르트",
+     "role": "장보기"
+    }
+   ],
+   "home_context": {
+    "household_types": [],
+    "calendar": []
+   },
+   "answer": {
+    "core": "아이 간식 장보기",
+    "event": "없음",
+    "guests": "없음",
+    "activity": "없음",
+    "theme": "없음",
+    "intent_id": "none"
+   },
+   "reason": "미끼: 아이 친구·방학(놀이 용품·학습지 없음)",
+   "review": "pending"
+  },
+  {
+   "test_id": "M-N16",
+   "type": "의도 없음",
+   "mall": "kurly",
+   "ratio": "0:5",
+   "context_matters": "없음",
+   "pair_id": null,
+   "home": "demo",
+   "split": "main",
+   "shared_at": "2026-11-14T18:20:00+09:00",
+   "items_raw": [
+    {
+     "name": "[오뚜기] 부침가루 1kg",
+     "qty": 1
+    },
+    {
+     "name": "[KF365] 애호박 1개",
+     "qty": 1
+    },
+    {
+     "name": "[KF365] 손질 오징어 4종, 택1 (냉동)",
+     "qty": 1
+    },
+    {
+     "name": "[KF365] 무항생제 1+등급란 XL(특란) 15구",
+     "qty": 1
+    },
+    {
+     "name": "예산 깐쪽파 150g",
+     "qty": 1
+    }
+   ],
+   "items_meta": [
+    {
+     "kw": "부침가루",
+     "role": "장보기"
+    },
+    {
+     "kw": "애호박",
+     "role": "장보기"
+    },
+    {
+     "kw": "오징어",
+     "role": "장보기"
+    },
+    {
+     "kw": "계란 15구",
+     "role": "장보기"
+    },
+    {
+     "kw": "쪽파",
+     "role": "장보기"
+    }
+   ],
+   "home_context": {
+    "household_types": [],
+    "calendar": []
+   },
+   "answer": {
+    "core": "부침개 장보기",
+    "event": "없음",
+    "guests": "없음",
+    "activity": "없음",
+    "theme": "없음",
+    "intent_id": "none"
+   },
+   "reason": "미끼: 명절(제수용품 없음)",
+   "review": "pending"
+  },
+  {
+   "test_id": "M-N17",
+   "type": "의도 없음",
+   "mall": "11st",
+   "ratio": "0:4",
+   "context_matters": "없음",
+   "pair_id": null,
+   "home": "demo",
+   "split": "main",
+   "shared_at": "2026-11-03T20:40:00+09:00",
+   "items_raw": [
+    {
+     "name": "일반형 위생용품 대용량 일회용종이컵 종이컵 184ml 1000입/위생/주방/식당/업소/사무실/탕비실/캠핑/식당",
+     "qty": 1
+    },
+    {
+     "name": "깨끗한나라 키친타올 대용량 키친타월 150매 16팩",
+     "qty": 1
+    },
+    {
+     "name": "끈이 우림 있어 편리한 분리수거 비닐봉투 20L 100매 우림 어린이집휴지봉투 종량제쓰레기봉투",
+     "qty": 1
+    },
+    {
+     "name": "아이존 크린스푼20개입.일회용수저 숟가락 국산 1봉 10개씩",
+     "qty": 1
+    }
+   ],
+   "items_meta": [
+    {
+     "kw": "종이컵 대용량",
+     "role": "장보기"
+    },
+    {
+     "kw": "키친타월",
+     "role": "장보기"
+    },
+    {
+     "kw": "종량제 봉투",
+     "role": "장보기"
+    },
+    {
+     "kw": "일회용 수저",
+     "role": "장보기"
+    }
+   ],
+   "home_context": {
+    "household_types": [],
+    "calendar": []
+   },
+   "answer": {
+    "core": "생활용품 비축",
+    "event": "없음",
+    "guests": "없음",
+    "activity": "없음",
+    "theme": "없음",
+    "intent_id": "none"
+   },
+   "reason": "미끼: 홈파티(음식·술 없음)",
+   "review": "pending"
+  },
+  {
+   "test_id": "M-N18",
+   "type": "의도 없음",
+   "mall": "kurly",
+   "ratio": "0:4",
+   "context_matters": "없음",
+   "pair_id": null,
+   "home": "demo",
+   "split": "main",
+   "shared_at": "2026-11-28T21:30:00+09:00",
+   "items_raw": [
+    {
+     "name": "[고메] 토마토치즈 피자",
+     "qty": 2
+    },
+    {
+     "name": "코카콜라 1.5L",
+     "qty": 2
+    },
+    {
+     "name": "[오리온] 포카칩 4개입 2종 (택1)",
+     "qty": 1
+    },
+    {
+     "name": "[KS365] 3겹 천연펄프 화장지 (27m X 30롤)",
+     "qty": 1
+    }
+   ],
+   "items_meta": [
+    {
+     "kw": "냉동 피자",
+     "role": "장보기"
+    },
+    {
+     "kw": "콜라 1.5L",
+     "role": "장보기"
+    },
+    {
+     "kw": "감자칩",
+     "role": "장보기"
+    },
+    {
+     "kw": "두루마리 휴지",
+     "role": "장보기"
+    }
+   ],
+   "home_context": {
+    "household_types": [],
+    "calendar": []
+   },
+   "answer": {
+    "core": "주말 간식 장보기",
+    "event": "없음",
+    "guests": "없음",
+    "activity": "없음",
+    "theme": "없음",
+    "intent_id": "none"
+   },
+   "reason": "미끼: 홈파티·영화(접시·컵·응원 용품 없음)",
+   "review": "pending"
+  },
+  {
+   "test_id": "M-N19",
+   "type": "의도 없음",
+   "mall": "kurly",
+   "ratio": "0:4",
+   "context_matters": "없음",
+   "pair_id": null,
+   "home": "demo",
+   "split": "main",
+   "shared_at": "2026-11-29T10:30:00+09:00",
+   "items_raw": [
+    {
+     "name": "유명산지 설향딸기 500g(등급:특/한단)",
+     "qty": 1
+    },
+    {
+     "name": "[건국유업] 국산 100% 생크림 200mL",
+     "qty": 1
+    },
+    {
+     "name": "[도제식빵] 구우면 더 맛있는 토스트식빵 400g",
+     "qty": 1
+    },
+    {
+     "name": "[연세우유 x 마켓컬리] 전용목장우유 900mL",
+     "qty": 1
+    }
+   ],
+   "items_meta": [
+    {
+     "kw": "딸기",
+     "role": "장보기"
+    },
+    {
+     "kw": "동물성 생크림",
+     "role": "장보기"
+    },
+    {
+     "kw": "식빵",
+     "role": "장보기"
+    },
+    {
+     "kw": "우유 900ml",
+     "role": "장보기"
+    }
+   ],
+   "home_context": {
+    "household_types": [],
+    "calendar": []
+   },
+   "answer": {
+    "core": "과일 샌드위치 장보기",
+    "event": "없음",
+    "guests": "없음",
+    "activity": "없음",
+    "theme": "없음",
+    "intent_id": "none"
+   },
+   "reason": "미끼: 홈베이킹(베이킹 재료·도구 없음)",
+   "review": "pending"
+  },
+  {
+   "test_id": "M-N20",
+   "type": "의도 없음",
+   "mall": "kurly",
+   "ratio": "0:5",
+   "context_matters": "없음",
+   "pair_id": null,
+   "home": "demo",
+   "split": "main",
+   "shared_at": "2026-12-04T22:00:00+09:00",
+   "items_raw": [
+    {
+     "name": "[히트템] 200g 초대용량 블랙 핫팩 10개입 3/6박스 (택1)",
+     "qty": 1
+    },
+    {
+     "name": "[연세우유 x 마켓컬리] 전용목장우유 900mL",
+     "qty": 1
+    },
+    {
+     "name": "[KF365] 무항생제 달걀 XL(특란) 30구(15구*2ea)",
+     "qty": 1
+    },
+    {
+     "name": "[KF365] 11brix 당도선별 제주 감귤 2.5kg",
+     "qty": 1
+    },
+    {
+     "name": "[슈가버블] 친환경 주방세제 레몬버베나 본품/리필 2종 (택1)",
+     "qty": 1
+    }
+   ],
+   "items_meta": [
+    {
+     "kw": "핫팩 10개",
+     "role": "장보기"
+    },
+    {
+     "kw": "우유 900ml",
+     "role": "장보기"
+    },
+    {
+     "kw": "계란 30구",
+     "role": "장보기"
+    },
+    {
+     "kw": "귤 5kg",
+     "role": "장보기"
+    },
+    {
+     "kw": "주방세제",
+     "role": "장보기"
+    }
+   ],
+   "home_context": {
+    "household_types": [],
+    "calendar": []
+   },
+   "answer": {
+    "core": "평소 장보기",
+    "event": "없음",
+    "guests": "없음",
+    "activity": "없음",
+    "theme": "없음",
+    "intent_id": "none"
+   },
+   "reason": "미끼: 겨울 대비(대비 물건 하나뿐)",
+   "review": "pending"
+  },
+  {
+   "test_id": "M-N21",
+   "type": "의도 없음",
+   "mall": "kurly",
+   "ratio": "0:5",
+   "context_matters": "없음",
+   "pair_id": null,
+   "home": "demo",
+   "split": "main",
+   "shared_at": "2026-11-12T17:40:00+09:00",
+   "items_raw": [
+    {
+     "name": "[농부의 꽃] 하이페리쿰 1단",
+     "qty": 1
+    },
+    {
+     "name": "[알라] 슬라이스 치즈 3종",
+     "qty": 1
+    },
+    {
+     "name": "[켈로그] 콘푸로스트 시리얼 600g",
+     "qty": 1
+    },
+    {
+     "name": "양파 1.5kg",
+     "qty": 1
+    },
+    {
+     "name": "[KF365] 무항생제 1+등급란 XL(특란) 15구",
+     "qty": 1
+    }
+   ],
+   "items_meta": [
+    {
+     "kw": "튤립 한 단",
+     "role": "장보기"
+    },
+    {
+     "kw": "슬라이스 치즈",
+     "role": "장보기"
+    },
+    {
+     "kw": "시리얼",
+     "role": "장보기"
+    },
+    {
+     "kw": "양파",
+     "role": "장보기"
+    },
+    {
+     "kw": "계란 15구",
+     "role": "장보기"
+    }
+   ],
+   "home_context": {
+    "household_types": [],
+    "calendar": []
+   },
+   "answer": {
+    "core": "평소 장보기",
+    "event": "없음",
+    "guests": "없음",
+    "activity": "없음",
+    "theme": "없음",
+    "intent_id": "none"
+   },
+   "reason": "미끼: 기념일·생일(꽃만)",
+   "review": "pending"
+  },
+  {
+   "test_id": "M-N22",
+   "type": "의도 없음",
+   "mall": "11st",
+   "ratio": "0:4",
+   "context_matters": "없음",
+   "pair_id": null,
+   "home": "demo",
+   "split": "main",
+   "shared_at": "2026-11-18T08:30:00+09:00",
+   "items_raw": [
+    {
+     "name": "국산 KF94 마스크 50매 대용량 개별포장 황사방역용 식약처인증 화이트 블랙",
+     "qty": 1
+    },
+    {
+     "name": "풀무원 다논 그릭 요거트 플레인 90 x 12개 / 유산균 프로바이오틱",
+     "qty": 1
+    },
+    {
+     "name": "코디 순수 3겹 데코 30M 30롤x3팩 /화장지 두루마리 휴지",
+     "qty": 1
+    },
+    {
+     "name": "[품질보장] 스미후루 알뜰 바나나 900g 4개 + 클라크 바나나 케이스",
+     "qty": 1
+    }
+   ],
+   "items_meta": [
+    {
+     "kw": "KF94 마스크 대용량",
+     "role": "장보기"
+    },
+    {
+     "kw": "그릭요거트",
+     "role": "장보기"
+    },
+    {
+     "kw": "두루마리 휴지",
+     "role": "장보기"
+    },
+    {
+     "kw": "바나나",
+     "role": "장보기"
+    }
+   ],
+   "home_context": {
+    "household_types": [],
+    "calendar": []
+   },
+   "answer": {
+    "core": "평소 장보기",
+    "event": "없음",
+    "guests": "없음",
+    "activity": "없음",
+    "theme": "없음",
+    "intent_id": "none"
+   },
+   "reason": "미끼: 미세먼지(대비 물건 하나뿐)",
+   "review": "pending"
+  },
+  {
+   "test_id": "M-N23",
+   "type": "의도 없음",
+   "mall": "kurly",
+   "ratio": "0:6",
+   "context_matters": "없음",
+   "pair_id": null,
+   "home": "demo",
+   "split": "main",
+   "shared_at": "2026-11-27T20:00:00+09:00",
+   "items_raw": [
+    {
+     "name": "[매일] 바이오 그릭 요거트 무가당 플레인 400g",
+     "qty": 1
+    },
+    {
+     "name": "[그래놀라 하우스] 그래놀라 300g 6종, 택1",
+     "qty": 1
+    },
+    {
+     "name": "칠레산 생 블루베리 2종 (택1)",
+     "qty": 1
+    },
+    {
+     "name": "[서울우유] 나100% 목장의 신선함이 살아있는 저지방 우유 1L",
+     "qty": 1
+    },
+    {
+     "name": "[일일특가][KF365] 대추방울토마토 750g",
+     "qty": 1
+    },
+    {
+     "name": "고랭지 햇사과 1.3kg (4~6입)",
+     "qty": 1
+    }
+   ],
+   "items_meta": [
+    {
+     "kw": "그릭요거트",
+     "role": "장보기"
+    },
+    {
+     "kw": "그래놀라",
+     "role": "장보기"
+    },
+    {
+     "kw": "블루베리",
+     "role": "장보기"
+    },
+    {
+     "kw": "저지방 우유 1L",
+     "role": "장보기"
+    },
+    {
+     "kw": "방울토마토",
+     "role": "장보기"
+    },
+    {
+     "kw": "사과",
+     "role": "장보기"
+    }
+   ],
+   "home_context": {
+    "household_types": [],
+    "calendar": []
+   },
+   "answer": {
+    "core": "평소 장보기",
+    "event": "없음",
+    "guests": "없음",
+    "activity": "없음",
+    "theme": "없음",
+    "intent_id": "none"
+   },
+   "reason": "",
+   "review": "pending"
+  },
+  {
+   "test_id": "M-N24",
+   "type": "의도 없음",
+   "mall": "11st",
+   "ratio": "0:8",
+   "context_matters": "없음",
+   "pair_id": null,
+   "home": "demo",
+   "split": "main",
+   "shared_at": "2026-11-25T21:20:00+09:00",
+   "items_raw": [
+    {
+     "name": "베리크린 식기세척기세제(액체형) 1L + 식기세척기린스(액체형) 1L",
+     "qty": 1
+    },
+    {
+     "name": "고급 마카롱수세미 10매 번들 아크릴수세미",
+     "qty": 1
+    },
+    {
+     "name": "위생랩 친환경 산화생분해 제로웨이스트 투명 렙",
+     "qty": 1
+    },
+    {
+     "name": "크린랩 위생장갑 고무장갑 지퍼백 호일 롤백 다시백 크린백 수세미",
+     "qty": 1
+    },
+    {
+     "name": "깨끗한나라 키친타올 대용량 키친타월 150매 16팩",
+     "qty": 1
+    },
+    {
+     "name": "베지밀 검은콩과 검은참깨 두유 190ml 24개 (소비기한 27년 4월 20일)",
+     "qty": 1
+    },
+    {
+     "name": "빠른 배송 계란 계란한판 15구 동물복지계란 난각번호 1번 무항생제 곡성 자연 방목 초란 서치D2",
+     "qty": 1
+    },
+    {
+     "name": "국내산 단단한 무안 햇 양파 중형 3kg",
+     "qty": 1
+    }
+   ],
+   "items_meta": [
+    {
+     "kw": "식기세척기 세제",
+     "role": "장보기"
+    },
+    {
+     "kw": "수세미",
+     "role": "장보기"
+    },
+    {
+     "kw": "위생랩",
+     "role": "장보기"
+    },
+    {
+     "kw": "지퍼백",
+     "role": "장보기"
+    },
+    {
+     "kw": "키친타월",
+     "role": "장보기"
+    },
+    {
+     "kw": "두유 24팩",
+     "role": "장보기"
+    },
+    {
+     "kw": "계란 15구",
+     "role": "장보기"
+    },
+    {
+     "kw": "양파",
+     "role": "장보기"
+    }
+   ],
+   "home_context": {
+    "household_types": [],
+    "calendar": []
+   },
+   "answer": {
+    "core": "생활용품 장보기",
+    "event": "없음",
+    "guests": "없음",
+    "activity": "없음",
+    "theme": "없음",
+    "intent_id": "none"
+   },
+   "reason": "",
+   "review": "pending"
+  },
+  {
+   "test_id": "M-N25",
+   "type": "의도 없음",
+   "mall": "11st",
+   "ratio": "0:5",
+   "context_matters": "없음",
+   "pair_id": null,
+   "home": "demo",
+   "split": "main",
+   "shared_at": "2026-11-30T22:10:00+09:00",
+   "items_raw": [
+    {
+     "name": "카카오프렌즈 춘식이 더보틀 엣지 원터치 이중스텐 텀블러 보온보냉 물통 물병 초등학생 유아 어린이 아동 보온병",
+     "qty": 1
+    },
+    {
+     "name": "그릭데이 그릭요거트 시그니처 100g (4개입)",
+     "qty": 1
+    },
+    {
+     "name": "자연촌 국산콩 맛있는두부 300g",
+     "qty": 1
+    },
+    {
+     "name": "[오늘수확] 국내산 여주 신선한 깐대파 1kg 2kg 싱싱한 대파",
+     "qty": 1
+    },
+    {
+     "name": "코디 순수 3겹 데코 30M 30롤x3팩 /화장지 두루마리 휴지",
+     "qty": 1
+    }
+   ],
+   "items_meta": [
+    {
+     "kw": "카카오프렌즈 춘식이 텀블러",
+     "role": "장보기"
+    },
+    {
+     "kw": "떠먹는 요거트 4개입",
+     "role": "장보기"
+    },
+    {
+     "kw": "두부",
+     "role": "장보기"
+    },
+    {
+     "kw": "대파",
+     "role": "장보기"
+    },
+    {
+     "kw": "두루마리 휴지",
+     "role": "장보기"
+    }
+   ],
+   "home_context": {
+    "household_types": [],
+    "calendar": []
+   },
+   "answer": {
+    "core": "평소 장보기",
+    "event": "없음",
+    "guests": "없음",
+    "activity": "없음",
+    "theme": "없음",
+    "intent_id": "none"
+   },
+   "reason": "캐릭터 일상 물건 → theme 없음",
+   "review": "pending"
+  }
+ ]
+}
