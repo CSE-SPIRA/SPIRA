@@ -780,33 +780,41 @@ class _GoogleRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final muted = f2Text(F2Tokens.typeSupport, color: F2Tokens.muted);
     final connected = app.calendarConnected;
-    return Row(
-      key: const ValueKey('calendar-google'),
-      children: [
-        Expanded(
-          child: Wrap(
-            spacing: 6,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              KoreanText(
-                connected ? 'Google 캘린더 연결됨' : 'Google 연결 안 됨',
-                style: muted,
+    return LayoutBuilder(
+      builder: (context, constraints) => Row(
+        key: const ValueKey('calendar-google'),
+        children: [
+          Expanded(
+            child: Wrap(
+              spacing: 6,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                KoreanText(
+                  connected ? 'Google 캘린더 연결됨' : 'Google 연결 안 됨',
+                  style: muted,
+                ),
+              ],
+            ),
+          ),
+          if (connected)
+            TextButton(
+              style: f2ButtonStyle(
+                side: const BorderSide(color: F2Tokens.lineStrong),
               ),
-            ],
-          ),
-        ),
-        TextButton(
-          style: f2ButtonStyle(
-            side: const BorderSide(color: F2Tokens.lineStrong),
-          ),
-          onPressed: app.busy
-              ? null
-              : connected
-              ? app.disconnectGoogle
-              : app.connectGoogle,
-          child: KoreanText(connected ? 'Google 연결 해제' : 'Google 연결'),
-        ),
-      ],
+              onPressed: app.busy ? null : app.disconnectGoogle,
+              child: const KoreanText('Google 연결 해제'),
+            )
+          else
+            ConstrainedBox(
+              constraints: BoxConstraints(
+                maxWidth: constraints.maxWidth * 2 / 3,
+              ),
+              child: GoogleSignInButton(
+                onPressed: app.busy ? null : app.connectGoogle,
+              ),
+            ),
+        ],
+      ),
     );
   }
 }

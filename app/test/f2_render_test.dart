@@ -866,7 +866,7 @@ Future<void> _renderSetup(WidgetTester tester, String id) async {
   );
   if (id != 'setup-01-welcome') await tapText(tester, '시작하기');
   if (const ['setup-04', 'setup-05', 'setup-06'].any(id.startsWith)) {
-    await tapText(tester, 'Google로 계속');
+    await tapText(tester, 'Google 계정으로 계속');
     expect(app.step, SetupStep.calendar);
     if (id.startsWith('setup-05')) {
       expect(find.textContaining('Google에 연결하지 못했어요.'), findsOneWidget);

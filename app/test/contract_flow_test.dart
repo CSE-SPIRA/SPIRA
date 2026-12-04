@@ -478,7 +478,7 @@ Future<void> resumeApp(WidgetTester tester) async {
 Future<void> connectCalendar(WidgetTester tester, AppController app) async {
   await openApp(tester, app);
   await tapText(tester, '시작하기');
-  await tapText(tester, 'Google로 계속');
+  await tapText(tester, 'Google 계정으로 계속');
   await tapText(tester, '2인');
   await tapText(tester, '우리 집 만들기');
   await tapText(tester, '다음');
@@ -766,7 +766,7 @@ void main() {
         ),
       );
       await tapText(tester, '시작하기');
-      await tapText(tester, 'Google로 계속');
+      await tapText(tester, 'Google 계정으로 계속');
       await tapText(tester, '2인');
       await tapText(tester, '우리 집 만들기');
       expect(
@@ -828,7 +828,7 @@ void main() {
     ]) {
       failure = error;
       store.failSetupWrite = error == null;
-      await tapText(tester, 'Google로 계속');
+      await tapText(tester, 'Google 계정으로 계속');
       expect(app.step, SetupStep.calendar);
       expect(app.calendarConnected, isFalse);
       for (final candidate in messages) {
@@ -2815,11 +2815,11 @@ void main() {
       expect(find.widgetWithText(FilterChip, '2인'), findsNothing);
       expect(find.text('2인'), findsOneWidget);
       expect(find.text('예시 집'), findsNothing);
-      expect(find.text('Google 연결'), findsNothing);
+      expect(find.text('Google 계정으로 계속'), findsNothing);
       final samples = peer.calendars.single;
       expect(samples.events.first.title, '생일 파티');
       await tapTab(tester, '캘린더');
-      await tapText(tester, 'Google 연결');
+      await tapText(tester, 'Google 계정으로 계속');
       expect(peer.calendars, hasLength(2));
       expect(peer.calendars.last.events.single.title, event.title);
       final bar = find.byKey(const ValueKey('event-upcoming'));
@@ -2901,9 +2901,8 @@ void main() {
             wire.Calendar(events: events),
       );
       await openApp(tester, app, size: const Size(390, 844));
-      await app.connectGoogle();
-      await tester.pumpAndSettle();
       await tapTab(tester, '캘린더');
+      await tapText(tester, 'Google 계정으로 계속');
       final day = find.byKey(
         ValueKey(today.toIso8601String().substring(0, 10)),
       );
@@ -3404,7 +3403,7 @@ void main() {
       expect(app.household, 'h_042');
       expect(app.step, SetupStep.ready);
       expect(find.byKey(const ValueKey('home-tabs')), findsOneWidget);
-      expect(find.text('Google로 계속'), findsNothing);
+      expect(find.text('Google 계정으로 계속'), findsNothing);
       expect(peer.requests.map((r) => '${r.method} ${r.url.path}'), [
         'GET /v1/households/h_042/cards',
         'GET /v1/households/h_042/episodes',
@@ -3648,7 +3647,7 @@ void main() {
       expect(find.text('Google 캘린더'), findsOneWidget);
       expect(find.text('Google 연결 없이 시작할 수 있어요.'), findsOneWidget);
       expect(find.widgetWithText(FilledButton, '건너뛰기'), findsOneWidget);
-      expect(find.text('Google로 계속'), findsNothing);
+      expect(find.text('Google 계정으로 계속'), findsNothing);
       expect(find.text('1 / 4'), findsOneWidget);
       expectTopBar(tester);
       expect(peer.requests, hasLength(initialRequests));
