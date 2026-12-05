@@ -1,0 +1,15 @@
+# develop에 서버가 쓰는 코드가 들어오면 AWS 서버에 올린다. 방법은 CSE-SPIRA/SPIRA_deploy의 server-deploy에 있고,
+# 실제로 서버를 바꾸기 전에 environment aws의 승인을 기다린다.
+name: deploy
+on:
+  push:
+    branches: [develop]
+    paths: ["server/**", "contracts/**"]
+jobs:
+  aws:
+    uses: CSE-SPIRA/SPIRA_deploy/.github/workflows/server-deploy.yml@main
+    with:
+      sha: ${{ github.sha }}
+    permissions:
+      id-token: write
+      contents: read

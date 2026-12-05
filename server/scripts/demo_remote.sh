@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# The laptop side of the demo against a deployed server (deploy/aws/README.md): MQTT, Simulator, hub and demo shell,
+# The laptop side of the demo against a deployed server (CSE-SPIRA/SPIRA_deploy, aws/README.md): MQTT, Simulator, hub and demo shell,
 # with the same run lines as server/scripts/demo_live.sh but no local server. Ctrl+C stops all of them.
 #
 #   server/scripts/demo_remote.sh            from the repository root

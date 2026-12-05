@@ -1,3 +1,0 @@
-api.spirademo.click {
-    reverse_proxy api:8000
-}
