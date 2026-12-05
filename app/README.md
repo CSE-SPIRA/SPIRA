@@ -44,14 +44,17 @@ connection code and enter it on the home Hub.
 
 To enable Google Calendar, register `org.cse_spira.spira_app` and the signing
 SHA-1 as an Android OAuth client, enable Calendar API, and set the Web client
-ID in `SPIRA_GOOGLE_CLIENT_ID`. Connected events are read from the primary
-calendar for 14 days and synced to the Server. Disconnect Google from **캘린더**
-to go back to the App's own events. Fixture and preview show **예시 일정** with
-the replay dates. With `SPIRA_PEER=server`, the App starts from the demo
-home's calendar (`server/dev/home.demo.yaml`, resolved on Server time like the
-Server's seed) and keeps it on the phone. Add, edit or delete events on
-**캘린더**; the next 14 days go to the Server after each change, and again when
+ID in `SPIRA_GOOGLE_CLIENT_ID`. The App reads the primary calendar for 14 days
+with read-only access. Add, edit or delete events on **캘린더**. These changes
+stay on the phone and are applied to each Google read. The merged events for
+the next 14 days go to the Server after each change, and again when
 `GET …/calendar` shows other ids or times (for example after **새로 시작**).
+Disconnect Google from **캘린더** to clear the phone's Google calendar edits.
+Connect again to choose a Google account. While disconnected, fixture and
+preview show **예시 일정** with the replay dates. With `SPIRA_PEER=server`, the
+App starts from the demo home's calendar (`server/dev/home.demo.yaml`, resolved
+on Server time like the Server's seed) and keeps it on the phone. Its events
+for the next 14 days sync to the Server in the same way.
 The Server tags the events after accepting the calendar and keeps no titles.
 Household types shown on **우리 집** are read from the Server.
 [Flutter Android sign-in setup](https://pub.dev/packages/google_sign_in_android)

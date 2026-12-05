@@ -85,15 +85,28 @@ masked count, and the card start when available. Main's memory sheet includes
 line timing, restoration outcomes and notes when received in a card. Calendar
 re-reads the line states and feedback from the rationale.
 
-Below the month row, Calendar MUST show `예시 일정` in muted type while the
-fixture or preview samples are shown. Where the phone can read Google Calendar, that line instead reads
-`예시 일정 · Google 연결 안 됨` or `Google 캘린더 연결됨` and ends with
-`Google 연결` or `Google 연결 해제`.
+On phones without a Google client, Calendar MUST show `예시 일정` in muted type
+below the month row while fixture or preview samples are shown. Where the phone
+can read Google Calendar, Calendar MUST show only the full-width
+`Google 계정으로 계속` button with a single-line label when disconnected. When
+connected, Calendar MUST show `Google 캘린더 연결됨` and `Google 연결 해제` on
+the same row.
 
-The App MUST read the next 14 days of Google events on the phone. A connected
-Google calendar MUST replace any other events, including when it has no events.
-Fixture and preview show `예시 일정` with the bundled replay dates and send them
-with `PUT …/calendar`.
+The connect button in Calendar and Setup MUST use the Neutral theme from [Google's branding guidelines](https://developers.google.com/identity/branding-guidelines).
+
+The App MUST read the next 14 days from the connected account's primary Google
+calendar using read-only access. Calendar MUST offer `일정 추가` on the selected
+day and let the user edit or delete any event while connected. The App MUST
+keep additions, replacements by Google event ID and deletions on the phone
+across calendar reads and restarts. Additions MUST use IDs that cannot collide
+with Google event IDs. Calendar and cards MUST use the merged list.
+
+The App MUST send the merged events within the next 14 days with
+`PUT …/calendar`. At most once per 30 seconds of Server time, it MUST read
+`GET …/calendar` and resend the merged list if the stored IDs or times differ.
+Disconnecting MUST clear the edits and restore the disconnected calendar.
+Connecting again MUST open the Google account chooser. Fixture and preview use
+the bundled replay dates when disconnected and send them with `PUT …/calendar`.
 
 With `SPIRA_PEER=server` and Google disconnected, the App MUST own the
 household's calendar and keep its titles on the phone. It MUST start from the
@@ -148,7 +161,7 @@ a household MUST require only the Server connection.
 | ID | Requirement |
 | --- | --- |
 | ON-1 | First-run Setup MUST open with the larger SPIRA mark, `온라인 주문을 보고, 그날에 맞춰 집을 미리 준비해요.` and `시작하기`. The next four steps MUST show progress from `1 / 4` (Google) through `가구 유형`, the connection code and `집 기기 확인` (`4 / 4`). |
-| ON-1a | With a Google client, step 1 MUST show `Google 계정으로 시작`, `앞으로 14일의 일정을 참고해 준비할게요.`, `Google로 계속` and `건너뛰기`. Without a client, step 1 MUST offer only `건너뛰기`. Canceling MUST leave the Google step visible with no error. Other sign-in or authorization failures MUST show `Google에 연결하지 못했어요. 건너뛰고 나중에 캘린더에서 연결할 수 있어요.` Calendar read and sync failures MUST use calendar messages. Setup save failures MUST use the setup save message. Connected events MUST sync to `PUT …/calendar` after the household exists. |
+| ON-1a | With a Google client, step 1 MUST show `Google 계정으로 시작`, `앞으로 14일의 일정을 참고해 준비할게요.`, `Google 계정으로 계속` and `건너뛰기`. Without a client, step 1 MUST offer only `건너뛰기`. Canceling MUST leave the Google step visible with no error. Other sign-in or authorization failures MUST show `Google에 연결하지 못했어요. 건너뛰고 나중에 캘린더에서 연결할 수 있어요.` Calendar read and sync failures MUST use calendar messages. Setup save failures MUST use the setup save message. Connected events MUST sync to `PUT …/calendar` after the household exists. |
 | ON-2 | The user MUST be able to select multiple household types. Chips MUST keep their size. Setup and Our Home use F2 selection styling. During Setup, a blocked combination from the household type contract MUST disable `우리 집 만들기` and show a reason above it. Rare combinations MUST remain selectable with no message. A 422 `household_types_invalid` response MUST show the Server's Korean reason inline when available, with a generic Korean fallback. (APP-12) |
 | ON-3 | Household creation MUST display the returned `hub_api_key` as a copyable connection code, with instructions for entering it on the Hub. |
 | ON-4, ON-5 | The device step MUST show the grouped fixed demo home inventory with its delegation exceptions and a delegation hint while the delegation route is unavailable. |

@@ -66,6 +66,82 @@ ButtonStyle f2ActionStyle({bool primary = true}) => f2ButtonStyle(
   fontSize: F2Tokens.typeBody,
 );
 
+class GoogleSignInButton extends StatelessWidget {
+  const GoogleSignInButton({
+    super.key,
+    required this.onPressed,
+    this.primary = false,
+    this.singleLine = false,
+  });
+
+  // Google's Neutral Android button: https://developers.google.com/identity/branding-guidelines
+  static const _background = Color(0xFFF2F2F2);
+  static const _foreground = Color(0xFF1F1F1F);
+  static const _logoAsset = 'assets/google/g-logo.png';
+  static const _logoSize = 20.0;
+  static const _edgePadding = 12.0;
+  static const _logoGap = 10.0;
+  static const _label = 'Google 계정으로 계속';
+  static const _labelWeight = FontWeight.w500;
+  static const _disabledOpacity = 0.38;
+
+  final VoidCallback? onPressed;
+  final bool primary;
+  final bool singleLine;
+
+  @override
+  Widget build(BuildContext context) {
+    final verticalPadding = primary ? 13.0 : 7.0;
+    final fontSize = primary ? F2Tokens.typeBody : F2Tokens.typeSupport;
+    final style =
+        f2ButtonStyle(
+          background: _background,
+          foreground: _foreground,
+          disabledBackground: _background,
+          disabledForeground: _foreground,
+          side: BorderSide.none,
+          shape: primary
+              ? const RoundedRectangleBorder(borderRadius: f2Tile)
+              : const StadiumBorder(),
+          padding: EdgeInsets.symmetric(
+            horizontal: _edgePadding,
+            vertical: verticalPadding,
+          ),
+        ).copyWith(
+          textStyle: WidgetStatePropertyAll(
+            f2Text(fontSize, weight: _labelWeight),
+          ),
+        );
+    return Opacity(
+      opacity: onPressed == null ? _disabledOpacity : 1,
+      child: TextButton(
+        onPressed: onPressed,
+        style: style,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          spacing: _logoGap,
+          children: [
+            Image.asset(
+              _logoAsset,
+              width: _logoSize,
+              height: _logoSize,
+              excludeFromSemantics: true,
+            ),
+            Flexible(
+              child: singleLine
+                  ? const FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: KoreanText(_label, maxLines: 1),
+                    )
+                  : const KoreanText(_label),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 enum F2NoticeWeight { lead, body, support }
 
 class F2Notice extends StatelessWidget {

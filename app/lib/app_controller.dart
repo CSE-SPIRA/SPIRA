@@ -38,6 +38,8 @@ enum SetupStep { welcome, calendar, household, connection, devices, ready }
 const _idlePollInterval = Duration(seconds: 30);
 const _activePollInterval = Duration(seconds: 3);
 const _calendarSyncError = '캘린더를 동기화하지 못했어요.';
+// Google event IDs use base32hex, with "_" also used for recurring instances.
+const _phoneEventPrefix = 'local:';
 
 typedef MemoryDate = ({String episodeId, String cardId, String startsAt});
 typedef _ObservedCardDate = ({MemoryDate date, String? sharedAt});
@@ -96,6 +98,7 @@ class AppController extends ChangeNotifier {
   String get _snapshotKey => 'spira.snapshot.v1.$_scope';
   String get _calendarKey => 'spira.calendar.v1.$_scope';
   String get _ownCalendarKey => 'spira.own-calendar.v1.$_scope';
+  String get _googleEditsKey => 'spira.google-calendar-edits.v1.$_scope';
   String get _orderShotsKey => 'spira.order-shots.v1.$_scope';
   String get _serverTokenKey => 'spira.server-token.v1.$_environment';
   String get _connectionKey => 'spira.connection.v1.$_environment';
@@ -159,7 +162,9 @@ class AppController extends ChangeNotifier {
   ({String sourceId, String sharedAt, List<GalleryImage> images})? _gallery;
   bool get hasPendingSelection => _gallery != null;
 
-  wire.Calendar _googleCalendar = wire.Calendar(events: []);
+  wire.Calendar? _googleCalendar;
+  // A null entry hides an event by ID. Replacements keep the Google ID.
+  Map<String, wire.CalendarEvent?> _googleEdits = {};
   // Against a Server the App owns its calendar (titles stay on the phone): the demo home's events at first,
   // then what the user adds, edits or deletes. Events within the next 14 days go to the Server.
   List<wire.CalendarEvent>? _ownEvents;
@@ -170,8 +175,17 @@ class AppController extends ChangeNotifier {
   bool get _usesReplayCalendar => fixture || browserPreview;
   bool get showsSampleCalendar => !_calendarConnected && _usesReplayCalendar;
   bool get ownsCalendar => !_calendarConnected && !_usesReplayCalendar;
+  bool get canEditCalendar => _calendarConnected || ownsCalendar;
   wire.Calendar get displayCalendar {
-    if (_calendarConnected) return _googleCalendar;
+    if (_calendarConnected) {
+      final events = <String, wire.CalendarEvent?>{
+        for (final event
+            in _googleCalendar?.events ?? const <wire.CalendarEvent>[])
+          event.id: event,
+        ..._googleEdits,
+      };
+      return wire.Calendar(events: events.values.nonNulls.toList());
+    }
     if (_usesReplayCalendar) return sampleCalendar;
     return wire.Calendar(events: _ownEvents ?? const []);
   }
@@ -446,6 +460,19 @@ class AppController extends ChangeNotifier {
       final own = await store.read(_ownCalendarKey);
       if (own != null) _ownEvents = wire.calendarFromJson(own).events;
     }
+    if (_calendarConnected) {
+      final edits = await store.read(_googleEditsKey);
+      if (edits != null) {
+        _googleEdits = (jsonDecode(edits) as Map<String, dynamic>).map(
+          (id, value) => MapEntry(
+            id,
+            value == null
+                ? null
+                : _readGoogleEdit(value as Map<String, dynamic>),
+          ),
+        );
+      }
+    }
     final cached = await store.read(_snapshotKey);
     if (cached == null) return;
     final value = jsonDecode(cached) as Map<String, dynamic>;
@@ -682,9 +709,14 @@ class AppController extends ChangeNotifier {
   Future<void> connectGoogle() async {
     if (busy || _calendarConnected) return;
     await _setup(() async {
-      await _connectCalendar();
-      await _saveSetup();
-      await resendCalendar(selected: _googleCalendar);
+      final reader = readCalendar;
+      if (reader == null) throw StateError('Calendar unavailable');
+      final calendar = await reader(interactive: true);
+      await _saveSetup(calendarConnected: true);
+      _googleCalendar = calendar;
+      _calendarConnected = true;
+      _calendarCheckedAt = null;
+      await resendCalendar(selected: calendar);
     });
     if (setupError case final error?) {
       calendarError = error;
@@ -692,27 +724,20 @@ class AppController extends ChangeNotifier {
     }
   }
 
-  Future<void> _connectCalendar() async {
-    final reader = readCalendar;
-    if (reader == null) throw StateError('Calendar unavailable');
-    _googleCalendar = await reader(interactive: true);
-    _calendarConnected = true;
-    calendarError = null;
-  }
-
   Future<void> disconnectGoogle() async {
     if (busy || !_calendarConnected) return;
     await _setup(() async {
-      await disconnectCalendar?.call();
-      _calendarConnected = false;
-      _googleCalendar = wire.Calendar(events: []);
-      _calendarCheckedAt = null;
-      await _saveSetup();
-      if (_usesReplayCalendar) {
-        await resendCalendar();
-      } else {
-        await sync();
-      }
+      await _queueCalendar(() async {
+        await disconnectCalendar?.call();
+        await _saveGoogleEdits({});
+        _googleEdits = {};
+        _googleCalendar = null;
+        _calendarConnected = false;
+        _calendarCheckedAt = null;
+        await _saveSetup();
+      });
+      if (!_usesReplayCalendar) await sync();
+      await resendCalendar();
     });
     if (setupError case final error?) {
       calendarError = error;
@@ -723,12 +748,22 @@ class AppController extends ChangeNotifier {
   Future<void> resendCalendar({wire.Calendar? selected}) =>
       _syncCalendar(selected: selected);
 
+  Future<void> _queueCalendar(Future<void> Function() work) {
+    final next = _calendarQueue.then((_) async {
+      if (!_disposed) await work();
+    });
+    _calendarQueue = next.then<void>(
+      (_) {},
+      onError: (Object _, StackTrace _) {},
+    );
+    return next;
+  }
+
   Future<void> _syncCalendar({wire.Calendar? selected, DateTime? serverTime}) {
     final id = household;
     if (starting || _disposed || id == null) return Future<void>.value();
     // A full replacement must follow any older read already in flight.
-    return _calendarQueue = _calendarQueue.then((_) async {
-      if (_disposed) return;
+    return _queueCalendar(() async {
       try {
         if (!_calendarConnected) {
           if (_usesReplayCalendar) {
@@ -738,11 +773,15 @@ class AppController extends ChangeNotifier {
             if (now == null) return;
             await _syncOwnCalendar(id, now);
           }
-        } else if (readCalendar case final reader? when serverTime == null) {
-          final calendar = selected ?? await reader(interactive: false);
-          if (_disposed || !_calendarConnected) return;
-          _googleCalendar = calendar;
-          await _sendCalendar(id, calendar);
+        } else if (serverTime == null) {
+          if (readCalendar case final reader?) {
+            _googleCalendar = selected ?? await reader(interactive: false);
+            await _sendCalendar(id, _googleCalendarToSend());
+          }
+        } else {
+          // A restart with a failed Google read must not replace the Server list with an empty one.
+          if (_googleCalendar == null || !_calendarCheckDue(serverTime)) return;
+          await _reconcileCalendar(id, _googleCalendarToSend());
         }
         calendarError = null;
       } catch (error) {
@@ -763,22 +802,36 @@ class AppController extends ChangeNotifier {
       await _saveOwnCalendar();
       _change();
     }
+    if (!_calendarCheckDue(now)) return;
+    final send = wire.Calendar(events: calendarToSend(_ownEvents!, now));
+    await _reconcileCalendar(id, send);
+  }
+
+  bool _calendarCheckDue(DateTime now) {
     final checked = _calendarCheckedAt;
     if (checked != null && now.difference(checked).abs() < _idlePollInterval) {
-      return;
+      return false;
     }
     _calendarCheckedAt = now;
-    final send = wire.Calendar(events: calendarToSend(_ownEvents!, now));
+    return true;
+  }
+
+  wire.Calendar _googleCalendarToSend() => wire.Calendar(
+    events: calendarToSend(displayCalendar.events, DateTime.now()),
+  );
+
+  // Resend only on a mismatch: every PUT bumps the Server's calendar revision and discards tagging in flight.
+  Future<void> _reconcileCalendar(String id, wire.Calendar send) async {
     wire.CalendarState? stored;
     try {
       stored = await api.calendarState(id);
     } on AppApiException catch (error) {
       if (!const {404, 405, 501}.contains(error.status)) rethrow;
     }
-    if (stored == null) {
-      await _sendCalendar(id, send);
-    } else if (!sameCalendar(stored.events, send.events)) {
+    if (stored != null && !sameCalendar(stored.events, send.events)) {
       await _sendCalendar(id, send, force: true);
+    } else if (stored == null) {
+      await _sendCalendar(id, send);
     }
   }
 
@@ -787,39 +840,136 @@ class AppController extends ChangeNotifier {
     jsonEncode(wire.Calendar(events: _ownEvents ?? const []).toJson()),
   );
 
+  wire.CalendarEvent _readGoogleEdit(Map<String, dynamic> json) {
+    final event = wire.CalendarEvent.fromJson(json);
+    if (json['allDay'] != true) return event;
+    return GoogleCalendarEvent(
+      id: event.id,
+      title: event.title,
+      start: event.start,
+      end: event.end,
+      allDay: true,
+    );
+  }
+
+  Future<void> _saveGoogleEdits(Map<String, wire.CalendarEvent?> edits) =>
+      store.write(
+        _googleEditsKey,
+        jsonEncode(
+          edits.map(
+            (id, event) => MapEntry(
+              id,
+              event == null
+                  ? null
+                  : {
+                      ...event.toJson(),
+                      if (event is GoogleCalendarEvent && event.allDay)
+                        'allDay': true,
+                    },
+            ),
+          ),
+        ),
+      );
+
+  Future<void> _editGoogleCalendar(
+    void Function(Map<String, wire.CalendarEvent?>) edit,
+  ) {
+    final householdId = household;
+    if (householdId == null || busy) return Future<void>.value();
+    return _queueCalendar(() async {
+      if (!_calendarConnected) return;
+      try {
+        final edits = {..._googleEdits};
+        edit(edits);
+        await _saveGoogleEdits(edits);
+        _googleEdits = edits;
+        // Until the first Google read succeeds, the phone has only the edits.
+        if (_googleCalendar != null) {
+          await _sendCalendar(householdId, _googleCalendarToSend());
+          calendarError = null;
+        }
+      } catch (error) {
+        calendarError = _error(error, '일정을 보내지 못했어요.');
+      }
+      _change();
+    });
+  }
+
   /// Adds an event, or replaces the one with [id], and sends the next 14 days to the Server.
   Future<void> saveEvent({
     String? id,
     required String title,
     required DateTime start,
     required DateTime end,
-  }) => _editCalendar((events) {
-    final event = wire.CalendarEvent(
-      id: id ?? 'u${DateTime.now().microsecondsSinceEpoch}',
-      title: title.trim(),
-      start: seoulIso(start),
-      end: seoulIso(end),
-    );
-    final index = events.indexWhere((e) => e.id == event.id);
-    if (index < 0) {
-      events.add(event);
-    } else {
-      events[index] = event;
+  }) {
+    final startsAt = seoulIso(start);
+    final endsAt = seoulIso(end);
+    if (_calendarConnected) {
+      return _editGoogleCalendar((edits) {
+        final previous = displayCalendar.events
+            .where((event) => event.id == id)
+            .firstOrNull;
+        final eventId =
+            id ??
+            '$_phoneEventPrefix${DateTime.now().microsecondsSinceEpoch}-${Random.secure().nextInt(1 << 32)}';
+        final allDay =
+            previous is GoogleCalendarEvent &&
+            previous.allDay &&
+            startsAt.endsWith('T00:00:00+09:00') &&
+            endsAt.endsWith('T00:00:00+09:00');
+        edits[eventId] = allDay
+            ? GoogleCalendarEvent(
+                id: eventId,
+                title: title.trim(),
+                start: startsAt,
+                end: endsAt,
+                allDay: true,
+              )
+            : wire.CalendarEvent(
+                id: eventId,
+                title: title.trim(),
+                start: startsAt,
+                end: endsAt,
+              );
+      });
     }
-  });
+    return _editOwnCalendar((events) {
+      final event = wire.CalendarEvent(
+        id: id ?? 'u${DateTime.now().microsecondsSinceEpoch}',
+        title: title.trim(),
+        start: startsAt,
+        end: endsAt,
+      );
+      final index = events.indexWhere((e) => e.id == event.id);
+      if (index < 0) {
+        events.add(event);
+      } else {
+        events[index] = event;
+      }
+    });
+  }
 
-  Future<void> deleteEvent(String id) =>
-      _editCalendar((events) => events.removeWhere((e) => e.id == id));
+  Future<void> deleteEvent(String id) {
+    if (_calendarConnected) {
+      return _editGoogleCalendar((edits) {
+        if (id.startsWith(_phoneEventPrefix)) {
+          edits.remove(id);
+        } else {
+          edits[id] = null;
+        }
+      });
+    }
+    return _editOwnCalendar((events) => events.removeWhere((e) => e.id == id));
+  }
 
-  Future<void> _editCalendar(void Function(List<wire.CalendarEvent>) edit) {
+  Future<void> _editOwnCalendar(void Function(List<wire.CalendarEvent>) edit) {
     final id = household;
     if (!ownsCalendar || id == null) return Future<void>.value();
     final events = [...?_ownEvents];
     edit(events);
     _ownEvents = events;
     _change();
-    return _calendarQueue = _calendarQueue.then((_) async {
-      if (_disposed) return;
+    return _queueCalendar(() async {
       try {
         await _saveOwnCalendar();
         final now = _serverNow ?? DateTime.now();
@@ -1484,7 +1634,7 @@ class AppController extends ChangeNotifier {
         }
       }
       _serverNow = profileTime = serverTime;
-      if (!_calendarConnected && !_usesReplayCalendar) {
+      if (_calendarConnected || !_usesReplayCalendar) {
         calendarTime = serverTime;
       }
     } catch (error) {

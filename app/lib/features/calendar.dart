@@ -268,10 +268,10 @@ class _PreparationCalendarState extends State<PreparationCalendar> {
                 _memory = entry;
               }
             }),
-            onAdd: app.ownsCalendar
+            onAdd: app.canEditCalendar
                 ? () => showEventEditor(context, app, day: selected)
                 : null,
-            onEdit: app.ownsCalendar
+            onEdit: app.canEditCalendar
                 ? (event) =>
                       showEventEditor(context, app, day: selected, event: event)
                 : null,
@@ -779,33 +779,31 @@ class _GoogleRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final muted = f2Text(F2Tokens.typeSupport, color: F2Tokens.muted);
-    final connected = app.calendarConnected;
     return Row(
       key: const ValueKey('calendar-google'),
       children: [
-        Expanded(
-          child: Wrap(
-            spacing: 6,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              KoreanText(
-                connected ? 'Google 캘린더 연결됨' : 'Google 연결 안 됨',
-                style: muted,
-              ),
-            ],
+        if (app.calendarConnected) ...[
+          Expanded(
+            child: Wrap(
+              spacing: 6,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [KoreanText('Google 캘린더 연결됨', style: muted)],
+            ),
           ),
-        ),
-        TextButton(
-          style: f2ButtonStyle(
-            side: const BorderSide(color: F2Tokens.lineStrong),
+          TextButton(
+            style: f2ButtonStyle(
+              side: const BorderSide(color: F2Tokens.lineStrong),
+            ),
+            onPressed: app.busy ? null : app.disconnectGoogle,
+            child: const KoreanText('Google 연결 해제'),
           ),
-          onPressed: app.busy
-              ? null
-              : connected
-              ? app.disconnectGoogle
-              : app.connectGoogle,
-          child: KoreanText(connected ? 'Google 연결 해제' : 'Google 연결'),
-        ),
+        ] else
+          Expanded(
+            child: GoogleSignInButton(
+              singleLine: true,
+              onPressed: app.busy ? null : app.connectGoogle,
+            ),
+          ),
       ],
     );
   }

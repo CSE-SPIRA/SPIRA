@@ -96,12 +96,11 @@ class SetupScreen extends StatelessWidget {
           spacing: 8,
           children: [
             if (canConnect)
-              FilledButton(
-                style: f2ActionStyle(),
+              GoogleSignInButton(
+                primary: true,
                 onPressed: app.busy
                     ? null
                     : () => app.finishCalendar(connect: true),
-                child: const KoreanText('Google로 계속'),
               ),
             FilledButton(
               style: f2ActionStyle(primary: !canConnect),

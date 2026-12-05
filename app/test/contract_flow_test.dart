@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:flutter/foundation.dart' show SynchronousFuture;
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_sign_in/google_sign_in.dart';
@@ -15,6 +16,7 @@ import 'package:spira_app/app_controller.dart';
 import 'package:spira_app/contracts.dart' as wire;
 import 'package:spira_app/design_tokens.g.dart';
 import 'package:spira_app/f2_tokens.g.dart';
+import 'package:spira_app/features/card_event.dart';
 import 'package:spira_app/features/f2_style.dart';
 import 'package:spira_app/features/house_plan.dart';
 import 'package:spira_app/features/preparation_line.dart';
@@ -25,10 +27,52 @@ import 'package:spira_app/features/labels.dart';
 import 'package:spira_app/platform/android_bridge.dart';
 import 'package:spira_app/platform/google_calendar.dart';
 import 'package:spira_app/platform/gallery.dart';
+import 'package:spira_app/sample_calendar.dart' show seoulIso;
 
 Map<String, dynamic> fixture(String file, {String episode = 'ep_9031'}) =>
     jsonDecode(File('../contracts/fixtures/$episode/$file').readAsStringSync())
         as Map<String, dynamic>;
+
+wire.Calendar upcomingFixtureCalendar({String episode = 'ep_9031'}) {
+  final events = wire.Calendar.fromJson(
+    fixture('calendar.json', episode: episode),
+  ).events;
+  final offset = DateTime.now()
+      .add(const Duration(days: 2))
+      .difference(DateTime.parse(events.first.start));
+  return wire.Calendar(
+    events: [
+      for (final event in events)
+        wire.CalendarEvent(
+          id: event.id,
+          title: event.title,
+          start: seoulIso(DateTime.parse(event.start).add(offset)),
+          end: seoulIso(DateTime.parse(event.end).add(offset)),
+        ),
+    ],
+  );
+}
+
+List<Map<String, String>> calendarStateEvents(wire.Calendar calendar) => [
+  for (final event in calendar.events)
+    {'id': event.id, 'start': event.start, 'end': event.end},
+];
+
+class FakeCalendarReader {
+  FakeCalendarReader(this.calendar);
+
+  wire.Calendar calendar;
+  final calls = <String>[];
+
+  Future<wire.Calendar> call({required bool interactive}) async {
+    calls.add(interactive ? 'authenticate' : 'read');
+    return calendar;
+  }
+
+  Future<void> disconnect() async {
+    calls.add('disconnect');
+  }
+}
 
 class TestImage extends Fake implements File {
   TestImage({this.preview});
@@ -435,7 +479,7 @@ Future<void> resumeApp(WidgetTester tester) async {
 Future<void> connectCalendar(WidgetTester tester, AppController app) async {
   await openApp(tester, app);
   await tapText(tester, '시작하기');
-  await tapText(tester, 'Google로 계속');
+  await tapText(tester, 'Google 계정으로 계속');
   await tapText(tester, '2인');
   await tapText(tester, '우리 집 만들기');
   await tapText(tester, '다음');
@@ -713,27 +757,28 @@ void main() {
     'APP-AT-01 sends only Calendar contract fields after connection',
     (tester) async {
       final peer = Peer();
-      final calendar = fixture('calendar.json');
+      final calendar = upcomingFixtureCalendar();
       await openApp(
         tester,
         controller(
           peer,
           setup: true,
-          calendar: ({required interactive}) async =>
-              wire.Calendar.fromJson(calendar),
+          calendar: ({required interactive}) async => calendar,
         ),
       );
       await tapText(tester, '시작하기');
-      await tapText(tester, 'Google로 계속');
+      await tapText(tester, 'Google 계정으로 계속');
       await tapText(tester, '2인');
       await tapText(tester, '우리 집 만들기');
       expect(
         jsonDecode(
           peer.requests
-              .singleWhere((r) => r.url.path.endsWith('/calendar'))
+              .singleWhere(
+                (r) => r.method == 'PUT' && r.url.path.endsWith('/calendar'),
+              )
               .body,
         ),
-        calendar,
+        calendar.toJson(),
       );
       await tapText(tester, '다음');
       await tapText(tester, '저장');
@@ -784,7 +829,7 @@ void main() {
     ]) {
       failure = error;
       store.failSetupWrite = error == null;
-      await tapText(tester, 'Google로 계속');
+      await tapText(tester, 'Google 계정으로 계속');
       expect(app.step, SetupStep.calendar);
       expect(app.calendarConnected, isFalse);
       for (final candidate in messages) {
@@ -806,7 +851,7 @@ void main() {
   ) async {
     final peer = Peer();
     final store = TestStore();
-    var calendar = wire.Calendar.fromJson(fixture('calendar.json'));
+    var calendar = upcomingFixtureCalendar();
     final modes = <bool>[];
     Future<wire.Calendar> read({required bool interactive}) async {
       modes.add(interactive);
@@ -818,9 +863,7 @@ void main() {
       controller(peer, setup: true, store: store, calendar: read),
     );
     await tester.pumpWidget(const SizedBox.shrink());
-    final added = wire.Calendar.fromJson(
-      fixture('calendar.json', episode: 'ep_9120'),
-    ).events.single;
+    final added = upcomingFixtureCalendar(episode: 'ep_9120').events.single;
     calendar = wire.Calendar(events: [...calendar.events, added]);
     await openApp(
       tester,
@@ -842,7 +885,7 @@ void main() {
   ) async {
     final peer = Peer();
     final store = TestStore();
-    var calendar = wire.Calendar.fromJson(fixture('calendar.json'));
+    var calendar = upcomingFixtureCalendar();
     var reads = 0;
     Future<wire.Calendar> read({required bool interactive}) async {
       reads++;
@@ -868,7 +911,7 @@ void main() {
 
   testWidgets('APP-03 foreground sends a title edit', (tester) async {
     final peer = Peer();
-    var calendar = wire.Calendar.fromJson(fixture('calendar.json'));
+    var calendar = upcomingFixtureCalendar();
     await connectCalendar(
       tester,
       controller(
@@ -903,7 +946,7 @@ void main() {
       final peer = Peer();
       final platform = TestPlatform();
       var failRead = false;
-      var calendar = wire.Calendar.fromJson(fixture('calendar.json'));
+      var calendar = upcomingFixtureCalendar();
       await connectCalendar(
         tester,
         controller(
@@ -971,7 +1014,42 @@ void main() {
     expect(peer.calendars.first.toJson(), peer.calendars.last.toJson());
     expect(peer.calendars.last.events.first.title, '생일 파티');
     expect(find.text('예시 일정'), findsNothing);
-    expect(find.text('Google 연결 안 됨'), findsOneWidget);
+    expect(
+      find.widgetWithText(TextButton, 'Google 계정으로 계속'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('Calendar Google sign-in fills the row on one line at 200% text', (
+    tester,
+  ) async {
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await openApp(
+      tester,
+      controller(
+        Peer(),
+        calendar: ({required interactive}) async => wire.Calendar(events: []),
+      ),
+      size: const Size(360, 844),
+    );
+    await tapTab(tester, '캘린더');
+
+    final row = find.byKey(const ValueKey('calendar-google'));
+    const label = 'Google 계정으로 계속';
+    final button = find.widgetWithText(TextButton, label);
+    expect(tester.widget<Row>(row).children, hasLength(1));
+    expect(tester.getSize(button).width, tester.getSize(row).width);
+    final paragraph = tester.renderObject<RenderParagraph>(
+      find.descendant(of: button, matching: find.byType(RichText)),
+    );
+    final first = paragraph.getBoxesForSelection(
+      const TextSelection(baseOffset: 0, extentOffset: 1),
+    );
+    final last = paragraph.getBoxesForSelection(
+      TextSelection(baseOffset: label.length - 1, extentOffset: label.length),
+    );
+    expect(last.single.top, first.single.top);
   });
 
   test('APP-AT-02 Dart boundary sends one and three in order and retries the same source after lost response', () async {
@@ -2718,7 +2796,7 @@ void main() {
     'AP-AT-11 Google events replace the synced samples until disconnect',
     (tester) async {
       final today = seoulDay(DateTime.now().toIso8601String());
-      final eventTime = today.add(const Duration(hours: 10));
+      final eventTime = today.subtract(const Duration(hours: 9));
       final peer = Peer()
         ..episodes['ep_9031'] = (fixture('episode.json')
           ..['status'] = 'notified')
@@ -2727,7 +2805,7 @@ void main() {
         id: 'upcoming',
         title: 'Google 일정 제목',
         start: eventTime.toIso8601String(),
-        end: eventTime.add(const Duration(hours: 1)).toIso8601String(),
+        end: eventTime.add(const Duration(days: 1)).toIso8601String(),
       );
       var disconnected = false;
       final app = controller(
@@ -2773,11 +2851,19 @@ void main() {
       expect(find.widgetWithText(FilterChip, '2인'), findsNothing);
       expect(find.text('2인'), findsOneWidget);
       expect(find.text('예시 집'), findsNothing);
-      expect(find.text('Google 연결'), findsNothing);
+      expect(find.text('Google 계정으로 계속'), findsNothing);
       final samples = peer.calendars.single;
       expect(samples.events.first.title, '생일 파티');
       await tapTab(tester, '캘린더');
-      await tapText(tester, 'Google 연결');
+      await tapText(tester, 'Google 계정으로 계속');
+      final googleRow = find.byKey(const ValueKey('calendar-google'));
+      expect(
+        find.descendant(
+          of: googleRow,
+          matching: find.text('Google 캘린더 연결됨'),
+        ),
+        findsOneWidget,
+      );
       expect(peer.calendars, hasLength(2));
       expect(peer.calendars.last.events.single.title, event.title);
       final bar = find.byKey(const ValueKey('event-upcoming'));
@@ -2792,6 +2878,13 @@ void main() {
       expect(find.text(peer.cards.single['text'] as String), findsNothing);
       expect(find.byKey(const ValueKey('memory-dot-ep_9031')), findsNothing);
 
+      expect(
+        find.descendant(
+          of: googleRow,
+          matching: find.widgetWithText(TextButton, 'Google 연결 해제'),
+        ),
+        findsOneWidget,
+      );
       await tapText(tester, 'Google 연결 해제');
       expect(disconnected, isTrue);
       expect(peer.calendars, hasLength(3));
@@ -2859,9 +2952,8 @@ void main() {
             wire.Calendar(events: events),
       );
       await openApp(tester, app, size: const Size(390, 844));
-      await app.connectGoogle();
-      await tester.pumpAndSettle();
       await tapTab(tester, '캘린더');
+      await tapText(tester, 'Google 계정으로 계속');
       final day = find.byKey(
         ValueKey(today.toIso8601String().substring(0, 10)),
       );
@@ -2936,6 +3028,228 @@ void main() {
     await openApp(tester, reopened);
     expect(reopened.displayCalendar.toJson(), sent.toJson());
     expect(peer.calendars, hasLength(1));
+  });
+
+  test('Google calendar merges phone edits for display, cards and the Server window', () async {
+    final peer = Peer()
+      ..episodes['ep_9031'] = (fixture('episode.json')..['status'] = 'notified')
+      ..cards = [fixture('card.v1.json')];
+    final source = upcomingFixtureCalendar();
+    final reader = FakeCalendarReader(source);
+    final app = controller(peer, fixture: false, calendar: reader.call);
+    addTearDown(app.dispose);
+    await app.start();
+    await app.connectGoogle();
+
+    final edited = source.events.first;
+    final hidden = source.events[1];
+    final start = DateTime.parse(edited.start);
+    final end = DateTime.parse(edited.end);
+    await app.saveEvent(
+      id: edited.id,
+      title: 'Phone edit',
+      start: start,
+      end: end,
+    );
+    await app.deleteEvent(hidden.id);
+    await app.saveEvent(title: 'Phone addition', start: start, end: end);
+    await app.saveEvent(
+      title: 'Later addition',
+      start: start.add(const Duration(days: 15)),
+      end: end.add(const Duration(days: 15)),
+    );
+
+    final displayed = app.displayCalendar.events;
+    final added = displayed.singleWhere(
+      (event) => event.title == 'Phone addition',
+    );
+    expect(added.id, startsWith('local:'));
+    expect(displayed.map((event) => event.id), [
+      edited.id,
+      ...source.events.skip(2).map((event) => event.id),
+      added.id,
+      displayed.last.id,
+    ]);
+    expect(displayed.first.title, 'Phone edit');
+    expect(displayed.last.title, 'Later addition');
+    expect(
+      peer.calendars.last.events.map((event) => event.toJson()),
+      displayed.take(displayed.length - 1).map((event) => event.toJson()),
+    );
+    expect(cardEvent(app, 'ep_9031', 'nc_331')?.title, 'Phone edit');
+    expect(reader.calls, ['authenticate']);
+    expect(reader.calendar.events.first.title, edited.title);
+
+    await app.saveEvent(
+      id: added.id,
+      title: 'Renamed addition',
+      start: start,
+      end: end,
+    );
+    expect(
+      app.displayCalendar.events
+          .singleWhere((event) => event.id == added.id)
+          .title,
+      'Renamed addition',
+    );
+    await app.deleteEvent(added.id);
+    expect(
+      app.displayCalendar.events.map((event) => event.id),
+      isNot(contains(added.id)),
+    );
+  });
+
+  test(
+    'Google calendar keeps phone edits after a re-read and restart',
+    () async {
+      final peer = Peer();
+      final store = TestStore();
+      final source = upcomingFixtureCalendar();
+      final reader = FakeCalendarReader(source);
+      final app = controller(peer, store: store, calendar: reader.call);
+      addTearDown(app.dispose);
+      await app.start();
+      await app.connectGoogle();
+      final edited = source.events.first;
+      final hidden = source.events[1];
+      final fresh = upcomingFixtureCalendar(episode: 'ep_9120').events.single;
+      final start = DateTime.parse(edited.start);
+      final end = DateTime.parse(edited.end);
+      await app.saveEvent(
+        id: edited.id,
+        title: 'Phone edit',
+        start: start,
+        end: end,
+      );
+      await app.deleteEvent(hidden.id);
+      await app.saveEvent(title: 'Phone addition', start: start, end: end);
+
+      reader.calendar = wire.Calendar(
+        events: [
+          wire.CalendarEvent(
+            id: edited.id,
+            title: 'Google edit',
+            start: edited.start,
+            end: edited.end,
+          ),
+          hidden,
+          fresh,
+        ],
+      );
+      await app.resendCalendar();
+      final merged = app.displayCalendar.toJson();
+      expect(app.displayCalendar.events.map((event) => event.title), [
+        'Phone edit',
+        fresh.title,
+        'Phone addition',
+      ]);
+      expect(peer.calendars.last.toJson(), merged);
+
+      final reopened = controller(peer, store: store, calendar: reader.call);
+      addTearDown(reopened.dispose);
+      await reopened.start();
+      expect(reopened.displayCalendar.toJson(), merged);
+      expect(reader.calls, ['authenticate', 'read', 'read']);
+    },
+  );
+
+  test('Google calendar resends phone edits after a Server mismatch at the poll cadence', () async {
+    final peer = Peer();
+    final reader = FakeCalendarReader(upcomingFixtureCalendar());
+    final app = controller(peer, fixture: false, calendar: reader.call);
+    addTearDown(app.dispose);
+    await app.start();
+    final seed = peer.calendars.single;
+    await app.connectGoogle();
+    final event = reader.calendar.events.first;
+    await app.saveEvent(
+      id: event.id,
+      title: 'Phone edit',
+      start: DateTime.parse(event.start).add(const Duration(hours: 1)),
+      end: DateTime.parse(event.end).add(const Duration(hours: 1)),
+    );
+    final merged = peer.calendars.last;
+    peer.storedCalendar = calendarStateEvents(merged);
+    final writes = peer.calendars.length;
+    final now = DateTime.parse(peer.serverTime);
+    await app.sync();
+    expect(peer.calendars, hasLength(writes));
+
+    peer.storedCalendar = calendarStateEvents(seed);
+    peer.serverTime = seoulIso(now.add(const Duration(seconds: 29)));
+    await app.sync();
+    expect(peer.calendars, hasLength(writes));
+    peer.serverTime = seoulIso(now.add(const Duration(seconds: 30)));
+    await app.sync();
+    expect(peer.calendars, hasLength(writes + 1));
+    expect(peer.calendars.last.toJson(), merged.toJson());
+
+    peer.storedCalendar = calendarStateEvents(reader.calendar);
+    peer.serverTime = seoulIso(now.add(const Duration(seconds: 60)));
+    await app.sync();
+    expect(peer.calendars, hasLength(writes + 2));
+    expect(peer.calendars.last.toJson(), merged.toJson());
+    expect(reader.calls, ['authenticate']);
+  });
+
+  test('Google disconnect clears the stored edits and reconnect authenticates interactively', () async {
+    final peer = Peer();
+    final store = TestStore();
+    final source = upcomingFixtureCalendar();
+    final reader = FakeCalendarReader(source);
+    final app = controller(
+      peer,
+      fixture: false,
+      store: store,
+      calendar: reader.call,
+      disconnect: reader.disconnect,
+    );
+    addTearDown(app.dispose);
+    await app.start();
+    final seed = app.displayCalendar.toJson();
+    await app.connectGoogle();
+    final edited = source.events.first;
+    final start = DateTime.parse(edited.start);
+    final end = DateTime.parse(edited.end);
+    await app.saveEvent(
+      id: edited.id,
+      title: 'Phone edit',
+      start: start,
+      end: end,
+    );
+    await app.deleteEvent(source.events[1].id);
+    await app.saveEvent(title: 'Phone addition', start: start, end: end);
+    await app.disconnectGoogle();
+    expect(app.calendarConnected, isFalse);
+    expect(app.displayCalendar.toJson(), seed);
+    expect(peer.calendars.last.toJson(), seed);
+    expect(store.values.values.join(), isNot(contains('Phone edit')));
+    expect(store.values.values.join(), isNot(contains('Phone addition')));
+
+    // A different account can have events with the same IDs.
+    reader.calendar = wire.Calendar(
+      events: [
+        wire.CalendarEvent(
+          id: edited.id,
+          title: 'Other account',
+          start: edited.start,
+          end: edited.end,
+        ),
+        source.events[1],
+      ],
+    );
+    await app.connectGoogle();
+    expect(reader.calls, ['authenticate', 'disconnect', 'authenticate']);
+    expect(app.displayCalendar.toJson(), reader.calendar.toJson());
+    final reopened = controller(
+      peer,
+      fixture: false,
+      store: store,
+      calendar: reader.call,
+    );
+    addTearDown(reopened.dispose);
+    await reopened.start();
+    expect(reopened.displayCalendar.toJson(), reader.calendar.toJson());
   });
 
   testWidgets(
@@ -3140,7 +3454,7 @@ void main() {
       expect(app.household, 'h_042');
       expect(app.step, SetupStep.ready);
       expect(find.byKey(const ValueKey('home-tabs')), findsOneWidget);
-      expect(find.text('Google로 계속'), findsNothing);
+      expect(find.text('Google 계정으로 계속'), findsNothing);
       expect(peer.requests.map((r) => '${r.method} ${r.url.path}'), [
         'GET /v1/households/h_042/cards',
         'GET /v1/households/h_042/episodes',
@@ -3384,7 +3698,7 @@ void main() {
       expect(find.text('Google 캘린더'), findsOneWidget);
       expect(find.text('Google 연결 없이 시작할 수 있어요.'), findsOneWidget);
       expect(find.widgetWithText(FilledButton, '건너뛰기'), findsOneWidget);
-      expect(find.text('Google로 계속'), findsNothing);
+      expect(find.text('Google 계정으로 계속'), findsNothing);
       expect(find.text('1 / 4'), findsOneWidget);
       expectTopBar(tester);
       expect(peer.requests, hasLength(initialRequests));
