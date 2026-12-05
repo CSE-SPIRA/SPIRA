@@ -61,6 +61,23 @@ On the instance, as root, in `/opt/spira/deploy` with the repository checked out
 To change the model (for example to Claude): set `/spira/LLM_PROVIDER`, `/spira/LLM_MODEL` and `/spira/LLM_API_KEY`,
 then steps 1 and 5.
 
+## Redeploy
+
+From the repository root, set `AWS_PROFILE` to your AWS SSO profile and log in before running the script.
+
+```bash
+export AWS_PROFILE=your-sso-profile
+aws sso login --profile "$AWS_PROFILE"
+./deploy/aws/redeploy.sh
+```
+
+The profile needs `ec2:DescribeInstances`, `ssm:SendCommand` for `AWS-RunShellScript` on the instance, and
+`ssm:GetCommandInvocation`. The script finds the running SPIRA server in `ap-northeast-2`, checks out
+`origin/develop` on EC2, rebuilds the API, and runs `docker compose up -d` before waiting for
+`https://api.spirademo.click/health`. Set `SPIRA_SERVER_URL` to override the base URL.
+
+Settings changes in Parameter Store under `/spira/*` are picked up because the script runs `./make-env.sh` before the build.
+
 ## The laptop and the phone
 
 - Laptop: copy the server's `out/demo.env` to `server/out/remote.env` (mode 600), add
