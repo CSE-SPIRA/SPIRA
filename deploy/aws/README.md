@@ -61,6 +61,26 @@ On the instance, as root, in `/opt/spira/deploy` with the repository checked out
 To change the model (for example to Claude): set `/spira/LLM_PROVIDER`, `/spira/LLM_MODEL` and `/spira/LLM_API_KEY`,
 then steps 1 and 5.
 
+## Deploys through GitHub Actions
+
+| What changes | Workflow | After approval |
+| --- | --- | --- |
+| a push to `develop` that touches `server/` or `contracts/` (or Run workflow) | `.github/workflows/deploy.yml` here, environment `aws` | checkout that commit on EC2, `make-env.sh`, build, `docker compose up -d`, health, record the commit in `/spira-deploy/SERVER_COMMIT` |
+| a new `kb-vN` tag in SPIRA_KB | job `to-rds` in SPIRA_KB `pipeline.yml`, environment `rds` | `kb-cut.sh`, `/spira/KB_VERSION`, `make-env.sh`, restart the API, health |
+
+AWS access is OpenID Connect, no stored keys. The role `spira-deploy-gha` accepts a token only from those two workflow
+files, on `develop` and `main`, in those environments; it may only describe instances, run commands on the instance
+tagged `Name=spira-server`, and read or write `/spira/KB_VERSION` and `/spira-deploy/SERVER_COMMIT`. These files on
+EC2 (`/opt/spira/deploy/`) are a copy; a change here is copied there by hand.
+
+Without Actions (`on-server.sh` runs one command on the instance over SSM):
+
+```bash
+export AWS_PROFILE=your-sso-profile
+aws sso login --profile "$AWS_PROFILE"
+deploy/aws/redeploy.sh            # or deploy/aws/redeploy.sh <commit>
+```
+
 ## The laptop and the phone
 
 - Laptop: copy the server's `out/demo.env` to `server/out/remote.env` (mode 600), add

@@ -1,0 +1,45 @@
+# develop에 서버가 쓰는 코드가 들어오면 AWS 서버에 올린다(deploy/aws/README.md).
+# environment aws의 승인 → EC2에서 그 커밋 checkout · .env · 빌드 · 재시작 → health → 올린 커밋 기록.
+# DB 마이그레이션은 돌리지 않는다(deploy/aws/migrate.sh).
+name: deploy
+on:
+  push:
+    branches: [develop]
+    paths: ["server/**", "contracts/**"]
+  workflow_dispatch:
+concurrency:
+  group: aws-server
+  cancel-in-progress: false
+jobs:
+  aws:
+    runs-on: ubuntu-latest
+    environment: aws
+    permissions:
+      id-token: write
+      contents: read
+    env:
+      AWS_REGION: ap-northeast-2
+    steps:
+      - uses: actions/checkout@v4
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: arn:aws:iam::124623493838:role/spira-deploy-gha
+          aws-region: ap-northeast-2
+      - name: EC2에서 checkout → .env → 빌드 · 재시작
+        run: |
+          deploy/aws/on-server.sh "set -e
+          cd /opt/spira/SPIRA
+          git fetch -q origin
+          git checkout -q --detach $GITHUB_SHA
+          git log --oneline -1
+          cd /opt/spira/deploy
+          ./make-env.sh >/dev/null
+          docker compose build -q api
+          docker compose up -d
+          docker compose ps --format '{{.Service}} {{.Status}}'"
+      - name: health
+        run: |
+          for i in $(seq 1 40); do curl -fsS -m 5 https://api.spirademo.click/health && break; sleep 3; done
+          curl -fsS -m 5 https://api.spirademo.click/health
+      - name: 올린 커밋 기록
+        run: aws ssm put-parameter --name /spira-deploy/SERVER_COMMIT --value "$GITHUB_SHA" --type String --overwrite >/dev/null
