@@ -8,6 +8,7 @@ test("Spotify maps 0–100 to SDK volume, starts once, and pauses on off", async
   const sdk = {
     setVolume: async volume => calls.push(["volume", volume]),
     pause: async () => calls.push(["pause"]),
+    getCurrentState: async () => null,
   };
   const player = new SpeakerPlayback(sdk, async revision => calls.push(["start", revision]));
   const desired = { id: "speaker_01", revision: "r1", uri, name: "선택한 노래", volume: 0 };
@@ -16,6 +17,74 @@ test("Spotify maps 0–100 to SDK volume, starts once, and pauses on off", async
   await player.apply({ ...desired, revision: "r2", uri: null, volume: 100 });
   await player.apply({ ...desired, revision: "r3", volume: 100 });
   assert.deepEqual(calls, [["volume", 0], ["start", "r1"], ["volume", 1], ["pause"], ["start", "r3"]]);
+});
+
+test("Spotify reports only track changes, pause, and resume for the active revision", async t => {
+  const requests = [];
+  t.mock.method(globalThis, "fetch", async (path, options) => {
+    assert.equal(path, "/sim/spotify/now-playing");
+    assert.equal(options.method, "POST");
+    requests.push(JSON.parse(options.body));
+    return new Response(null, { status: 204 });
+  });
+  const small = "https://i.scdn.co/image/track-64";
+  const dimensions = new Map([
+    [small, [64, 64]],
+    ["https://i.scdn.co/image/track-tiny", [64, 63]],
+  ]);
+  const originalImage = Object.getOwnPropertyDescriptor(globalThis, "Image");
+  Object.defineProperty(globalThis, "Image", { configurable: true, value: class {
+    async decode() {
+      [this.naturalWidth, this.naturalHeight] = dimensions.get(this.src);
+    }
+  } });
+  t.after(() => originalImage ? Object.defineProperty(globalThis, "Image", originalImage) : delete globalThis.Image);
+  const uri = "spotify:playlist:demo";
+  const desired = { revision: "r1", uri, volume: 40 };
+  const track = {
+    uri: "spotify:track:first", name: "첫 곡", artists: [{ name: "지아" }, { name: "친구들" }],
+    album: { name: "앨범 제목", images: [
+      { url: "https://i.scdn.co/image/track-300", width: 300, height: 300 },
+      { url: "http://i.scdn.co/image/insecure", width: 64, height: 64 },
+      { url: "https://i.scdn.co.example.test/image/external", width: 64, height: 64 },
+      { url: "https://i.scdn.co/image/track-tiny" },
+      { url: small },
+    ] },
+  };
+  const state = {
+    context: { uri }, paused: false, position: 0, track_window: { current_track: track },
+  };
+  const player = new SpeakerPlayback({ setVolume: async () => {}, getCurrentState: async () => null }, async () => {});
+  await player.observe(state);
+  await player.apply(desired);
+  await player.observe({ ...state, context: { uri: "spotify:playlist:previous" } });
+  assert.deepEqual(requests, []);
+
+  await player.observe(state);
+  await player.observe({ ...state, position: 3200 });
+  await player.observe({ ...state, track_window: { current_track: {
+    ...track, album: { images: [...track.album.images].reverse() },
+  } } });
+  const first = { name: "첫 곡", artists: "지아, 친구들", cover_url: small };
+  assert.deepEqual(requests, [{ revision: "r1", track: first }]);
+
+  const nextState = { ...state, track_window: { current_track: {
+    uri: "spotify:track:next", name: "둘째 곡", artists: [{ name: "지아" }], album: { images: [] },
+  } } };
+  await player.observe(nextState);
+  await player.observe({ ...nextState, paused: true });
+  await player.observe(null);
+  await player.observe(nextState);
+  await player.apply({ ...desired, revision: "r2" });
+  await player.observe(nextState);
+  const next = { name: "둘째 곡", artists: "지아", cover_url: null };
+  assert.deepEqual(requests, [
+    { revision: "r1", track: first },
+    { revision: "r1", track: next },
+    { revision: "r1", track: null },
+    { revision: "r1", track: next },
+    { revision: "r2", track: next },
+  ]);
 });
 
 test("the OAuth click activates the SDK before opening Spotify", async t => {
@@ -73,6 +142,7 @@ test("the OAuth click activates the SDK before opening Spotify", async t => {
   };
   await connectSpotify(button);
   assert.equal(button.dataset.state, "idle");
+  assert.equal(typeof events.get("player_state_changed"), "function");
   events.get("click")();
   assert.deepEqual(calls, ["connect", "activate", "popup"]);
   events.get("message")({ origin, source: popup, data: "spira-spotify-ready" });

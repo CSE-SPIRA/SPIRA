@@ -22,7 +22,7 @@ from .media_state import media_directory, plan_texts, prepare_directory
 from .mqtt import Broker, DeviceProtocol
 from .profile import DEFAULT_PROFILE, Profile, load_profile
 from .sources import JsonSource, Source, judge, read_plans, stage_overlay
-from .spotify import Spotify
+from .spotify import Spotify, speaker_desired
 from .spotify_routes import local_origin, router as spotify_router
 from .surfaces import (
     device_controls,
@@ -331,9 +331,14 @@ def create_app(
     @application.get("/sim/viewer")
     async def viewer(request: Request, fragment: bool = False):
         world = request.app.state.world
-        observations = house_observations(world, await overlay(request), history=True)
+        live_overlay = await overlay(request)
         artwork = request.app.state.artwork
         spotify = request.app.state.spotify
+        with world.store.lock:
+            observations = house_observations(world, live_overlay, history=True)
+            if spotify:
+                desired = speaker_desired(world)
+                track = spotify.current_track(desired)
         for tile in observations["tiles"]:
             values = tile["observed_values"]
             if artwork and tile["type"] == "display":
@@ -344,6 +349,8 @@ def create_app(
             if spotify and tile["type"] == "speaker" and values.get("power") is not False:
                 if result := spotify.cache.get(values.get("play_music")):
                     tile["speaker_track"] = {"name": result.name, "cover_url": result.cover_url}
+                if track and tile["id"] == desired["id"] and tile["observation"] == "current":
+                    tile["now_playing"] = track
         mqtt = mqtt_status(request) or {}
         gap = mqtt.get("last_gap_at")
         return templates.TemplateResponse(

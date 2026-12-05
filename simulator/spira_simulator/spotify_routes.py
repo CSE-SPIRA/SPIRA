@@ -1,11 +1,12 @@
 """Loopback OAuth and playback routes for the standalone viewer."""
 
 from secrets import compare_digest
+from urllib.parse import urlsplit
 
 import httpx
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import HTMLResponse, RedirectResponse, Response
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from .spotify import speaker_desired
 
@@ -67,6 +68,7 @@ async def callback(request: Request, state: str = "", code: str = ""):
 async def state(request: Request):
     spotify, _origin = service(request)
     desired = speaker_desired(request.app.state.world)
+    spotify.current_track(desired)
     spotify.submit(desired["text"])
     connected = spotify.authorized.is_set()
     result = spotify.cache.get(desired["text"]) if connected else None
@@ -107,4 +109,41 @@ async def play(request: Request, playback: Playback):
         await spotify.play(playback.device_id, result.uri)
     except (httpx.HTTPError, OSError, ValueError, KeyError):
         raise HTTPException(503, "Spotify playback unavailable") from None
+    return Response(status_code=204)
+
+
+class Track(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+    name: str = Field(min_length=1, max_length=512)
+    artists: str = Field(max_length=1024)
+    cover_url: str | None = Field(default=None, max_length=2048)
+
+    @field_validator("cover_url")
+    @classmethod
+    def spotify_image(cls, value: str | None) -> str | None:
+        if value is not None:
+            address = urlsplit(value)
+            if address.scheme != "https" or address.netloc.lower() not in {"i.scdn.co", "i.scdn.co:443"}:
+                raise ValueError("Expected an HTTPS Spotify image URL")
+        return value
+
+
+class NowPlaying(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    revision: str = Field(min_length=1, max_length=128)
+    track: Track | None
+
+
+@router.post("/now-playing", status_code=204)
+async def now_playing(request: Request, update: NowPlaying):
+    spotify, _origin = service(request)
+    world = request.app.state.world
+    with world.store.lock:
+        desired = speaker_desired(world)
+        spotify.current_track(desired)
+        if not desired["text"] or update.revision != desired["revision"]:
+            raise HTTPException(409)
+        spotify.now_playing = None if update.track is None else (update.revision, update.track.model_dump())
     return Response(status_code=204)

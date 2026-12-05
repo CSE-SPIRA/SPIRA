@@ -5,15 +5,97 @@ async function request(path, data) {
   if (data !== undefined) Object.assign(options, {
     method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data),
   });
+  if (path === "/now-playing") options.keepalive = true;
   const response = await fetch(ROOT + path, options);
   if (!response.ok) throw new Error("Spotify unavailable");
   if (response.status !== 204) return response.json();
 }
 
+async function coverCandidate(image) {
+  let address;
+  try {
+    address = new URL(image?.url);
+  } catch {
+    return;
+  }
+  if (address.protocol !== "https:" || address.host !== "i.scdn.co" ||
+      address.username || address.password) return;
+  let { width, height } = image;
+  if (width == null || height == null) {
+    // The Web Playback SDK can provide image URLs without their dimensions.
+    const cover = new Image();
+    cover.referrerPolicy = "no-referrer";
+    cover.src = address.href;
+    try {
+      await cover.decode();
+    } catch {
+      return;
+    }
+    width = cover.naturalWidth;
+    height = cover.naturalHeight;
+  }
+  if (Number.isInteger(width) && Number.isInteger(height) && Math.min(width, height) >= 64) {
+    return { url: address.href, area: width * height };
+  }
+}
+
+async function albumCover(images) {
+  const covers = (await Promise.all(images.map(coverCandidate))).filter(Boolean);
+  covers.sort((a, b) => {
+    if (a.area !== b.area) return a.area - b.area;
+    if (a.url === b.url) return 0;
+    return a.url < b.url ? -1 : 1;
+  });
+  return covers[0]?.url ?? null;
+}
+
 export class SpeakerPlayback {
-  constructor(player, start) {
+  constructor(player, start, report = data => request("/now-playing", data)) {
     this.player = player;
     this.start = start;
+    this.report = report;
+    this.reporting = Promise.resolve();
+    this.stateVersion = 0;
+  }
+
+  async observe(state) {
+    if (this.starting && state) return;
+    this.stateVersion += 1;
+    if (!this.active) return;
+    const { revision, uri } = this.active;
+    const track = state?.paused ? undefined : state?.track_window?.current_track;
+    const name = track?.type && track.type !== "track" ? "" : track?.name?.trim();
+    const sameRevision = this.observation?.revision === revision;
+    if (!sameRevision) {
+      if (!name) return;
+      const playingUri = uri.startsWith("spotify:playlist:") ? state.context?.uri : track.linked_from?.uri ?? track.uri;
+      if (playingUri && playingUri !== uri) return;
+    }
+    const artists = name ? (track.artists ?? []).map(artist => artist.name.trim()).filter(Boolean).join(", ") : "";
+    const images = name ? track.album?.images ?? [] : [];
+    const key = name ? JSON.stringify([track.uri, name, artists, images]) : "";
+    if (sameRevision && this.observation.key === key) return;
+    const observation = { revision, key };
+    this.observation = observation;
+    const cover_url = name ? await albumCover(images) : null;
+    if (this.observation !== observation || (name && this.active?.revision !== revision)) return;
+    const update = { revision, track: name ? { name, artists, cover_url } : null };
+    const fingerprint = JSON.stringify([name ? track.uri : null, update]);
+    this.reporting = this.reporting.then(async () => {
+      if (this.sent === fingerprint) return;
+      await this.report(update);
+      this.sent = fingerprint;
+    }).catch(() => {
+      this.sent = undefined;
+      if (this.observation === observation) this.observation = { revision };
+    });
+    return this.reporting;
+  }
+
+  close() {
+    this.observe(null);
+    this.closed = true;
+    this.active = undefined;
   }
 
   async apply(desired) {
@@ -21,6 +103,7 @@ export class SpeakerPlayback {
       await this.player.setVolume(desired.volume / 100);
       this.volume = desired.volume;
     }
+    if (this.closed) return;
     if (!desired.uri) {
       if (this.active) {
         await this.player.pause();
@@ -29,8 +112,19 @@ export class SpeakerPlayback {
       return;
     }
     if (this.active?.revision !== desired.revision || this.active?.uri !== desired.uri) {
-      await this.start(desired.revision);
+      this.starting = true;
+      try {
+        await this.start(desired.revision);
+      } finally {
+        this.starting = false;
+      }
+      if (this.closed) return;
       this.active = desired;
+      // The first SDK event can arrive before Spotify acknowledges the start.
+      const stateVersion = this.stateVersion;
+      this.player.getCurrentState().then(state => {
+        if (this.active === desired && this.stateVersion === stateVersion) this.observe(state);
+      }).catch(() => {});
     }
   }
 }
@@ -99,8 +193,10 @@ export async function connectSpotify(button) {
   player.addListener("not_ready", () => {
     connecting = false;
     deviceId = undefined;
+    playback?.close();
     renderButton("idle");
   });
+  player.addListener("player_state_changed", state => playback?.observe(state));
   for (const event of ["initialization_error", "authentication_error", "account_error", "playback_error"]) {
     player.addListener(event, () => {
       if (!deviceId) connecting = false;
@@ -156,13 +252,17 @@ export async function connectSpotify(button) {
       renderButton("attention", "Spotify 연결을 완료하지 못했어요.");
     }
   });
-  window.addEventListener("pagehide", () => player.disconnect());
+  window.addEventListener("pagehide", () => {
+    playback?.close();
+    player.disconnect();
+  });
 
   async function refresh() {
     try {
       if (deviceId) {
         const desired = await request("/state");
         if (!desired.connected) {
+          playback?.close();
           player.disconnect();
           deviceId = undefined;
           authorized = false;

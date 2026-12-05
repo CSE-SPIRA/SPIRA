@@ -2317,9 +2317,12 @@ export function createHouse(stage, {
   function nowPlaying(id) {
     const values = deviceReading(id)?.values ?? observedValues.get(id);
     if (!values || !speakerState(values).playing) return;
-    const metadata = labels.get(id)?.dataset.speakerTrack;
-    const result = metadata && values.play_music === observedValues.get(id)?.play_music
-      ? JSON.parse(metadata) : undefined;
+    const metadata = values.play_music === observedValues.get(id)?.play_music ? labels.get(id)?.dataset : undefined;
+    if (metadata?.nowPlaying) {
+      const { name, artists, cover_url } = JSON.parse(metadata.nowPlaying);
+      return { name: artists ? `${name}${CAPTION_SEPARATOR}${artists}` : name, cover: cover_url, resolved: true };
+    }
+    const result = metadata?.speakerTrack ? JSON.parse(metadata.speakerTrack) : undefined;
     const name = result?.name || values.play_music || values.play?.playlist;
     if (name?.trim()) return { name, cover: result?.cover_url, resolved: Boolean(result?.name) };
   }

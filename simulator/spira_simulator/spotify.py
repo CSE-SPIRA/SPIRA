@@ -134,6 +134,7 @@ class Spotify:
         self.queue: asyncio.Queue[str] = asyncio.Queue()
         self.pending: set[str] = set()
         self.cache: dict[str, SearchResult | None] = {}
+        self.now_playing: tuple[str, dict[str, str | None]] | None = None
         self.retry_at: dict[str, float] = {}
         # Keep rejected candidates out of subsequent attempts for the same text.
         self.rejected_queries: dict[str, set[str]] = {}
@@ -277,6 +278,13 @@ class Spotify:
         playback = {"uris": [uri]} if uri.startswith("spotify:track:") else {"context_uri": uri}
         response = await self._request("PUT", "/me/player/play", params={"device_id": device_id}, json=playback)
         response.raise_for_status()
+
+    def current_track(self, desired: dict) -> dict[str, str | None] | None:
+        if self.now_playing is not None:
+            revision, track = self.now_playing
+            if desired["text"] and revision == desired["revision"]:
+                return track
+            self.now_playing = None
 
 
 def speaker_desired(world) -> dict:

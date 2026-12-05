@@ -3,10 +3,12 @@ import hashlib
 import time
 from base64 import urlsafe_b64encode
 from contextlib import suppress
+from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
 import httpx
 import pytest
+from fastapi.testclient import TestClient
 
 from spira_simulator.spotify import SCOPES, SearchResult, Spotify, authorization_url, shorten_query
 
@@ -306,10 +308,6 @@ def test_mocked_authorization_ranked_track_fallback_and_cache(tmp_path, caplog):
 
 
 def test_loopback_callback_and_speaker_off_then_replay(tmp_path, monkeypatch):
-    from pathlib import Path
-
-    from fastapi.testclient import TestClient
-
     from spira_simulator.api import create_app
     from spira_simulator.profile import load_profile
 
@@ -370,3 +368,81 @@ def test_loopback_callback_and_speaker_off_then_replay(tmp_path, monkeypatch):
         world.command("play2", target, {"play_music": TEXT}, {})
         replay = client.get(root + "/state").json()
         assert replay["uri"] == playing["uri"] and replay["revision"] != playing["revision"]
+
+
+@pytest.fixture
+def speaker_client(tmp_path, monkeypatch):
+    from spira_simulator.api import create_app
+    from spira_simulator.profile import load_profile
+
+    profile = load_profile(Path(__file__).parent / "fixtures/demo_profile_553faf9.json")
+    monkeypatch.setenv("SPOTIFY_CLIENT_ID", "mock-client")
+    app = create_app(tmp_path / "world.db", profile=profile, broker_enabled=False)
+    origin = "http://127.0.0.1:8730"
+    with TestClient(app, base_url=origin, client=("127.0.0.1", 12345), headers={"Origin": origin}) as client:
+        app.state.spotify.cache[TEXT] = SearchResult(SHORT_QUERY, "spotify:playlist:demo", SHORT_QUERY)
+        app.state.world.command("play1", "mqtt:speaker_01", {"play_music": TEXT}, {})
+        yield client
+
+
+def test_now_playing_requires_loopback_origin_and_valid_metadata(speaker_client):
+    client = speaker_client
+    path = "/sim/spotify/now-playing"
+    track = {"name": "첫 곡", "artists": "지아, 친구들", "cover_url": "https://i.scdn.co/image/demo"}
+    payload = {"revision": client.get("/sim/spotify/state").json()["revision"], "track": track}
+    remote = TestClient(client.app, base_url=str(client.base_url), client=("192.0.2.42", 12345))
+    assert remote.post(path, json=payload, headers=client.headers).status_code == 404
+    remote.close()
+    assert client.post(path, json=payload, headers={"Origin": "http://127.0.0.1:8733"}).status_code == 403
+    for extra in (
+        {"name": " "}, {"name": "x" * 513}, {"artists": "x" * 1025}, {"album": "Title"},
+        {"cover_url": "http://i.scdn.co/image/demo"}, {"cover_url": "https://i.scdn.co.example.test/image/demo"},
+        {"cover_url": "https://name@i.scdn.co/image/demo"}, {"cover_url": "https://i.scdn.co/" + "x" * 2048},
+    ):
+        assert client.post(path, json={**payload, "track": {**track, **extra}}).status_code == 422
+    assert client.post(path, json={**payload, "revision": "x" * 129}).status_code == 422
+    assert client.post(path, json={"revision": payload["revision"]}).status_code == 422
+    assert client.app.state.spotify.now_playing is None
+
+
+def test_now_playing_projection_clears_on_pause_revision_change_and_off(speaker_client):
+    client = speaker_client
+    service = "/sim/spotify"
+    world = client.app.state.world
+    target = "mqtt:speaker_01"
+    track = {"name": "첫 곡", "artists": "지아, 친구들", "cover_url": "https://i.scdn.co/image/demo"}
+    revision = client.get(service + "/state").json()["revision"]
+
+    def publish(rev, metadata):
+        return client.post(service + "/now-playing", json={"revision": rev, "track": metadata}).status_code
+
+    def speaker_tile(fragment=True):
+        response = client.get("/sim/viewer", params={"fragment": str(fragment).lower()}).raise_for_status()
+        tile = next(tile for tile in response.context["tiles"] if tile["id"] == "speaker_01")
+        assert ("data-now-playing=" in response.text) == ("now_playing" in tile)
+        return tile
+
+    assert publish(revision, track) == 204
+    for fragment in (True, False):
+        tile = speaker_tile(fragment)
+        assert tile["now_playing"] == track
+        assert tile["speaker_track"]["name"] == SHORT_QUERY
+    world.command("mute", target, {"percent": 0}, {})
+    assert speaker_tile()["now_playing"] == track
+    assert publish(revision, None) == 204
+    assert "now_playing" not in speaker_tile()
+    assert publish(revision, track) == 204
+
+    world.command("play2", target, {"play_music": "차분한 음악"}, {})
+    assert "now_playing" not in speaker_tile()
+    assert client.app.state.spotify.now_playing is None
+    assert publish(revision, track) == 409
+    next_revision = client.get(service + "/state").json()["revision"]
+    assert publish(next_revision, track) == 204
+    assert publish(revision, None) == 409
+    assert speaker_tile()["now_playing"] == track
+    world.command("off", target, {"power": False}, {})
+    assert "now_playing" not in speaker_tile()
+    assert client.app.state.spotify.now_playing is None
+    off_revision = client.get(service + "/state").json()["revision"]
+    assert publish(off_revision, track) == 409
