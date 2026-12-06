@@ -9,6 +9,10 @@ version=${BASH_REMATCH[1]}
 statement_timeout=${STATEMENT_TIMEOUT:-20min}
 [[ $statement_timeout =~ ^[0-9]*[1-9][0-9]*(ms|s|min|h)?$ ]] ||
   fail 'STATEMENT_TIMEOUT must be a positive PostgreSQL duration, such as 20min or 30000ms.'
+# RDS db.t4g.micro has about 100 MB free: a parallel HNSW build asks for a shared memory segment as large as
+# maintenance_work_mem and fails. Build serially; what does not fit in memory is inserted on disk (slower, not fatal).
+index_mem=${INDEX_MEMORY:-64MB}
+[[ $index_mem =~ ^[1-9][0-9]*(kB|MB|GB)$ ]] || fail 'INDEX_MEMORY must be a PostgreSQL size, such as 64MB.'
 
 cd -- "$(dirname -- "$0")"
 free_kib=$(df -Pk . | awk 'NR == 2 {print $4}')
@@ -71,8 +75,10 @@ await_psql() {
 
 phase "Export $1"
 # Wait on an explicit child so TERM can cancel psql even during a long query.
-psql -X -w -v ON_ERROR_STOP=1 -At "$neon" >"$csv.result" <<SQL &
+# Neon's pooler refuses startup options (PGOPTIONS), so the timeout is set inside the transaction instead.
+env -u PGOPTIONS psql -X -w -v ON_ERROR_STOP=1 -At "$neon" >"$csv.result" <<SQL &
 BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY;
+SET LOCAL statement_timeout = '$statement_timeout';
 SELECT 'COUNT ' || count(*) FROM cases WHERE $filter;
 \copy (SELECT $cols FROM cases WHERE $filter) TO '$csv' CSV
 COMMIT;
@@ -128,7 +134,8 @@ SELECT count(*) AS staged_count, count(*) = :export_count AS copy_ok FROM public
 DO \$\$ BEGIN RAISE EXCEPTION 'Staging row count differs from the export'; END \$\$;
 \endif
 
-SET LOCAL maintenance_work_mem = '256MB';
+SET LOCAL maintenance_work_mem = '$index_mem';
+SET LOCAL max_parallel_maintenance_workers = 0;
 CREATE TEMP TABLE cut_indexes AS
 SELECT indexname AS live_name, indexdef,
        'cases_next_' || row_number() OVER (ORDER BY indexname) AS next_name,
