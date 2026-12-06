@@ -6,7 +6,8 @@
 
 Run before `scripts/demo-up --server` (repository root). The household is deleted and written again (test orders,
 tasks, cards and memory go). The hub key stays when the household already exists, so a running hub keeps working;
-`--new-key` makes a new one. With DEMO_MODE=1 the demo page's "새로 시작" does the same through the server. The calendar is relative to now (`+2d 14:00`) and tagged by the server LLM, as in a dry run.
+`--new-key` makes a new one. With DEMO_MODE=1 the demo page's "새로 시작" does the same through the server.
+An App calendar stays as stored. Otherwise the server re-bases the preset calendar to now (`+2d 14:00`) and tags it.
 out/demo.env (mode 600, never committed) holds SPIRA_HOUSEHOLD_ID, SPIRA_HUB_KEY and SPIRA_APP_TOKEN; written only
 when a key is made (the key is shown nowhere else). The keys are not printed.
 """
@@ -55,8 +56,8 @@ def main(argv: list[str] | None = None) -> int:
     kept = None if args.new_key else existing_hub_key_hash(home.household_id)
     key, digest = (None, kept) if kept else new_hub_key()
     parked = park_replays(home.household_id)
-    written = seed(home, now, hub_key_hash=digest)
-    if written["calendar"] and not written["calendar_tagged"]:
+    written = seed(home, now, hub_key_hash=digest, keep_app_calendar=True)
+    if written["calendar_source"] == "demo_home" and written["calendar"] and not written["calendar_tagged"]:
         print("calendar was stored but not tagged (LLM call failed): S3 will see no events", file=sys.stderr)
 
     if key is not None:
@@ -67,7 +68,8 @@ def main(argv: list[str] | None = None) -> int:
             f.write(f"export SPIRA_HUB_KEY={key}\n")
             f.write(f"export SPIRA_APP_TOKEN={settings.app_demo_token}\n")
     print(f"demo home {home.household_id}: {written['devices']} devices, {written['calendar']} calendar events "
-          f"(tagged: {written['calendar_tagged']}), {written['past_orders']} past orders, "
+          f"(source: {written['calendar_source']}, tagged: {written['calendar_tagged']}), "
+          f"{written['past_orders']} past orders, "
           f"{len(parked)} replays kept, now={clock.iso(now)}")
     if key is not None:
         print(f"keys -> {args.out} (source it before scripts/demo-up)")
