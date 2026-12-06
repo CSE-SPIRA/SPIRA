@@ -37,8 +37,8 @@ Kept outside `/spira/` so they never reach the server's `.env`:
 
 | Name | Used by |
 | --- | --- |
-| `/spira-admin/MASTER_DATABASE_URL`, `/spira-admin/RDS_MASTER_PASSWORD`, `/spira-admin/APP_DB_PASSWORD` | migrations and `kb-cut.sh` (the server connects as the app role in `DATABASE_URL`) |
-| `/spira-admin/NEON_KB_URL` | `kb-cut.sh` (read-only KB user on Neon) |
+| `/spira-admin/MASTER_DATABASE_URL`, `/spira-admin/RDS_MASTER_PASSWORD`, `/spira-admin/APP_DB_PASSWORD` | migrations and KB sync or cut (the server connects as the app role in `DATABASE_URL`) |
+| `/spira-admin/NEON_KB_URL` | `kb-sync.sh` and `kb-cut.sh` (read-only KB user on Neon) |
 | `/spira-files/VERTEX_SA_JSON` | with `LLM_PROVIDER=vertex`: written to `secrets/vertex.json` (mode 600), mounted read-only, `GOOGLE_APPLICATION_CREDENTIALS` points at it |
 
 ## Steps
@@ -50,7 +50,7 @@ On the instance, as root, in `/opt/spira/deploy` with the repository checked out
    drop the `secrets` volume and the `environment` block from `compose.yml`.
 3. `docker compose build api && ./migrate.sh` — `alembic upgrade head` as the master user, then the app role
    `spira_app` that `DATABASE_URL` uses (select, insert, update, delete only).
-4. Run `./kb-cut.sh kb-vN` with the desired version. After the cut succeeds, set `/spira/KB_VERSION` to
+4. Run `./kb-cut.sh kb-vN` for the initial load. After the cut succeeds, set `/spira/KB_VERSION` to
    that version and repeat steps 1 and 5.
 5. `docker compose up -d` — Caddy gets the certificate on the first start; `https://<host>/health` answers
    `{"status":"ok"}` after about 20–40 s.
@@ -60,13 +60,17 @@ On the instance, as root, in `/opt/spira/deploy` with the repository checked out
 To change the model (for example to Claude): set `/spira/LLM_PROVIDER`, `/spira/LLM_MODEL` and `/spira/LLM_API_KEY`,
 then steps 1 and 5.
 
-## KB cut and rollback
+## KB updates and recovery
 
-`kb-cut.sh` exports synthetic rows up through the requested version. It needs 2 GiB free in its directory
-for the temporary CSV. The Neon snapshot and the COPY result must agree on a positive row count. If the
-export has fewer synthetic rows than RDS, the cut stops unless `ALLOW_SHRINK=1`. For local runs, supply
-both `NEON_URL` and `MASTER_URL` to bypass Parameter Store. `STATEMENT_TIMEOUT` defaults to `20min` per
-statement.
+`kb-sync.sh kb-vN` is the normal path run by SPIRA_KB's `to-rds` workflow. It appends missing synthetic
+cases through the target tag and checks each version against Neon. After one `rds` approval, the workflow
+runs the sync, sets `/spira/KB_VERSION`, recreates the API if needed, and verifies that it sees the target.
+
+`kb-cut.sh` is the full-rebuild recovery tool. It exports synthetic rows up through the requested version
+and needs 2 GiB free in its directory for the temporary CSV. The Neon snapshot and the COPY result must
+agree on a positive row count. If the export has fewer synthetic rows than RDS, the cut stops unless
+`ALLOW_SHRINK=1`. For local runs, supply both `NEON_URL` and `MASTER_URL` to bypass Parameter Store.
+`STATEMENT_TIMEOUT` defaults to `20min` per statement.
 
 The script loads and validates `cases_next`, builds its indexes from the live definitions, and copies table
 grants. A short transaction locks `cases`, copies the latest non-synthetic rows, and swaps the tables.
@@ -82,13 +86,13 @@ restored version, run `./make-env.sh`, and recreate the API with `docker compose
 | What changes | Workflow | After approval |
 | --- | --- | --- |
 | a push to `develop` that touches `server/` or `contracts/` (or Run workflow) | `.github/workflows/deploy.yml` here, environment `aws` | checkout that commit on EC2, `make-env.sh`, build, `docker compose up -d`, health, record the commit in `/spira-deploy/SERVER_COMMIT` |
-| a successful SPIRA_KB `pipeline` run or manual dispatch | SPIRA_KB `.github/workflows/to-rds.yml`, environment `rds` | select the requested or highest tag, reconcile RDS, `/spira/KB_VERSION` and the API environment, then check health and the API's KB connection |
+| a successful SPIRA_KB `pipeline` run that creates a KB tag, or manual dispatch | SPIRA_KB `.github/workflows/to-rds.yml`, environment `rds` | sync the tag to RDS, set `/spira/KB_VERSION`, recreate the API if needed, then check health and the API's KB connection |
 
 AWS access uses OpenID Connect. The `spira-deploy-gha` role trust must cover the SPIRA deploy workflow on
 `develop` and the SPIRA_KB `to-rds.yml` workflow on `main` in their respective environments. The KB workflow
 requires a role maximum session duration of at least 7,200 seconds. The role can describe instances, run
 commands on the instance tagged `Name=spira-server`, and read or write `/spira/KB_VERSION` and
-`/spira-deploy/SERVER_COMMIT`. Copy the updated `kb-cut.sh` to `/opt/spira/deploy/` before using the new workflow.
+`/spira-deploy/SERVER_COMMIT`. The KB workflow fetches `kb-sync.sh` from SPIRA's `origin/develop` on EC2.
 
 Without Actions (`on-server.sh` runs one command on the instance over SSM):
 
