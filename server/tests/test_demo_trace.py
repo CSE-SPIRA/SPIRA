@@ -12,9 +12,11 @@ from sqlalchemy import select
 from spira_server import clock
 from spira_server.api.demo_routes import trace_body
 from spira_server.db.engine import session_scope
-from spira_server.db.models import Episode, LlmCall
+from spira_server.db.models import CalendarEvent, CalendarRevision, Episode, LlmCall
+from spira_server.llm import prompts
 from spira_server.main import create_app
 from spira_server.paths import SERVER_DIR
+from spira_server.pipeline.s2_calendar import CalendarInput, receive_calendar, user_message
 
 from .factories import fixture
 from .s4_helpers import episode, household
@@ -183,6 +185,90 @@ def test_reset_keeps_the_hub_key_and_the_seeded_home(env, app_headers, tmp_path)
     assert client.post("/v1/demo/households/h_042/reset", headers=app_headers).status_code == 404
 
 
+@pytest.fixture
+def calendar_reset_client(env, tmp_path):
+    home = tmp_path / "home.yaml"
+    home.write_text(
+        "household_id: h_042\n"
+        "household_types: ['3~4인']\n"
+        "calendar:\n"
+        "  - {id: c1, title: 생일, start: '+2d 14:00', end: '+2d 15:00'}\n",
+        encoding="utf-8",
+    )
+    env(DEMO_MODE="1", DEMO_HOME=str(home))
+    household()
+    return TestClient(create_app(start_background=False))
+
+
+def test_reset_keeps_app_calendar_unchanged(calendar_reset_client, app_headers, mock_llm):
+    events = [
+        {"id": "c1", "title": "회의", "start": "2026-12-10T09:00:00+09:00", "end": "2026-12-10T10:00:00+09:00"},
+        {"id": "google-2", "title": "생일", "start": "2026-12-11T14:00:00+09:00", "end": "2026-12-11T15:00:00+09:00"},
+    ]
+    mock_llm.record("cal", prompts.system("cal"), user_message([CalendarInput(**e) for e in events]),
+                    output={"events": [{"id": "c1", "tags": ["회의"]}, {"id": "google-2", "tags": ["생일"]}]})
+    client = calendar_reset_client
+    r = client.put("/v1/households/h_042/calendar", json={"events": events}, headers=app_headers)
+    assert r.status_code == 202
+    # Capture the calendar after another PUT's intake, while its tagger still has work pending.
+    events[1]["end"] = "2026-12-11T16:00:00+09:00"
+    accepted = receive_calendar("h_042", [CalendarInput(**e) for e in events])
+    assert accepted.revision == 2
+    assert [e.id for e in accepted.to_tag] == ["google-2"]
+    columns = (CalendarEvent.id, CalendarEvent.start, CalendarEvent.end, CalendarEvent.tags,
+               CalendarEvent.tagged, CalendarEvent.fingerprint, CalendarEvent.updated_at)
+    query = select(*columns).where(CalendarEvent.household_id == "h_042").order_by(CalendarEvent.id)
+    with session_scope() as s:
+        before = s.execute(query).all()
+    assert [(e.id, e.tags, e.tagged) for e in before] == [("c1", ["회의"], True), ("google-2", [], False)]
+    assert mock_llm.calls("cal") == 1
+
+    r = client.post("/v1/demo/households/h_042/reset", headers=app_headers)
+    assert r.status_code == 200
+    assert (r.json()["calendar_source"], r.json()["calendar"]) == ("app", 2)
+    with session_scope() as s:
+        assert s.execute(query).all() == before
+        assert s.get(CalendarRevision, "h_042").revision == accepted.revision
+    assert mock_llm.calls("cal") == 1
+
+
+@pytest.mark.parametrize("preset_only", [True, False], ids=["preset-only", "empty"])
+def test_reset_rebases_demo_calendar(calendar_reset_client, app_headers, mock_llm, preset_only):
+    client = calendar_reset_client
+    reset_url = "/v1/demo/households/h_042/reset"
+    calendar_url = "/v1/households/h_042/calendar"
+    reset_at = T0 + timedelta(days=7)
+    start = reset_at.replace(hour=14) + timedelta(days=2)
+    end = start + timedelta(hours=1)
+    preset = CalendarInput("c1", "생일", clock.iso(start), clock.iso(end))
+    mock_llm.record("cal", prompts.system("cal"), user_message([preset]),
+                    output={"events": [{"id": "c1", "tags": ["생일"]}]})
+    if preset_only:
+        old_start = start - timedelta(days=7)
+        old_end = end - timedelta(days=7)
+        old_preset = CalendarInput("c1", "생일", clock.iso(old_start), clock.iso(old_end))
+        mock_llm.record("cal", prompts.system("cal"), user_message([old_preset]),
+                        output={"events": [{"id": "c1", "tags": ["생일"]}]})
+        with clock.frozen(T0):
+            assert client.post(reset_url, headers=app_headers).status_code == 200
+        assert client.get(calendar_url, headers=app_headers).json()["events"] == [
+            {"id": "c1", "start": old_preset.start, "end": old_preset.end},
+        ]
+    else:
+        assert client.put(calendar_url, json={"events": []}, headers=app_headers).status_code == 202
+        assert client.get(calendar_url, headers=app_headers).json()["events"] == []
+    calls = mock_llm.calls("cal")
+
+    with clock.frozen(reset_at):
+        r = client.post(reset_url, headers=app_headers)
+    assert r.status_code == 200
+    assert (r.json()["calendar_source"], r.json()["calendar"], r.json()["calendar_tagged"]) == ("demo_home", 1, True)
+    assert client.get(calendar_url, headers=app_headers).json()["events"] == [
+        {"id": "c1", "start": preset.start, "end": preset.end},
+    ]
+    assert mock_llm.calls("cal") == calls + 1
+
+
 def test_kept_episode_survives_reset_in_the_replay_archive(env, app_headers, tmp_path):
     from spira_server.db.models import Task
     text = (SERVER_DIR / "dev/home.example.yaml").read_text(encoding="utf-8")
@@ -221,7 +307,7 @@ def test_kept_episode_survives_reset_in_the_replay_archive(env, app_headers, tmp
 
 
 def test_household_status_for_the_idle_console(env, app_headers, tmp_path):
-    from spira_server.db.models import CalendarEvent, DeviceList
+    from spira_server.db.models import DeviceList
     household()
     ep = episode()
     with session_scope() as s:

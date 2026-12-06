@@ -1,7 +1,7 @@
-"""Fake home for dry runs and the demo (`server/dev/home.example.yaml`). Not used by the running server.
+"""Seed a home for dry runs and demo resets (`server/dev/home.example.yaml`).
 
-Writes the household, device list, calendar (tagged by the server LLM like a real PUT) and past orders straight into
-the server DB with the same functions the S6 routes will use. Every run starts the household from scratch.
+Writes the household, device list, calendar and past orders into the server DB. Demo resets can keep an App calendar;
+the preset calendar is tagged by the server LLM like a real PUT.
 """
 
 from __future__ import annotations
@@ -17,8 +17,18 @@ from sqlalchemy import delete, select, update
 from .. import clock
 from ..api.auth import new_hub_key
 from ..config import load_yaml
-from ..db.engine import session_scope
-from ..db.models import Case, DeviceList, Episode, EpisodeSource, Household, OrderItem, Task
+from ..db.engine import lock_household, session_scope
+from ..db.models import (
+    CalendarEvent,
+    CalendarRevision,
+    Case,
+    DeviceList,
+    Episode,
+    EpisodeSource,
+    Household,
+    OrderItem,
+    Task,
+)
 from ..kb.household import check_types
 from ..pipeline.s2_calendar import CalendarInput, receive_calendar, tag_events
 
@@ -73,12 +83,6 @@ def load_home(path: Path, now: datetime) -> Home:
     return Home(hid, types, body, calendar, list(raw.get("past_orders") or []))
 
 
-def reset(household_id: str) -> None:
-    with session_scope() as s:
-        s.execute(delete(Case).where(Case.household_id == household_id))
-        s.execute(delete(Household).where(Household.id == household_id))       # cascades to episodes, plans, ...
-
-
 def replay_archive(household_id: str) -> str:
     """The household that keeps a demo household's replays (spec §12.5): never reset, never pulled by a hub."""
     return f"{household_id}replay"
@@ -112,11 +116,25 @@ def existing_hub_key_hash(household_id: str) -> str | None:
         return row.hub_key_hash if row else None
 
 
-def seed(home: Home, now: datetime, hub_key_hash: str | None = None) -> dict:
+def seed(home: Home, now: datetime, hub_key_hash: str | None = None, *, keep_app_calendar: bool = False) -> dict:
     """Returns what was written (for the run log). `hub_key_hash`: keep a key the caller made or the household's
-    current one (the demo hub uses it); default a random key nobody knows (dry runs have no hub)."""
-    reset(home.household_id)
+    current one (the demo hub uses it); default a random key nobody knows (dry runs have no hub).
+    `keep_app_calendar`: preserve the stored calendar when it contains an id outside the preset."""
+    calendar = CalendarEvent.__table__
+    app_events = []
+    app_revision = None
     with session_scope() as s:
+        remove_household = not keep_app_calendar or lock_household(s, home.household_id) is not None
+        if keep_app_calendar and remove_household:
+            stored = s.execute(select(calendar).where(calendar.c.household_id == home.household_id)).mappings().all()
+            preset_ids = {e.id for e in home.calendar}
+            if any(e["id"] not in preset_ids for e in stored):
+                app_events = stored
+                app_revision = s.scalar(select(CalendarRevision.revision)
+                                        .where(CalendarRevision.household_id == home.household_id))
+        s.execute(delete(Case).where(Case.household_id == home.household_id))
+        if remove_household:
+            s.execute(delete(Household).where(Household.id == home.household_id))  # cascades to episodes, calendar, ...
         s.add(Household(id=home.household_id, household_types=home.household_types, paused=False,
                         hub_key_hash=hub_key_hash or new_hub_key()[1]))
         s.flush()
@@ -133,9 +151,17 @@ def seed(home: Home, now: datetime, hub_key_hash: str | None = None) -> dict:
                 s.add(OrderItem(episode_id=eid, id=f"it_{k}", name=item.get("name") or item["type"],
                                 type=item["type"], grp=item.get("group"), label=item.get("label", "clue"),
                                 qty=item.get("qty"), attributes=item.get("attributes") or [], masked=False))
-    tagged = False
-    if home.calendar:
+        if app_events:
+            s.execute(calendar.insert(), [dict(e) for e in app_events])
+            if app_revision is not None:
+                s.add(CalendarRevision(household_id=home.household_id, revision=app_revision))
+    tagged = all(e["tagged"] for e in app_events) if app_events else False
+    if not app_events and home.calendar:
         accepted = receive_calendar(home.household_id, home.calendar)
         tagged = tag_events(accepted)
-    return {"household_id": home.household_id, "devices": len(home.devices["devices"]),
-            "calendar": len(home.calendar), "calendar_tagged": tagged, "past_orders": len(home.past_orders)}
+    written = {"household_id": home.household_id, "devices": len(home.devices["devices"]),
+               "calendar": len(app_events) if app_events else len(home.calendar),
+               "calendar_tagged": tagged, "past_orders": len(home.past_orders)}
+    if keep_app_calendar:
+        written["calendar_source"] = "app" if app_events else "demo_home"
+    return written

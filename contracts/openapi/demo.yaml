@@ -33,8 +33,9 @@ paths:
     post:
       summary: Write the demo home again from DEMO_HOME; test orders, tasks, cards, plans and memory go, the hub key stays.
       description: >-
-        What the presenter put in the demo home on purpose stays (household types, devices, calendar re-based to now,
-        past orders). Takes a few seconds (the calendar is tagged again). Not while an order is being judged.
+        What the presenter put in the demo home on purpose stays (household types, devices, past orders). A calendar
+        the App sent (an event id outside the DEMO_HOME preset, e.g. Google) stays as stored; otherwise the preset is
+        re-based to now and tagged again (a few seconds). Not while an order is being judged.
       parameters:
         - {name: household_id, in: path, required: true, schema: {$ref: '../schemas/common.json#/$defs/HouseholdId'}}
       responses:
@@ -45,13 +46,14 @@ paths:
               schema:
                 type: object
                 additionalProperties: false
-                required: [replays_kept, household_id, devices, calendar, calendar_tagged, past_orders, now]
+                required: [replays_kept, household_id, devices, calendar, calendar_tagged, calendar_source, past_orders, now]
                 properties:
                   replays_kept: {type: integer, minimum: 0, description: Kept episodes moved to the replay archive.}
                   household_id: {$ref: '../schemas/common.json#/$defs/HouseholdId'}
                   devices: {type: integer, minimum: 0}
                   calendar: {type: integer, minimum: 0}
                   calendar_tagged: {type: boolean}
+                  calendar_source: {type: string, enum: [app, demo_home], description: 'app = the stored App calendar was kept; demo_home = the preset was re-based.'}
                   past_orders: {type: integer, minimum: 0}
                   now: {type: string, description: Server time the calendar was re-based to (ISO).}
         '401': {$ref: '#/components/responses/Error'}

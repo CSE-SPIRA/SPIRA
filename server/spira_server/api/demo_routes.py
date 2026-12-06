@@ -147,9 +147,8 @@ def get_trace(episode_id: str = Path(pattern=r"^ep_[0-9A-Za-z_]+$"),
 
 @router.post("/v1/demo/households/{household_id}/reset", dependencies=[Depends(_demo_only)])
 def reset_household(household_id: str = Path(pattern=r"^h_[0-9a-z]+$")) -> dict:
-    """Write the demo home again from DEMO_HOME (spec §12.5): what the presenter put there on purpose stays
-    (household types, devices, calendar re-based to now, past orders); test orders, tasks, cards, plans and memory
-    rows go. The hub key stays, so a running hub keeps working. Do not press it while an order is being judged."""
+    """Write the demo home again from DEMO_HOME (spec §12.5), keeping the hub key and any App calendar.
+    Test orders, tasks, cards, plans and memory rows go. Do not press it while an order is being judged."""
     from ..dev.seed import HomeError, existing_hub_key_hash, load_home, park_replays, seed
 
     key_hash = existing_hub_key_hash(household_id)
@@ -158,7 +157,7 @@ def reset_household(household_id: str = Path(pattern=r"^h_[0-9a-z]+$")) -> dict:
     path = SERVER_DIR / get_settings().demo_home
     from .. import demo_clock
 
-    demo_clock.reset()                           # story clock back on wall time (§12.6); the calendar re-bases to it
+    demo_clock.reset()                           # story clock back on wall time (§12.6)
     now = clock.now()
     try:
         home = load_home(path, now)
@@ -167,10 +166,8 @@ def reset_household(household_id: str = Path(pattern=r"^h_[0-9a-z]+$")) -> dict:
     home.household_id = household_id
     home.devices["household_id"] = household_id
     parked = park_replays(household_id)
-    written = seed(home, now, hub_key_hash=key_hash)
-    return {"replays_kept": len(parked),"household_id": household_id, "devices": written["devices"], "calendar": written["calendar"],
-            "calendar_tagged": written["calendar_tagged"], "past_orders": written["past_orders"],
-            "now": clock.iso(now)}
+    written = seed(home, now, hub_key_hash=key_hash, keep_app_calendar=True)
+    return {"replays_kept": len(parked), **written, "now": clock.iso(now)}
 
 
 @router.post("/v1/demo/episodes/{episode_id}/keep", dependencies=[Depends(_demo_only)])
