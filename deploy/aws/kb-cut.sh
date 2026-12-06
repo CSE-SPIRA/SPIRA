@@ -71,8 +71,10 @@ await_psql() {
 
 phase "Export $1"
 # Wait on an explicit child so TERM can cancel psql even during a long query.
-psql -X -w -v ON_ERROR_STOP=1 -At "$neon" >"$csv.result" <<SQL &
+# Neon's pooler refuses startup options (PGOPTIONS), so the timeout is set inside the transaction instead.
+env -u PGOPTIONS psql -X -w -v ON_ERROR_STOP=1 -At "$neon" >"$csv.result" <<SQL &
 BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY;
+SET LOCAL statement_timeout = '$statement_timeout';
 SELECT 'COUNT ' || count(*) FROM cases WHERE $filter;
 \copy (SELECT $cols FROM cases WHERE $filter) TO '$csv' CSV
 COMMIT;
