@@ -1,8 +1,8 @@
 # Deploying the server on AWS
 
-These are the files that run the demo server at `https://api.spirademo.click` since 2026-12-02, copied unchanged from
-the EC2 instance (`/opt/spira/deploy/`); `migrate.sh` holds the migration commands as they were run there. They hold no secrets: every value comes from AWS Systems Manager Parameter
-Store at start. Ask the team for the values; they are never committed.
+These files deploy the demo server at `https://api.spirademo.click`. EC2 runs a manually managed copy in
+`/opt/spira/deploy/`. `migrate.sh` records the migration commands run there. Deployment secrets come from
+AWS Systems Manager Parameter Store.
 
 ```
 phone (App, release APK) ──HTTPS──▶ Caddy :443 ──▶ api :8000 (server/Dockerfile) ──▶ RDS PostgreSQL 16 + pgvector
@@ -50,9 +50,8 @@ On the instance, as root, in `/opt/spira/deploy` with the repository checked out
    drop the `secrets` volume and the `environment` block from `compose.yml`.
 3. `docker compose build api && ./migrate.sh` — `alembic upgrade head` as the master user, then the app role
    `spira_app` that `DATABASE_URL` uses (select, insert, update, delete only).
-4. `./kb-cut.sh kb-v4` — copies the synthetic KB cases with version ≤ kb-v4 from Neon into RDS in one transaction
-   (about 3 minutes, 24,779 rows on 2026-12-01). Run it again with another version to cut again; set
-   `/spira/KB_VERSION` to the same version and repeat steps 1 and 5.
+4. Run `./kb-cut.sh kb-vN` with the desired version. After the cut succeeds, set `/spira/KB_VERSION` to
+   that version and repeat steps 1 and 5.
 5. `docker compose up -d` — Caddy gets the certificate on the first start; `https://<host>/health` answers
    `{"status":"ok"}` after about 20–40 s.
 6. The demo home: `docker compose exec api python scripts/demo_home.py --home dev/home.demo.yaml` writes
@@ -61,17 +60,35 @@ On the instance, as root, in `/opt/spira/deploy` with the repository checked out
 To change the model (for example to Claude): set `/spira/LLM_PROVIDER`, `/spira/LLM_MODEL` and `/spira/LLM_API_KEY`,
 then steps 1 and 5.
 
+## KB cut and rollback
+
+`kb-cut.sh` exports synthetic rows up through the requested version. It needs 2 GiB free in its directory
+for the temporary CSV. The Neon snapshot and the COPY result must agree on a positive row count. If the
+export has fewer synthetic rows than RDS, the cut stops unless `ALLOW_SHRINK=1`. For local runs, supply
+both `NEON_URL` and `MASTER_URL` to bypass Parameter Store. `STATEMENT_TIMEOUT` defaults to `20min` per
+statement.
+
+The script loads and validates `cases_next`, builds its indexes from the live definitions, and copies table
+grants. A short transaction locks `cases`, copies the latest non-synthetic rows, and swaps the tables.
+The script prints phase timestamps and final counts by version. `cases_prev` holds the snapshot from the
+previous cut until the next successful swap.
+
+For rollback, set `MASTER_URL` in the shell and run the one-line command printed by the cut. It restores the
+previous synthetic snapshot and preserves current non-synthetic rows. Then set `/spira/KB_VERSION` to the
+restored version, run `./make-env.sh`, and recreate the API with `docker compose up -d --force-recreate api`.
+
 ## Deploys through GitHub Actions
 
 | What changes | Workflow | After approval |
 | --- | --- | --- |
 | a push to `develop` that touches `server/` or `contracts/` (or Run workflow) | `.github/workflows/deploy.yml` here, environment `aws` | checkout that commit on EC2, `make-env.sh`, build, `docker compose up -d`, health, record the commit in `/spira-deploy/SERVER_COMMIT` |
-| a new `kb-vN` tag in SPIRA_KB | job `to-rds` in SPIRA_KB `pipeline.yml`, environment `rds` | `kb-cut.sh`, `/spira/KB_VERSION`, `make-env.sh`, restart the API, health |
+| a successful SPIRA_KB `pipeline` run or manual dispatch | SPIRA_KB `.github/workflows/to-rds.yml`, environment `rds` | select the requested or highest tag, reconcile RDS, `/spira/KB_VERSION` and the API environment, then check health and the API's KB connection |
 
-AWS access is OpenID Connect, no stored keys. The role `spira-deploy-gha` accepts a token only from those two workflow
-files, on `develop` and `main`, in those environments; it may only describe instances, run commands on the instance
-tagged `Name=spira-server`, and read or write `/spira/KB_VERSION` and `/spira-deploy/SERVER_COMMIT`. These files on
-EC2 (`/opt/spira/deploy/`) are a copy; a change here is copied there by hand.
+AWS access uses OpenID Connect. The `spira-deploy-gha` role trust must cover the SPIRA deploy workflow on
+`develop` and the SPIRA_KB `to-rds.yml` workflow on `main` in their respective environments. The KB workflow
+requires a role maximum session duration of at least 7,200 seconds. The role can describe instances, run
+commands on the instance tagged `Name=spira-server`, and read or write `/spira/KB_VERSION` and
+`/spira-deploy/SERVER_COMMIT`. Copy the updated `kb-cut.sh` to `/opt/spira/deploy/` before using the new workflow.
 
 Without Actions (`on-server.sh` runs one command on the instance over SSM):
 
