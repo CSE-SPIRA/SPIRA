@@ -93,11 +93,12 @@ class AnthropicProvider:
 class OpenAIProvider:
     name = "openai"
 
-    def __init__(self, model: str, api_key: str) -> None:
+    def __init__(self, model: str, api_key: str, *, thinking: str | None = None) -> None:
         import openai
 
         self._sdk = openai
         self.model = model
+        self.thinking = thinking
         self.client = openai.OpenAI(api_key=api_key, max_retries=0)
 
     def complete(self, *, stage: str, system: str, user: str, json_schema: dict, schema_name: str,
@@ -118,6 +119,7 @@ class OpenAIProvider:
                 messages=[{"role": "system", "content": system}, {"role": "user", "content": content}],
                 response_format=response_format,
                 timeout=timeout_s,
+                **({"reasoning_effort": self.thinking} if self.thinking is not None else {}),
             )
         except self._sdk.APITimeoutError as e:
             raise LLMTimeout(str(e)) from e
@@ -198,7 +200,7 @@ def make_provider(provider: str, model: str, api_key: str, *, vertex_project: st
     if provider == "anthropic":
         return AnthropicProvider(model, api_key)
     if provider == "openai":
-        return OpenAIProvider(model, api_key)
+        return OpenAIProvider(model, api_key, thinking=thinking)
     if provider == "vertex":
         return GeminiProvider(model, api_key, vertex_project=vertex_project, vertex_location=vertex_location,
                               thinking=thinking)

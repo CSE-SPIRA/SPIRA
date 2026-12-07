@@ -153,6 +153,24 @@ def test_openai_without_enforced_schema_uses_json_object():
     assert Completions.kwargs["response_format"] == {"type": "json_object"}
     assert "[답 JSON 스키마]" in Completions.kwargs["messages"][0]["content"]
     assert reply.text == '{"n": 1}'
+    assert "reasoning_effort" not in Completions.kwargs
+
+
+def test_openai_passes_thinking_as_reasoning_effort():
+    class Completions:
+        kwargs = None
+
+        def create(self, **kw):
+            Completions.kwargs = kw
+            msg = SimpleNamespace(content='{"n": 1}', refusal=None)
+            return SimpleNamespace(choices=[SimpleNamespace(message=msg)],
+                                   usage=SimpleNamespace(prompt_tokens=5, completion_tokens=2))
+
+    p = make_provider("openai", "gpt-test", "test-key", thinking="low")
+    p.client = SimpleNamespace(chat=SimpleNamespace(completions=Completions()))
+    p.complete(stage="s4", system="시스템", user="질문", json_schema=SCHEMA, schema_name="Answer",
+               images=[], timeout_s=60)
+    assert Completions.kwargs["reasoning_effort"] == "low"
 
 
 def test_vertex_client_uses_project_and_location(monkeypatch):
