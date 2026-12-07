@@ -22,7 +22,7 @@ const OVERVIEW = { eye: [8.5, 10.6, 17.4], aim: [1.50, 0.76, 0], zoom: 1 };
 const CONTROL_PANEL_EYE = [0, .06, .26];
 const INSET_VIEWS = {
   air_conditioner: { anchor: "aircon_display", width: .96 },
-  boiler: { anchor: "boiler_indicator", width: .92, eyeOffset: [0, .9, 12], aimOffset: [-.02, .12, 0] },
+  boiler: { anchor: "boiler_display", height: 1.30, eyeOffset: [.55, 1.3, 12], aimOffset: [.055, -.012, -.108] },
   cleaner: { anchor: "cleaner_body", width: 1.45, eyeOffset: [3, 7, .35], aimOffset: [0, .14, 0] },
   cooktop: { anchor: "cooktop_lock", width: 3.10, eyeOffset: [-3, 6.5, 10], aimOffset: [0, 0, -.27] },
   dishwasher: { anchor: "dishwasher_display", width: .77, eyeOffset: CONTROL_PANEL_EYE },
@@ -30,6 +30,9 @@ const INSET_VIEWS = {
   display: { anchor: "tv_screen", width: 2.35, eyeOffset: [0, 3.3, 3] },
   fridge: { anchor: "fridge_body", height: 2.42, eyeOffset: [2, .9, 8] },
   oven: { anchor: "oven_screen", width: 1.42, eyeOffset: CONTROL_PANEL_EYE, aimOffset: [0, -.20, 0] },
+  // Keep the console's low power light in front of the resident.
+  plug_living: { anchor: "living_power_strip", width: 1.14, eyeOffset: [0, .24, .29], aimOffset: [0, .06, -.02] },
+  plug_coffee: { anchor: "coffee_machine", height: .78, eyeOffset: [1.2, 3.5, 8], aimOffset: [.15, .24, 0] },
   purifier: { anchor: "purifier_ring", width: 3.10, eyeOffset: [4, 6, 5], aimOffset: [0, -.29, .02] },
   rice_cooker: { anchor: "rice_cooker_display", width: .53, eyeOffset: CONTROL_PANEL_EYE },
   smart_plug: { anchor: "plug_indicator", width: 1.40, eyeOffset: [-3, 4, 12], aimOffset: [.22, .06, .16] },
@@ -43,7 +46,7 @@ export const HOUSE_ROOM_VIEWS = {
   living_room: { eye: [1.1, 7.70, 11.8], aim: [-1.55, 1.32, -1.2], zoom: 1.85 },
   kitchen: { eye: [4.7, 7.52, 11.25], aim: [4.75, 1.12, -1.15], zoom: 1.55 },
   ...Object.fromEntries([...layoutRooms(["utility", "dressing_room", "bedroom", "laundry", "main_bedroom"]
-    .map(zone => ({ zone })))].map(([zone, room]) => [zone, secondaryRoomView(room)])),
+    .map(zone => ({ zone })))].map(([zone, room]) => [zone, secondaryRoomView(room, zone)])),
 };
 const GUEST_CENTER = guestPlaces[0].map((_, axis) =>
   guestPlaces.reduce((sum, position) => sum + position[axis], 0) / guestPlaces.length);
@@ -833,7 +836,7 @@ export function createHouse(stage, {
   const speakerLed = new THREE.MeshBasicMaterial({ color: speakerLedOff, toneMapped: false });
   sphere(.060,.060,.028,speakerLed,.035,.222,.131,speaker).name = "speaker_led";
 
-  box(2.27,.48,.60,oak,-.72,.35,-3.15,.055);
+  box(2.27,.48,.60,oak,-.72,.35,-3.15,.055).name = "tv_console";
   for(let i=0;i<3;i++){
     const x=-1.44+i*.72;
     box(.68,.35,.026,wood,x,.36,-2.84,.025);
@@ -863,14 +866,36 @@ export function createHouse(stage, {
   const airconScreen = applianceDisplay("aircon_display", .275, .115, [.098, .018, .113], aircon);
   wordmark("LG", .09, .04, "#8a8378", .36, .07, .1125, aircon);
 
-  const boiler = group(-6.40, 1.88, -2.35, scene);
+  const boiler = group(7.71, 2.13, -3.61, scene);
   boiler.visible = false;
-  boiler.rotation.y = Math.PI / 2;
-  box(.55, .60, .20, ivory, 0, 0, 0, .045, boiler);
-  box(.27, .085, .018, dark, 0, -.12, .103, .016, boiler);
-  const boilerLed = material("#514a47", { emissive: "#ffaa53", emissiveIntensity: 0 });
-  plane(.145, .028, boilerLed, 0, -.12, .115, boiler).name = "boiler_indicator";
-  for (const x of [-.14, .14]) box(.035, .14, .035, brass, x, -.34, -.037, .009, boiler);
+  box(.82, .90, .26, ivory, 0, 0, 0, .062, boiler).name = "boiler_body";
+  box(.66, .068, .238, steel, 0, -.428, .02, .014, boiler);
+  for (const x of [-.20, -.10, 0, .10, .20]) {
+    box(.055, .014, .014, steel, x, .255, .131, .004, boiler);
+  }
+  for (const x of [-.21, .21]) {
+    disk(.032, .24, brass, x, -.57, .055, boiler);
+    disk(.047, .052, steel, x, -.465, .055, boiler);
+  }
+  box(.64, .244, .035, dark, 0, -.083, .129, .016, boiler);
+  const boilerTexture = canvasTexture(384, 167);
+  emissiveScreen(.46, .20, boilerTexture.texture, [-.055, -.083, .148], boiler).name = "boiler_display";
+  const boilerLed = new THREE.MeshBasicMaterial({ color: "#514a47", toneMapped: false });
+  sphere(.037, .037, .014, boilerLed, .243, -.083, .150, boiler).name = "boiler_indicator";
+  let boilerMode, boilerTarget;
+  const paintBoilerDisplay = () => boilerTexture.paint((ctx, w, h) => {
+    ctx.fillStyle = "#202421";
+    ctx.fillRect(0, 0, w, h);
+    if (boilerMode !== "heat" && boilerMode !== "away") return;
+    ctx.fillStyle = boilerMode === "heat" ? "#f2d39d" : "#8b9ce1";
+    ctx.font = `600 ${Math.round(h * .67)}px "IBM Plex Sans KR", sans-serif`;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    let text = boilerMode === "heat" ? "난방" : "외출";
+    if (boilerMode === "heat" && Number.isFinite(boilerTarget)) text = `${boilerTarget}°C`;
+    ctx.fillText(shortDisplayText(ctx, text, w - 16), w / 2, h / 2);
+  });
+  deviceDisplays.push(paintBoilerDisplay);
 
   // ThinQ ON housing on the TV console.
   const thinq = group(.08, .59, -3.02);
@@ -1050,23 +1075,22 @@ export function createHouse(stage, {
   const ovenScreen = plane(.77,.17,ovenScreenMaterial,2.24,.846,-2.488,oven);
   ovenScreen.name = "oven_screen";
 
-  function mountPlug(parent, x, y, z) {
-    box(.21, .27, .12, ivory, x, y, z, .027, parent);
+  function plugIndicator(parent, x, y, z, radius) {
     const led = material("#778875", { emissive: "#78d6ae", emissiveIntensity: 0 });
-    const indicator = disk(.025, .012, led, x, y + .02, z + .078, parent);
+    const indicator = disk(radius, .012, led, x, y, z, parent);
     indicator.name = "plug_indicator";
     indicator.rotation.x = Math.PI / 2;
     return led;
   }
 
+  function mountPlug(parent, x, y, z) {
+    box(.21, .27, .12, ivory, x, y, z, .027, parent);
+    return plugIndicator(parent, x, y + .02, z + .078, .025);
+  }
+
   const kettle = group(0, 0, 0, scene);
   const plugX = 3.13;
   const kettlePlugLed = mountPlug(kettle, plugX, 1.27, -3.53);
-  const livingPlug = group(.58, .63, -3.70, scene);
-  const livingPlugLed = mountPlug(livingPlug, 0, 0, 0);
-  const coffeePlug = group(4.24, 1.43, -3.53, scene);
-  const coffeePlugLed = mountPlug(coffeePlug, 0, 0, 0);
-  livingPlug.visible = coffeePlug.visible = false;
   const kettleBody = group(3.56,counterHeight + counterThickness / 2,-3.04,kettle);
   const kettleCord = tube([
     [plugX, 1.17, -3.468], [plugX + .04, 1.09, -3.45], [3.29, 1.084, -3.34],
@@ -1080,6 +1104,36 @@ export function createHouse(stage, {
   disk(.046,.05,wood,0,.488,0,kettleBody);
   tube([[.12,.37,0],[.24,.36,0],[.24,.15,0],[.12,.15,0]],.033,dark,kettleBody);
   tube([[-.13,.24,.03],[-.21,.32,.04],[-.23,.40,.05]],.041,brass,kettleBody);
+
+  const livingPlug = group(-.55, .59, -3.01, scene);
+  livingPlug.visible = false;
+  box(.70, .10, .26, ivory, 0, .05, 0, .026, livingPlug).name = "living_power_strip";
+  for (const x of [-.02, .12, .26]) {
+    disk(.049, .009, dark, x, .103, -.016, livingPlug).name = "living_strip_socket";
+    for (const hole of [x - .015, x + .015]) disk(.008, .004, steel, hole, .109, -.016, livingPlug);
+  }
+  box(.26, .118, .184, dark, -.197, .159, -.008, .023, livingPlug).name = "living_set_top_box";
+  box(.204, .014, .014, steel, -.197, .15, .087, .003, livingPlug);
+  tube([[-.285, .055, -.105], [-.35, .026, -.22], [-.34, .017, -.43], [-.36, -.14, -.52]], .014, dark, livingPlug);
+  const livingPlugLed = plugIndicator(livingPlug, .257, .052, .135, .035);
+
+  const coffeePlug = group(4.02, counterHeight + counterThickness / 2, -3.34, scene);
+  coffeePlug.visible = false;
+  const coffeeMachine = group(0, 0, 0, coffeePlug);
+  coffeeMachine.name = "coffee_machine";
+  box(.42, .069, .50, dark, 0, .0345, .035, .021, coffeeMachine);
+  box(.40, .438, .255, cream, 0, .264, -.078, .025, coffeeMachine);
+  box(.42, .151, .426, ivory, 0, .445, .006, .029, coffeeMachine);
+  box(.35, .079, .016, dark, 0, .435, .221, .012, coffeeMachine);
+  disk(.024, .017, brass, .102, .435, .235, coffeeMachine).rotation.x = Math.PI / 2;
+  disk(.052, .067, steel, 0, .345, .148, coffeeMachine).name = "coffee_spout";
+  box(.31, .016, .201, steel, 0, .073, .179, .009, coffeeMachine);
+  for (const x of [-.105, -.07, .07, .105]) box(.01, .006, .152, dark, x, .082, .179, .002, coffeeMachine);
+  disk(.064, .127, ivory, 0, .146, .169, coffeeMachine, .044).name = "coffee_cup";
+  disk(.050, .006, dark, 0, .210, .169, coffeeMachine);
+  tube([[.049, .181, .169], [.095, .176, .169], [.093, .127, .169], [.052, .122, .169]], .012, ivory, coffeeMachine);
+  const coffeePlugLed = mountPlug(coffeePlug, .36, .199, -.202);
+  tube([[.36, .1, -.144], [.34, .025, -.13], [.25, .022, -.14], [.19, .054, -.119]], .014, dark, coffeePlug);
 
   const fridge=group(-1.85,0,0,scene);
   box(.95,2.20,1.04,steel,7.73,1.17,-3.23,.08,fridge).name = "fridge_body";
@@ -1532,9 +1586,11 @@ export function createHouse(stage, {
       airconScreen(text, eco ? leaf : undefined);
       airconAir.set(speed);
     },
-    boiler({ mode }) {
-      boilerLed.color.set(mode === "heat" ? "#ffc578" : mode === "away" ? "#99744d" : "#514a47");
-      boilerLed.emissiveIntensity = mode === "heat" ? 2.1 : mode === "away" ? .32 : 0;
+    boiler({ mode, target_temp }) {
+      boilerMode = mode;
+      boilerTarget = target_temp;
+      paintBoilerDisplay();
+      boilerLed.color.set(mode === "heat" ? "#edc178" : mode === "away" ? "#8b9ce1" : "#514a47");
     },
     styler(values) {
       standbyScreen("styler", values, stylerScreen, stylerLed);
@@ -2397,7 +2453,7 @@ export function createHouse(stage, {
       const imageWidth = width - 12, imageHeight = height - 7 - INSET_CAPTION_HEIGHT;
       const viewport = [left + 6, viewHeight - top - 6 - imageHeight, imageWidth, imageHeight];
       const aspect = imageWidth / imageHeight;
-      const type = placements.get(id)?.type;
+      const { type, modelKey = type } = placements.get(id) ?? {};
       if (type === "speaker") {
         if (!inset.nowPlaying) {
           inset.nowPlaying = createNowPlaying("house-inset-track");
@@ -2405,7 +2461,7 @@ export function createHouse(stage, {
         }
         inset.nowPlaying.render(id === primaryIds.get("speaker") ? track : nowPlaying(id));
       }
-      const framing = Object.hasOwn(INSET_VIEWS, type) && INSET_VIEWS[type];
+      const framing = Object.hasOwn(INSET_VIEWS, modelKey) && INSET_VIEWS[modelKey];
       const anchor = framing && models.get(id)?.getObjectByName(framing.anchor);
       if (anchor) {
         const { width: framingWidth = framing.height * aspect, aimOffset = [0, 0, 0],
@@ -2488,7 +2544,7 @@ export function createHouse(stage, {
   function roomView(zone) {
     const room = rooms.get(zone);
     if (!room) return;
-    if (room.secondary) return secondaryRoomView(room);
+    if (room.secondary) return secondaryRoomView(room, zone);
     const { eye, aim, zoom } = HOUSE_ROOM_VIEWS[zone];
     return { eye: [eye[0] + room.shift, ...eye.slice(1)], aim: [aim[0] + room.shift, ...aim.slice(1)], zoom };
   }

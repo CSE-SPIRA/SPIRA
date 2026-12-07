@@ -62,7 +62,7 @@ test("the live demo's 17 appliances stand within their zones within the former t
   for (const { room, logical_id: id } of demoHome) {
     const device = view.scene.getObjectByName(id);
     const model = new Box3().setFromObject(device);
-    const { x, z } = rooms.get(id === "boiler_01" ? "entrance" : room);
+    const { x, z } = rooms.get(room);
     assert.ok(model.min.x >= x[0] && model.max.x <= x[1], `${id}: x ${model.min.x} to ${model.max.x}`);
     assert.ok(model.min.z >= z[0] && model.max.z <= z[1], id);
     assert.ok(device.visible);
@@ -135,6 +135,62 @@ test("the demo furniture and screens are placed for the fixed overview", t => {
     const towardTable = table.position.clone().sub(chair.position).setY(0).normalize();
     assert.ok(facing.dot(towardTable) > .99);
   }
+});
+
+test("the boiler and both new plug models read in the whole-house view", t => {
+  const width = 1534, height = 796;
+  const view = houseHarness(t, { viewer: true, width, height });
+  showProfile(view, demoHome, true, {
+    boiler_01: { mode: "heat", target_temp: 22 }, plug_living: { power: true }, plug_coffee: { power: true },
+  });
+  view.draw(100);
+  const object = name => view.scene.getObjectByName(name);
+  const bounds = name => new Box3().setFromObject(object(name));
+  const boiler = bounds("boiler_body"), washer = bounds("washer_01");
+  const utility = layoutRooms(demoHome.map(({ room }) => ({ zone: room }))).get("utility");
+  assert.ok(Math.abs(boiler.min.z - (utility.z[0] + .235)) < .01);
+  assert.ok(boiler.min.y > washer.max.y);
+  assert.ok(Math.abs(boiler.getCenter(new Vector3()).x - washer.getCenter(new Vector3()).x) < .08);
+
+  const strip = bounds("living_power_strip"), consoleTop = bounds("tv_console");
+  assert.ok(Math.abs(strip.min.y - consoleTop.max.y) < .01);
+  assert.ok(strip.min.x > consoleTop.min.x && strip.max.x < consoleTop.max.x);
+  assert.ok(strip.min.z > consoleTop.min.z && strip.max.z < consoleTop.max.z);
+  const machine = bounds("coffee_machine"), counter = bounds("kitchen_worktop");
+  assert.ok(Math.abs(machine.min.y - counter.max.y) < .01);
+  assert.ok(machine.min.x > bounds("kettle_body").getCenter(new Vector3()).x && machine.max.x < counter.max.x);
+  assert.ok(machine.min.z > counter.min.z && machine.max.z < counter.max.z);
+
+  for (const name of ["boiler_body", "living_power_strip", "coffee_machine"]) {
+    const projectedWidth = projectedMeshes(object(name), view.camera).getSize(new Vector3()).x * width / 2;
+    assert.ok(projectedWidth >= 40, `${name} projects to ${projectedWidth}px`);
+  }
+  for (const [name, surfacePoint] of [
+    ["living_set_top_box", [0, .02, .092]], ["living_strip_socket", [.014, .006, .016]],
+    ["coffee_spout", [0, 0, .052]], ["coffee_cup", [0, 0, .05]], ["boiler_display", [0, 0, 0]],
+  ]) {
+    const surface = object(name);
+    assertVisiblePoints(view, surface, [surface.localToWorld(new Vector3(...surfacePoint))]);
+  }
+  for (const id of ["plug_living", "plug_coffee"]) {
+    const led = object(id).getObjectByName("plug_indicator");
+    assertVisiblePoints(view, led, [led.getWorldPosition(new Vector3())]);
+  }
+});
+
+test("the utility room close-up keeps the washer and boiler display in frame", t => {
+  const view = houseHarness(t, { viewer: true, width: 1534, height: 796, reducedMotion: true });
+  showProfile(view, demoHome, true, { boiler_01: { mode: "heat", target_temp: 22 } });
+  const utility = buttons(view).find(button => button.getAttribute("data-room") === "utility");
+  assert.equal(utility.textContent, "다용도실");
+  utility.onclick();
+  view.draw(100);
+  assert.equal(utility.getAttribute("aria-pressed"), "true");
+  for (const id of ["washer_01", "boiler_01"]) {
+    assertInFrame(projectedMeshes(view.scene.getObjectByName(id), view.camera), .05);
+  }
+  const display = view.scene.getObjectByName("boiler_display");
+  assertVisiblePoints(view, display, screenPoints(display, [-.49, 0, .49], [-.49, 0, .49]));
 });
 
 test("only the six LG appliances carry the LG wordmark", t => {
@@ -314,20 +370,21 @@ test("adjusted appliance insets keep their status surfaces visible next to a res
     ["plug_kettle", { power: true }, "plug_indicator"],
     ["plug_living", { power: true }, "plug_indicator"],
     ["plug_coffee", { power: true }, "plug_indicator"],
-    ["boiler_01", { mode: "heat" }, "boiler_indicator"],
+    ["boiler_01", { mode: "heat", target_temp: 22 }, "boiler_display"],
     ["washer_01", { course: "표준" }, "washer_display"],
     ["styler_01", { course_standby: { course: "표준" } }, "styler_display"],
   ];
   for (const [id, reading, name] of cases) await t.test(`${id}: ${name}`, t => {
     const positions = id === "rice_cooker_01" ? [0] : [-.499, -.25, 0, .25, .499];
-    const view = houseHarness(t, { viewer: true, width: 1534, height: 796 });
+    const view = houseHarness(t, { viewer: true, width: 1534, height: 796, reducedMotion: true });
     showProfile(view, demoHome);
     view.draw(100);
     showProfile(view, demoHome, true, { [id]: reading }, 2, residentAt(id));
     view.draw(200);
     const inset = view.renders.at(-1);
     assert.ok(inset.scissor);
-    const surface = view.scene.getObjectByName(id).getObjectByName(name);
+    const appliance = view.scene.getObjectByName(id);
+    const surface = appliance.getObjectByName(name);
     assertInFrame(projectedMeshes(surface, inset.camera));
     if (id === "fridge_01") {
       const fridge = view.scene.getObjectByName(id);
@@ -347,6 +404,20 @@ test("adjusted appliance insets keep their status surfaces visible next to a res
         .map(([x, z]) => center.clone().add(new Vector3(x, 0, z))));
     }
     assertVisiblePoints(inset, surface, points);
+    if (["boiler_01", "plug_living", "plug_coffee"].includes(id)) {
+      assertInFrame(projectedMeshes(appliance, inset.camera));
+      if (id === "boiler_01") {
+        const { font } = surface.material.map.image.textDraws.at(-1);
+        const textHeight = projectedMeshes(surface, inset.camera).getSize(new Vector3()).y * inset.viewport[3] / 2
+          * wallpaperFontSize(font) / surface.material.map.image.height;
+        assert.ok(textHeight >= 14, `boiler text is ${textHeight}px`);
+      }
+      view.stage.children.find(node => node.className === "house-insets").children[0].onclick();
+      view.draw(300);
+      assert.equal(view.renders.length, 1);
+      assertInFrame(projectedMeshes(appliance, view.camera));
+      assertVisiblePoints(view, surface, points);
+    }
   });
 });
 

@@ -10,27 +10,42 @@ const visible = (view, name) => model(view, name).visible;
 const screen = (view, name) => model(view, name).material.map.image.calls;
 const text = (view, name) => screen(view, name).filter(([kind]) => kind === "text").at(-1)?.[1];
 
-test("the boiler and three plugs show independent readings on their own models", t => {
+test("the boiler shows heat setpoint, away, and a blank off display", t => {
   const view = houseHarness(t);
   const inventory = { boiler_01: { deviceType: "boiler", sceneZone: "utility", roomLabel: "다용도실" } };
-  const show = (mode, kettle, living, coffee) => view.markers({
-    boiler_01: { mode, target_temp: 22 },
-    plug_kettle: { power: kettle }, plug_living: { power: living }, plug_coffee: { power: coffee },
-  }, { inventory });
-  show("heat", true, false, true);
+  const show = (mode, target_temp) => view.markers({ boiler_01: { mode, target_temp } }, { inventory });
+  show("heat", 22);
   view.draw(100);
-  const boiler = model(view, "boiler_indicator").material;
+  assert.equal(text(view, "boiler_display"), "22°C");
+  assert.equal(color(view, "boiler_indicator"), "edc178");
+  show("heat", 26);
+  assert.equal(text(view, "boiler_display"), "26°C");
+  show("away", 26);
+  assert.equal(text(view, "boiler_display"), "외출");
+  assert.equal(color(view, "boiler_indicator"), "8b9ce1");
+  const drawn = screen(view, "boiler_display").length;
+  show("off", 26);
+  assert.deepEqual(screen(view, "boiler_display").slice(drawn), [["fill", "#202421"]]);
+  assert.equal(color(view, "boiler_indicator"), "514a47");
+});
+
+test("the three plugs light independently", t => {
+  const view = houseHarness(t);
+  const show = (kettle, living, coffee) => view.markers({
+    plug_kettle: { power: kettle }, plug_living: { power: living }, plug_coffee: { power: coffee },
+  });
+  show(true, false, true);
+  view.draw(100);
   const plugs = ["plug_kettle", "plug_living", "plug_coffee"].map(id =>
     model(view, id).getObjectByName("plug_indicator").material);
   const plugPower = () => plugs.map(led => led.emissiveIntensity > 0);
-  const heat = boiler.emissiveIntensity;
   assert.deepEqual(plugPower(), [true, false, true]);
-  show("away", true, true, false);
-  assert.ok(boiler.emissiveIntensity > 0 && boiler.emissiveIntensity < heat);
+  show(true, true, false);
   assert.deepEqual(plugPower(), [true, true, false]);
-  show("off", false, true, false);
-  assert.equal(boiler.emissiveIntensity, 0);
+  show(false, true, false);
   assert.deepEqual(plugPower(), [false, true, false]);
+  show(false, false, false);
+  assert.deepEqual(plugPower(), [false, false, false]);
 });
 
 test("body text uses one measured line and truncates at a grapheme boundary", () => {
