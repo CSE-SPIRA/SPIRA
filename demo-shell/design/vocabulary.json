@@ -10,7 +10,8 @@
     "speaker": {"name": "스피커", "icon": "devices_other"},
     "purifier": {"name": "공기청정기", "icon": "air"},
     "styler": {"name": "스타일러", "icon": "checkroom_outlined"},
-    "air_conditioner": {"name": "에어컨", "icon": "ac_unit"}
+    "air_conditioner": {"name": "에어컨", "icon": "ac_unit"},
+    "boiler": {"name": "보일러", "icon": "local_fire_department"}
   },
   "rooms": {
     "entrance": "현관",
@@ -25,6 +26,8 @@
   "states": {
     "on": "켜짐",
     "off": "꺼짐",
+    "heat": "난방",
+    "away": "외출",
     "locked": "잠금",
     "unlocked": "잠금 해제",
     "idle": "대기 중",

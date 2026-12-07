@@ -32,6 +32,8 @@ export const DEVICE_MODELS = {
     entrance: [-6.13, 2.14, .20], living_room: [-4.1, 2.14, -1.65] },
   smart_plug: { id: "plug_kettle", zone: "kitchen", anchor: [3.24, 1.72, -3.00],
     entrance: [-5.70, 1.32, 2.10], living_room: [-1.7, 1.22, .65] },
+  plug_living: { id: "plug_living", type: "smart_plug", label: "거실 멀티탭", zone: "living_room", anchor: [-.55, .98, -2.88] },
+  plug_coffee: { id: "plug_coffee", type: "smart_plug", label: "커피머신", zone: "kitchen", anchor: [4.02, 1.77, -3.12] },
   purifier: { id: "purifier_01", zone: "living_room", anchor: [-4.45, .84, 2.90],
     entrance: [-5.70, .84, 1.15], kitchen: [6.1, .84, -1.10] },
   styler: { id: "styler_01", zone: "entrance", anchor: [-6.21, 2.14, -1.36],
@@ -40,6 +42,8 @@ export const DEVICE_MODELS = {
     entrance: [-5.80, 1.53, 1.98], kitchen: [4.60, 1.86, -3.10] },
   air_conditioner: { id: "aircon_01", zone: "living_room", anchor: [.90, 2.62, -3.50],
     entrance: [-5.75, 2.62, -3.35], kitchen: [5.15, 2.62, -3.50] },
+  boiler: { id: "boiler_01", zone: "utility", anchor: [7.71, 2.68, -3.44],
+    entrance: [-6.37, 2.68, -2.18], living_room: [-3.15, 2.68, -3.44], kitchen: [3.30, 2.68, -3.44] },
   dishwasher: { id: "dishwasher_01", zone: "kitchen", anchor: [4.725, 1.10, -2.57],
     living_room: [-4.64, 1.10, -.28], entrance: [-6.0, 1.10, -.65] },
   rice_cooker: { id: "rice_cooker_01", zone: "kitchen", anchor: [3.51, .52, -2.64],
@@ -50,7 +54,7 @@ export const DEVICE_MODELS = {
 
 export const LEGACY_ANCHORS = Object.fromEntries(
   Object.values(DEVICE_MODELS).map(({ id, anchor }) => [id, anchor]));
-const legacyTypes = new Map(Object.entries(DEVICE_MODELS).map(([type, { id }]) => [id, type]));
+const legacyTypes = new Map(Object.entries(DEVICE_MODELS).map(([key, { id, type = key }]) => [id, type]));
 const markerColumns = {
   entrance: [-6.20, -5.43],
   living_room: [-4.55, -3.40, -.20, 1.08],
@@ -58,18 +62,19 @@ const markerColumns = {
 };
 
 const secondaryPositions = {
-  washer: [.87, 1.56], styler: [.70, .85], purifier: [.73, 1.13],
+  boiler: [.87, .535], washer: [.87, 1.56], styler: [.70, .85], purifier: [.73, 1.13],
   light: [1.65, 1.2], air_conditioner: [1.65, .29],
 };
 
 export function deviceFromMarker({ device: id, deviceType, deviceName, sceneZone, roomLabel }) {
   const type = deviceType || legacyTypes.get(id);
-  const model = Object.hasOwn(DEVICE_MODELS, type) ? DEVICE_MODELS[type] : undefined;
+  const modelKey = Object.hasOwn(DEVICE_MODELS, id) && DEVICE_MODELS[id].type === type ? id : type;
+  const model = Object.hasOwn(DEVICE_MODELS, modelKey) ? DEVICE_MODELS[modelKey] : undefined;
   const typeName = Object.hasOwn(DEVICE_NAMES, type) ? DEVICE_NAMES[type] : EXTRA_NAMES[type];
   const name = model ? deviceName : /[가-힣]/.test(deviceName ?? "") ? deviceName : undefined;
   return {
-    id, type, roomLabel,
-    name: name || HOUSE_DEVICES[id]?.label || typeName || "가전 기기",
+    id, type, modelKey, roomLabel,
+    name: name || HOUSE_DEVICES[id]?.label || model?.label || typeName || "가전 기기",
     zone: sceneZone || model?.zone || "living_room",
   };
 }
@@ -77,18 +82,19 @@ export function deviceFromMarker({ device: id, deviceType, deviceName, sceneZone
 export function placeDevices(inventory, rooms) {
   const primary = new Map();
   for (const device of inventory) {
-    if (!Object.hasOwn(DEVICE_MODELS, device.type)) continue;
-    const model = DEVICE_MODELS[device.type];
-    if (!primary.has(device.type) || (device.id === model.id && device.zone === model.zone)) {
-      primary.set(device.type, device);
+    const { modelKey } = device;
+    if (!Object.hasOwn(DEVICE_MODELS, modelKey)) continue;
+    const model = DEVICE_MODELS[modelKey];
+    if (!primary.has(modelKey) || (device.id === model.id && device.zone === model.zone)) {
+      primary.set(modelKey, device);
     }
   }
   const markerCounts = new Map();
   return inventory.map(device => {
-    const { id, type, zone } = device;
+    const { type, zone, modelKey } = device;
     const room = rooms.get(zone);
-    if (primary.get(type) === device) {
-      const model = DEVICE_MODELS[type];
+    if (primary.get(modelKey) === device) {
+      const model = DEVICE_MODELS[modelKey];
       const [x, z] = Object.hasOwn(secondaryPositions, type) ? secondaryPositions[type] : [1.65, .88];
       const [ax, ay, az] = model[zone] ?? model.anchor;
       const anchor = room.secondary

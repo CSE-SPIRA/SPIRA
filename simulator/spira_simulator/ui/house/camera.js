@@ -12,10 +12,13 @@ const closeViews = {
   fridge: { aim: [5.86, 1.27, -2.65], offset: [2, 2.8, 12], zoom: 3.35 },
   light: { aim: [-1.42, 1.96, -.4], offset: [8.6, 9.84, 17.4], zoom: 2.65 },
   smart_plug: { aim: [3.35, 1.30, -3.15], offset: [2, 4, 12], zoom: 3.5 },
+  plug_living: { aim: [-.55, .70, -3.03], offset: [0, .24, .29], zoom: 7 },
+  plug_coffee: { aim: [4.17, 1.33, -3.34], offset: [1.2, 3.5, 10], zoom: 7 },
   purifier: { aim: [-4.15, .74, 3.08], offset: [2.5, 4.6, 12], zoom: 3.45 },
   styler: { aim: [-6.10, 1.14, -1.36], offset: [2.5, 3.5, 12], zoom: 3.0 },
   speaker: { aim: [-1.38, 1.10, -2.93], offset: [1.5, 3.8, 12], zoom: 3.6 },
   air_conditioner: { aim: [.90, 2.29, -3.42], offset: [1.2, 2.5, 12], zoom: 3.6 },
+  boiler: { aim: [7.71, 2.05, -3.57], offset: [.55, 1.3, 12], zoom: 6.25 },
   washer: { aim: [-5.98, .81, -.58], offset: [2.5, 4.6, 12], zoom: 3.25 },
 };
 
@@ -23,14 +26,20 @@ function viewFromOffset(aim, offset, zoom) {
   return { aim, eye: aim.map((coordinate, index) => coordinate + offset[index]), zoom };
 }
 
-export function secondaryRoomView(room) {
+export function secondaryRoomView(room, zone) {
+  if (zone === "utility") {
+    const [x] = roomCenter(room, 0);
+    return viewFromOffset([x, 1.38, room.z[0] + .95], [2.4, 4.6, 12], 3.25);
+  }
   return viewFromOffset(roomCenter(room, 1.08), [2.8, 6.6, 13], 2.75);
 }
 
 export function deviceView(device, room) {
-  const view = Object.hasOwn(closeViews, device.type) && closeViews[device.type];
-  if (view && device.offset && !room.secondary) {
-    const offset = device.type === "styler" && device.zone === "entrance" ? [12, 3.5, 2.5] : view.offset;
+  const modelKey = device.modelKey ?? device.type;
+  const view = Object.hasOwn(closeViews, modelKey) && closeViews[modelKey];
+  if (view && device.offset && (!room.secondary || device.type === "boiler")) {
+    const sideWall = device.zone === "entrance" && ["styler", "boiler"].includes(device.type);
+    const offset = sideWall ? [12, 3.5, 2.5] : view.offset;
     return viewFromOffset(view.aim.map((value, i) => value + device.offset[i]), offset, view.zoom);
   }
   if (room.secondary) {

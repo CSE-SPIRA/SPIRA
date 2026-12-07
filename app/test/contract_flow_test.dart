@@ -3002,8 +3002,8 @@ void main() {
     expect(sent.events.map((event) => event.id), ['c1', 'c2', 'c3', 'c4']);
     final birthday = sent.events.first;
     expect(birthday.title, '지아 생일파티 🎂');
-    expect(birthday.start, '2026-12-02T14:00:00+09:00');
-    expect(birthday.end, '2026-12-02T17:00:00+09:00');
+    expect(birthday.start, '2026-12-03T14:00:00+09:00');
+    expect(birthday.end, '2026-12-03T17:00:00+09:00');
     // The two-day trip is one bar over two cells, titled once (December, the month after today).
     await tester.tap(find.text('›'));
     await tester.pumpAndSettle();
@@ -3419,7 +3419,7 @@ void main() {
       expect(peer.calendars.last.events.first.title, '지아 생일파티 🎂');
       expect(
         DateTime.parse(peer.calendars.last.events.first.start),
-        DateTime.parse('2026-12-05T14:00:00+09:00'),
+        DateTime.parse('2026-12-06T14:00:00+09:00'),
       );
     },
   );
@@ -3652,7 +3652,7 @@ void main() {
     await tapText(tester, '우리 집 만들기');
     await tapText(tester, '다음');
     expect(find.text('집 기기 확인'), findsOneWidget);
-    expect(find.byType(Switch), findsNWidgets(14));
+    expect(find.byType(Switch), findsNWidgets(17));
     expect(find.text('맡기기'), findsOneWidget);
     expect(find.text(delegationHint), findsNothing);
 
@@ -3719,12 +3719,15 @@ void main() {
       expect(find.text('4 / 4'), findsOneWidget);
       expectTopBar(tester);
       expect(find.text('로봇청소기'), findsOneWidget);
-      expect(find.text('냉장고'), findsOneWidget);
       expect(find.byType(Switch), findsNothing);
       expect(find.text('맡기기'), findsNothing);
       expect(find.text('집 연결 후'), findsNothing);
       expect(find.text(delegationHint), findsOneWidget);
       expect(find.text('끄기'), findsNothing);
+      final fridge = find.text('냉장고');
+      await tester.scrollUntilVisible(fridge, 200);
+      await tester.pumpAndSettle();
+      expect(fridge.hitTestable(), findsOneWidget);
       await tapText(tester, '저장');
       expect(find.byKey(const ValueKey('home-tabs')), findsOneWidget);
       expect(find.text('예시 주문으로 공유'), findsOneWidget);
@@ -3853,7 +3856,7 @@ void main() {
       ..cards = [fixture('card.v1.json')];
     final app = controller(peer, fixture: false);
     await openApp(tester, app);
-    expect(find.text('11월 7일 (토) 14:00 · 지아 생일파티 🎂'), findsOneWidget);
+    expect(find.text('11월 8일 (일) 14:00 · 지아 생일파티 🎂'), findsOneWidget);
 
     await app.deleteEvent('c1');
     await tester.pumpAndSettle();

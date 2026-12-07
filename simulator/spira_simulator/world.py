@@ -66,11 +66,15 @@ class World:
         for target, device in self.devices.items():
             state = self.store.state(target)
             if state is not None:
-                missing = [key for key in device.properties if key not in state["values"]]
-                if missing:
-                    for key in missing:
-                        state["values"][key] = device.properties[key].initial
-                        state["revisions"][key] = identity("pr")
+                # A live profile can add properties or withdraw enum values.
+                defaults = {
+                    key: prop.initial for key, prop in device.properties.items()
+                    if key not in state["values"]
+                    or ("enum" in prop.schema_ and not prop.accepts(state["values"][key]))
+                }
+                if defaults:
+                    state["values"].update(defaults)
+                    state["revisions"].update({key: identity("pr") for key in defaults})
                     self.store.save_state(target, state)
                 continue
             state = {

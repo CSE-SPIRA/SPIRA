@@ -943,7 +943,6 @@ Future<void> _renderSetup(WidgetTester tester, String id) async {
         expect(app.step, SetupStep.devices);
       } else {
         expect(find.text('SPIRA가 하지 않는 일'), findsOneWidget);
-        expect(find.text('가열 안 맡김'), findsOneWidget);
       }
       if (id.startsWith('setup-19') || id.startsWith('setup-20')) {
         store.failSetupWrite = id.startsWith('setup-20');
@@ -958,6 +957,13 @@ Future<void> _renderSetup(WidgetTester tester, String id) async {
     }
   }
   await _capture(tester, captureKey, id);
+  // Check the lower device rows after capturing the initial viewport.
+  if (app.step == SetupStep.devices && !waiting && !broken) {
+    final heatingException = find.text('가열 안 맡김');
+    await tester.scrollUntilVisible(heatingException, 200);
+    await tester.pumpAndSettle();
+    expect(heatingException.hitTestable(), findsOneWidget);
+  }
   if (waiting) {
     loadingPlan.reply.complete(await TestAppAssets().load(demoHomePlanAsset));
     await tester.pumpAndSettle();

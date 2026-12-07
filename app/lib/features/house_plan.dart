@@ -278,7 +278,9 @@ class _DevicePin extends StatelessWidget {
           ? ValueKey(('plan-device-excluded', entry.device.id))
           : null,
       foregroundPainter: excluded ? const _ExcludedMark() : null,
-      child: PlanArt('device-$art', width: 29, height: 29),
+      child: type == 'boiler'
+          ? Icon(deviceIcons[type], size: 29, color: reviewInk)
+          : PlanArt('device-$art', width: 29, height: 29),
     );
     final name = KoreanText(
       label,

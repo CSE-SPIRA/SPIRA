@@ -49,3 +49,17 @@ def test_live_installation_binds_thinq_appliances_and_new_ids(demo_devices, tmp_
     guest_light = installation.bindings["light_guest"]
     assert guest_light.target == "mqtt:light_guest"
     assert guest_light.commands["color_temp"] == {"properties": {"kelvin": "kelvin"}}
+
+
+def test_live_installation_binds_boiler_and_each_plug(demo_devices, tmp_path):
+    path = tmp_path / "installation.json"
+    path.write_bytes(serialize(build_installation(demo_devices)))
+    installation = Installation.load(path, "h_test")
+    boiler = installation.bindings["boiler_01"]
+    assert boiler.target == "mqtt:boiler_01"
+    assert boiler.desired(SimpleNamespace(cmd="mode", value={"mode": "away"})) == {"mode": "away"}
+    assert boiler.desired(SimpleNamespace(cmd="temperature", value={"celsius": 22})) == {"target_temp": 22}
+    for device in ("plug_kettle", "plug_living", "plug_coffee"):
+        plug = installation.bindings[device]
+        assert plug.target == f"mqtt:{device}"
+        assert plug.desired(SimpleNamespace(cmd="off", value=None)) == {"power": False}
