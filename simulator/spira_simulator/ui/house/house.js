@@ -2384,7 +2384,9 @@ export function createHouse(stage, {
       if (!anchor) continue;
       mark.number.textContent = orderNumber(change.number);
       const [x, y, z] = anchor;
-      const height = pointsToParcel ? y + .455 : pointsToGuests ? y : timelineInsets ? Math.max(.45, y - .16) : .097;
+      const overviewHeight = place?.type === "boiler" && place.offset ? y : .097;
+      const height = pointsToParcel ? y + .455 : pointsToGuests ? y
+        : timelineInsets ? Math.max(.45, y - .16) : overviewHeight;
       mark.root.position.set(x, height, z);
       floorPoint.copy(mark.root.position).project(camera);
       mark.number.style.left = `${(floorPoint.x + 1) * viewWidth / 2}px`;

@@ -178,6 +178,32 @@ test("the boiler and both new plug models read in the whole-house view", t => {
   }
 });
 
+test("a boiler mode change marks the wall-mounted boiler above the washer", t => {
+  const width = 1534, height = 796;
+  const view = houseHarness(t, { viewer: true, width, height, reducedMotion: true });
+  showProfile(view, demoHome, true, { boiler_01: { mode: "heat", target_temp: 22 } });
+  view.draw(100);
+  showProfile(view, demoHome, true, { boiler_01: { mode: "away", target_temp: 22 } }, 2);
+  view.draw(200);
+
+  const ring = view.scene.getObjectByName("house_floor_rings").children[0];
+  const washer = new Box3().setFromObject(view.scene.getObjectByName("washer_01"));
+  assert.ok(ring.position.y > washer.max.y, "the change ring is above the washer");
+  const anchor = new Vector3(7.71, 2.68, -3.44).project(view.camera);
+  const [badge] = view.stage.children.find(node => node.className === "house-inset-numbers").children;
+  assert.equal(badge.hidden, false);
+  assert.equal(badge.textContent, "①");
+  assert.ok(Math.abs(parseFloat(badge.style.left) - (anchor.x + 1) * width / 2) < .001);
+  assert.ok(Math.abs(parseFloat(badge.style.top) - (1 - anchor.y) * height / 2) < .001);
+
+  const [inset] = view.stage.children.find(node => node.className === "house-insets").children;
+  assert.equal(inset.children[1].textContent, badge.textContent);
+  inset.onclick();
+  view.draw(300);
+  assert.equal(view.renders.length, 1);
+  assertInFrame(projectedMeshes(view.scene.getObjectByName("boiler_display"), view.camera));
+});
+
 test("the utility room close-up keeps the washer and boiler display in frame", t => {
   const view = houseHarness(t, { viewer: true, width: 1534, height: 796, reducedMotion: true });
   showProfile(view, demoHome, true, { boiler_01: { mode: "heat", target_temp: 22 } });
