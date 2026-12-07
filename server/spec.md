@@ -184,7 +184,7 @@ Set in `server/.env` (never committed; template `server/.env.example`). No URL o
 | `LLM_API_KEY` | unless `mock` or `vertex` | Provider key |
 | `LLM_VERTEX_PROJECT` | if `LLM_PROVIDER=vertex` | Google Cloud project for Vertex AI |
 | `LLM_VERTEX_LOCATION` | no | Vertex AI location, default `global` |
-| `LLM_THINKING` | no | Gemini thinking level (`low` / `medium` / `high`), for `gemini` and `vertex` only |
+| `LLM_THINKING` | no | Reasoning level (`low` / `medium` / `high`): Gemini thinking level for `gemini` and `vertex`, OpenAI `reasoning_effort` for `openai`; unset leaves the provider default |
 | `GOOGLE_APPLICATION_CREDENTIALS` | `vertex` only | Standard Google variable for the service account JSON path used by Application Default Credentials; read from the process environment, not from `server/.env` |
 | `LLM_TIMEOUT_S` | no | Default `60` |
 | `EMBED_MODE` | no | `bge` (default): BGE-M3 via `spira.embedding` / `mock`: deterministic fake 1024-d vectors, no model download (tests and mock runs only, §17) |
