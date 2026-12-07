@@ -20,8 +20,10 @@ SCENES = {
 PLAYLISTS = {"calm": "잔잔한 음악", "party": "파티 음악", "family": "가족 모임 음악"}
 PURIFIER_MODES = {"auto": "자동", "turbo": "터보", "sleep": "취침", "deodorize": "탈취"}
 AIRCON_MODES = {
-    "off": "꺼짐", "cool": "냉방", "dry": "제습", "heat": "난방", "auto": "자동", "air_clean": "공기청정",
+    "off": STATE_WORDS["off"], "cool": "냉방", "dry": "제습", "heat": STATE_WORDS["heat"],
+    "auto": "자동", "air_clean": "공기청정",
 }
+BOILER_MODES = {mode: STATE_WORDS[mode] for mode in ("heat", "away", "off")}
 STYLER_COURSES = {"standard": "표준", "wool_care": "울케어"}
 DEVICE_FALLBACK_NAMES = {"washer": "세탁기", "dishwasher": "식기세척기", "rice_cooker": "밥솥"}
 WIND_LEVELS = {"auto": "자동", "low": "약", "mid": "중", "high": "강"}
@@ -271,6 +273,11 @@ def household_content(tile: dict, *, household_light: bool = False) -> str | Non
                 mode, f"{number_text(temp)}℃" if temp is not None else None,
                 f"바람 {wind}" if wind else None, power_save,
             ]))
+        case "boiler":
+            mode = values.get("mode")
+            label = BOILER_MODES.get(mode)
+            temp = values.get("target_temp")
+            return f"{label} · {number_text(temp)}℃" if mode == "heat" and temp is not None else label
         case "styler" | "washer" | "dishwasher" | "rice_cooker":
             preset = values.get("course_standby") or {}
             course = values.get("course") or preset.get("course") or values.get("menu")
@@ -678,7 +685,8 @@ def planned_action(command: str, value) -> tuple[str, str | None]:
                 return f"{playlist} · 볼륨 {number_text(volume)}", None
             return playlist, None
         case "mode", {"mode": str(mode)}:
-            return f"{PURIFIER_MODES.get(mode) or AIRCON_MODES.get(mode, mode)} 모드", None
+            label = PURIFIER_MODES.get(mode) or AIRCON_MODES.get(mode) or BOILER_MODES.get(mode, mode)
+            return f"{label} 모드", None
         case "set_course_standby", {"course": str(course)}:
             return f"{STYLER_COURSES.get(course, course)} 코스 대기", None
         case "set_cook_standby", {"menu": str(menu)}:
@@ -850,6 +858,8 @@ def device_controls(device: Device, *, appliance: bool) -> list[Control]:
         )
     if device.device_type == "air_conditioner" and "mode" in commands:
         controls.extend(Control(mode, f"에어컨 {label}", {"mode": mode}) for mode, label in AIRCON_MODES.items())
+    if device.device_type == "boiler" and "mode" in commands:
+        controls.extend(Control(mode, f"보일러 {label}", {"mode": mode}) for mode, label in BOILER_MODES.items())
     course_standby = device.properties.get("course_standby")
     if "set_course_standby" in commands and course_standby:
         fields = course_standby.schema_.get("properties", {})

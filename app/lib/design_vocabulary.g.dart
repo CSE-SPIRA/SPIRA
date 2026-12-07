@@ -14,6 +14,7 @@ const deviceNames = {
   "purifier": "공기청정기",
   "styler": "스타일러",
   "air_conditioner": "에어컨",
+  "boiler": "보일러",
 };
 
 const appDeviceNames = {
@@ -32,6 +33,7 @@ const deviceIcons = {
   "purifier": Icons.air,
   "styler": Icons.checkroom_outlined,
   "air_conditioner": Icons.ac_unit,
+  "boiler": Icons.local_fire_department,
 };
 
 const roomNames = {
@@ -48,6 +50,8 @@ const roomNames = {
 const stateWords = {
   "on": "켜짐",
   "off": "꺼짐",
+  "heat": "난방",
+  "away": "외출",
   "locked": "잠금",
   "unlocked": "잠금 해제",
   "idle": "대기 중",

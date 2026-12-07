@@ -10,7 +10,8 @@ export const DEVICE_NAMES = Object.freeze({
   "speaker": "스피커",
   "purifier": "공기청정기",
   "styler": "스타일러",
-  "air_conditioner": "에어컨"
+  "air_conditioner": "에어컨",
+  "boiler": "보일러"
 });
 export const ROOM_NAMES = Object.freeze({
   "entrance": "현관",
@@ -25,6 +26,8 @@ export const ROOM_NAMES = Object.freeze({
 export const STATE_WORDS = Object.freeze({
   "on": "켜짐",
   "off": "꺼짐",
+  "heat": "난방",
+  "away": "외출",
   "locked": "잠금",
   "unlocked": "잠금 해제",
   "idle": "대기 중",

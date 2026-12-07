@@ -1,7 +1,7 @@
 {
   "devices": {
     "household_id": "h_test",
-    "revision": 5,
+    "revision": 6,
     "devices": [
       {
         "id": "cleaner_01",
@@ -233,7 +233,6 @@
                 "enum": [
                   "off",
                   "cool",
-                  "heat",
                   "auto",
                   "air_clean"
                 ],
@@ -269,6 +268,44 @@
           },
           {
             "cmd": "power_save"
+          }
+        ],
+        "events": [
+          "changed"
+        ],
+        "never": [],
+        "noisy": false
+      },
+      {
+        "id": "boiler_01",
+        "type": "boiler",
+        "room": "다용도실",
+        "substrate": "virtual",
+        "commands": [
+          {
+            "cmd": "mode",
+            "value_schema": {
+              "mode": {
+                "enum": [
+                  "heat",
+                  "away",
+                  "off"
+                ],
+                "default": "heat"
+              }
+            }
+          },
+          {
+            "cmd": "temperature",
+            "value_schema": {
+              "celsius": {
+                "range": [
+                  18,
+                  28
+                ],
+                "default": 22
+              }
+            }
           }
         ],
         "events": [
@@ -399,6 +436,40 @@
         "type": "smart_plug",
         "room": "주방",
         "label": "전기포트",
+        "substrate": "virtual",
+        "commands": [
+          {
+            "cmd": "off"
+          }
+        ],
+        "events": [
+          "changed"
+        ],
+        "never": [],
+        "noisy": false
+      },
+      {
+        "id": "plug_living",
+        "type": "smart_plug",
+        "room": "거실",
+        "label": "거실 멀티탭",
+        "substrate": "virtual",
+        "commands": [
+          {
+            "cmd": "off"
+          }
+        ],
+        "events": [
+          "changed"
+        ],
+        "never": [],
+        "noisy": false
+      },
+      {
+        "id": "plug_coffee",
+        "type": "smart_plug",
+        "room": "주방",
+        "label": "커피머신",
         "substrate": "virtual",
         "commands": [
           {
@@ -606,6 +677,21 @@
         }
       }
     },
+    "boiler_01": {
+      "target": "mqtt:boiler_01",
+      "commands": {
+        "mode": {
+          "properties": {
+            "mode": "mode"
+          }
+        },
+        "temperature": {
+          "properties": {
+            "celsius": "target_temp"
+          }
+        }
+      }
+    },
     "speaker_01": {
       "target": "mqtt:speaker_01",
       "commands": {
@@ -651,6 +737,26 @@
     },
     "plug_kettle": {
       "target": "mqtt:plug_kettle",
+      "commands": {
+        "off": {
+          "fixed": {
+            "power": false
+          }
+        }
+      }
+    },
+    "plug_living": {
+      "target": "mqtt:plug_living",
+      "commands": {
+        "off": {
+          "fixed": {
+            "power": false
+          }
+        }
+      }
+    },
+    "plug_coffee": {
+      "target": "mqtt:plug_coffee",
       "commands": {
         "off": {
           "fixed": {

@@ -11,7 +11,8 @@ DEVICE_NAMES = {
     "speaker": "스피커",
     "purifier": "공기청정기",
     "styler": "스타일러",
-    "air_conditioner": "에어컨"
+    "air_conditioner": "에어컨",
+    "boiler": "보일러"
 }
 
 ROOM_NAMES = {
@@ -28,6 +29,8 @@ ROOM_NAMES = {
 STATE_WORDS = {
     "on": "켜짐",
     "off": "꺼짐",
+    "heat": "난방",
+    "away": "외출",
     "locked": "잠금",
     "unlocked": "잠금 해제",
     "idle": "대기 중",

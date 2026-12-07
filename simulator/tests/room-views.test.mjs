@@ -52,17 +52,17 @@ function screenPoints(screen, columns, rows) {
   return columns.flatMap(x => rows.map(y => screen.localToWorld(new Vector3(x * width, y * height, 0))));
 }
 
-test("the live demo's 14 appliances stand within their zones within the former three-room width", (t) => {
+test("the live demo's 17 appliances stand within their zones within the former three-room width", (t) => {
   const view = houseHarness(t);
   showProfile(view, demoHome);
   view.draw(100);
-  assert.equal(demoHome.length, 14);
+  assert.equal(demoHome.length, 17);
   assert.deepEqual(buttons(view).map(button => button.getAttribute("data-room")), demoZones);
   const rooms = layoutRooms(demoHome.map(({ room }) => ({ zone: room })), "현관");
   for (const { room, logical_id: id } of demoHome) {
     const device = view.scene.getObjectByName(id);
     const model = new Box3().setFromObject(device);
-    const { x, z } = rooms.get(room);
+    const { x, z } = rooms.get(id === "boiler_01" ? "entrance" : room);
     assert.ok(model.min.x >= x[0] && model.max.x <= x[1], `${id}: x ${model.min.x} to ${model.max.x}`);
     assert.ok(model.min.z >= z[0] && model.max.z <= z[1], id);
     assert.ok(device.visible);
@@ -312,10 +312,13 @@ test("adjusted appliance insets keep their status surfaces visible next to a res
     ["oven_01", { preset: { temp_c: 180, minutes: 20, cook_mode: "grill" } }, "oven_screen"],
     ["purifier_01", { mode: "auto" }, "purifier_ring"],
     ["plug_kettle", { power: true }, "plug_indicator"],
+    ["plug_living", { power: true }, "plug_indicator"],
+    ["plug_coffee", { power: true }, "plug_indicator"],
+    ["boiler_01", { mode: "heat" }, "boiler_indicator"],
     ["washer_01", { course: "표준" }, "washer_display"],
     ["styler_01", { course_standby: { course: "표준" } }, "styler_display"],
   ];
-  for (const [id, reading, name] of cases) await t.test(name, t => {
+  for (const [id, reading, name] of cases) await t.test(`${id}: ${name}`, t => {
     const positions = id === "rice_cooker_01" ? [0] : [-.499, -.25, 0, .25, .499];
     const view = houseHarness(t, { viewer: true, width: 1534, height: 796 });
     showProfile(view, demoHome);
@@ -324,7 +327,7 @@ test("adjusted appliance insets keep their status surfaces visible next to a res
     view.draw(200);
     const inset = view.renders.at(-1);
     assert.ok(inset.scissor);
-    const surface = view.scene.getObjectByName(name);
+    const surface = view.scene.getObjectByName(id).getObjectByName(name);
     assertInFrame(projectedMeshes(surface, inset.camera));
     if (id === "fridge_01") {
       const fridge = view.scene.getObjectByName(id);

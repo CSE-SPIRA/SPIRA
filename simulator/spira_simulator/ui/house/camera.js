@@ -12,10 +12,13 @@ const closeViews = {
   fridge: { aim: [5.86, 1.27, -2.65], offset: [2, 2.8, 12], zoom: 3.35 },
   light: { aim: [-1.42, 1.96, -.4], offset: [8.6, 9.84, 17.4], zoom: 2.65 },
   smart_plug: { aim: [3.35, 1.30, -3.15], offset: [2, 4, 12], zoom: 3.5 },
+  plug_living: { aim: [.58, .63, -3.55], offset: [2, 3.2, 12], zoom: 3.5 },
+  plug_coffee: { aim: [4.24, 1.43, -3.45], offset: [2, 3.2, 12], zoom: 3.5 },
   purifier: { aim: [-4.15, .74, 3.08], offset: [2.5, 4.6, 12], zoom: 3.45 },
   styler: { aim: [-6.10, 1.14, -1.36], offset: [2.5, 3.5, 12], zoom: 3.0 },
   speaker: { aim: [-1.38, 1.10, -2.93], offset: [1.5, 3.8, 12], zoom: 3.6 },
   air_conditioner: { aim: [.90, 2.29, -3.42], offset: [1.2, 2.5, 12], zoom: 3.6 },
+  boiler: { aim: [-6.38, 1.88, -2.35], offset: [1.2, 2.5, 12], zoom: 3.6 },
   washer: { aim: [-5.98, .81, -.58], offset: [2.5, 4.6, 12], zoom: 3.25 },
 };
 
@@ -28,9 +31,11 @@ export function secondaryRoomView(room) {
 }
 
 export function deviceView(device, room) {
-  const view = Object.hasOwn(closeViews, device.type) && closeViews[device.type];
+  const modelKey = device.modelKey ?? device.type;
+  const view = Object.hasOwn(closeViews, modelKey) && closeViews[modelKey];
   if (view && device.offset && !room.secondary) {
-    const offset = device.type === "styler" && device.zone === "entrance" ? [12, 3.5, 2.5] : view.offset;
+    const sideWall = device.zone === "entrance" && ["styler", "boiler"].includes(device.type);
+    const offset = sideWall ? [12, 3.5, 2.5] : view.offset;
     return viewFromOffset(view.aim.map((value, i) => value + device.offset[i]), offset, view.zoom);
   }
   if (room.secondary) {

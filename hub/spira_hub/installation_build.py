@@ -10,7 +10,10 @@ HUB_BASE = Path(__file__).resolve().parents[1] / "installation.example.json"
 
 OFF = {"fixed": {"power": False}}
 # (device type, cmd) -> mapping onto a property the Simulator's house already draws
-SIM_MAPPINGS = {("air_conditioner", "temperature"): {"properties": {"celsius": "target_temp"}}}
+SIM_MAPPINGS = {
+    (device_type, "temperature"): {"properties": {"celsius": "target_temp"}}
+    for device_type in ("air_conditioner", "boiler")
+}
 
 
 def _binding(cmd: dict) -> object:

@@ -52,12 +52,14 @@ void main() {
         MaterialApp(
           home: Scaffold(
             body: Center(
-              child: SizedBox(
-                width: 360,
-                child: HousePlan(
-                  targets: const {'washer_01'},
-                  outlined: false,
-                  inventory: plan.rooms,
+              child: SingleChildScrollView(
+                child: SizedBox(
+                  width: 360,
+                  child: HousePlan(
+                    targets: const {'washer_01'},
+                    outlined: false,
+                    inventory: plan.rooms,
+                  ),
                 ),
               ),
             ),
@@ -98,6 +100,31 @@ void main() {
             const ValueKey(('plan-device', 'washer_01', true)),
           ),
         ),
+        findsOneWidget,
+      );
+      final boiler = find.descendant(
+        of: utilityRoom,
+        matching: find.byKey(
+          const ValueKey(('plan-device', 'boiler_01', false)),
+        ),
+      );
+      expect(
+        find.descendant(of: boiler, matching: find.text('보일러')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: boiler,
+          matching: find.byIcon(Icons.local_fire_department),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: room('거실'), matching: find.text('거실 멀티탭')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: room('주방'), matching: find.text('커피머신')),
         findsOneWidget,
       );
       expect(

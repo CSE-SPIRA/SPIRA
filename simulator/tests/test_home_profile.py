@@ -51,6 +51,9 @@ def test_live_profile_retains_the_previous_hub_bindings(demo_devices):
             expected["show_notice"] = notice.model_copy(update={
                 "schema_": {"anyOf": [{"type": "string"}, {"type": "null"}]},
             })
+        if old.device_type == "air_conditioner":
+            mode = expected["mode"]
+            expected["mode"] = mode.model_copy(update={"schema_": {"enum": ["off", "cool", "auto", "air_clean"]}})
         assert {key: new.properties[key] for key in expected} == expected
 
 
@@ -67,7 +70,7 @@ def test_live_home_inventory_renders_room_labels_and_appliance_states(demo_devic
     assert washer.properties["finish_in_hours"].initial == 0
     assert (aircon.device_type, aircon.room) == ("air_conditioner", "living_room")
     assert aircon.commands == ["mode", "temperature", "wind_strength", "power_save"]
-    assert aircon.properties["mode"].schema_["enum"] == ["off", "cool", "heat", "auto", "air_clean"]
+    assert aircon.properties["mode"].schema_["enum"] == ["off", "cool", "auto", "air_clean"]
     assert aircon.properties["target_temp"].initial == 24
 
     app = create_app(tmp_path / "live.db", profile=profile, operator_enabled=False, broker_enabled=False)
@@ -90,6 +93,72 @@ def test_live_home_inventory_renders_room_labels_and_appliance_states(demo_devic
         assert cards["speaker_01"][1].get("data-device-name") == "스피커"
         assert cards["washer_01"][1].findtext(".//p[@class='device-value']") == "이불 코스 · 대기"
         assert cards["aircon_01"][1].findtext(".//p[@class='device-value']") == "공기청정 · 24℃ · 바람 자동 · 절전 꺼짐"
+        assert cards["boiler_01"][1].get("data-device-name") == "보일러"
+        assert cards["boiler_01"][1].get("data-observed-content") == "난방 · 22℃"
+
+
+def test_boiler_trip_commands_and_independent_plug_readings(demo_devices, tmp_path):
+    bindings = build_installation(demo_devices)["bindings"]
+    world = World(tmp_path / "trip.db", Profile.model_validate(profile_for(demo_devices)))
+    wire = Wire(world)
+    plugs = ("plug_kettle", "plug_living", "plug_coffee")
+    boiler = "mqtt:boiler_01"
+
+    def run(device, cmd, value=None):
+        binding = Binding(native_identity=device, **bindings[device])
+        return wire.command(binding.target, binding.desired(SimpleNamespace(cmd=cmd, value=value)))
+
+    def content(device_id):
+        return next(tile["content"] for tile in viewer_world(world)["tiles"] if tile["id"] == device_id)
+
+    try:
+        assert wire.read(boiler)["values"] == {"mode": "heat", "target_temp": 22}
+        assert [wire.read(f"mqtt:{plug}")["values"]["power"] for plug in plugs] == [True, True, True]
+        receipt, signals = run("boiler_01", "mode", {"mode": "away"})
+        assert receipt["status"] == "ACCEPTED"
+        assert [signal["event_type"] for signal in signals] == ["boiler.changed"]
+        assert content("boiler_01") == "외출"
+
+        for plug, expected in [("plug_living", [True, False, True]), ("plug_coffee", [True, False, False]),
+                               ("plug_kettle", [False, False, False])]:
+            receipt, signals = run(plug, "off")
+            assert receipt["status"] == "ACCEPTED"
+            assert [signal["event_type"] for signal in signals] == ["smart_plug.changed"]
+            assert [wire.read(f"mqtt:{item}")["values"]["power"] for item in plugs] == expected
+
+        assert run("boiler_01", "temperature", {"celsius": 29})[0]["status"] == "REJECTED"
+        assert run("boiler_01", "temperature", {"celsius": 25})[0]["status"] == "ACCEPTED"
+        assert run("boiler_01", "mode", {"mode": "heat"})[0]["status"] == "ACCEPTED"
+        assert wire.read(boiler)["values"] == {"mode": "heat", "target_temp": 25}
+        assert content("boiler_01") == "난방 · 25℃"
+        assert run("boiler_01", "mode", {"mode": "off"})[0]["status"] == "ACCEPTED"
+        assert content("boiler_01") == "꺼짐"
+    finally:
+        world.store.close()
+
+
+def test_live_profile_reopens_world_with_aircon_previously_in_heat(demo_devices, tmp_path):
+    before = Profile.model_validate_json(BEFORE.read_text(encoding="utf-8"))
+    path = tmp_path / "world.db"
+    target = "mqtt:aircon_01"
+    world = World(path, before)
+    try:
+        world.local_change(target, "resident", {"mode": "heat", "target_temp": 25})
+        heating = world.read(target)
+        assert heating["values"]["mode"] == "heat"
+    finally:
+        world.store.close()
+
+    world = World(path, Profile.model_validate(profile_for(demo_devices)))
+    try:
+        current = world.read(target)
+        assert current["values"]["mode"] == "off"
+        assert current["revisions"]["mode"] != heating["revisions"]["mode"]
+        assert current["values"]["target_temp"] == 25
+        assert current["revisions"]["target_temp"] == heating["revisions"]["target_temp"]
+        assert Wire(world).command(target, {"mode": "heat"})[0]["status"] == "REJECTED"
+    finally:
+        world.store.close()
 
 
 def test_new_ids_use_their_own_command_values(demo_devices):

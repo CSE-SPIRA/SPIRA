@@ -18,7 +18,7 @@ const SECONDARY_ROOMS = {
 const BAY_WIDTH = 3.35;
 
 export function layoutRooms(inventory, entranceLabel) {
-  const labels = new Map(inventory.map(({ zone, roomLabel }) => [zone, roomLabel]));
+  const labels = new Map(inventory.map(({ zone, roomLabel, sceneRoomLabel = roomLabel }) => [zone, sceneRoomLabel]));
   if (entranceLabel) labels.set("entrance", entranceLabel);
   const order = new Set([...Object.keys(MAIN_ROOMS), ...Object.keys(SECONDARY_ROOMS), ...labels.keys()]);
   let edge;
